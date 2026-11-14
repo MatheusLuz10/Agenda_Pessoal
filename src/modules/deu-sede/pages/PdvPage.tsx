@@ -344,7 +344,7 @@ function Vender() {
           )}
 
           {/* Pagamento e total (no computador grande fica preso embaixo) */}
-          <div className="border-t border-linha bg-superficie px-4 py-4 sm:px-6 xl:sticky xl:bottom-0">
+          <div className="border-t border-linha bg-superficie px-4 pt-4 pb-20 sm:px-6 lg:pb-4 xl:sticky xl:bottom-0">
             <div className="grid gap-4 xl:grid-cols-2 xl:gap-6">
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
