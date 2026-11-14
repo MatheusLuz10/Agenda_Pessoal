@@ -87,7 +87,7 @@ function Saldo() {
   if (!dados) return <Carregando />;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
         <Tile rotulo="Produtos com estoque" valor={String(dados.filter((e) => Number(e.saldo_unidades) > 0).length)} />
@@ -392,9 +392,10 @@ function Entradas() {
 
 function Tile({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
   return (
-    <div className={alerta ? "rounded-xl border border-amarelo bg-amarelo/15 px-4 py-3" : "rounded-xl border border-linha bg-superficie px-4 py-3"}>
+    <div className={alerta ? "min-w-0 rounded-xl border border-amarelo bg-amarelo/15 px-3 py-3 sm:px-4" : "min-w-0 rounded-xl border border-linha bg-superficie px-3 py-3 sm:px-4"}>
       <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
-      <p className="mt-1 text-xl font-bold text-verde tabular-nums">{valor}</p>
+      {/* valor grande quebra depois do "R$" em vez de passar da borda no celular pequeno */}
+      <p className="mt-1 text-lg font-bold break-words text-verde tabular-nums sm:text-xl">{valor}</p>
     </div>
   );
 }

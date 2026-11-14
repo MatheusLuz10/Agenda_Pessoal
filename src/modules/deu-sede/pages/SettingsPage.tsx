@@ -53,7 +53,7 @@ export function SettingsPage() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {local ? (
-              <Button variant="contorno" className="text-perigo" onClick={() => setApagar(true)}>
+              <Button variant="contorno" className="h-auto min-h-10 max-w-full py-2 text-left whitespace-normal text-perigo" onClick={() => setApagar(true)}>
                 <Trash2 className="size-4" /> Apagar dados de teste deste navegador
               </Button>
             ) : (

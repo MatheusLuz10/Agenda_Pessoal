@@ -12,7 +12,7 @@ function Input({ className, type = "text", maxLength, ...props }: React.Componen
       maxLength={maxLength ?? (TIPOS_SEM_LIMITE_TEXTO.has(type) ? undefined : 80)}
       data-slot="input"
       className={cn(
-        "flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-base shadow-sm sm:text-sm transition-colors placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
