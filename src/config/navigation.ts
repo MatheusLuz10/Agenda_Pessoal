@@ -2,8 +2,7 @@ import { Flame, House, ScanBarcode, ShoppingCart } from "lucide-react";
 import type { ItemMenu } from "@/components/layout/Shell";
 
 // Menu do app (lateral no computador, barra inferior no celular — ver
-// components/layout/Shell). O assistente continua como balão flutuante
-// (AssistantWidget), não como aba.
+// components/layout/Shell).
 export const NAV_ITEMS: ItemMenu[] = [
   // Página inicial: promoções do BRASEIRO e da DEU SEDE! (o Calendário saiu do app).
   { key: "inicio", to: "/", label: "Início", shortLabel: "Início", icon: House, end: true, noCelular: true },
