@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import type { ItemCardapio } from "@/modules/braseiro/cardapio";
 
-type SecaoControle = "painel" | "vendas" | "gastos" | "estoque" | "compras" | "receitas" | "saidas";
+type SecaoControle = "painel" | "vendas" | "gastos" | "estoque" | "compras" | "saidas";
 interface Insumo {
-  id: string; nome: string; tipo: "carne" | "descartavel"; unidade: "g" | "unidade";
+  id: string; nome: string; tipo: "carne" | "descartavel" | "ingrediente"; unidade: "g" | "unidade";
   minimo: number; saldo: number; comprado: number; vendido: number; desperdicado: number; consumo_proprio: number;
 }
 interface Painel {
@@ -16,7 +15,6 @@ interface Painel {
   ultimas_vendas: { id: string; numero: number; total: number; forma_pagamento: string; criada_em: string }[];
   saidas_recentes: { id: string; tipo: string; quantidade: number; custo_unitario: number; motivo: string; criado_em: string; insumo_nome: string; unidade: string }[];
 }
-interface Receita { item_id: string; insumo_id: string; item_nome: string; insumo_nome: string; unidade: string; quantidade: number }
 interface Gasto { id: string; categoria: string; descricao: string; valor: number; observacoes: string; ocorrido_em: string }
 interface VendaDetalhe { id: string; numero: number; total: number; forma_pagamento: string; criada_em: string; status: "concluida" | "cancelada"; cancelada_em: string | null; motivo_cancelamento: string | null; custo: number; itens: { nome: string; quantidade: number; preco_unitario: number; subtotal: number }[] }
 
@@ -24,7 +22,7 @@ const input = "h-10 w-full rounded-lg border border-[var(--brs-linha)] bg-[var(-
 const real = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(n) || 0);
 const nfmt = (n: number, casas = 0) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: casas }).format(Number(n) || 0);
 
-export function BraseiroControle({ itens }: { itens: ItemCardapio[] }) {
+export function BraseiroControle() {
   const [secao, setSecao] = useState<SecaoControle>("painel");
   const [dias, setDias] = useState(30);
   const [erro, setErro] = useState("");
@@ -33,7 +31,6 @@ export function BraseiroControle({ itens }: { itens: ItemCardapio[] }) {
   const emAcao = useRef(false);
   const estoque = useConsulta<Insumo[]>("braseiro_estoque");
   const painel = useConsulta<Painel>("braseiro_painel", { dias });
-  const receitas = useConsulta<Receita[]>("braseiro_receitas");
   const gastos = useConsulta<{ sem_acesso?: boolean; total: number; itens: Gasto[] }>("braseiro_gastos", { dias });
   const vendas = useConsulta<{ sem_acesso?: boolean; itens: VendaDetalhe[]; total_vendas?: number; quantidade_vendas?: number; total_cancelado?: number; custo_cancelado?: number }>("braseiro_vendas", { dias });
   const insumos = estoque.dados ?? [];
@@ -62,7 +59,7 @@ export function BraseiroControle({ itens }: { itens: ItemCardapio[] }) {
     finally { emAcao.current = false; }
   }
 
-  const secoes: [SecaoControle, string][] = [["painel", "Visão geral"], ["vendas", "Vendas"], ["gastos", "Gastos"], ["estoque", "Estoque"], ["compras", "Compras"], ["receitas", "Receitas"], ["saidas", "Desperdício e consumo"]];
+  const secoes: [SecaoControle, string][] = [["painel", "Visão geral"], ["vendas", "Vendas"], ["gastos", "Gastos"], ["estoque", "Estoque"], ["compras", "Compras"], ["saidas", "Desperdício e consumo"]];
   return (
     <section className="mx-auto max-w-6xl">
       <div className="mb-4">
@@ -73,7 +70,7 @@ export function BraseiroControle({ itens }: { itens: ItemCardapio[] }) {
         {secoes.map(([id, rotulo]) => <button key={id} type="button" onClick={() => setSecao(id)} aria-pressed={secao === id}
           className={`h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${secao === id ? "bg-[var(--brs-vermelho)] text-white" : "border border-[var(--brs-linha)] text-[var(--brs-suave)]"}`}>{rotulo}</button>)}
       </nav>
-      {(erro || estoque.erro || painel.erro || receitas.erro || gastos.erro || vendas.erro) && <p role="alert" className="mb-3 rounded-xl border border-[var(--brs-vermelho)]/60 bg-[var(--brs-vermelho)]/10 p-3 text-sm text-white">{erro || estoque.erro || painel.erro || receitas.erro || gastos.erro || vendas.erro}</p>}
+      {(erro || estoque.erro || painel.erro || gastos.erro || vendas.erro) && <p role="alert" className="mb-3 rounded-xl border border-[var(--brs-vermelho)]/60 bg-[var(--brs-vermelho)]/10 p-3 text-sm text-white">{erro || estoque.erro || painel.erro || gastos.erro || vendas.erro}</p>}
       {aviso && <p role="status" className="mb-3 rounded-xl border border-[var(--brs-brasa)]/50 bg-[var(--brs-brasa)]/10 p-3 text-sm text-[var(--brs-chama)]">{aviso}</p>}
       {painel.dados?.sem_acesso && <p role="status" className="mb-3 rounded-xl border border-[var(--brs-linha)] p-3 text-sm text-[var(--brs-suave)]">O controle de compras e estoque exige um perfil de administrador ou comprador na DEU SEDE.</p>}
 
@@ -116,7 +113,6 @@ export function BraseiroControle({ itens }: { itens: ItemCardapio[] }) {
       {secao === "gastos" && <Gastos gastos={gastos.dados?.itens ?? []} total={gastos.dados?.total ?? 0} dias={dias} aoMudarDias={setDias} aoSalvar={(p) => executarAcao("braseiro_registrar_gasto", p, "Gasto registrado.")} />}
       {secao === "estoque" && <Estoque insumos={insumos} aoSalvar={(p) => executarAcao("braseiro_salvar_insumo", p, "Insumo cadastrado.")} fmtQtd={fmtQtd} />}
       {secao === "compras" && <Compras insumos={insumos} compras={painel.dados?.ultimas_compras ?? []} aoSalvar={(p) => executarAcao("braseiro_registrar_compra", p, "Compra registrada e saldo atualizado.")} fmtQtd={fmtQtd} />}
-      {secao === "receitas" && <Receitas itens={itens} insumos={insumos} receitas={receitas.dados ?? []} aoSalvar={(p) => executarAcao("braseiro_salvar_receita", p, "Consumo por item salvo.")} aoExcluir={(p) => executarAcao("braseiro_excluir_receita", p, "Insumo removido da receita.")} />}
       {secao === "saidas" && <Saidas insumos={insumos} saidas={painel.dados?.saidas_recentes ?? []} aoSalvar={(p) => executarAcao("braseiro_movimentar_insumo", p, "Movimento registrado.")} fmtQtd={fmtQtd} />}
     </section>
   );
@@ -169,12 +165,12 @@ function Gastos({ gastos, total, dias, aoMudarDias, aoSalvar }: { gastos: Gasto[
 }
 
 function Estoque({ insumos, aoSalvar, fmtQtd }: { insumos: Insumo[]; aoSalvar: (p: object) => void; fmtQtd: (q: number, u: string) => string }) {
-  const [nome, setNome] = useState(""); const [tipo, setTipo] = useState<"carne" | "descartavel">("carne"); const [unidade, setUnidade] = useState<"g" | "unidade">("g"); const [minimo, setMinimo] = useState("");
+  const [nome, setNome] = useState(""); const [tipo, setTipo] = useState<"carne" | "descartavel" | "ingrediente">("carne"); const [unidade, setUnidade] = useState<"g" | "unidade">("g"); const [minimo, setMinimo] = useState("");
   return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-    <div className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4"><h3 className="mb-3 font-bold text-white">Insumos cadastrados</h3>{!insumos.length ? <p className="text-sm text-[var(--brs-suave)]">Cadastre carnes e descartáveis para começar.</p> : <ul className="divide-y divide-[var(--brs-linha)]">{insumos.map((i) => <li key={i.id} className="flex flex-wrap justify-between gap-2 py-3"><div><p className="font-semibold text-white">{i.nome}</p><p className="text-xs text-[var(--brs-suave)]">{i.tipo === "carne" ? "Carne" : "Descartável"} · mínimo {fmtQtd(i.minimo, i.unidade)}</p></div><strong className={`text-sm ${Number(i.saldo) <= Number(i.minimo) ? "text-[var(--brs-vermelho)]" : "text-[var(--brs-chama)]"}`}>{fmtQtd(i.saldo, i.unidade)}</strong></li>)}</ul>}</div>
+    <div className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4"><h3 className="mb-3 font-bold text-white">Insumos cadastrados</h3>{!insumos.length ? <p className="text-sm text-[var(--brs-suave)]">Cadastre carnes e descartáveis para começar.</p> : <ul className="divide-y divide-[var(--brs-linha)]">{insumos.map((i) => <li key={i.id} className="flex flex-wrap justify-between gap-2 py-3"><div><p className="font-semibold text-white">{i.nome}</p><p className="text-xs text-[var(--brs-suave)]">{i.tipo === "carne" ? "Carne" : i.tipo === "ingrediente" ? "Ingrediente" : "Descartável"} · mínimo {fmtQtd(i.minimo, i.unidade)}</p></div><strong className={`text-sm ${Number(i.saldo) <= Number(i.minimo) ? "text-[var(--brs-vermelho)]" : "text-[var(--brs-chama)]"}`}>{fmtQtd(i.saldo, i.unidade)}</strong></li>)}</ul>}</div>
     <form className="flex h-fit flex-col gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4" onSubmit={(e) => { e.preventDefault(); aoSalvar({ nome, tipo, unidade, minimo: unidade === "g" ? Number(minimo || 0) * 1000 : Number(minimo || 0) }); setNome(""); setMinimo(""); }}>
       <h3 className="font-bold text-white">Novo insumo</h3><label className="text-xs text-[var(--brs-suave)]">Nome<input className={input + " mt-1"} required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Alcatra, guardanapo" /></label>
-      <label className="text-xs text-[var(--brs-suave)]">Tipo<select className={input + " mt-1"} value={tipo} onChange={(e) => { const v = e.target.value as typeof tipo; setTipo(v); setUnidade(v === "carne" ? "g" : "unidade"); }}><option value="carne">Carne</option><option value="descartavel">Descartável</option></select></label>
+      <label className="text-xs text-[var(--brs-suave)]">Tipo<select className={input + " mt-1"} value={tipo} onChange={(e) => { const v = e.target.value as typeof tipo; setTipo(v); setUnidade(v === "descartavel" ? "unidade" : "g"); }}><option value="carne">Carne</option><option value="ingrediente">Ingrediente</option><option value="descartavel">Descartável</option></select></label>
       <label className="text-xs text-[var(--brs-suave)]">Unidade de controle<select className={input + " mt-1"} value={unidade} onChange={(e) => setUnidade(e.target.value as typeof unidade)}><option value="g">Peso (kg nas compras, g nas receitas)</option><option value="unidade">Unidades</option></select></label>
       <label className="text-xs text-[var(--brs-suave)]">Estoque mínimo ({unidade === "g" ? "kg" : "un"})<input className={input + " mt-1"} type="number" min="0" step="0.001" value={minimo} onChange={(e) => setMinimo(e.target.value)} /></label>
       <button className="h-10 rounded-lg bg-[var(--brs-vermelho)] text-sm font-bold text-white">Cadastrar insumo</button>
@@ -188,21 +184,11 @@ function Compras({ insumos, compras, aoSalvar, fmtQtd }: { insumos: Insumo[]; co
   return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
     <div className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4"><h3 className="mb-3 font-bold text-white">Compras recentes</h3>{!compras.length ? <p className="text-sm text-[var(--brs-suave)]">Nenhuma compra no período selecionado.</p> : <ul className="divide-y divide-[var(--brs-linha)]">{compras.map((c) => <li key={c.id} className="flex flex-wrap justify-between gap-2 py-3"><div><p className="font-semibold text-white">{c.insumo_nome} · {fmtQtd(c.quantidade, c.unidade)}</p><p className="text-xs text-[var(--brs-suave)]">{c.fornecedor || "Sem fornecedor"} · {new Date(c.comprado_em).toLocaleDateString("pt-BR")}</p></div><strong className="text-[var(--brs-chama)]">{real(c.valor_total)}</strong></li>)}</ul>}</div>
     <form className="flex h-fit flex-col gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4" onSubmit={(e) => { e.preventDefault(); aoSalvar({ insumo_id: insumo, quantidade: atual?.unidade === "g" ? Number(quantidade) * 1000 : Number(quantidade), valor_total: Number(valor.replace(",", ".")), fornecedor, observacoes: obs }); setQuantidade(""); setValor(""); setFornecedor(""); setObs(""); }}>
-    <h3 className="font-bold text-white">Registrar compra</h3><label className="text-xs text-[var(--brs-suave)]">Carne ou descartável<select className={input + " mt-1"} required value={insumo} onChange={(e) => setInsumo(e.target.value)}><option value="">Selecione</option>{insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label>
+    <h3 className="font-bold text-white">Registrar compra</h3><label className="text-xs text-[var(--brs-suave)]">Insumo<select className={input + " mt-1"} required value={insumo} onChange={(e) => setInsumo(e.target.value)}><option value="">Selecione</option>{insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label>
     <div className="grid grid-cols-2 gap-3"><label className="text-xs text-[var(--brs-suave)]">{atual?.unidade === "g" ? "Peso comprado (kg)" : "Quantidade (un)"}<input className={input + " mt-1"} type="number" min="0.001" step="0.001" required value={quantidade} onChange={(e) => setQuantidade(e.target.value)} /></label><label className="text-xs text-[var(--brs-suave)]">Valor total (R$)<input className={input + " mt-1"} inputMode="decimal" required value={valor} onChange={(e) => setValor(e.target.value)} /></label></div>
     <label className="text-xs text-[var(--brs-suave)]">Fornecedor<input className={input + " mt-1"} value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} /></label><label className="text-xs text-[var(--brs-suave)]">Observações<input className={input + " mt-1"} value={obs} onChange={(e) => setObs(e.target.value)} /></label>
     {quantidade && valor && <p className="rounded-lg bg-[var(--brs-preto)] p-3 text-sm text-[var(--brs-chama)]">Custo unitário: R$ {new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor.replace(",", ".")) / Number(quantidade) * (atual?.unidade === "g" ? 1000 : 1))} / {atual?.unidade === "g" ? "kg" : "un"}</p>}
     <button disabled={!insumos.length} className="h-10 rounded-lg bg-[var(--brs-vermelho)] text-sm font-bold text-white disabled:opacity-50">Salvar compra e adicionar ao estoque</button>
-    </form>
-  </div>;
-}
-
-function Receitas({ itens, insumos, receitas, aoSalvar, aoExcluir }: { itens: ItemCardapio[]; insumos: Insumo[]; receitas: Receita[]; aoSalvar: (p: object) => void; aoExcluir: (p: object) => void }) {
-  const [item, setItem] = useState(""); const [insumo, setInsumo] = useState(""); const [quantidade, setQuantidade] = useState(""); const atual = insumos.find((i) => i.id === insumo);
-  return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-    <div className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4"><h3 className="mb-3 font-bold text-white">Consumo por item vendido</h3><p className="mb-3 text-xs text-[var(--brs-suave)]">Defina gramas de carne por porção e descartáveis por unidade vendida. O estoque baixa ao enviar a comanda.</p>{!receitas.length ? <p className="text-sm text-[var(--brs-suave)]">Nenhuma receita configurada.</p> : <ul className="divide-y divide-[var(--brs-linha)]">{receitas.map((r) => <li key={`${r.item_id}-${r.insumo_id}`} className="flex items-center justify-between gap-2 py-2 text-sm"><span className="text-white">{r.item_nome} · {r.insumo_nome}: {r.unidade === "g" ? `${nfmt(r.quantidade, 1)} g` : `${nfmt(r.quantidade, 3)} un`}</span><button type="button" onClick={() => aoExcluir({ item_id: r.item_id, insumo_id: r.insumo_id })} className="text-xs text-[var(--brs-vermelho)]">Remover</button></li>)}</ul>}</div>
-    <form className="flex h-fit flex-col gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4" onSubmit={(e) => { e.preventDefault(); aoSalvar({ item_id: item, insumo_id: insumo, quantidade: atual?.unidade === "g" ? Number(quantidade) : Number(quantidade) }); setQuantidade(""); }}>
-      <h3 className="font-bold text-white">Adicionar à receita</h3><label className="text-xs text-[var(--brs-suave)]">Item do cardápio<select className={input + " mt-1"} required value={item} onChange={(e) => setItem(e.target.value)}><option value="">Selecione</option>{itens.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></label><label className="text-xs text-[var(--brs-suave)]">Insumo<select className={input + " mt-1"} required value={insumo} onChange={(e) => setInsumo(e.target.value)}><option value="">Selecione</option>{insumos.map((i) => <option key={i.id} value={i.id}>{i.nome} ({i.unidade === "g" ? "g" : "un"})</option>)}</select></label><label className="text-xs text-[var(--brs-suave)]">Quantidade por unidade vendida ({atual?.unidade ?? "un"})<input className={input + " mt-1"} type="number" min="0.001" step="0.001" required value={quantidade} onChange={(e) => setQuantidade(e.target.value)} /></label><button disabled={!itens.length || !insumos.length} className="h-10 rounded-lg bg-[var(--brs-vermelho)] text-sm font-bold text-white disabled:opacity-50">Salvar consumo</button>
     </form>
   </div>;
 }

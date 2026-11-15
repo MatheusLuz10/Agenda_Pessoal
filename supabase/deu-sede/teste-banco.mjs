@@ -1245,6 +1245,53 @@ if (beb37) {
   const vendaBeb = await one("select status from deusede.vendas where id = $1", [vA37.braseiro.venda_bebidas_id]);
   vendaBeb?.status === "cancelada" ? pass("a bebida da comanda A foi cancelada na DEU SEDE!") : bad("bebida não cancelada", JSON.stringify(vendaBeb));
 }
+console.log("\n38) BRASEIRO: preparo do dia, custos, perda e histórico (0032)");
+await as(ADMIN);
+const alcatra = await rpcOk("insumo carne com 10% de perda", "braseiro_salvar_insumo", { nome: "Alcatra Preparo", tipo: "carne", unidade: "g", perda_pct: 10 });
+num(alcatra?.perda_pct) === 10 ? pass("perda de 10% guardada no insumo") : bad("perda do insumo", alcatra?.perda_pct);
+const farinha = await rpcOk("insumo do tipo ingrediente (farinha)", "braseiro_salvar_insumo", { nome: "Farinha Preparo", tipo: "ingrediente", unidade: "g" });
+await rpcErr("perda de 100% é recusada", "braseiro_salvar_insumo", { nome: "Carne X", tipo: "carne", unidade: "g", perda_pct: 100 }, /perda/);
+await rpcOk("receita: espetinho leva 100 g de alcatra", "braseiro_salvar_receita", { item_id: carne.id, insumo_id: alcatra.id, quantidade: 100 });
+await rpcOk("receita: farofa leva 50 g de farinha", "braseiro_salvar_receita", { item_id: farofa.id, insumo_id: farinha.id, quantidade: 50 });
+const cfg = await rpcOk("salva custos: R$ 0,50 por espeto, R$ 30 de carvão, margem 60%", "braseiro_salvar_config_custos", { extra_por_espeto: 0.5, carvao_por_dia: 30, margem_pct: 60 });
+num(cfg?.extra_por_espeto) === 0.5 && num(cfg?.carvao_por_dia) === 30 && num(cfg?.margem_pct) === 60 ? pass("configuração dos custos lida de volta") : bad("config custos", JSON.stringify(cfg));
+await rpcErr("margem de 100% é recusada", "braseiro_salvar_config_custos", { margem_pct: 100 }, /margem/);
+const histAntes = await rpc("braseiro_preparos", { dias: 7 });
+const vendCarne = (h) => (h?.vendidos ?? []).filter((v) => v.item_id === carne.id).reduce((s, v) => s + num(v.quantidade), 0);
+const chavePrep = "77777777-7777-4777-8777-777777777771";
+const prep = await rpcOk("salva o preparo: 40 espetinhos + 10 farofas, compra de 5 kg de alcatra por R$ 200", "braseiro_salvar_preparo", {
+  chave_idempotencia: chavePrep, custo_total: 250,
+  itens: [{ item_id: carne.id, quantidade: 40, custo_unitario: 5.69 }, { item_id: farofa.id, quantidade: 10, custo_unitario: 0.4 }, { item_id: carne.id, quantidade: 0 }],
+  compras: [{ insumo_id: alcatra.id, quantidade: 5000, valor_total: 200 }, { insumo_id: farinha.id, quantidade: 0, valor_total: 0 }],
+  extra_por_espeto: 0.5, carvao: 30 });
+prep?.itens?.length === 2 && num(prep?.receita_prevista) === Math.round((40 * num(carne.preco) + 10 * num(farofa.preco)) * 100) / 100
+  ? pass("preparo guardado com 2 itens e a receita prevista pelo preço do cardápio") : bad("preparo", JSON.stringify(prep));
+num(prep?.compras?.[0]?.quantidade_util) === 4500 ? pass("compra entra no estoque sem a perda: 5 kg − 10% = 4,5 kg") : bad("quantidade útil", JSON.stringify(prep?.compras));
+const estPrep = (await rpc("braseiro_estoque", {})).find((i) => i.id === alcatra.id);
+num(estPrep?.saldo) === 4500 && Math.abs(num(estPrep?.custo_ultimo) * 1000 - 44.44) < 0.01
+  ? pass("estoque da alcatra 4.500 g, custo R$ 44,44/kg útil (R$ 200 ÷ 4,5 kg)") : bad("estoque alcatra", JSON.stringify(estPrep));
+const prep2 = await rpcOk("mesmo preparo enviado de novo", "braseiro_salvar_preparo", { chave_idempotencia: chavePrep, custo_total: 250, itens: [{ item_id: carne.id, quantidade: 40 }], compras: [{ insumo_id: alcatra.id, quantidade: 5000, valor_total: 200 }] });
+const estPrep2 = (await rpc("braseiro_estoque", {})).find((i) => i.id === alcatra.id);
+prep2?.id === prep?.id && num(estPrep2?.saldo) === 4500 ? pass("não duplica o preparo nem a compra") : bad("idempotência do preparo", [prep2?.id, estPrep2?.saldo]);
+await rpcErr("preparo sem quantidade", "braseiro_salvar_preparo", { chave_idempotencia: "77777777-7777-4777-8777-777777777772", custo_total: 0, itens: [{ item_id: carne.id, quantidade: 0 }] }, /pelo menos um item/);
+const vPrep = await rpcOk("vende 3 espetinhos + 1 farofa (sem farinha no estoque)", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "77777777-7777-4777-8777-777777777773", forma_pagamento: "dinheiro",
+  itens: [{ item_id: carne.id, quantidade: 3 }, { item_id: farofa.id, quantidade: 1 }] });
+vPrep?.braseiro?.id ? pass("falta de insumo no Braseiro não trava a venda") : bad("venda travada", JSON.stringify(vPrep));
+const est3 = await rpc("braseiro_estoque", {});
+num(est3.find((i) => i.id === alcatra.id)?.saldo) === 4200 && num(est3.find((i) => i.id === farinha.id)?.saldo) === -50
+  ? pass("baixa pela receita: alcatra 4.500 − 300 g; farinha fica −50 g (aparece no controle)") : bad("baixa de insumos", JSON.stringify(est3.map((i) => [i.nome, i.saldo])));
+const histDepois = await rpc("braseiro_preparos", { dias: 7 });
+histDepois?.preparos?.some((x) => x.id === prep?.id) && vendCarne(histDepois) - vendCarne(histAntes) === 3
+  ? pass("histórico traz o preparo e os 3 espetinhos vendidos no dia") : bad("histórico", [vendCarne(histAntes), vendCarne(histDepois)]);
+const novoPreco = await rpcOk("define o preço sugerido do espetinho (R$ 14,50)", "braseiro_definir_preco", { item_id: carne.id, preco: 14.5 });
+num(novoPreco?.preco) === 14.5 ? pass("preço do cardápio trocado") : bad("preço", novoPreco?.preco);
+await as(LEITOR);
+await rpcErr("perfil consulta não salva preparo", "braseiro_salvar_preparo", { chave_idempotencia: "77777777-7777-4777-8777-777777777774", custo_total: 0, itens: [{ item_id: carne.id, quantidade: 1 }] }, /Só administrador/);
+await rpcErr("perfil consulta não muda preço", "braseiro_definir_preco", { item_id: carne.id, preco: 1 }, /Só administrador/);
+(await rpc("braseiro_preparos", {}))?.sem_acesso === true ? pass("perfil consulta não vê o histórico de custos") : bad("histórico aberto ao leitor");
+await as(ADMIN);
+await rpcOk("apaga o preparo", "braseiro_excluir_preparo", { id: prep?.id });
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
