@@ -10,6 +10,8 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Secao } from "@/modules/deu-sede/components/ui/secao";
 import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
 import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { PendenteOffline } from "@/modules/deu-sede/data/offline";
+import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
 import { FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, subtotalItem, totaisCarrinho, unidadesDoItem, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
@@ -62,6 +64,9 @@ export function PdvPage() {
           ))}
         </div>
       </header>
+      <div className="relative z-20 shrink-0">
+        <StatusOffline />
+      </div>
       {aba === "vender" ? <Vender /> : <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><Vendas /></div>}
     </div>
   );
@@ -154,12 +159,19 @@ function Vender() {
         valor_recebido: forma === "dinheiro" ? rec : null,
         desconto: t.desconto,
         cliente,
+        // só para a lista de pendências do modo offline (o banco ignora)
+        total_previsto: t.total,
         itens: carrinho.map((i) => ({
           produto_id: i.produto.produto_id,
           unidade_venda: i.unidade_venda,
           quantidade: i.quantidade,
           preco_unitario: precoItem(i),
         })),
+      }).catch((e) => {
+        // sem internet: a venda ficou guardada no aparelho e será enviada
+        // sozinha; o comprovante sai agora, marcado como "aguardando envio"
+        if (e instanceof PendenteOffline) return vendaOffline(e.item.chave);
+        throw e;
       });
       setComprovante(venda);
       setCarrinho([]);
@@ -174,6 +186,44 @@ function Vender() {
     } finally {
       setFinalizando(false);
     }
+  }
+
+  function vendaOffline(chaveFila: string): Venda {
+    const agora = new Date();
+    return {
+      id: chaveFila,
+      numero_formatado: "(aguardando envio)",
+      status: "concluida",
+      forma_pagamento: forma,
+      cliente: cliente || null,
+      subtotal: t.subtotal,
+      desconto: t.desconto,
+      total: t.total,
+      valor_recebido: forma === "dinheiro" ? lerDecimal(recebido) : null,
+      troco: t.troco,
+      observacoes: "Venda feita sem internet: será enviada quando a conexão voltar.",
+      motivo_cancelamento: null,
+      created_at: agora.toISOString(),
+      data: agora.toISOString().slice(0, 10),
+      empresa: null,
+      itens: carrinho.map((i, n) => {
+        const preco = precoItem(i) ?? 0;
+        const porItem = i.unidade_venda === "embalagem" ? Number(i.produto.unidades_por_embalagem) || 1 : 1;
+        return {
+          id: `${chaveFila}-${n}`,
+          produto_id: i.produto.produto_id,
+          produto_nome: i.produto.nome,
+          unidade_venda: i.unidade_venda,
+          unidades_por_item: porItem,
+          quantidade: i.quantidade,
+          quantidade_unidades: i.quantidade * porItem,
+          preco_tabela: preco,
+          preco_unitario: preco,
+          desconto_item: 0,
+          subtotal: subtotalItem(i),
+        };
+      }),
+    };
   }
 
   if (erroProdutos) return <Aviso tom="erro">{erroProdutos}</Aviso>;
@@ -345,7 +395,7 @@ function Vender() {
           )}
 
           {/* Pagamento e total (no computador grande fica preso embaixo) */}
-          <div className="border-t border-linha bg-superficie px-4 py-4 sm:px-6 xl:sticky xl:bottom-0">
+          <div className="border-t border-linha bg-superficie px-4 pt-4 pb-20 sm:px-6 lg:pb-4 xl:sticky xl:bottom-0">
             <div className="grid gap-4 xl:grid-cols-2 xl:gap-6">
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">

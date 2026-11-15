@@ -14,6 +14,28 @@ import {
   removeTask,
   removeCalendar,
 } from "@/data/supabaseApi";
+import { agendaGuardada, agendaOffline, enfileirarAgenda, guardarAgenda, sincronizarAgenda, type OperacaoAgenda } from "@/data/agendaOffline";
+import { ehErroDeRede } from "@/modules/deu-sede/data/offline";
+
+const API_AGENDA = {
+  createCalendar,
+  createTask,
+  updateTask: updateTaskApi,
+  updateTaskStatus,
+  removeTask,
+  removeCalendar,
+};
+
+/** Grava no banco; sem internet, guarda a alteração para enviar depois. */
+function gravarAgenda(op: OperacaoAgenda, enviar: () => Promise<unknown>, aoSalvar?: (r: unknown) => void) {
+  if (agendaOffline()) return enfileirarAgenda(op);
+  enviar()
+    .then((r) => aoSalvar?.(r))
+    .catch((error) => {
+      if (ehErroDeRede(error)) enfileirarAgenda(op);
+      else console.error("Falha ao gravar no calendário:", error);
+    });
+}
 
 // Formato de tudo que este contexto expõe: os dados (calendars, tasks) e
 // as funções para lê-los/alterá-los. Qualquer componente pode acessar
@@ -71,6 +93,8 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
   );
   const [tasks, setTasks] = useState<Task[]>(isSupabaseConfigured ? [] : mockTasks);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  // dados vieram do aparelho (sem internet), não do banco
+  const [doAparelho, setDoAparelho] = useState(false);
 
   // Busca os dados reais uma única vez, quando o app inicia (array de
   // dependências vazio = roda só na montagem do componente).
@@ -78,13 +102,27 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     if (!isSupabaseConfigured) return;
 
     let isMounted = true;
-    Promise.all([fetchCalendars(), fetchTasks()])
+    // envia primeiro o que foi feito sem internet, depois carrega do banco
+    sincronizarAgenda(API_AGENDA, () => undefined)
+      .then(() => {
+        if (agendaOffline()) throw new Error("Failed to fetch: ainda sem internet");
+        return Promise.all([fetchCalendars(), fetchTasks()]);
+      })
       .then(([calendarsData, tasksData]) => {
         if (!isMounted) return;
         setCalendars(calendarsData);
         setTasks(tasksData);
+        guardarAgenda(calendarsData, tasksData);
       })
       .catch((error) => {
+        // sem internet: abre com o que ficou guardado neste aparelho
+        const guardada = agendaGuardada();
+        if (guardada && isMounted) {
+          setCalendars(guardada.calendars);
+          setTasks(guardada.tasks);
+          setDoAparelho(true);
+          return;
+        }
         console.error("Falha ao carregar dados do Supabase:", error);
       })
       .finally(() => {
@@ -96,6 +134,29 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
+  }, []);
+
+  // O que está na tela fica guardado no aparelho (inclusive o que foi feito
+  // sem internet), para abrir offline da próxima vez.
+  useEffect(() => {
+    if (!isSupabaseConfigured || loading) return;
+    guardarAgenda(calendars, tasks);
+  }, [calendars, tasks, loading]);
+
+  // Internet voltou: envia o que ficou guardado e troca ids provisórios.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    const trocar = (tempId: string, real: CalendarGroup | Task, tipo: "calendario" | "tarefa") => {
+      if (tipo === "calendario") {
+        setCalendars((prev) => prev.map((c) => (c.id === tempId ? (real as CalendarGroup) : c)));
+        setTasks((prev) => prev.map((t) => (t.calendarId === tempId ? { ...t, calendarId: real.id } : t)));
+      } else setTasks((prev) => prev.map((t) => (t.id === tempId ? (real as Task) : t)));
+    };
+    const aoVoltar = () => {
+      void sincronizarAgenda(API_AGENDA, trocar).then(() => setDoAparelho(false));
+    };
+    window.addEventListener("online", aoVoltar);
+    return () => window.removeEventListener("online", aoVoltar);
   }, []);
 
   // Cria um calendário. Gera um id temporário para exibir na tela
@@ -110,13 +171,9 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setCalendars((prev) => [...prev, optimisticCalendar]);
 
     if (isSupabaseConfigured) {
-      createCalendar(calendar)
-        .then((saved) => {
-          setCalendars((prev) =>
-            prev.map((c) => (c.id === optimisticCalendar.id ? saved : c))
-          );
-        })
-        .catch((error) => console.error("Falha ao criar calendário:", error));
+      gravarAgenda({ tipo: "criarCalendario", tempId: optimisticCalendar.id, dados: calendar }, () => createCalendar(calendar), (saved) =>
+        setCalendars((prev) => prev.map((c) => (c.id === optimisticCalendar.id ? (saved as CalendarGroup) : c))),
+      );
     }
   };
 
@@ -130,11 +187,13 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
   const criandoAniversario = React.useRef(false);
   useEffect(() => {
     if (loading) return;
+    // sem internet ou com dados guardados não cria nada (evita "Aniversário" repetido)
+    if (doAparelho || (isSupabaseConfigured && !navigator.onLine)) return;
     if (calendars.some((c) => c.name === BIRTHDAY_CALENDAR_NAME)) return;
     if (criandoAniversario.current) return;
     criandoAniversario.current = true;
     addCalendar({ name: BIRTHDAY_CALENDAR_NAME, icon: "🎂", color: "rose" });
-  }, [loading, calendars]);
+  }, [loading, calendars, doAparelho]);
 
   // Mesma lógica de atualização otimista usada em addCalendar, aplicada
   // à criação de tarefas.
@@ -147,11 +206,9 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) => [...prev, optimisticTask]);
 
     if (isSupabaseConfigured) {
-      createTask(task)
-        .then((saved) => {
-          setTasks((prev) => prev.map((t) => (t.id === optimisticTask.id ? saved : t)));
-        })
-        .catch((error) => console.error("Falha ao criar tarefa:", error));
+      gravarAgenda({ tipo: "criarTarefa", tempId: optimisticTask.id, dados: task }, () => createTask(task), (saved) =>
+        setTasks((prev) => prev.map((t) => (t.id === optimisticTask.id ? (saved as Task) : t))),
+      );
     }
   };
 
@@ -161,9 +218,7 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, ...fields } : t)));
 
     if (isSupabaseConfigured) {
-      updateTaskApi(taskId, fields).catch((error) =>
-        console.error("Falha ao atualizar tarefa:", error)
-      );
+      gravarAgenda({ tipo: "atualizarTarefa", id: taskId, campos: fields }, () => updateTaskApi(taskId, fields));
     }
   };
 
@@ -178,9 +233,7 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
 
     if (isSupabaseConfigured) {
-      updateTaskStatus(taskId, nextStatus).catch((error) =>
-        console.error("Falha ao atualizar status da tarefa:", error)
-      );
+      gravarAgenda({ tipo: "statusTarefa", id: taskId, status: nextStatus }, () => updateTaskStatus(taskId, nextStatus));
     }
   };
 
@@ -188,7 +241,7 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) => prev.filter((task) => task.id !== taskId));
 
     if (isSupabaseConfigured) {
-      removeTask(taskId).catch((error) => console.error("Falha ao excluir tarefa:", error));
+      gravarAgenda({ tipo: "excluirTarefa", id: taskId }, () => removeTask(taskId));
     }
   };
 
@@ -200,9 +253,7 @@ export function AgendaProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) => prev.filter((task) => task.calendarId !== calendarId));
 
     if (isSupabaseConfigured) {
-      removeCalendar(calendarId).catch((error) =>
-        console.error("Falha ao excluir calendário:", error)
-      );
+      gravarAgenda({ tipo: "excluirCalendario", id: calendarId }, () => removeCalendar(calendarId));
     }
   };
 

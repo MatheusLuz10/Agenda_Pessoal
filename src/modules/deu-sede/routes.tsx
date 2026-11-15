@@ -20,6 +20,7 @@ const RecebimentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/r
 const RegistrarRecebimentoPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/recebimentos/RegistrarRecebimentoPage"), "RegistrarRecebimentoPage");
 const EstoquePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/estoque/EstoquePage"), "EstoquePage");
 const EntradaNotaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/estoque/EntradaNotaPage"), "EntradaNotaPage");
+const RiscoPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RiscoPage"), "RiscoPage");
 const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RelatoriosPage"), "RelatoriosPage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
@@ -49,6 +50,7 @@ export const deuSedeRoutes = (
     <Route path="pdv" element={<Navigate to="/pdv" replace />} />
     <Route path="estoque" element={<EstoquePage />} />
     <Route path="estoque/entrada" element={<EntradaNotaPage />} />
+    <Route path="risco" element={<RiscoPage />} />
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="configuracoes" element={<SettingsPage />} />

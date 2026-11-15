@@ -1039,5 +1039,55 @@ await rpcErr("com conta a pagar, não desmarca", "definir_compra_avulsa", { id: 
 (await avulsosDa(notaDig.id)) === 1 ? pass("a compra avulsa com conta continua") : bad("compra com conta saiu");
 await asSuper();
 
+console.log("\n34) Envio do que foi feito sem internet (0026)");
+await as(ADMIN);
+const prodOff = await rpcOk("produto para venda offline (R$ 5,00 a unidade)", "salvar_produto", {
+  nome: "Produto Offline Teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 5 });
+await rpcOk("entrada de 10 unidades", "registrar_movimento_estoque", { produto_id: prodOff.id, tipo: "entrada", quantidade: 10, custo: 2 });
+const ontem = new Date(Date.now() - 26 * 3600e3); // ontem, mais ou menos a esta hora
+const dataBR = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+const envio = {
+  chave: "77777777-7777-4777-8777-777777777777", funcao: "registrar_venda", feito_em: ontem.toISOString(),
+  payload: { chave_idempotencia: "77777777-7777-4777-8777-777777777778", forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 3 }] },
+};
+const vOff = await rpcOk("venda feita ontem sem internet chega hoje", "executar_offline", envio);
+num(vOff?.total) === 15 ? pass("venda offline de R$ 15,00 registrada") : bad("venda offline", JSON.stringify(vOff));
+(await saldoDe(prodOff.id)) === 7 ? pass("baixa no estoque: 10 − 3 = 7") : bad("saldo offline", await saldoDe(prodOff.id));
+const vRow = await one("select deusede.data_brasil(created_at)::text d from deusede.vendas where id = $1", [vOff?.id]);
+vRow?.d === dataBR(ontem) ? pass(`venda fica com a data em que aconteceu (${vRow.d}), não a do envio`) : bad("data da venda", JSON.stringify(vRow));
+const cxRow = await one("select data::text d from deusede.caixa_movimentos where venda_id = $1 and origem = 'venda'", [vOff?.id]);
+cxRow?.d === dataBR(ontem) ? pass("entra no caixa do dia da venda") : bad("data no caixa", JSON.stringify(cxRow));
+const emRow = await one("select data_movimento::text d from deusede.estoque_movimentos where origem = 'venda' and produto_id = $1", [prodOff?.id]);
+emRow?.d === dataBR(ontem) ? pass("saída do estoque com a data da venda") : bad("data no estoque", JSON.stringify(emRow));
+const vRep = await rpcOk("o mesmo envio chega de novo (internet caiu na resposta)", "executar_offline", envio);
+vRep?.id === vOff?.id && (await saldoDe(prodOff.id)) === 7 ? pass("não grava duas vezes: mesma venda, saldo continua 7") : bad("envio repetido", JSON.stringify(vRep));
+await rpcOk("venda normal (com internet) depois", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 1 }] });
+const hojeRow = await one("select deusede.data_brasil(created_at)::text d from deusede.vendas order by numero desc limit 1");
+hojeRow?.d === dataBR(new Date()) ? pass("fora do envio atrasado, a data continua a de hoje") : bad("data normal", JSON.stringify(hojeRow));
+const velha = await rpcOk("envio com data de 40 dias atrás", "executar_offline", {
+  chave: "77777777-7777-4777-8777-777777777779", funcao: "registrar_venda", feito_em: new Date(Date.now() - 40 * 864e5).toISOString(),
+  payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 1 }] } });
+const velhaRow = await one("select deusede.data_brasil(created_at)::text d from deusede.vendas where id = $1", [velha?.id]);
+velhaRow?.d === dataBR(new Date()) ? pass("data muito antiga (mais de 15 dias) não é aceita: fica a de hoje") : bad("data velha", JSON.stringify(velhaRow));
+await rpcErr("estoque insuficiente na hora do envio: recusado, nada gravado", "executar_offline", {
+  chave: "77777777-7777-4777-8777-77777777777a", funcao: "registrar_venda",
+  payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 100 }] } }, /Estoque insuficiente/);
+(await one("select count(*)::int n from deusede.envios_offline where chave = '77777777-7777-4777-8777-77777777777a'")).n === 0
+  ? pass("envio recusado não fica marcado como recebido (pode tentar de novo)") : bad("recusado marcado");
+await rpcErr("só ações de gravação da lista", "executar_offline", { chave: "77777777-7777-4777-8777-77777777777b", funcao: "salvar_seguranca", payload: {} }, /não pode ser enviada/);
+await rpcErr("nome de função inventado", "executar_offline", { chave: "77777777-7777-4777-8777-77777777777c", funcao: "produtos; drop table x", payload: {} }, /não pode ser enviada/);
+await rpcErr("envio sem chave", "executar_offline", { funcao: "registrar_venda", payload: {} }, /sem chave/);
+const outroEnvio = await rpcOk("outra ação offline: cadastro de categoria", "executar_offline", {
+  chave: "77777777-7777-4777-8777-77777777777d", funcao: "salvar_categoria", payload: { nome: "Categoria Offline" } });
+outroEnvio?.nome === "Categoria Offline" ? pass("cadastros também chegam pelo envio atrasado") : bad("categoria offline", JSON.stringify(outroEnvio));
+await as(LEITOR);
+await rpcErr("perfil 'consulta' continua sem poder vender, mesmo por envio atrasado", "executar_offline", {
+  chave: "77777777-7777-4777-8777-77777777777e", funcao: "registrar_venda", payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 1 }] } }, /permissão/);
+(await one("select count(*)::int n from deusede.envios_offline")).n === 0 ? pass("outro usuário não vê os envios do admin") : bad("envios visíveis a outro usuário");
+await rpcErr("outro usuário não recebe a resposta de um envio do admin", "executar_offline", envio, /outro usuário|permissão/);
+await asSuper();
+const pend = await one("select count(*)::int n from deusede.envios_offline");
+pend.n === 3 ? pass("3 envios recebidos guardados (o repetido não conta)") : bad("envios guardados", pend.n);
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
