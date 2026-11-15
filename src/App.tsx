@@ -14,6 +14,7 @@ import { telaSobDemanda } from "@/lib/telaSobDemanda";
 const CalendarsPage = telaSobDemanda(() => import("@/pages/CalendarsPage"), "CalendarsPage");
 const CalendarViewPage = telaSobDemanda(() => import("@/pages/CalendarViewPage"), "CalendarViewPage");
 const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"), "PdvPage");
+const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
 
 // Abas do app: ADM - DEU SEDE! (compras, estoque, financeiro...), PDV e
 // Calendário.
@@ -36,6 +37,9 @@ function App() {
             {/* DEU SEDE! (gestão de compras): menu próprio, mesmo visual —
                 ver src/modules/deu-sede. */}
             {deuSedeRoutes}
+
+            {/* BRASEIRO: aba nova, com visual próprio (tela inteira) */}
+            <Route path="/braseiro" element={<BraseiroPage />} />
 
             <Route
               element={
