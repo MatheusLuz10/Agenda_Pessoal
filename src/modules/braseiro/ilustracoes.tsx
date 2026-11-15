@@ -118,7 +118,7 @@ function Gradientes({ id }: { id: string }) {
 }
 
 /** A churrasqueira acesa com espetinhos na grelha (ilustração principal). */
-export function CenaBrasa({ className }: { className?: string }) {
+export function CenaBrasa({ className, semFundo }: { className?: string; semFundo?: boolean }) {
   const id = useIds();
   const faiscas = [
     [180, 230, "-8px", "0s"], [250, 236, "10px", "-0.9s"], [320, 228, "-4px", "-1.6s"], [390, 234, "12px", "-0.4s"],
@@ -127,7 +127,7 @@ export function CenaBrasa({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 640 360" className={className} role="img" aria-label="Churrasqueira com brasa acesa e espetinhos na grelha">
       <Gradientes id={id} />
-      <rect width="640" height="360" fill="#0b0b0c" />
+      {!semFundo && <rect width="640" height="360" fill="#0b0b0c" />}
       <ellipse cx="320" cy="300" rx="320" ry="170" fill={`url(#${id}-luz)`} />
 
       {/* fumaça (desfocada) */}

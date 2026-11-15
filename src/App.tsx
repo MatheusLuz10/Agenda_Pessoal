@@ -1,7 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RequireAuth } from "@/components/layout/RequireAuth";
-import { AgendaProvider } from "@/contexts/AgendaContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LoginPage } from "@/pages/LoginPage";
 import { deuSedeRoutes } from "@/modules/deu-sede/routes";
@@ -11,13 +10,15 @@ import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
 
 // Telas baixadas só quando são abertas (ver src/lib/telaSobDemanda.tsx).
-const CalendarsPage = telaSobDemanda(() => import("@/pages/CalendarsPage"), "CalendarsPage");
-const CalendarViewPage = telaSobDemanda(() => import("@/pages/CalendarViewPage"), "CalendarViewPage");
+const InicioPage = telaSobDemanda(() => import("@/modules/promocoes/InicioPage"), "InicioPage");
 const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"), "PdvPage");
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
 
-// Abas do app: ADM - DEU SEDE! (compras, estoque, financeiro...), PDV e
-// Calendário.
+// Abas do app: Início (promoções do BRASEIRO e da DEU SEDE!), ADM - DEU
+// SEDE! (compras, estoque, financeiro...), PDV e BRASEIRO.
+//
+// O Calendário (com o assistente de tarefas) saiu do app: os arquivos
+// continuam em src/pages, src/components e src/contexts, sem uso.
 //
 // "Meu trabalho" (com TTK e relatórios), "Conecta Rede" (com a página
 // pública /solicitar-servico), "Gestão de tempo", "Finanças", "Documentos"
@@ -41,16 +42,8 @@ function App() {
             {/* BRASEIRO: aba nova, com visual próprio (tela inteira) */}
             <Route path="/braseiro" element={<BraseiroPage />} />
 
-            <Route
-              element={
-                <AgendaProvider>
-                  <AppLayout />
-                </AgendaProvider>
-              }
-            >
-              <Route index element={<Navigate to="/calendarios" replace />} />
-              <Route path="/calendarios" element={<CalendarsPage />} />
-              <Route path="/calendarios/:calendarId" element={<CalendarViewPage />} />
+            <Route element={<AppLayout />}>
+              <Route index element={<InicioPage />} />
               <Route
                 path="/pdv"
                 element={
@@ -59,7 +52,7 @@ function App() {
                   </SenhaProvider>
                 }
               />
-              <Route path="*" element={<Navigate to="/calendarios" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
             </Route>
             </Route>

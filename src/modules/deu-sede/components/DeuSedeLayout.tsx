@@ -1,5 +1,5 @@
 import { Link, Outlet } from "react-router-dom";
-import { CalendarDays, FlaskConical, House, LogOut, Phone } from "lucide-react";
+import { FlaskConical, House, LogOut, Phone } from "lucide-react";
 import { Shell } from "@/components/layout/Shell";
 import { TELEFONE_CONTATO, TELEFONE_LINK } from "@/config/contato";
 import { DEU_SEDE_BASE, MODULES } from "@/modules/deu-sede/config/modules";
@@ -14,8 +14,8 @@ import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 
 // Seção de compras dentro do app: mesmo esqueleto visual da área principal
 // (components/layout/Shell), com o menu de compras e os atalhos de volta.
-// "Início" leva ao Calendário (pedido do usuário).
-const CALENDARIO = "/calendarios";
+// "Início" leva à página inicial do app (promoções).
+const INICIO = "/";
 
 function AvisoModoLocal() {
   const { mode } = useSessaoDeuSede();
@@ -90,18 +90,18 @@ export function DeuSedeLayout() {
             </button>
           ) : (
           <Link
-            to={CALENDARIO}
+            to={INICIO}
             className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-creme/90 hover:bg-verde-600"
           >
-            {/* ícone de calendário: a seta fica só no "Voltar" da esquerda */}
-            <CalendarDays className="size-4" /> Calendário
+            {/* a seta fica só no "Voltar" da esquerda */}
+            <House className="size-4" /> Início
           </Link>
           )
         }
         rodape={
           <>
             {!soPedidos && (
-              <Link to={CALENDARIO} className="flex h-10 items-center gap-2 font-medium text-creme/85 hover:text-creme">
+              <Link to={INICIO} className="flex h-10 items-center gap-2 font-medium text-creme/85 hover:text-creme">
                 <House className="size-4" /> Início
               </Link>
             )}
@@ -115,7 +115,7 @@ export function DeuSedeLayout() {
           soPedidos ? undefined : (
           <>
             <Link
-              to={CALENDARIO}
+              to={INICIO}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-verde text-sm font-semibold text-creme"
             >
               <House className="size-4" /> Início

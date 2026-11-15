@@ -29,9 +29,9 @@ export function PdvPage() {
       <MarcaDagua />
       <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {/* Voltar leva à página inicial do app (Calendário) */}
+          {/* Voltar leva à página inicial do app (promoções) */}
           <Link
-            to="/calendarios"
+            to="/"
             className="flex size-10 shrink-0 items-center justify-center rounded-xl text-verde hover:bg-offwhite"
             aria-label="Voltar"
             title="Voltar para a página inicial"

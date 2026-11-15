@@ -1,7 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { FlaskConical, LogOut, Phone } from "lucide-react";
 import { Shell } from "@/components/layout/Shell";
-import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { NAV_ITEMS } from "@/config/navigation";
 import { TELEFONE_CONTATO, TELEFONE_LINK } from "@/config/contato";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,7 +19,7 @@ export function AppLayout() {
 
   return (
     <Shell
-      marca={{ titulo: "Distribuidora DEU SEDE!", to: "/calendarios" }}
+      marca={{ titulo: "Distribuidora DEU SEDE!", to: "/" }}
       itens={itens}
       rotuloMenu="Menu principal"
       telaCheia={pathname === "/pdv"}
@@ -60,7 +59,6 @@ export function AppLayout() {
       }
     >
       <Outlet />
-      {pathname !== "/pdv" && <AssistantWidget />}
     </Shell>
   );
 }
