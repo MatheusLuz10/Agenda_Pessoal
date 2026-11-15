@@ -29,7 +29,8 @@ export type AreaSensivel =
   | "estoque"
   | "recebimentos"
   | "produtos"
-  | "pdv";
+  | "pdv"
+  | "braseiro";
 
 const AREAS: { area: AreaSensivel; rotulo: string }[] = [
   { area: "deu-sede", rotulo: "DEU SEDE! (entrada)" },
@@ -46,6 +47,7 @@ const AREAS: { area: AreaSensivel; rotulo: string }[] = [
   { area: "pedidos", rotulo: "Pedidos de compra" },
   { area: "relatorios", rotulo: "Relatórios" },
   { area: "configuracoes", rotulo: "Configurações (sempre protegida)" },
+  { area: "braseiro", rotulo: "BRASEIRO: gerenciar cardápio (sempre protegida)" },
 ];
 
 interface ConfigSenha {
@@ -113,7 +115,13 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
 
   const desbloqueado = ate > agora;
   const cfg = config ?? undefined;
-  const protegida = useCallback((area: AreaSensivel) => area === "deu-sede" || (!!cfg && (cfg.areas.includes(area) || area === "configuracoes")), [cfg]);
+  // "configuracoes" e "braseiro" (gerenciar o cardápio) pedem a senha sempre;
+  // "braseiro" fica protegida desde o início, antes mesmo de a configuração
+  // chegar (senão um toque rápido em "Gerenciar" abriria sem a senha)
+  const protegida = useCallback(
+    (area: AreaSensivel) => area === "deu-sede" || area === "braseiro" || (!!cfg && (cfg.areas.includes(area) || area === "configuracoes")),
+    [cfg],
+  );
   const liberada = useCallback((area: AreaSensivel) => !protegida(area) || (!!cfg?.definida && desbloqueado), [protegida, cfg, desbloqueado]);
 
   const renovar = useCallback(() => {

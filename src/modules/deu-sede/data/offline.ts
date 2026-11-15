@@ -42,6 +42,7 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["listar_recebimentos", {}],
   ["listar_entradas_nota", {}],
   ["movimentos_estoque", { limite: 200 }],
+  ["braseiro_cardapio", {}],
 ];
 
 export interface ItemFila {

@@ -39,8 +39,16 @@ function App() {
                 ver src/modules/deu-sede. */}
             {deuSedeRoutes}
 
-            {/* BRASEIRO: aba nova, com visual próprio (tela inteira) */}
-            <Route path="/braseiro" element={<BraseiroPage />} />
+            {/* BRASEIRO: aba com visual próprio (tela inteira); o Gerenciar
+                pede a senha do ADM */}
+            <Route
+              path="/braseiro"
+              element={
+                <SenhaProvider>
+                  <BraseiroPage />
+                </SenhaProvider>
+              }
+            />
 
             <Route element={<AppLayout />}>
               <Route index element={<InicioPage />} />
