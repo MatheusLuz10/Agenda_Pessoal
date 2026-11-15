@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Flame, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { CenaBrasa, Espetinho, IconeChama, type TipoEspetinho } from "@/modules/braseiro/ilustracoes";
+import { CenaBrasa, DesenhoProduto, IconeChama, type Desenho } from "@/modules/braseiro/ilustracoes";
 import "@/modules/braseiro/braseiro.css";
 
 // BRASEIRO — aba nova, com visual próprio (preto e vermelho).
@@ -9,23 +9,57 @@ import "@/modules/braseiro/braseiro.css";
 // gravado no banco). Depois da aprovação do visual e do fluxo, ganha
 // banco próprio, sem mexer no ADM - DEU SEDE!, no PDV nem no Calendário.
 
+type Categoria = "espetinhos" | "acompanhamentos" | "bebidas" | "combos";
+
 interface ItemCardapio {
   id: string;
   nome: string;
   descricao: string;
   preco: number;
-  tipo: TipoEspetinho;
+  categoria: Categoria;
+  desenho: Desenho;
+  /** para testar: produto que acabou (aparece, mas não dá para pedir) */
+  esgotado?: boolean;
 }
 
+const CATEGORIAS: { valor: Categoria | "todos"; rotulo: string }[] = [
+  { valor: "todos", rotulo: "Todos" },
+  { valor: "espetinhos", rotulo: "Espetinhos" },
+  { valor: "acompanhamentos", rotulo: "Acompanhamentos" },
+  { valor: "bebidas", rotulo: "Bebidas" },
+  { valor: "combos", rotulo: "Combos" },
+];
+
+// PRODUTOS DE TESTE (ainda não é o cardápio de verdade): nomes e preços
+// só para experimentar o fluxo. Trocar quando o cardápio existir.
 const CARDAPIO: ItemCardapio[] = [
-  { id: "carne", nome: "Espetinho de carne", descricao: "Alcatra temperada no sal grosso", preco: 9, tipo: "carne" },
-  { id: "frango", nome: "Espetinho de frango", descricao: "Peito de frango com tempero da casa", preco: 7, tipo: "frango" },
-  { id: "linguica", nome: "Linguiça toscana", descricao: "Linguiça artesanal na brasa", preco: 7, tipo: "linguica" },
-  { id: "coracao", nome: "Coraçãozinho", descricao: "Coração de frango no alho", preco: 8, tipo: "coracao" },
-  { id: "queijo", nome: "Queijo coalho", descricao: "Com mel de engenho ou orégano", preco: 8, tipo: "queijo" },
-  { id: "kafta", nome: "Kafta", descricao: "Carne moída com hortelã", preco: 9, tipo: "kafta" },
-  { id: "misto", nome: "Espetinho misto", descricao: "Carne, frango e linguiça", preco: 10, tipo: "misto" },
-  { id: "pao", nome: "Pão de alho", descricao: "Cremoso, dourado na grelha", preco: 6, tipo: "pao" },
+  // espetinhos
+  { id: "carne", nome: "Espetinho de carne", descricao: "Alcatra temperada no sal grosso", preco: 9, categoria: "espetinhos", desenho: "carne" },
+  { id: "frango", nome: "Espetinho de frango", descricao: "Peito de frango com tempero da casa", preco: 7, categoria: "espetinhos", desenho: "frango" },
+  { id: "linguica", nome: "Linguiça toscana", descricao: "Linguiça artesanal na brasa", preco: 7, categoria: "espetinhos", desenho: "linguica" },
+  { id: "coracao", nome: "Coraçãozinho", descricao: "Coração de frango no alho", preco: 8, categoria: "espetinhos", desenho: "coracao" },
+  { id: "queijo", nome: "Queijo coalho", descricao: "Com mel de engenho ou orégano", preco: 8, categoria: "espetinhos", desenho: "queijo" },
+  { id: "kafta", nome: "Kafta", descricao: "Carne moída com hortelã", preco: 9, categoria: "espetinhos", desenho: "kafta", esgotado: true },
+  { id: "misto", nome: "Espetinho misto", descricao: "Carne, frango e linguiça", preco: 10, categoria: "espetinhos", desenho: "misto" },
+  { id: "pao", nome: "Pão de alho", descricao: "Cremoso, dourado na grelha", preco: 6, categoria: "espetinhos", desenho: "pao" },
+  { id: "picanha", nome: "Espetinho de picanha", descricao: "Picanha com a gordurinha", preco: 14, categoria: "espetinhos", desenho: "carne" },
+  { id: "medalhao", nome: "Medalhão de frango", descricao: "Frango enrolado no bacon", preco: 10, categoria: "espetinhos", desenho: "frango" },
+  // acompanhamentos
+  { id: "farofa", nome: "Farofa da casa", descricao: "Farofa de bacon, porção individual", preco: 5, categoria: "acompanhamentos", desenho: "farofa" },
+  { id: "vinagrete", nome: "Vinagrete", descricao: "Tomate, cebola e cheiro-verde", preco: 5, categoria: "acompanhamentos", desenho: "vinagrete" },
+  { id: "mandioca", nome: "Mandioca frita", descricao: "Porção para 2 pessoas", preco: 14, categoria: "acompanhamentos", desenho: "mandioca" },
+  { id: "arroz", nome: "Arroz branco", descricao: "Porção individual", preco: 6, categoria: "acompanhamentos", desenho: "arroz" },
+  { id: "tropeiro", nome: "Feijão tropeiro", descricao: "Com linguiça e couve", preco: 10, categoria: "acompanhamentos", desenho: "tropeiro" },
+  // bebidas
+  { id: "refri", nome: "Refrigerante lata", descricao: "Cola 350 ml, bem gelado", preco: 6, categoria: "bebidas", desenho: "lata-refri" },
+  { id: "guarana", nome: "Guaraná lata", descricao: "350 ml", preco: 6, categoria: "bebidas", desenho: "lata-guarana" },
+  { id: "cerveja-lata", nome: "Cerveja lata", descricao: "350 ml", preco: 6, categoria: "bebidas", desenho: "lata-cerveja" },
+  { id: "cerveja-600", nome: "Cerveja 600 ml", descricao: "Garrafa, trincando", preco: 13, categoria: "bebidas", desenho: "garrafa-cerveja" },
+  { id: "agua", nome: "Água mineral", descricao: "500 ml, com ou sem gás", preco: 4, categoria: "bebidas", desenho: "agua", esgotado: true },
+  // combos
+  { id: "combo-1", nome: "Combo individual", descricao: "2 espetinhos + farofa + refrigerante", preco: 25, categoria: "combos", desenho: "combo" },
+  { id: "combo-2", nome: "Combo casal", descricao: "5 espetinhos + mandioca + 2 latas", preco: 59, categoria: "combos", desenho: "combo" },
+  { id: "combo-3", nome: "Combo galera", descricao: "12 espetinhos + 2 acompanhamentos + 4 latas", preco: 129, categoria: "combos", desenho: "combo" },
 ];
 
 type Aba = "cardapio" | "pedido" | "brasa";
@@ -52,6 +86,8 @@ export function BraseiroPage() {
   const [forma, setForma] = useState("Pix");
   const [comandas, setComandas] = useState<Comanda[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
+  const visiveis = CARDAPIO.filter((i) => categoria === "todos" || i.categoria === categoria);
 
   const itensPedido = useMemo(
     () => CARDAPIO.filter((i) => carrinho[i.id]).map((item) => ({ item, qtd: carrinho[item.id] })),
@@ -144,20 +180,46 @@ export function BraseiroPage() {
               </div>
             </section>
 
-            <h2 className="mt-6 mb-3 text-lg font-bold text-white">Cardápio</h2>
+            <div className="mt-6 mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-bold text-white">Cardápio</h2>
+              <span className="text-xs text-[var(--brs-suave)]">Produtos de teste · {CARDAPIO.length} itens</span>
+            </div>
+            <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Categoria">
+              {CATEGORIAS.map((c) => (
+                <button
+                  key={c.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={categoria === c.valor}
+                  onClick={() => setCategoria(c.valor)}
+                  className={`h-9 shrink-0 rounded-full border px-4 text-sm font-semibold ${
+                    categoria === c.valor ? "border-[var(--brs-vermelho)] bg-[var(--brs-vermelho)] text-white" : "border-[var(--brs-linha)] text-[var(--brs-suave)] hover:text-white"
+                  }`}
+                >
+                  {c.rotulo}
+                </button>
+              ))}
+            </div>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {CARDAPIO.map((i) => {
+              {visiveis.map((i) => {
                 const n = carrinho[i.id] ?? 0;
                 return (
-                  <li key={i.id} className="flex flex-col rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3 transition-colors hover:border-[var(--brs-vermelho)]/70">
+                  <li key={i.id} className={`relative flex flex-col rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3 transition-colors ${i.esgotado ? "opacity-55" : "hover:border-[var(--brs-vermelho)]/70"}`}>
+                    {i.esgotado && (
+                      <span className="absolute top-3 right-3 z-10 rounded-full bg-[var(--brs-preto)] px-2.5 py-1 text-xs font-bold tracking-wide text-[var(--brs-vermelho)] uppercase ring-1 ring-[var(--brs-vermelho)]">
+                        Esgotado
+                      </span>
+                    )}
                     <div className="flex h-24 items-center justify-center rounded-xl bg-[radial-gradient(ellipse_at_bottom,rgba(215,38,30,0.35),transparent_70%)]">
-                      <Espetinho tipo={i.tipo} className="h-auto w-[85%]" />
+                      <DesenhoProduto desenho={i.desenho} className="h-auto w-[85%]" />
                     </div>
                     <p className="mt-2 font-bold text-white">{i.nome}</p>
                     <p className="text-sm text-[var(--brs-suave)]">{i.descricao}</p>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                       <span className="text-xl font-black text-[var(--brs-chama)] tabular-nums">{real(i.preco)}</span>
-                      {n === 0 ? (
+                      {i.esgotado ? (
+                        <span className="text-sm font-semibold text-[var(--brs-suave)]">Acabou por hoje</span>
+                      ) : n === 0 ? (
                         <button type="button" onClick={() => mudar(i.id, 1)} className="flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brs-vermelho)] px-4 text-sm font-bold text-white hover:bg-[var(--brs-vermelho-escuro)]">
                           <Plus className="size-4" /> Adicionar
                         </button>
@@ -182,7 +244,7 @@ export function BraseiroPage() {
                 <ul className="divide-y divide-[var(--brs-linha)]">
                   {itensPedido.map(({ item, qtd }) => (
                     <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
-                      <Espetinho tipo={item.tipo} className="h-auto w-20 shrink-0" />
+                      <DesenhoProduto desenho={item.desenho} className="h-auto w-20 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-white">{item.nome}</p>
                         <p className="text-sm text-[var(--brs-suave)]">{real(item.preco)} cada</p>

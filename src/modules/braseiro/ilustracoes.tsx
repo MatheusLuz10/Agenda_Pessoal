@@ -248,3 +248,100 @@ export function IconeChama({ className }: { className?: string }) {
     </svg>
   );
 }
+
+// ---------------------------------------------------------------------
+// Bebidas, porções e combos (mesmo estilo dos espetinhos)
+// ---------------------------------------------------------------------
+export type Desenho =
+  | TipoEspetinho
+  | "lata-refri"
+  | "lata-guarana"
+  | "lata-cerveja"
+  | "garrafa-cerveja"
+  | "agua"
+  | "farofa"
+  | "vinagrete"
+  | "mandioca"
+  | "arroz"
+  | "tropeiro"
+  | "combo";
+
+const ESPETINHOS: TipoEspetinho[] = ["carne", "frango", "linguica", "queijo", "coracao", "kafta", "misto", "pao"];
+
+function Lata({ cor, faixa, x = 0 }: { cor: string; faixa: string; x?: number }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <rect x="92" y="10" width="36" height="52" rx="6" fill={cor} />
+      <rect x="92" y="26" width="36" height="12" fill={faixa} opacity="0.9" />
+      <rect x="95" y="7" width="30" height="6" rx="3" fill="#c9c9cf" />
+      <rect x="98" y="14" width="5" height="44" rx="2.5" fill="#fff" opacity="0.18" />
+    </g>
+  );
+}
+
+function Porcao({ cor, pontos }: { cor: string; pontos: string[] }) {
+  return (
+    <g>
+      {/* tigela, comida em monte por cima, borda vermelha */}
+      <path d="M46 36 Q110 80 174 36 Z" fill="#26262b" />
+      <path d="M52 36 Q110 0 168 36 Z" fill={cor} />
+      {pontos.map((p, i) => (
+        <circle key={i} cx={72 + ((i * 29) % 76)} cy={22 + ((i * 11) % 12)} r="3.2" fill={p} />
+      ))}
+      <path d="M44 36 H176" stroke="#d7261e" strokeWidth="3" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/** Desenho de qualquer produto do cardápio. */
+export function DesenhoProduto({ desenho, className }: { desenho: Desenho; className?: string }) {
+  if ((ESPETINHOS as string[]).includes(desenho)) return <Espetinho tipo={desenho as TipoEspetinho} className={className} />;
+  return (
+    <svg viewBox="0 0 220 70" className={className} role="img" aria-label={desenho}>
+      <ellipse cx="110" cy="64" rx="70" ry="5" fill="#000" opacity="0.45" />
+      {desenho === "lata-refri" && <Lata cor="#c8102e" faixa="#1a1a1a" />}
+      {desenho === "lata-guarana" && <Lata cor="#1e7a2e" faixa="#f4c20d" />}
+      {desenho === "lata-cerveja" && <Lata cor="#d9a520" faixa="#b3170f" />}
+      {desenho === "garrafa-cerveja" && (
+        <g>
+          <path d="M102 4 h16 v14 c0 6 10 10 10 20 v24 c0 4 -3 6 -6 6 h-24 c-3 0 -6 -2 -6 -6 v-24 c0 -10 10 -14 10 -20 z" fill="#6b3a12" />
+          <rect x="94" y="38" width="32" height="14" fill="#f2e3c0" />
+          <rect x="101" y="2" width="18" height="5" rx="2" fill="#c9a227" />
+          <rect x="99" y="22" width="4" height="36" rx="2" fill="#fff" opacity="0.15" />
+        </g>
+      )}
+      {desenho === "agua" && (
+        <g>
+          <path d="M103 6 h14 v8 c8 4 12 10 12 18 v26 c0 4 -3 6 -6 6 h-26 c-3 0 -6 -2 -6 -6 v-26 c0 -8 4 -14 12 -18 z" fill="#5fb7e8" opacity="0.85" />
+          <rect x="91" y="36" width="38" height="12" fill="#1f5fa8" />
+          <rect x="102" y="2" width="16" height="6" rx="2" fill="#1f5fa8" />
+        </g>
+      )}
+      {desenho === "farofa" && <Porcao cor="#e2b768" pontos={["#b9842f", "#8a5a1c", "#f3d79a", "#b9842f", "#7a4a18", "#f3d79a"]} />}
+      {desenho === "vinagrete" && <Porcao cor="#c8352a" pontos={["#3f8a2e", "#f2e6c8", "#3f8a2e", "#e05a3a", "#f2e6c8", "#2f6e22"]} />}
+      {desenho === "arroz" && <Porcao cor="#f4efe2" pontos={["#e8e0cc", "#ffffff", "#e8e0cc", "#ffffff", "#ddd3bb", "#ffffff"]} />}
+      {desenho === "tropeiro" && <Porcao cor="#9a6a36" pontos={["#4a2a10", "#3f7a2e", "#e2b768", "#6d2414", "#3f7a2e", "#e2b768"]} />}
+      {desenho === "mandioca" && (
+        <g>
+          <path d="M46 34 Q110 78 174 34 Z" fill="#26262b" />
+          {[62, 84, 106, 128, 150].map((x, i) => (
+            <rect key={x} x={x - 6} y={14 + (i % 2) * 6} width="14" height="28" rx="4" fill="#f0c25a" transform={`rotate(${(i - 2) * 12} ${x} 30)`} />
+          ))}
+          <path d="M46 34 Q110 70 174 34" fill="none" stroke="#d7261e" strokeWidth="3" />
+        </g>
+      )}
+      {desenho === "combo" && (
+        <g>
+          <g transform="translate(4 8) scale(0.72)">
+            <rect x="20" y="33" width="160" height="4" rx="2" fill="#d9b77e" />
+            <rect x="40" y="20" width="28" height="28" rx="5" fill="#7a2a16" />
+            <rect x="72" y="21" width="28" height="26" rx="5" fill="#d9903e" />
+            <rect x="104" y="24" width="50" height="20" rx="10" fill="#a33a24" />
+          </g>
+          <Lata cor="#c8102e" faixa="#1a1a1a" x={52} />
+          <text x="44" y="66" fontSize="11" fontWeight="800" fill="#ffb000">COMBO</text>
+        </g>
+      )}
+    </svg>
+  );
+}
