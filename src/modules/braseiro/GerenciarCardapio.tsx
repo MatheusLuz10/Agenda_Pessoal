@@ -146,6 +146,12 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
             <h3 className="mb-2 text-sm font-bold tracking-wide text-[var(--brs-chama)] uppercase">
               {c.rotulo} <span className="font-normal text-[var(--brs-suave)]">({daCategoria.length})</span>
             </h3>
+            {c.valor === "bebidas" && (
+              <p className="mb-2 rounded-xl border border-[var(--brs-chama)]/40 bg-[var(--brs-chama)]/10 px-4 py-2.5 text-sm text-[var(--brs-chama)]">
+                O PDV do churrasquinho vende as bebidas direto do <strong>estoque da DEU SEDE!</strong> (preço e saldo de lá), e o valor vai para a DEU SEDE!.
+                As bebidas desta lista não aparecem mais no PDV; cadastre e mude o preço das bebidas no ADM - DEU SEDE! (Produtos).
+              </p>
+            )}
             {daCategoria.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[var(--brs-linha)] px-4 py-3 text-sm text-[var(--brs-suave)]">Nenhum item nesta categoria.</p>
             ) : (

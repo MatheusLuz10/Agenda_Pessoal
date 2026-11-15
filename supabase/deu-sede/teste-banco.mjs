@@ -1127,5 +1127,69 @@ exBr?.excluido === true && (await rpc("braseiro_cardapio", {})).length === 23 ? 
 await rpcErr("apagar de novo avisa", "braseiro_excluir_item", { id: novoBr.id }, /não encontrado/);
 await asSuper();
 
+console.log("\n36) BRASEIRO: PDV do churrasquinho, bebidas vão para a DEU SEDE! (0031)");
+await as(ADMIN);
+const cardPdv = await rpc("braseiro_cardapio", {});
+const carne = cardPdv.find((i) => i.categoria === "espetinhos" && !i.esgotado);
+const farofa = cardPdv.find((i) => i.categoria === "acompanhamentos" && !i.esgotado);
+const bebBr = cardPdv.find((i) => i.categoria === "bebidas");
+const refriBr = await rpcOk("bebida da DEU SEDE! (refrigerante lata R$ 6,00)", "salvar_produto", {
+  nome: "Refri Lata Braseiro Teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 6 });
+await rpcOk("10 latas no estoque da DEU SEDE!", "registrar_movimento_estoque", { produto_id: refriBr.id, tipo: "entrada", quantidade: 10, custo: 3 });
+const painelAntes = await rpc("braseiro_painel", { dias: 30 });
+const chavePdv = "88888888-8888-4888-8888-888888888881";
+const vPdv = await rpcOk("venda: 2 espetinhos + 1 farofa + 3 refrigerantes", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: chavePdv, forma_pagamento: "pix",
+  itens: [{ item_id: carne.id, quantidade: 2 }, { item_id: farofa.id, quantidade: 1 }],
+  bebidas: [{ produto_id: refriBr.id, unidade_venda: "unidade", quantidade: 3 }] });
+const totalChurrasco = Math.round((num(carne.preco) * 2 + num(farofa.preco)) * 100) / 100;
+num(vPdv?.braseiro?.total) === totalChurrasco ? pass(`venda do Braseiro só com churrasquinho e acompanhamento (R$ ${totalChurrasco})`) : bad("total do Braseiro", JSON.stringify(vPdv?.braseiro));
+num(vPdv?.bebidas?.total) === 18 && vPdv?.bebidas?.cliente === "Churrasquinho (Braseiro)"
+  ? pass("bebidas viram venda da DEU SEDE! de R$ 18,00, cliente \"Churrasquinho (Braseiro)\"") : bad("venda das bebidas", JSON.stringify(vPdv?.bebidas && [vPdv.bebidas.total, vPdv.bebidas.cliente]));
+new RegExp(`^Vendida no churrasquinho \\(Braseiro\\) — comanda #${vPdv?.braseiro?.numero}$`).test(vPdv?.bebidas?.observacoes ?? "")
+  ? pass("observação de controle: \"Vendida no churrasquinho (Braseiro) — comanda #N\"") : bad("observação", vPdv?.bebidas?.observacoes);
+(await saldoDe(refriBr.id)) === 7 ? pass("baixa no estoque da DEU SEDE!: 10 − 3 = 7") : bad("estoque da bebida", await saldoDe(refriBr.id));
+(await one("select count(*)::int n from deusede.caixa_movimentos where venda_id = $1 and origem = 'venda' and valor = 18", [vPdv?.bebidas?.id])).n === 1
+  ? pass("R$ 18,00 das bebidas entram no caixa da DEU SEDE!") : bad("caixa da DEU SEDE!");
+await asSuper();
+(await one("select venda_bebidas_id::text v from deusede.braseiro_vendas where id = $1", [vPdv?.braseiro?.id]))?.v === vPdv?.bebidas?.id
+  ? pass("comanda do Braseiro ligada à venda das bebidas") : bad("ligação comanda/bebidas");
+await as(ADMIN);
+const painelDepois = await rpc("braseiro_painel", { dias: 30 });
+Math.round((num(painelDepois.vendas) - num(painelAntes.vendas)) * 100) / 100 === totalChurrasco
+  ? pass("painel do Braseiro soma só o churrasquinho e o acompanhamento (sem as bebidas)") : bad("painel do Braseiro", [painelAntes.vendas, painelDepois.vendas]);
+await rpc("braseiro_registrar_venda_pdv", { chave_idempotencia: chavePdv, forma_pagamento: "pix",
+  itens: [{ item_id: carne.id, quantidade: 2 }], bebidas: [{ produto_id: refriBr.id, quantidade: 3 }] });
+(await saldoDe(refriBr.id)) === 7 && (await rpc("braseiro_vendas", { dias: 30 })).itens.filter((v) => v.id === vPdv?.braseiro?.id).length === 1
+  ? pass("clique repetido em finalizar não duplica nada") : bad("venda duplicada");
+const soBeb = await rpcOk("venda só de bebida (sem churrasquinho)", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "88888888-8888-4888-8888-888888888882", forma_pagamento: "dinheiro", bebidas: [{ produto_id: refriBr.id, quantidade: 1 }] });
+soBeb?.braseiro === null && num(soBeb?.bebidas?.total) === 6 && /^Vendida no churrasquinho \(Braseiro\)$/.test(soBeb?.bebidas?.observacoes ?? "")
+  ? pass("só bebida: tudo vai para a DEU SEDE!, nada no Braseiro") : bad("só bebida", JSON.stringify(soBeb));
+if (bebBr) await rpcErr("bebida antiga do cardápio do Braseiro é recusada no PDV", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "88888888-8888-4888-8888-888888888883", itens: [{ item_id: bebBr.id, quantidade: 1 }] }, /estoque da DEU SEDE/);
+await asSuper();
+const nVendasBr = (await one("select count(*)::int n from deusede.braseiro_vendas")).n;
+await as(ADMIN);
+await rpcErr("falta bebida no estoque: nada é gravado", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "88888888-8888-4888-8888-888888888884", forma_pagamento: "pix",
+  itens: [{ item_id: carne.id, quantidade: 1 }], bebidas: [{ produto_id: refriBr.id, quantidade: 100 }] }, /Estoque insuficiente/);
+await asSuper();
+(await one("select count(*)::int n from deusede.braseiro_vendas")).n === nVendasBr ? pass("nem o espetinho fica registrado") : bad("venda pela metade");
+await as(ADMIN);
+await rpcErr("venda vazia", "braseiro_registrar_venda_pdv", { chave_idempotencia: "88888888-8888-4888-8888-888888888885" }, /Adicione itens/);
+const cancBr = await rpcOk("cancela a comanda", "braseiro_cancelar_venda", { id: vPdv?.braseiro?.id, motivo: "Cliente desistiu" });
+cancBr?.status === "cancelada" && (await one("select status from deusede.vendas where id = $1", [vPdv?.bebidas?.id]))?.status === "cancelada"
+  ? pass("cancelar a comanda cancela também as bebidas na DEU SEDE!") : bad("cancelamento", cancBr?.status);
+(await saldoDe(refriBr.id)) === 9 ? pass("bebidas voltam ao estoque da DEU SEDE!: 6 + 3 = 9") : bad("estoque após cancelar", await saldoDe(refriBr.id));
+const offPdv = await rpcOk("venda do churrasquinho feita sem internet chega depois", "executar_offline", {
+  chave: "88888888-8888-4888-8888-888888888886", funcao: "braseiro_registrar_venda_pdv", feito_em: new Date().toISOString(),
+  payload: { chave_idempotencia: "88888888-8888-4888-8888-888888888887", forma_pagamento: "pix", itens: [{ item_id: carne.id, quantidade: 1 }], bebidas: [{ produto_id: refriBr.id, quantidade: 1 }] } });
+offPdv?.braseiro?.id && offPdv?.bebidas?.id ? pass("envio sem internet aceita a venda do churrasquinho") : bad("offline Braseiro", JSON.stringify(offPdv));
+await as(LEITOR);
+await rpcErr("perfil consulta não vende no churrasquinho", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "88888888-8888-4888-8888-888888888888", itens: [{ item_id: carne.id, quantidade: 1 }] }, /permissão/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

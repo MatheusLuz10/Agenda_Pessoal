@@ -26,6 +26,7 @@ export const FUNCOES_OFFLINE = new Set([
   "gerar_pedidos", "atualizar_pedido", "mudar_status_pedido", "concluir_pedido",
   "registrar_recebimento", "definir_compra_avulsa",
   "lancar_conta_pagar", "pagar_parcela", "estornar_parcela", "cancelar_conta_pagar", "movimentar_caixa",
+  "braseiro_registrar_venda_pdv",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -144,6 +145,7 @@ function armazenamentoIndexedDB(): Armazenamento {
 // ---------------------------------------------------------------------
 const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
+  braseiro_registrar_venda_pdv: "Venda do churrasquinho",
   cancelar_venda: "Cancelamento de venda",
   salvar_produto: "Cadastro de produto",
   definir_ativo: "Ativar/desativar",
@@ -172,6 +174,11 @@ const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
 export function descreverEnvio(fn: string, payload: unknown): string {
   const p = (payload ?? {}) as Record<string, unknown>;
   const base = NOMES[fn] ?? "Alteração";
+  if (fn === "braseiro_registrar_venda_pdv") {
+    const n = (Array.isArray(p.itens) ? p.itens.length : 0) + (Array.isArray(p.bebidas) ? p.bebidas.length : 0);
+    const total = typeof p.total_previsto === "number" ? ` de ${moeda(p.total_previsto)}` : "";
+    return `${base}${total} (${n} ${n === 1 ? "item" : "itens"})`;
+  }
   if (fn === "registrar_venda" && Array.isArray(p.itens)) {
     const n = p.itens.length;
     const total = typeof p.total_previsto === "number" ? ` de ${moeda(p.total_previsto)}` : "";
@@ -316,8 +323,10 @@ interface ItemVendaFila {
 export function unidadesPendentes(fila: ItemFila[], porEmbalagem: (produtoId: string) => number): Map<string, number> {
   const m = new Map<string, number>();
   for (const item of fila) {
-    if (item.fn !== "registrar_venda") continue;
-    const itens = ((item.payload as { itens?: ItemVendaFila[] })?.itens ?? []) as ItemVendaFila[];
+    // vendas da DEU SEDE! e bebidas vendidas no churrasquinho (Braseiro)
+    if (item.fn !== "registrar_venda" && item.fn !== "braseiro_registrar_venda_pdv") continue;
+    const p = item.payload as { itens?: ItemVendaFila[]; bebidas?: ItemVendaFila[] };
+    const itens = ((item.fn === "registrar_venda" ? p?.itens : p?.bebidas) ?? []) as ItemVendaFila[];
     for (const it of itens) {
       const un = Number(it.quantidade) * (it.unidade_venda === "embalagem" ? porEmbalagem(it.produto_id) : 1);
       m.set(it.produto_id, (m.get(it.produto_id) ?? 0) + un);

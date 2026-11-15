@@ -92,7 +92,8 @@ export type FuncaoRPC =
   | "braseiro_registrar_gasto"
   | "braseiro_gastos"
   | "braseiro_vendas"
-  | "braseiro_cancelar_venda";
+  | "braseiro_cancelar_venda"
+  | "braseiro_registrar_venda_pdv";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -115,6 +116,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   obter_rascunho: "0019_nota_guardada.sql",
   salvar_rascunho: "0019_nota_guardada.sql",
   apagar_rascunho: "0019_nota_guardada.sql",
+  braseiro_registrar_venda_pdv: "0031_braseiro_pdv.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
   braseiro_cardapio: "0028_braseiro_estoque.sql",
   braseiro_salvar_item: "0028_braseiro_estoque.sql",
