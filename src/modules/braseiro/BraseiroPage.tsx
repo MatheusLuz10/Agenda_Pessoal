@@ -1,68 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Flame, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { CenaBrasa, DesenhoProduto, IconeChama, type Desenho } from "@/modules/braseiro/ilustracoes";
+import { ArrowLeft, Check, Flame, Lock, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import { CenaBrasa, DesenhoProduto, IconeChama } from "@/modules/braseiro/ilustracoes";
+import { CATEGORIAS, real, type Categoria, type ItemCardapio } from "@/modules/braseiro/cardapio";
+import { GerenciarCardapio } from "@/modules/braseiro/GerenciarCardapio";
+import { useConsulta } from "@/modules/deu-sede/data/cliente";
+import { useSenha } from "@/modules/deu-sede/senha";
 import "@/modules/braseiro/braseiro.css";
 
-// BRASEIRO — aba nova, com visual próprio (preto e vermelho).
-// DEMONSTRAÇÃO: o cardápio e os pedidos ficam só nesta tela (nada é
-// gravado no banco). Depois da aprovação do visual e do fluxo, ganha
-// banco próprio, sem mexer no ADM - DEU SEDE!, no PDV nem no Calendário.
+// BRASEIRO — aba com visual próprio (preto e vermelho).
+// O cardápio fica no banco (migração 0027) e é gerenciado na aba
+// "Gerenciar", que pede a senha do ADM. As comandas (pedidos na brasa)
+// ainda ficam só nesta tela.
 
-type Categoria = "espetinhos" | "acompanhamentos" | "bebidas" | "combos";
+const CATEGORIAS_FILTRO: { valor: Categoria | "todos"; rotulo: string }[] = [{ valor: "todos", rotulo: "Todos" }, ...CATEGORIAS];
 
-interface ItemCardapio {
-  id: string;
-  nome: string;
-  descricao: string;
-  preco: number;
-  categoria: Categoria;
-  desenho: Desenho;
-  /** para testar: produto que acabou (aparece, mas não dá para pedir) */
-  esgotado?: boolean;
-}
-
-const CATEGORIAS: { valor: Categoria | "todos"; rotulo: string }[] = [
-  { valor: "todos", rotulo: "Todos" },
-  { valor: "espetinhos", rotulo: "Espetinhos" },
-  { valor: "acompanhamentos", rotulo: "Acompanhamentos" },
-  { valor: "bebidas", rotulo: "Bebidas" },
-  { valor: "combos", rotulo: "Combos" },
-];
-
-// PRODUTOS DE TESTE (ainda não é o cardápio de verdade): nomes e preços
-// só para experimentar o fluxo. Trocar quando o cardápio existir.
-const CARDAPIO: ItemCardapio[] = [
-  // espetinhos
-  { id: "carne", nome: "Espetinho de carne", descricao: "Alcatra temperada no sal grosso", preco: 9, categoria: "espetinhos", desenho: "carne" },
-  { id: "frango", nome: "Espetinho de frango", descricao: "Peito de frango com tempero da casa", preco: 7, categoria: "espetinhos", desenho: "frango" },
-  { id: "linguica", nome: "Linguiça toscana", descricao: "Linguiça artesanal na brasa", preco: 7, categoria: "espetinhos", desenho: "linguica" },
-  { id: "coracao", nome: "Coraçãozinho", descricao: "Coração de frango no alho", preco: 8, categoria: "espetinhos", desenho: "coracao" },
-  { id: "queijo", nome: "Queijo coalho", descricao: "Com mel de engenho ou orégano", preco: 8, categoria: "espetinhos", desenho: "queijo" },
-  { id: "kafta", nome: "Kafta", descricao: "Carne moída com hortelã", preco: 9, categoria: "espetinhos", desenho: "kafta", esgotado: true },
-  { id: "misto", nome: "Espetinho misto", descricao: "Carne, frango e linguiça", preco: 10, categoria: "espetinhos", desenho: "misto" },
-  { id: "pao", nome: "Pão de alho", descricao: "Cremoso, dourado na grelha", preco: 6, categoria: "espetinhos", desenho: "pao" },
-  { id: "picanha", nome: "Espetinho de picanha", descricao: "Picanha com a gordurinha", preco: 14, categoria: "espetinhos", desenho: "carne" },
-  { id: "medalhao", nome: "Medalhão de frango", descricao: "Frango enrolado no bacon", preco: 10, categoria: "espetinhos", desenho: "frango" },
-  // acompanhamentos
-  { id: "farofa", nome: "Farofa da casa", descricao: "Farofa de bacon, porção individual", preco: 5, categoria: "acompanhamentos", desenho: "farofa" },
-  { id: "vinagrete", nome: "Vinagrete", descricao: "Tomate, cebola e cheiro-verde", preco: 5, categoria: "acompanhamentos", desenho: "vinagrete" },
-  { id: "mandioca", nome: "Mandioca frita", descricao: "Porção para 2 pessoas", preco: 14, categoria: "acompanhamentos", desenho: "mandioca" },
-  { id: "arroz", nome: "Arroz branco", descricao: "Porção individual", preco: 6, categoria: "acompanhamentos", desenho: "arroz" },
-  { id: "tropeiro", nome: "Feijão tropeiro", descricao: "Com linguiça e couve", preco: 10, categoria: "acompanhamentos", desenho: "tropeiro" },
-  // bebidas
-  { id: "refri", nome: "Refrigerante lata", descricao: "Cola 350 ml, bem gelado", preco: 6, categoria: "bebidas", desenho: "lata-refri" },
-  { id: "guarana", nome: "Guaraná lata", descricao: "350 ml", preco: 6, categoria: "bebidas", desenho: "lata-guarana" },
-  { id: "cerveja-lata", nome: "Cerveja lata", descricao: "350 ml", preco: 6, categoria: "bebidas", desenho: "lata-cerveja" },
-  { id: "cerveja-600", nome: "Cerveja 600 ml", descricao: "Garrafa, trincando", preco: 13, categoria: "bebidas", desenho: "garrafa-cerveja" },
-  { id: "agua", nome: "Água mineral", descricao: "500 ml, com ou sem gás", preco: 4, categoria: "bebidas", desenho: "agua", esgotado: true },
-  // combos
-  { id: "combo-1", nome: "Combo individual", descricao: "2 espetinhos + farofa + refrigerante", preco: 25, categoria: "combos", desenho: "combo" },
-  { id: "combo-2", nome: "Combo casal", descricao: "5 espetinhos + mandioca + 2 latas", preco: 59, categoria: "combos", desenho: "combo" },
-  { id: "combo-3", nome: "Combo galera", descricao: "12 espetinhos + 2 acompanhamentos + 4 latas", preco: 129, categoria: "combos", desenho: "combo" },
-];
-
-type Aba = "cardapio" | "pedido" | "brasa";
+type Aba = "cardapio" | "pedido" | "brasa" | "gerenciar";
 type Etapa = "assando" | "pronto" | "entregue";
 interface Comanda {
   numero: number;
@@ -72,8 +25,6 @@ interface Comanda {
   etapa: Etapa;
   hora: string;
 }
-
-const real = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 // Formas de pagamento, nesta ordem. O PIX usa o mesmo QR code do PDV
 // (public/pix-qrcode.png).
@@ -93,11 +44,15 @@ export function BraseiroPage() {
   const [comandas, setComandas] = useState<Comanda[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
-  const visiveis = CARDAPIO.filter((i) => categoria === "todos" || i.categoria === categoria);
+  const { dados: dadosCardapio, erro: erroCardapio } = useConsulta<ItemCardapio[]>("braseiro_cardapio");
+  const cardapio = useMemo(() => (dadosCardapio ?? []).map((i) => ({ ...i, preco: Number(i.preco) })), [dadosCardapio]);
+  const { pedirSenha, liberada } = useSenha();
+  const visiveis = cardapio.filter((i) => categoria === "todos" || i.categoria === categoria);
 
+  // item apagado ou esgotado no Gerenciar sai do pedido em andamento
   const itensPedido = useMemo(
-    () => CARDAPIO.filter((i) => carrinho[i.id]).map((item) => ({ item, qtd: carrinho[item.id] })),
-    [carrinho],
+    () => cardapio.filter((i) => carrinho[i.id] && !i.esgotado).map((item) => ({ item, qtd: carrinho[item.id] })),
+    [carrinho, cardapio],
   );
   const total = itensPedido.reduce((s, x) => s + x.item.preco * x.qtd, 0);
   const qtdPedido = itensPedido.reduce((s, x) => s + x.qtd, 0);
@@ -124,6 +79,9 @@ export function BraseiroPage() {
     setAba("brasa");
     setTimeout(() => setAviso(null), 3000);
   }
+  async function abrirGerenciar() {
+    if (await pedirSenha("braseiro")) setAba("gerenciar");
+  }
   const avancar = (numero: number) =>
     setComandas((cs) => cs.map((c) => (c.numero === numero ? { ...c, etapa: c.etapa === "assando" ? "pronto" : "entregue" } : c)));
 
@@ -148,17 +106,19 @@ export function BraseiroPage() {
               ["cardapio", "Cardápio", null],
               ["pedido", "Pedido", qtdPedido],
               ["brasa", "Na brasa", naBrasa],
+              ["gerenciar", "Gerenciar", null],
             ] as [Aba, string, number | null][]
           ).map(([v, rotulo, n]) => (
             <button
               key={v}
               type="button"
-              onClick={() => setAba(v)}
+              onClick={() => (v === "gerenciar" ? void abrirGerenciar() : setAba(v))}
               aria-pressed={aba === v}
               className={`flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
                 aba === v ? "bg-[var(--brs-vermelho)] text-white" : "text-[var(--brs-suave)] hover:bg-[var(--brs-carvao-2)] hover:text-white"
               }`}
             >
+              {v === "gerenciar" && <Lock className="size-3.5" />}
               {rotulo}
               {!!n && <span className="rounded-full bg-black/40 px-2 text-xs">{n}</span>}
             </button>
@@ -188,10 +148,10 @@ export function BraseiroPage() {
 
             <div className="mt-6 mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-lg font-bold text-white">Cardápio</h2>
-              <span className="text-xs text-[var(--brs-suave)]">Produtos de teste · {CARDAPIO.length} itens</span>
+              <span className="text-xs text-[var(--brs-suave)]">{cardapio.length} itens</span>
             </div>
             <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Categoria">
-              {CATEGORIAS.map((c) => (
+              {CATEGORIAS_FILTRO.map((c) => (
                 <button
                   key={c.valor}
                   type="button"
@@ -206,6 +166,11 @@ export function BraseiroPage() {
                 </button>
               ))}
             </div>
+            {erroCardapio && <p role="alert" className="mb-3 rounded-xl border border-[var(--brs-vermelho)]/60 bg-[var(--brs-vermelho)]/10 px-4 py-3 text-sm font-semibold text-white">{erroCardapio}</p>}
+            {!dadosCardapio && !erroCardapio && <p className="py-8 text-center text-[var(--brs-suave)]">Carregando o cardápio…</p>}
+            {dadosCardapio && cardapio.length === 0 && (
+              <Vazio texto="O cardápio está vazio. Cadastre os itens em Gerenciar." acao={() => void abrirGerenciar()} rotuloAcao="Gerenciar cardápio" />
+            )}
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {visiveis.map((i) => {
                 const n = carrinho[i.id] ?? 0;
@@ -351,6 +316,18 @@ export function BraseiroPage() {
             )}
           </section>
         )}
+        {aba === "gerenciar" &&
+          (liberada("braseiro") ? (
+            <GerenciarCardapio itens={cardapio} />
+          ) : (
+            <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[var(--brs-linha)] px-6 py-12 text-center">
+              <Lock className="size-8 text-[var(--brs-chama)]" />
+              <p className="text-white">O gerenciar do cardápio pede a senha do ADM.</p>
+              <button type="button" onClick={() => void abrirGerenciar()} className="rounded-xl bg-[var(--brs-vermelho)] px-5 py-2.5 text-sm font-bold text-white">
+                Digitar a senha
+              </button>
+            </div>
+          ))}
       </main>
 
       {/* atalho fixo do pedido (celular e computador) */}

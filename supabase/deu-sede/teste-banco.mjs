@@ -1089,5 +1089,43 @@ await asSuper();
 const pend = await one("select count(*)::int n from deusede.envios_offline");
 pend.n === 3 ? pass("3 envios recebidos guardados (o repetido não conta)") : bad("envios guardados", pend.n);
 
+console.log("\n35) BRASEIRO: cardápio na nuvem (0027)");
+await as(ADMIN);
+const card0 = await rpcOk("lê o cardápio", "braseiro_cardapio", {});
+card0?.length === 23 ? pass("cardápio inicial com os 23 produtos de teste") : bad("cardápio inicial", card0?.length);
+card0?.[0]?.categoria === "espetinhos" && card0?.at(-1)?.categoria === "combos"
+  ? pass("na ordem: espetinhos primeiro, combos por último") : bad("ordem do cardápio", JSON.stringify(card0?.map((i) => i.categoria)));
+card0?.filter((i) => i.esgotado).length === 2 ? pass("2 itens de teste esgotados (kafta e água)") : bad("esgotados", card0?.filter((i) => i.esgotado).length);
+
+const novoBr = await rpcOk("cadastra item novo", "braseiro_salvar_item", {
+  nome: "  Espetinho de cupim ", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 12.5, desenho: "carne" });
+novoBr?.nome === "Espetinho de cupim" && num(novoBr?.preco) === 12.5 && novoBr?.esgotado === false
+  ? pass("item novo gravado (nome sem espaços sobrando, R$ 12,50)") : bad("item novo", JSON.stringify(novoBr));
+const editBr = await rpcOk("altera preço e marca esgotado", "braseiro_salvar_item", {
+  id: novoBr.id, nome: "Espetinho de cupim", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 13, desenho: "carne", esgotado: true });
+num(editBr?.preco) === 13 && editBr?.esgotado === true && editBr?.id === novoBr.id ? pass("alteração gravada no mesmo item") : bad("alteração", JSON.stringify(editBr));
+(await rpc("braseiro_cardapio", {})).length === 24 ? pass("o cardápio passa a ter 24 itens") : bad("cardápio depois de cadastrar");
+
+await rpcErr("nome curto é recusado", "braseiro_salvar_item", { nome: "x", categoria: "bebidas", preco: 5, desenho: "agua" }, /nome/);
+await rpcErr("categoria inválida é recusada", "braseiro_salvar_item", { nome: "Teste", categoria: "sobremesas", preco: 5, desenho: "agua" }, /categoria/);
+await rpcErr("preço negativo é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: -1, desenho: "agua" }, /preço/);
+await rpcErr("sem preço é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", desenho: "agua" }, /preço/);
+await rpcErr("desenho inválido é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: 5, desenho: "pizza" }, /desenho/);
+await rpcErr("alterar item que não existe", "braseiro_salvar_item", { id: "00000000-0000-0000-0000-000000000999", nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /não encontrado/);
+
+await as(LEITOR);
+(await rpc("braseiro_cardapio", {})).length === 24 ? pass("perfil consulta lê o cardápio") : bad("consulta não lê");
+await rpcErr("perfil consulta não altera o cardápio", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /administrador ou comprador/);
+await rpcErr("perfil consulta não apaga item", "braseiro_excluir_item", { id: novoBr.id }, /administrador ou comprador/);
+await expectErr("nem grava direto na tabela", "insert into deusede.braseiro_itens (nome, categoria, preco) values ('Direto', 'bebidas', 1)", /permission denied/);
+await as(SEM_PERFIL);
+(await rpc("braseiro_cardapio", {})).length === 0 ? pass("login sem perfil no DEU SEDE! não vê o cardápio") : bad("sem perfil vê o cardápio");
+
+await as(ADMIN);
+const exBr = await rpcOk("apaga o item", "braseiro_excluir_item", { id: novoBr.id });
+exBr?.excluido === true && (await rpc("braseiro_cardapio", {})).length === 23 ? pass("item apagado, cardápio volta a 23") : bad("apagar item");
+await rpcErr("apagar de novo avisa", "braseiro_excluir_item", { id: novoBr.id }, /não encontrado/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

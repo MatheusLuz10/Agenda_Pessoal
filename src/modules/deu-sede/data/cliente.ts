@@ -76,7 +76,10 @@ export type FuncaoRPC =
   | "obter_rascunho"
   | "salvar_rascunho"
   | "apagar_rascunho"
-  | "definir_compra_avulsa";
+  | "definir_compra_avulsa"
+  | "braseiro_cardapio"
+  | "braseiro_salvar_item"
+  | "braseiro_excluir_item";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -100,6 +103,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   salvar_rascunho: "0019_nota_guardada.sql",
   apagar_rascunho: "0019_nota_guardada.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
+  braseiro_cardapio: "0027_braseiro_cardapio.sql",
+  braseiro_salvar_item: "0027_braseiro_cardapio.sql",
+  braseiro_excluir_item: "0027_braseiro_cardapio.sql",
 };
 
 function mensagemDeErro(e: unknown, fn?: FuncaoRPC): string {
@@ -192,7 +198,16 @@ async function pinGuardado(pin: string): Promise<string> {
 const CHAVE_PIN = () => `deusede:pin-offline:${usuarioId() ?? "-"}`;
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
-const ESCRITAS = new Set<string>([...FUNCOES_OFFLINE, "salvar_seguranca", "salvar_rascunho", "apagar_rascunho", "registrar_atividade"]);
+const ESCRITAS = new Set<string>([
+  ...FUNCOES_OFFLINE,
+  "salvar_seguranca",
+  "salvar_rascunho",
+  "apagar_rascunho",
+  "registrar_atividade",
+  // cardápio do BRASEIRO: grava só com internet (sem fila)
+  "braseiro_salvar_item",
+  "braseiro_excluir_item",
+]);
 
 async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
   const fila = filaOffline!;
