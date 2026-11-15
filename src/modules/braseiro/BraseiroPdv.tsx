@@ -223,7 +223,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
       </nav>
 
       {/* produtos */}
-      <section aria-label="Produtos" className="flex min-h-0 min-w-0 flex-col lg:col-start-2 lg:row-start-1">
+      <section aria-label="Produtos" className="flex min-h-0 min-w-0 flex-col lg:col-start-3 lg:row-start-1">
         <label className="relative mb-3 block shrink-0">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--brs-suave)]" />
           <input
@@ -305,7 +305,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
 
       {/* carrinho */}
       {carrinhoAberto && <button type="button" aria-label="Fechar carrinho" onClick={() => setCarrinhoAberto(false)} className="fixed inset-0 z-30 bg-black/70 lg:hidden" />}
-      <section aria-label="Carrinho" className={`min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] ${carrinhoAberto ? "fixed inset-3 z-40 flex max-h-[calc(100dvh-1.5rem)]" : "hidden lg:flex"} lg:static lg:col-start-3 lg:row-start-1 lg:max-h-none`}>
+      <section aria-label="Carrinho" className={`min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] ${carrinhoAberto ? "fixed inset-3 z-40 flex max-h-[calc(100dvh-1.5rem)]" : "hidden lg:flex"} lg:static lg:col-start-2 lg:row-start-1 lg:max-h-none`}>
         <div className="flex items-baseline justify-between gap-3 border-b border-[var(--brs-linha)] px-4 py-3">
           <h2 className="text-xl font-black text-white">Carrinho</h2>
           <span className="text-sm text-[var(--brs-suave)]">

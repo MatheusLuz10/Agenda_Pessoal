@@ -146,7 +146,7 @@ function Saldo() {
           <Tile rotulo="Abaixo do mínimo" valor={String(abaixo)} alerta={abaixo > 0} />
         </button>
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:flex-row sm:items-center sm:px-6 lg:-mx-8 lg:px-8">
         <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código" className="sm:flex-1" />
         <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" className="sm:w-52">
           <option value="">Todas as categorias</option>
@@ -339,7 +339,7 @@ function Movimentos() {
   return (
     <div className="grid gap-3">
       <p className="text-sm text-texto-suave">Cada entrada e saída fica registrada para sempre; correções viram um novo ajuste. Últimas 200.</p>
-      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto, documento, fornecedor ou motivo" />
+      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto, documento, fornecedor ou motivo" className="sticky top-0 z-20 bg-fundo py-2" />
       {lista.length === 0 ? (
         <Vazio icone={Warehouse} titulo="Nenhuma movimentação">
           {dados.length ? "Mude a busca." : "As entradas e saídas aparecem aqui."}

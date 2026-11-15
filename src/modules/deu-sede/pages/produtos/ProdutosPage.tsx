@@ -261,7 +261,7 @@ export function ProdutosPage() {
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
           {/* Filtros */}
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_auto]">
+          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_auto] lg:px-8">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="sm:col-span-2 lg:col-span-1" />
             <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
               <option value="">Todas as categorias</option>

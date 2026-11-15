@@ -310,7 +310,7 @@ export function PedidoSimplesPage() {
             </Vazio>
           ) : (
             <>
-              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="sticky top-0 z-20 -mx-4 mb-3 flex flex-col gap-2 bg-superficie px-4 py-2 sm:-mx-5 sm:flex-row sm:items-center sm:px-5">
                 <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código" className="sm:flex-1" />
                 <div className="flex flex-wrap items-center gap-x-4">
                 <label className="flex h-11 items-center gap-2 text-sm font-medium text-verde">

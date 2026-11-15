@@ -261,7 +261,7 @@ function Vender() {
           aria-label="Produtos"
           className="flex min-w-0 flex-col gap-2 p-3 sm:p-4 lg:col-start-3 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-linha lg:bg-superficie"
         >
-          <div className="shrink-0" onKeyDown={aoTeclarBusca}>
+          <div className="sticky top-0 z-20 shrink-0 bg-superficie py-1" onKeyDown={aoTeclarBusca}>
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Produto ou código (Enter adiciona)" />
           </div>
           {filtrados.length === 0 ? (
@@ -739,11 +739,11 @@ function Vendas() {
           <ul className="divide-y divide-linha">
             {vendasFiltradas.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                <button type="button" className="min-w-0 text-left" onClick={async () => setVer(await chamar<Venda>("obter_venda", { id: v.id }))}>
+                <button type="button" className="min-w-0 flex-1 text-left" onClick={async () => setVer(await chamar<Venda>("obter_venda", { id: v.id }))}>
                   <span className="block font-medium text-verde">
                     {v.numero_formatado} · {ROTULO_FORMA[v.forma_pagamento]} {v.status === "cancelada" && <Badge tone="perigo">Cancelada</Badge>}
                   </span>
-                  <span className="text-sm text-texto-suave">
+                  <span className="text-sm break-words text-texto-suave [overflow-wrap:anywhere]">
                     {dataHoraBR(v.created_at)} · {v.qtd_itens} {v.qtd_itens === 1 ? "item" : "itens"}
                     {v.cliente && ` · ${v.cliente}`}
                     {Number(v.desconto) > 0 && ` · Descontos: ${moeda(v.desconto)}`}

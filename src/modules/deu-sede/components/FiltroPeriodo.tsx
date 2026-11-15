@@ -20,10 +20,10 @@ export function FiltroPeriodo({ valor, aoMudar, comHoje }: { valor: Periodo; aoM
         ]}
       />
       {valor.atalho === "personalizado" && (
-        <div className="flex items-center gap-2">
-          <Input type="date" aria-label="Data inicial" value={valor.de} max={valor.ate} onChange={(e) => aoMudar({ ...valor, de: e.target.value })} className="w-40" />
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex">
+          <Input type="date" aria-label="Data inicial" value={valor.de} max={valor.ate} onChange={(e) => aoMudar({ ...valor, de: e.target.value })} className="w-full min-w-0 sm:w-40" />
           <span className="text-sm text-texto-suave">até</span>
-          <Input type="date" aria-label="Data final" value={valor.ate} min={valor.de} onChange={(e) => aoMudar({ ...valor, ate: e.target.value })} className="w-40" />
+          <Input type="date" aria-label="Data final" value={valor.ate} min={valor.de} onChange={(e) => aoMudar({ ...valor, ate: e.target.value })} className="w-full min-w-0 sm:w-40" />
         </div>
       )}
     </div>

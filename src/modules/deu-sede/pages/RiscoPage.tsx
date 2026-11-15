@@ -55,7 +55,7 @@ export function RiscoPage() {
           </LinkBotao>
         }
       />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="sticky top-0 z-20 -mx-4 mb-4 flex flex-col gap-3 bg-fundo px-4 py-2 sm:-mx-6 sm:flex-row sm:items-center sm:px-6 lg:-mx-8 lg:px-8">
         <Segmentado<Periodo>
           rotulo="Período das vendas"
           valor={periodo}

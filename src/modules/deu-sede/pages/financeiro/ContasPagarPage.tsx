@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, CircleCheck, Plus, Receipt, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, CircleCheck, Plus, Receipt, Undo2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -234,75 +234,83 @@ function CartaoConta({
   aoCancelar: () => void;
 }) {
   const pagas = c.parcelas.filter((p) => p.status === "paga").length;
+  const [expandida, setExpandida] = useState(false);
+  const parcelasId = `parcelas-${c.id}`;
   return (
     <li className="rounded-xl border border-linha bg-superficie">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 pt-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold break-words text-verde">{c.descricao}</p>
-          <p className="text-xs text-texto-suave">
+      <button
+        type="button"
+        aria-expanded={expandida}
+        aria-controls={parcelasId}
+        onClick={() => setExpandida((aberta) => !aberta)}
+        className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-4 py-3 text-left hover:bg-offwhite/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold break-words text-verde">{c.descricao}</span>
+          <span className="block text-xs text-texto-suave">
             {[
               c.numero_formatado,
               c.fornecedor_nome,
               c.forma === "a_vista" ? "À vista" : `Parcelado em ${c.parcelas.length}x`,
               c.status !== "cancelada" && c.parcelas.length > 1 ? `${pagas} de ${c.parcelas.length} pagas` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            {c.pedido_id && (
-              <>
-                {" · "}
-                <Link to={rota("pedidos", c.pedido_id)} className="font-medium text-verde underline">
-                  {c.pedido_numero ?? "pedido"}
-                </Link>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+            ].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
           <span className="text-lg font-bold text-verde tabular-nums">{moeda(c.valor_total)}</span>
           <Badge tone={c.status === "paga" ? "verde" : c.status === "cancelada" ? "neutro" : "amarelo"}>
             {c.status === "paga" ? "Paga" : c.status === "cancelada" ? "Cancelada" : "Em aberto"}
           </Badge>
-        </div>
-      </div>
-      {c.status === "cancelada" && c.motivo_cancelamento && <p className="px-4 pt-1 text-xs text-texto-suave">Motivo: {c.motivo_cancelamento}</p>}
-      <ul className="mt-2 divide-y divide-linha border-t border-linha">
-        {c.parcelas.map((p) => {
-          const sit = situacaoVencimento(p.vencimento, hojeISO());
-          return (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
-              <span className="w-10 shrink-0 text-texto-suave tabular-nums">{c.parcelas.length > 1 ? `${p.numero}/${c.parcelas.length}` : "—"}</span>
-              <span className="min-w-0 flex-1">
-                {p.status === "paga" ? (
-                  <span className="text-sucesso">Paga em {dataBR(p.paga_em)}</span>
-                ) : p.status === "cancelada" ? (
-                  <span className="text-texto-suave">Cancelada (venc. {dataBR(p.vencimento)})</span>
-                ) : (
-                  <span className={cn(sit.tom === "perigo" && "font-semibold text-perigo", sit.tom === "atencao" && "font-semibold text-marrom")}>{sit.texto}</span>
+          <ChevronDown className={cn("size-5 text-texto-suave transition-transform", expandida && "rotate-180")} aria-hidden="true" />
+        </span>
+      </button>
+      <div id={parcelasId} hidden={!expandida}>
+        {c.pedido_id && (
+          <div className="border-t border-linha px-4 py-2 text-sm">
+            <Link to={rota("pedidos", c.pedido_id)} className="font-medium text-verde underline">
+              Abrir pedido {c.pedido_numero ?? "vinculado"}
+            </Link>
+          </div>
+        )}
+        {c.status === "cancelada" && c.motivo_cancelamento && <p className="border-t border-linha px-4 pt-2 text-xs text-texto-suave">Motivo: {c.motivo_cancelamento}</p>}
+        <ul className="divide-y divide-linha border-t border-linha">
+          {c.parcelas.map((p) => {
+            const sit = situacaoVencimento(p.vencimento, hojeISO());
+            return (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+                <span className="w-10 shrink-0 text-texto-suave tabular-nums">{c.parcelas.length > 1 ? `${p.numero}/${c.parcelas.length}` : "—"}</span>
+                <span className="min-w-0 flex-1">
+                  {p.status === "paga" ? (
+                    <span className="text-sucesso">Paga em {dataBR(p.paga_em)}</span>
+                  ) : p.status === "cancelada" ? (
+                    <span className="text-texto-suave">Cancelada (venc. {dataBR(p.vencimento)})</span>
+                  ) : (
+                    <span className={cn(sit.tom === "perigo" && "font-semibold text-perigo", sit.tom === "atencao" && "font-semibold text-marrom")}>{sit.texto}</span>
+                  )}
+                </span>
+                <span className="font-semibold text-verde tabular-nums">{moeda(p.valor)}</span>
+                {p.status === "aberta" && (
+                  <Button size="sm" onClick={() => aoPagar(p)}>
+                    <CircleCheck className="size-4" /> Pagar
+                  </Button>
                 )}
-              </span>
-              <span className="font-semibold text-verde tabular-nums">{moeda(p.valor)}</span>
-              {p.status === "aberta" && (
-                <Button size="sm" onClick={() => aoPagar(p)}>
-                  <CircleCheck className="size-4" /> Pagar
-                </Button>
-              )}
-              {p.status === "paga" && c.status !== "cancelada" && (
-                <Button size="sm" variant="fantasma" onClick={() => aoDesfazer(p)} title="Desfazer o pagamento (o valor volta para o caixa)">
-                  <Undo2 className="size-4" /> Desfazer
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {c.status !== "cancelada" && (
-        <div className="flex justify-end border-t border-linha px-2 py-1">
-          <Button size="sm" variant="fantasma" className="text-perigo" onClick={aoCancelar}>
-            <X className="size-4" /> Cancelar conta
-          </Button>
-        </div>
-      )}
+                {p.status === "paga" && c.status !== "cancelada" && (
+                  <Button size="sm" variant="fantasma" onClick={() => aoDesfazer(p)} title="Desfazer o pagamento (o valor volta para o caixa)">
+                    <Undo2 className="size-4" /> Desfazer
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {c.status !== "cancelada" && (
+          <div className="flex justify-end border-t border-linha px-2 py-1">
+            <Button size="sm" variant="fantasma" className="text-perigo" onClick={aoCancelar}>
+              <X className="size-4" /> Cancelar conta
+            </Button>
+          </div>
+        )}
+      </div>
     </li>
   );
 }
