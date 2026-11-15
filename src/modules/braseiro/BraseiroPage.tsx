@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Flame, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Flame, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { CenaBrasa, DesenhoProduto, IconeChama, type Desenho } from "@/modules/braseiro/ilustracoes";
 import "@/modules/braseiro/braseiro.css";
 
@@ -74,6 +74,11 @@ interface Comanda {
 }
 
 const real = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+
+// Formas de pagamento, nesta ordem. O PIX usa o mesmo QR code do PDV
+// (public/pix-qrcode.png).
+const FORMAS = ["Dinheiro", "Cartão", "Pix"] as const;
+const QR_PIX = "/pix-qrcode.png";
 const ETAPA: Record<Etapa, { rotulo: string; cor: string }> = {
   assando: { rotulo: "Na brasa", cor: "bg-[var(--brs-brasa)] text-black" },
   pronto: { rotulo: "Pronto", cor: "bg-[var(--brs-vermelho)] text-white" },
@@ -83,7 +88,8 @@ const ETAPA: Record<Etapa, { rotulo: string; cor: string }> = {
 export function BraseiroPage() {
   const [aba, setAba] = useState<Aba>("cardapio");
   const [carrinho, setCarrinho] = useState<Record<string, number>>({});
-  const [forma, setForma] = useState("Pix");
+  const [forma, setForma] = useState<string>(FORMAS[0]);
+  const [pixGrande, setPixGrande] = useState(false);
   const [comandas, setComandas] = useState<Comanda[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
@@ -260,7 +266,7 @@ export function BraseiroPage() {
                 <div className="border-t border-[var(--brs-linha)] p-4">
                   <p className="mb-2 text-sm text-[var(--brs-suave)]">Pagamento</p>
                   <div className="mb-4 grid grid-cols-3 gap-2">
-                    {["Pix", "Dinheiro", "Cartão"].map((f) => (
+                    {FORMAS.map((f) => (
                       <button
                         key={f}
                         type="button"
@@ -272,6 +278,23 @@ export function BraseiroPage() {
                       </button>
                     ))}
                   </div>
+                  {/* PIX: o mesmo QR code do PDV, para o cliente ler */}
+                  {forma === "Pix" && (
+                    <div className="mb-4 flex items-center gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)] p-3">
+                      <span className="shrink-0 rounded-lg bg-white p-1.5">
+                        <img src={QR_PIX} alt="QR code do PIX" width={400} height={400} className="size-28 sm:size-32" />
+                      </span>
+                      <div className="flex min-w-0 flex-col gap-1 text-sm">
+                        <p className="font-bold text-white">Pague com PIX</p>
+                        <p className="text-[var(--brs-suave)]">
+                          Leia o QR code e pague <strong className="text-[var(--brs-chama)] tabular-nums">{real(total)}</strong>.
+                        </p>
+                        <button type="button" onClick={() => setPixGrande(true)} className="self-start text-sm font-semibold text-[var(--brs-chama)] underline">
+                          Mostrar grande
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-baseline justify-between text-2xl font-black text-white">
                     <span>Total</span>
                     <span className="text-[var(--brs-chama)] tabular-nums">{real(total)}</span>
@@ -343,6 +366,35 @@ export function BraseiroPage() {
           <span className="tabular-nums">{real(total)}</span>
         </button>
       )}
+
+      {pixGrande && <PixGrande total={total} aoFechar={() => setPixGrande(false)} />}
+    </div>
+  );
+}
+
+// QR code do PIX em tela cheia, para o cliente ler de perto.
+function PixGrande({ total, aoFechar }: { total: number; aoFechar: () => void }) {
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [aoFechar]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Pague com PIX">
+      <button type="button" className="absolute inset-0 bg-black/75" aria-label="Fechar" onClick={aoFechar} />
+      <div className="relative flex w-full flex-col items-center gap-3 rounded-t-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center sm:max-w-md sm:rounded-2xl">
+        <div className="flex w-full items-center justify-between">
+          <p className="text-lg font-black text-white">Pague com PIX</p>
+          <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex size-10 items-center justify-center rounded-xl text-[var(--brs-suave)] hover:bg-[var(--brs-carvao-2)] hover:text-white">
+            <X className="size-5" />
+          </button>
+        </div>
+        <span className="rounded-2xl bg-white p-3">
+          <img src={QR_PIX} alt="QR code do PIX" width={400} height={400} className="size-[min(72vw,20rem)]" />
+        </span>
+        <p className="text-[var(--brs-suave)]">Leia o QR code no app do banco e pague:</p>
+        <p className="text-3xl font-black text-[var(--brs-chama)] tabular-nums">{real(total)}</p>
+      </div>
     </div>
   );
 }
