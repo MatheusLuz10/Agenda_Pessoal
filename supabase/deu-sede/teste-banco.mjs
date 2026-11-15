@@ -1191,5 +1191,61 @@ await rpcErr("perfil consulta não vende no churrasquinho", "braseiro_registrar_
   chave_idempotencia: "88888888-8888-4888-8888-888888888888", itens: [{ item_id: carne.id, quantidade: 1 }] }, /permissão/);
 await asSuper();
 
+console.log("\n37) BRASEIRO: painel do Controle com comanda cancelada");
+await as(ADMIN);
+const r2x37 = (v) => Math.round(Number(v) * 100) / 100;
+// as contas da tela "Controle" (BraseiroControle.tsx), a partir do banco
+const tela37 = async () => {
+  const pn = await rpc("braseiro_painel", { dias: 30 });
+  const vd = await rpc("braseiro_vendas", { dias: 30 });
+  const gs = await rpc("braseiro_gastos", { dias: 30 });
+  return {
+    receita: r2x37(vd.total_vendas),
+    comandas: num(vd.quantidade_vendas),
+    custo: r2x37(num(pn.custo_vendido) - num(vd.custo_cancelado)),
+    lucro: r2x37(num(pn.lucro_estimado) - num(vd.total_cancelado) + num(vd.custo_cancelado) - num(gs.total)),
+    desperdicio: r2x37(pn.desperdicio),
+    gastos: r2x37(gs.total),
+    bruto: r2x37(pn.vendas),
+  };
+};
+const carne37 = (await rpc("braseiro_cardapio", {})).find((i) => i.nome === "Espetinho de carne");
+const ins37 = await rpcOk("insumo do teste (picanha, em gramas)", "braseiro_salvar_insumo", { nome: "Picanha do painel", tipo: "carne", unidade: "g", minimo: 0 });
+await rpcOk("compra 1 kg por R$ 50,00 (R$ 0,05/g)", "braseiro_registrar_compra", { insumo_id: ins37.id, quantidade: 1000, valor_total: 50 });
+await rpcOk("receita: espetinho de carne usa 100 g", "braseiro_salvar_receita", { item_id: carne37.id, insumo_id: ins37.id, quantidade: 100 });
+const beb37 = await one(`select p.id from deusede.produtos p join deusede.vw_estoque e on e.produto_id = p.id
+  where p.ativo and e.saldo_unidades >= 1 order by p.nome limit 1`);
+const antes37 = await tela37();
+
+const vA37 = await rpcOk("comanda A: 2 espetinhos + 1 bebida", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: crypto.randomUUID(), forma_pagamento: "pix",
+  itens: [{ item_id: carne37.id, quantidade: 2 }],
+  bebidas: beb37 ? [{ produto_id: beb37.id, unidade_venda: "unidade", quantidade: 1, preco_unitario: 5 }] : [] });
+await rpcOk("comanda B: 1 espetinho", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: crypto.randomUUID(), forma_pagamento: "dinheiro", itens: [{ item_id: carne37.id, quantidade: 1 }] });
+await rpcOk("desperdício de 50 g (R$ 2,50)", "braseiro_movimentar_insumo", { insumo_id: ins37.id, tipo: "desperdicio", quantidade: 50 });
+await rpcOk("gasto de R$ 25,00 (carvão)", "braseiro_registrar_gasto", { chave_idempotencia: crypto.randomUUID(), categoria: "carvao", descricao: "Carvão do painel", valor: 25 });
+const meio37 = await tela37();
+const d1x37 = { receita: r2x37(meio37.receita - antes37.receita), custo: r2x37(meio37.custo - antes37.custo), lucro: r2x37(meio37.lucro - antes37.lucro), comandas: meio37.comandas - antes37.comandas };
+d1x37.receita === 27 && d1x37.custo === 15 && d1x37.lucro === -15.5 && d1x37.comandas === 2
+  ? pass("antes de cancelar: +R$ 27,00 de vendas, custo +R$ 15,00, lucro -R$ 15,50 (27 - 15 - 2,50 - 25), 2 comandas")
+  : bad("painel antes de cancelar", JSON.stringify(d1x37));
+
+await rpcOk("cancela a comanda A", "braseiro_cancelar_venda", { id: vA37.braseiro.id, motivo: "Teste do painel" });
+const depois37 = await tela37();
+const d2x37 = { receita: r2x37(depois37.receita - antes37.receita), custo: r2x37(depois37.custo - antes37.custo), lucro: r2x37(depois37.lucro - antes37.lucro), comandas: depois37.comandas - antes37.comandas };
+d2x37.receita === 9 && d2x37.custo === 5 && d2x37.lucro === -23.5 && d2x37.comandas === 1
+  ? pass("depois de cancelar A: a tela mostra só a B (vendas +R$ 9,00, custo +R$ 5,00, lucro -R$ 23,50, 1 comanda)")
+  : bad("painel depois de cancelar", JSON.stringify(d2x37));
+r2x37(depois37.desperdicio - antes37.desperdicio) === 2.5 && r2x37(depois37.gastos - antes37.gastos) === 25
+  ? pass("desperdício e gastos não mudam com o cancelamento") : bad("desperdício/gastos", JSON.stringify(depois37));
+const lista37 = (await rpc("braseiro_vendas", { dias: 30 })).itens;
+lista37.find((v) => v.id === vA37.braseiro.id)?.status === "cancelada" ? pass("a comanda A aparece como cancelada no histórico") : bad("histórico");
+if (beb37) {
+  const vendaBeb = await one("select status from deusede.vendas where id = $1", [vA37.braseiro.venda_bebidas_id]);
+  vendaBeb?.status === "cancelada" ? pass("a bebida da comanda A foi cancelada na DEU SEDE!") : bad("bebida não cancelada", JSON.stringify(vendaBeb));
+}
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
