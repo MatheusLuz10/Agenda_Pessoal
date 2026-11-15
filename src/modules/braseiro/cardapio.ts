@@ -15,6 +15,10 @@ export interface ItemCardapio {
   /** acabou por hoje: aparece no cardápio, mas não dá para pedir */
   esgotado: boolean;
   ordem: number;
+  produto_estoque_id?: string | null;
+  unidades_estoque?: number;
+  produto_estoque_nome?: string | null;
+  saldo_estoque?: number | null;
 }
 
 export const CATEGORIAS: { valor: Categoria; rotulo: string }[] = [

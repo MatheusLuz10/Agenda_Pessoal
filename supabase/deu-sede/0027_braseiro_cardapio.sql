@@ -32,6 +32,8 @@ create table if not exists deusede.braseiro_itens (
   updated_by uuid default auth.uid()
 );
 create index if not exists braseiro_itens_categoria_idx on deusede.braseiro_itens (categoria, ordem, nome);
+alter table deusede.braseiro_itens add column if not exists produto_estoque_id uuid references deusede.produtos(id) on delete restrict;
+alter table deusede.braseiro_itens add column if not exists unidades_estoque numeric(12,3) not null default 1 check (unidades_estoque > 0);
 
 -- leitura direta só para quem tem perfil no DEU SEDE!; gravação só pelas funções
 alter table deusede.braseiro_itens enable row level security;
@@ -45,13 +47,15 @@ grant all on deusede.braseiro_itens to service_role;
 -- ---------- Cardápio (na ordem: espetinhos, acompanhamentos, bebidas, combos)
 create or replace function deusede.braseiro_cardapio(p jsonb default '{}')
 returns jsonb language sql stable as $$
-  select coalesce(jsonb_agg(to_jsonb(i) order by
+  select coalesce(jsonb_agg(to_jsonb(i) || jsonb_build_object('produto_estoque_nome', pr.nome, 'saldo_estoque', e.saldo_unidades) order by
     case i.categoria when 'espetinhos' then 1 when 'acompanhamentos' then 2 when 'bebidas' then 3 else 4 end,
     i.ordem, lower(i.nome)), '[]')
   from deusede.braseiro_itens i
+  left join deusede.produtos pr on pr.id = i.produto_estoque_id
+  left join deusede.vw_estoque e on e.produto_id = pr.id
 $$;
 
--- ---------- Criar / alterar item. p: { id?, nome, descricao, categoria, preco, desenho, esgotado }
+-- ---------- Criar / alterar item, com vínculo opcional ao estoque da DEU SEDE.
 create or replace function deusede.braseiro_salvar_item(p jsonb)
 returns jsonb language plpgsql security definer set search_path = deusede as $$
 declare
@@ -62,6 +66,8 @@ declare
   v_preco numeric := deusede.num(p, 'preco');
   v_desenho text := coalesce(deusede.txt(p, 'desenho'), 'carne');
   v_esgotado boolean := coalesce((p ->> 'esgotado')::boolean, false);
+  v_produto uuid := deusede.uid(p, 'produto_estoque_id');
+  v_unidades numeric := coalesce(deusede.num(p, 'unidades_estoque'), 1);
   v_item deusede.braseiro_itens;
 begin
   if not deusede.pode_editar() then
@@ -75,6 +81,10 @@ begin
   end if;
   if v_preco is null or v_preco < 0 then raise exception 'Informe o preço.'; end if;
   if v_preco > 100000 then raise exception 'Preço muito alto.'; end if;
+  if v_unidades <= 0 then raise exception 'A quantidade retirada do estoque precisa ser maior que zero.'; end if;
+  if v_produto is not null and not exists (select 1 from deusede.produtos where id = v_produto and ativo) then
+    raise exception 'Produto de estoque não encontrado ou inativo.';
+  end if;
   if v_desenho not in (
     'carne', 'frango', 'linguica', 'queijo', 'coracao', 'kafta', 'misto', 'pao',
     'lata-refri', 'lata-guarana', 'lata-cerveja', 'garrafa-cerveja', 'agua',
@@ -84,14 +94,16 @@ begin
   end if;
 
   if v_id is null then
-    insert into deusede.braseiro_itens (nome, descricao, categoria, preco, desenho, esgotado, ordem)
+    insert into deusede.braseiro_itens (nome, descricao, categoria, preco, desenho, esgotado, ordem, produto_estoque_id, unidades_estoque)
     values (v_nome, v_desc, v_cat, round(v_preco, 2), v_desenho, v_esgotado,
-            coalesce((select max(ordem) + 1 from deusede.braseiro_itens where categoria = v_cat), 0))
+            coalesce((select max(ordem) + 1 from deusede.braseiro_itens where categoria = v_cat), 0),
+            v_produto, v_unidades)
     returning * into v_item;
   else
     update deusede.braseiro_itens
        set nome = v_nome, descricao = v_desc, categoria = v_cat, preco = round(v_preco, 2),
-           desenho = v_desenho, esgotado = v_esgotado, updated_at = now(), updated_by = auth.uid()
+           desenho = v_desenho, esgotado = v_esgotado, produto_estoque_id = v_produto,
+           unidades_estoque = v_unidades, updated_at = now(), updated_by = auth.uid()
      where id = v_id
     returning * into v_item;
     if not found then raise exception 'Item do cardápio não encontrado.'; end if;

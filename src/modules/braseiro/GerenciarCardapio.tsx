@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Lock, Pencil, Plus, Trash2, X } from "lucide-react";
-import { executar } from "@/modules/deu-sede/data/cliente";
+import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { lerDecimal, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto, type Desenho } from "@/modules/braseiro/ilustracoes";
@@ -18,6 +19,8 @@ interface Rascunho {
   preco: string;
   desenho: Desenho;
   esgotado: boolean;
+  produto_estoque_id: string;
+  unidades_estoque: string;
 }
 
 const vazio = (categoria: Categoria = "espetinhos"): Rascunho => ({
@@ -27,6 +30,8 @@ const vazio = (categoria: Categoria = "espetinhos"): Rascunho => ({
   preco: "",
   desenho: DESENHO_PADRAO[categoria],
   esgotado: false,
+  produto_estoque_id: "",
+  unidades_estoque: "1",
 });
 
 const doItem = (i: ItemCardapio): Rascunho => ({
@@ -37,6 +42,8 @@ const doItem = (i: ItemCardapio): Rascunho => ({
   preco: paraCampo(Number(i.preco), 2),
   desenho: i.desenho,
   esgotado: i.esgotado,
+  produto_estoque_id: i.produto_estoque_id ?? "",
+  unidades_estoque: String(i.unidades_estoque ?? 1),
 });
 
 const campo =
@@ -44,6 +51,7 @@ const campo =
 
 export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
   const { pedirSenha, bloquear } = useSenha();
+  const { dados: produtosEstoque } = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const [form, setForm] = useState<Rascunho | null>(null);
   const [apagando, setApagando] = useState<ItemCardapio | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -75,7 +83,7 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
     if (form.nome.trim().length < 2) return setErro("Informe o nome do item.");
     if (preco === null || Number.isNaN(preco) || preco < 0) return setErro("Informe o preço (ex.: 9,50).");
     const ok = await gravar(
-      () => executar("braseiro_salvar_item", { ...form, nome: form.nome.trim(), descricao: form.descricao.trim(), preco }),
+      () => executar("braseiro_salvar_item", { ...form, produto_estoque_id: form.produto_estoque_id || null, unidades_estoque: Number(form.unidades_estoque), nome: form.nome.trim(), descricao: form.descricao.trim(), preco }),
       form.id ? `${form.nome.trim()} alterado.` : `${form.nome.trim()} cadastrado.`,
     );
     if (ok) setForm(null);
@@ -249,6 +257,19 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
                 </div>
               )}
             </Rotulo>
+            <div className="grid grid-cols-[1fr_8rem] gap-3">
+              <Rotulo texto="Produto do estoque DEU SEDE (opcional)">
+                {(id) => (
+                  <select id={id} className={campo} value={form.produto_estoque_id} onChange={(e) => setForm({ ...form, produto_estoque_id: e.target.value })}>
+                    <option value="">Sem baixa no estoque</option>
+                    {(produtosEstoque ?? []).map((p) => <option key={p.produto_id} value={p.produto_id}>{p.nome} · saldo {p.saldo_unidades}</option>)}
+                  </select>
+                )}
+              </Rotulo>
+              <Rotulo texto="Unidades">
+                {(id) => <input id={id} className={campo} type="number" min="0.001" step="0.001" value={form.unidades_estoque} onChange={(e) => setForm({ ...form, unidades_estoque: e.target.value })} />}
+              </Rotulo>
+            </div>
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-white">
               <input type="checkbox" className="size-5 accent-[var(--brs-vermelho)]" checked={form.esgotado} onChange={(e) => setForm({ ...form, esgotado: e.target.checked })} />
               Esgotado (aparece no cardápio, mas não dá para pedir)

@@ -4,7 +4,8 @@ import { ArrowLeft, Check, Flame, Lock, Minus, Plus, ShoppingBag, Trash2, X } fr
 import { CenaBrasa, DesenhoProduto, IconeChama } from "@/modules/braseiro/ilustracoes";
 import { CATEGORIAS, real, type Categoria, type ItemCardapio } from "@/modules/braseiro/cardapio";
 import { GerenciarCardapio } from "@/modules/braseiro/GerenciarCardapio";
-import { useConsulta } from "@/modules/deu-sede/data/cliente";
+import { BraseiroControle } from "@/modules/braseiro/BraseiroControle";
+import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useSenha } from "@/modules/deu-sede/senha";
 import "@/modules/braseiro/braseiro.css";
 
@@ -15,7 +16,7 @@ import "@/modules/braseiro/braseiro.css";
 
 const CATEGORIAS_FILTRO: { valor: Categoria | "todos"; rotulo: string }[] = [{ valor: "todos", rotulo: "Todos" }, ...CATEGORIAS];
 
-type Aba = "cardapio" | "pedido" | "brasa" | "gerenciar";
+type Aba = "cardapio" | "pedido" | "brasa" | "gerenciar" | "controle";
 type Etapa = "assando" | "pronto" | "entregue";
 interface Comanda {
   numero: number;
@@ -44,6 +45,8 @@ export function BraseiroPage() {
   const [comandas, setComandas] = useState<Comanda[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [categoria, setCategoria] = useState<Categoria | "todos">("todos");
+  const [enviando, setEnviando] = useState(false);
+  const [chaveVenda, setChaveVenda] = useState(() => crypto.randomUUID());
   const { dados: dadosCardapio, erro: erroCardapio } = useConsulta<ItemCardapio[]>("braseiro_cardapio");
   const cardapio = useMemo(() => (dadosCardapio ?? []).map((i) => ({ ...i, preco: Number(i.preco) })), [dadosCardapio]);
   const { pedirSenha, liberada } = useSenha();
@@ -67,20 +70,39 @@ export function BraseiroPage() {
       return novo;
     });
 
-  function mandarPraBrasa() {
+  async function mandarPraBrasa() {
     if (!itensPedido.length) return;
-    const numero = (comandas[0]?.numero ?? 0) + 1;
-    setComandas((cs) => [
-      { numero, itens: itensPedido, total, forma, etapa: "assando", hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) },
-      ...cs,
-    ]);
-    setCarrinho({});
-    setAviso(`Comanda #${String(numero).padStart(3, "0")} foi pra brasa!`);
-    setAba("brasa");
+    setEnviando(true);
+    setAviso(null);
+    try {
+      const formaPagamento = forma === "Dinheiro" ? "dinheiro" : forma === "Pix" ? "pix" : "debito";
+      const venda = await executar<{ numero: number }>("braseiro_registrar_comanda", {
+        chave_idempotencia: chaveVenda,
+        forma_pagamento: formaPagamento,
+        itens: itensPedido.map(({ item, qtd }) => ({ item_id: item.id, quantidade: qtd })),
+      });
+      const numero = venda.numero;
+      setComandas((cs) => [
+        { numero, itens: itensPedido, total, forma, etapa: "assando", hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) },
+        ...cs.filter((c) => c.numero !== numero),
+      ]);
+      setChaveVenda(crypto.randomUUID());
+      setCarrinho({});
+      setAviso(`Comanda #${String(numero).padStart(3, "0")} foi pra brasa!`);
+      setAba("brasa");
+    } catch (e) {
+      setAviso((e as Error).message || "Não foi possível registrar a saída do estoque.");
+      setEnviando(false);
+      return;
+    }
     setTimeout(() => setAviso(null), 3000);
+    setEnviando(false);
   }
   async function abrirGerenciar() {
     if (await pedirSenha("braseiro")) setAba("gerenciar");
+  }
+  async function abrirControle() {
+    if (await pedirSenha("braseiro")) setAba("controle");
   }
   const avancar = (numero: number) =>
     setComandas((cs) => cs.map((c) => (c.numero === numero ? { ...c, etapa: c.etapa === "assando" ? "pronto" : "entregue" } : c)));
@@ -98,7 +120,6 @@ export function BraseiroPage() {
             <p className="text-2xl leading-none font-black tracking-[0.2em] text-[var(--brs-vermelho)] sm:text-3xl">BRASEIRO</p>
             <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Espetinhos na brasa</p>
           </div>
-          <span className="hidden rounded-full border border-[var(--brs-chama)]/50 px-3 py-1 text-xs font-semibold text-[var(--brs-chama)] sm:inline">Demonstração</span>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2" aria-label="Seções do BRASEIRO">
           {(
@@ -107,18 +128,19 @@ export function BraseiroPage() {
               ["pedido", "Pedido", qtdPedido],
               ["brasa", "Na brasa", naBrasa],
               ["gerenciar", "Gerenciar", null],
+              ["controle", "Controle", null],
             ] as [Aba, string, number | null][]
           ).map(([v, rotulo, n]) => (
             <button
               key={v}
               type="button"
-              onClick={() => (v === "gerenciar" ? void abrirGerenciar() : setAba(v))}
+              onClick={() => (v === "gerenciar" ? void abrirGerenciar() : v === "controle" ? void abrirControle() : setAba(v))}
               aria-pressed={aba === v}
               className={`flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
                 aba === v ? "bg-[var(--brs-vermelho)] text-white" : "text-[var(--brs-suave)] hover:bg-[var(--brs-carvao-2)] hover:text-white"
               }`}
             >
-              {v === "gerenciar" && <Lock className="size-3.5" />}
+              {(v === "gerenciar" || v === "controle") && <Lock className="size-3.5" />}
               {rotulo}
               {!!n && <span className="rounded-full bg-black/40 px-2 text-xs">{n}</span>}
             </button>
@@ -174,11 +196,12 @@ export function BraseiroPage() {
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {visiveis.map((i) => {
                 const n = carrinho[i.id] ?? 0;
+                const semSaldo = !!i.produto_estoque_id && i.saldo_estoque !== null && i.saldo_estoque !== undefined && Number(i.saldo_estoque) < Number(i.unidades_estoque ?? 1);
                 return (
-                  <li key={i.id} className={`relative flex flex-col rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3 transition-colors ${i.esgotado ? "opacity-55" : "hover:border-[var(--brs-vermelho)]/70"}`}>
-                    {i.esgotado && (
+                  <li key={i.id} className={`relative flex flex-col rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3 transition-colors ${i.esgotado || semSaldo ? "opacity-55" : "hover:border-[var(--brs-vermelho)]/70"}`}>
+                    {(i.esgotado || semSaldo) && (
                       <span className="absolute top-3 right-3 z-10 rounded-full bg-[var(--brs-preto)] px-2.5 py-1 text-xs font-bold tracking-wide text-[var(--brs-vermelho)] uppercase ring-1 ring-[var(--brs-vermelho)]">
-                        Esgotado
+                        {semSaldo ? "Sem estoque" : "Esgotado"}
                       </span>
                     )}
                     <div className="flex h-24 items-center justify-center rounded-xl bg-[radial-gradient(ellipse_at_bottom,rgba(215,38,30,0.35),transparent_70%)]">
@@ -186,10 +209,15 @@ export function BraseiroPage() {
                     </div>
                     <p className="mt-2 font-bold text-white">{i.nome}</p>
                     <p className="text-sm text-[var(--brs-suave)]">{i.descricao}</p>
+                    {i.produto_estoque_id && (
+                      <p className="mt-1 text-xs text-[var(--brs-chama)]">
+                        Estoque DEU SEDE: {i.produto_estoque_nome ?? "produto vinculado"} · saldo {i.saldo_estoque ?? "indisponível"}
+                      </p>
+                    )}
                     <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                       <span className="text-xl font-black text-[var(--brs-chama)] tabular-nums">{real(i.preco)}</span>
-                      {i.esgotado ? (
-                        <span className="text-sm font-semibold text-[var(--brs-suave)]">Acabou por hoje</span>
+                      {i.esgotado || semSaldo ? (
+                        <span className="text-sm font-semibold text-[var(--brs-suave)]">{semSaldo ? "Sem saldo no estoque" : "Acabou por hoje"}</span>
                       ) : n === 0 ? (
                         <button type="button" onClick={() => mudar(i.id, 1)} className="flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brs-vermelho)] px-4 text-sm font-bold text-white hover:bg-[var(--brs-vermelho-escuro)]">
                           <Plus className="size-4" /> Adicionar
@@ -264,8 +292,8 @@ export function BraseiroPage() {
                     <span>Total</span>
                     <span className="text-[var(--brs-chama)] tabular-nums">{real(total)}</span>
                   </div>
-                  <button type="button" onClick={mandarPraBrasa} className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brs-vermelho)] text-lg font-black text-white hover:bg-[var(--brs-vermelho-escuro)]">
-                    <Flame className="size-5" /> Mandar pra brasa
+                  <button type="button" onClick={() => void mandarPraBrasa()} disabled={enviando} className="mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brs-vermelho)] text-lg font-black text-white hover:bg-[var(--brs-vermelho-escuro)] disabled:opacity-60">
+                    <Flame className="size-5" /> {enviando ? "Registrando venda…" : "Mandar pra brasa"}
                   </button>
                 </div>
               </div>
@@ -326,6 +354,16 @@ export function BraseiroPage() {
               <button type="button" onClick={() => void abrirGerenciar()} className="rounded-xl bg-[var(--brs-vermelho)] px-5 py-2.5 text-sm font-bold text-white">
                 Digitar a senha
               </button>
+            </div>
+          ))}
+        {aba === "controle" &&
+          (liberada("braseiro") ? (
+            <BraseiroControle itens={cardapio} />
+          ) : (
+            <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[var(--brs-linha)] px-6 py-12 text-center">
+              <Lock className="size-8 text-[var(--brs-chama)]" />
+              <p className="text-white">O controle do Braseiro pede a senha do ADM.</p>
+              <button type="button" onClick={() => void abrirControle()} className="rounded-xl bg-[var(--brs-vermelho)] px-5 py-2.5 text-sm font-bold text-white">Digitar a senha</button>
             </div>
           ))}
       </main>
