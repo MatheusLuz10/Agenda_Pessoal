@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Flame, Minus, Plus, Printer, Search, ShoppingCart, Trash2, X } from "lucide-react";
 import { DesenhoProduto, type Desenho } from "@/modules/braseiro/ilustracoes";
 import { real, type ItemCardapio } from "@/modules/braseiro/cardapio";
@@ -86,7 +86,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   const [erro, setErro] = useState<string | null>(null);
   const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [pixGrande, setPixGrande] = useState(false);
-  const carrinhoRef = useRef<HTMLElement>(null);
+  const [carrinhoAberto, setCarrinhoAberto] = useState(false);
 
   // cardápio do Braseiro (sem as bebidas antigas: agora elas vêm da DEU SEDE!)
   const itensBraseiro = useMemo(() => cardapio.filter((i) => i.categoria !== "bebidas"), [cardapio]);
@@ -200,9 +200,9 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[11rem_minmax(0,1fr)_23rem] lg:items-start">
+    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3 lg:grid-cols-[11rem_minmax(0,1fr)_23rem] lg:grid-rows-1 lg:gap-4">
       {/* categorias */}
-      <nav aria-label="Categorias" className="min-w-0 lg:sticky lg:top-36">
+      <nav aria-label="Categorias" className="min-w-0 lg:col-start-1 lg:row-start-1">
         <p className="mb-2 hidden px-1 text-xs font-bold tracking-widest text-[var(--brs-suave)] uppercase lg:block">Categorias</p>
         <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
           {CATS.map((c) => (
@@ -223,8 +223,8 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
       </nav>
 
       {/* produtos */}
-      <section aria-label="Produtos" className="min-w-0 lg:col-start-3 lg:row-start-1">
-        <label className="relative mb-3 block">
+      <section aria-label="Produtos" className="flex min-h-0 min-w-0 flex-col lg:col-start-2 lg:row-start-1">
+        <label className="relative mb-3 block shrink-0">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--brs-suave)]" />
           <input
             value={busca}
@@ -235,7 +235,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
             className="h-11 w-full rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] pr-3 pl-9 text-base text-white placeholder:text-[var(--brs-suave)] focus:border-[var(--brs-vermelho)] focus:outline-none sm:text-sm"
           />
         </label>
-        <ul className="divide-y divide-[var(--brs-linha)] overflow-hidden rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)]">
+        <ul className="min-h-0 flex-1 divide-y divide-[var(--brs-linha)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] pb-20 lg:pb-0">
           {mostraBraseiro &&
             listaBraseiro.map((i) => (
               <li key={i.id} className={`flex items-center gap-3 px-3 py-2 ${i.esgotado ? "opacity-50" : ""}`}>
@@ -304,7 +304,8 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
       </section>
 
       {/* carrinho */}
-      <section ref={carrinhoRef} aria-label="Carrinho" className="min-w-0 scroll-mt-36 rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] lg:col-start-2 lg:row-start-1">
+      {carrinhoAberto && <button type="button" aria-label="Fechar carrinho" onClick={() => setCarrinhoAberto(false)} className="fixed inset-0 z-30 bg-black/70 lg:hidden" />}
+      <section aria-label="Carrinho" className={`min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] ${carrinhoAberto ? "fixed inset-3 z-40 flex max-h-[calc(100dvh-1.5rem)]" : "hidden lg:flex"} lg:static lg:col-start-3 lg:row-start-1 lg:max-h-none`}>
         <div className="flex items-baseline justify-between gap-3 border-b border-[var(--brs-linha)] px-4 py-3">
           <h2 className="text-xl font-black text-white">Carrinho</h2>
           <span className="text-sm text-[var(--brs-suave)]">
@@ -317,7 +318,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
             <p>Toque nos produtos para adicionar.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-[var(--brs-linha)] px-4">
+          <ul className="min-h-0 flex-1 divide-y divide-[var(--brs-linha)] overflow-y-auto overscroll-contain px-4">
             {linhas.map((l) => {
               const preco = precoLinha(l) ?? 0;
               const nome = l.tipo === "braseiro" ? l.item.nome : l.produto.nome;
@@ -354,7 +355,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
           </ul>
         )}
 
-        <div className="border-t border-[var(--brs-linha)] px-4 pt-4 pb-20 lg:pb-4">
+        <div className="shrink-0 border-t border-[var(--brs-linha)] px-4 pt-4 pb-4">
           <div className="mb-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Forma de pagamento">
             {FORMAS.map((f) => (
               <button
@@ -437,7 +438,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
       {linhas.length > 0 && (
         <button
           type="button"
-          onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          onClick={() => setCarrinhoAberto(true)}
           className="fixed inset-x-4 bottom-4 z-30 mx-auto flex h-14 max-w-md items-center justify-between rounded-2xl bg-[var(--brs-vermelho)] px-5 font-bold text-white shadow-[0_8px_30px_rgba(215,38,30,0.45)] lg:hidden"
         >
           <span className="flex items-center gap-2">

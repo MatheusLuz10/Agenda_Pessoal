@@ -63,10 +63,10 @@ export function BraseiroPage() {
     setComandas((cs) => cs.map((c) => (c.numero === numero ? { ...c, etapa: c.etapa === "assando" ? "pronto" : "entregue" } : c)));
 
   return (
-    <div className="braseiro">
+    <div className={`braseiro ${aba === "pdv" ? "braseiro-pdv-shell" : ""}`}>
       {/* cabeçalho */}
       <header className="sticky top-0 z-30 border-b border-[var(--brs-linha)] bg-[var(--brs-preto)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+        <div className={`mx-auto flex items-center gap-3 px-4 py-3 ${aba === "pdv" ? "w-full max-w-none" : "max-w-6xl"}`}>
           <Link to="/" aria-label="Voltar" className="flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--brs-suave)] hover:bg-[var(--brs-carvao-2)] hover:text-white">
             <ArrowLeft className="size-5" />
           </Link>
@@ -76,7 +76,7 @@ export function BraseiroPage() {
             <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Espetinhos na brasa</p>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2" aria-label="Seções do BRASEIRO">
+        <nav className={`mx-auto flex gap-1 overflow-x-auto px-4 pb-2 ${aba === "pdv" ? "w-full max-w-none" : "max-w-6xl"}`} aria-label="Seções do BRASEIRO">
           {(
             [
               ["pdv", "PDV", null],
@@ -102,9 +102,9 @@ export function BraseiroPage() {
         </nav>
       </header>
 
-      <main className={`mx-auto px-4 pt-4 pb-28 ${aba === "pdv" ? "max-w-7xl" : "max-w-6xl"}`}>
+      <main className={`mx-auto px-4 pt-4 ${aba === "pdv" ? "braseiro-pdv-main w-full max-w-none" : "max-w-6xl pb-28"}`}>
         {aviso && (
-          <div role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--brs-brasa)]/50 bg-[var(--brs-brasa)]/10 px-4 py-3 text-sm font-semibold text-[var(--brs-chama)]">
+          <div role="status" className={`${aba === "pdv" ? "absolute top-2 right-4 left-4 z-20" : "mb-4"} flex items-center gap-2 rounded-xl border border-[var(--brs-brasa)]/50 bg-[var(--brs-brasa)]/10 px-4 py-3 text-sm font-semibold text-[var(--brs-chama)]`}>
             <Flame className="size-4" /> {aviso}
           </div>
         )}

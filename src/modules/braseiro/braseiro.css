@@ -16,6 +16,22 @@
   min-height: 100dvh;
 }
 
+/* No PDV, cabeçalho e controles permanecem fixos na janela. */
+.braseiro-pdv-shell {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.braseiro-pdv-shell > header { flex: none; }
+.braseiro-pdv-main {
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0%;
+  overflow: hidden;
+}
+
 /* chamas tremulando */
 @keyframes brs-chama {
   0%, 100% { transform: scaleY(1) scaleX(1) translateY(0); opacity: 0.95; }
