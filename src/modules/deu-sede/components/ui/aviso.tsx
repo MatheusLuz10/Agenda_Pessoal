@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, CircleCheck, Info, LoaderCircle, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PREFIXO_OFFLINE } from "@/modules/deu-sede/data/offline";
 
 type Tom = "info" | "sucesso" | "atencao" | "erro";
 
@@ -12,6 +13,8 @@ const tons: Record<Tom, { classe: string; icone: LucideIcon }> = {
 };
 
 export function Aviso({ tom = "info", children, className }: { tom?: Tom; children: ReactNode; className?: string }) {
+  // "Sem internet: guardado neste aparelho…" não é erro: a ação vai ser enviada
+  if (tom === "erro" && typeof children === "string" && children.startsWith(PREFIXO_OFFLINE)) tom = "atencao";
   const { classe, icone: Icone } = tons[tom];
   return (
     <div role={tom === "erro" ? "alert" : "status"} className={cn("flex gap-2.5 rounded-xl border px-3.5 py-3 text-sm", classe, className)}>

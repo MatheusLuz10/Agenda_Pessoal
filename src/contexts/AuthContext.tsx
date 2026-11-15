@@ -14,6 +14,22 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Sessão salva pelo Supabase neste aparelho (usada só sem internet). */
+function sessaoOffline(): Session | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) ?? "";
+      if (/^sb-.+-auth-token$/.test(k)) {
+        const s = JSON.parse(localStorage.getItem(k) ?? "null");
+        if (s?.user?.id && s?.refresh_token) return s as Session;
+      }
+    }
+  } catch {
+    /* sem localStorage */
+  }
+  return null;
+}
+
 // Controla a sessão de login do Supabase Auth. Quando o Supabase não está
 // configurado (modo mock local), este provider não faz nada de especial:
 // considera que "não há sessão para checar" e libera o app direto — a
@@ -29,13 +45,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Recupera a sessão atual (se o usuário já tinha logado antes e o
     // token ainda é válido, ficou salvo no localStorage pelo supabase-js).
     supabase!.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+      // Sem internet, o login antigo pode não conseguir se renovar: vale a
+      // sessão guardada no aparelho até a internet voltar (aí o Supabase
+      // renova sozinho). Os dados vêm do modo offline do DEU SEDE!.
+      setSession(data.session ?? (navigator.onLine ? null : sessaoOffline()));
       setLoading(false);
     });
 
     // Reage a login/logout/expiração de token em tempo real, em qualquer
     // aba aberta — assim a UI nunca fica com um estado de sessão velho.
-    const { data: listener } = supabase!.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase!.auth.onAuthStateChange((event, newSession) => {
+      // sem internet, uma renovação que falhou não desloga quem já estava logado
+      if (!newSession && event !== "SIGNED_OUT" && !navigator.onLine) return;
       setSession(newSession);
     });
 

@@ -6,6 +6,7 @@ import { DEU_SEDE_BASE, MODULES } from "@/modules/deu-sede/config/modules";
 import { useSessaoDeuSede } from "@/modules/deu-sede/sessao";
 import { useConsulta, useRecarregarAoVoltar } from "@/modules/deu-sede/data/cliente";
 import { AreaProtegida, SenhaProvider } from "@/modules/deu-sede/senha";
+import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import { INICIO_PEDIDOS, useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { useAvisos } from "@/modules/deu-sede/data/avisos";
 import type { Acesso } from "@/modules/deu-sede/data/tipos";
@@ -71,7 +72,12 @@ export function DeuSedeLayout() {
         marca={{ titulo: "DEU SEDE!", to: soPedidos ? INICIO_PEDIDOS : DEU_SEDE_BASE }}
         itens={itens}
         rotuloMenu="Menu DEU SEDE!"
-        aviso={<AvisoModoLocal />}
+        aviso={
+          <>
+            <AvisoModoLocal />
+            <StatusOffline />
+          </>
+        }
         acaoCabecalho={
           soPedidos ? (
             <button

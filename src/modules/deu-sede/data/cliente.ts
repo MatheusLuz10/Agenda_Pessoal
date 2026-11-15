@@ -1,6 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { bancoLocal } from "@/modules/deu-sede/data/bancoLocal";
+import {
+  aplicarPendencias,
+  ehErroDeRede,
+  ErroRede,
+  FilaOffline,
+  FUNCOES_OFFLINE,
+  LEITURAS_INICIAIS,
+  novoArmazenamento,
+  PendenteOffline,
+  sessaoGuardada,
+  type ItemFila,
+} from "@/modules/deu-sede/data/offline";
 
 // Toda conversa com o banco passa por aqui: uma função SQL (RPC) do
 // esquema "deusede", que recebe e devolve JSON. Com Supabase configurado
@@ -106,17 +118,178 @@ function mensagemDeErro(e: unknown, fn?: FuncaoRPC): string {
 
 export async function chamar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {
   try {
-    if (supabase) {
-      const { data, error } = await supabase.schema("deusede").rpc(fn, { p: payload });
-      if (error) throw error;
-      return data as T;
-    }
+    if (supabase) return await chamarSupabase<T>(fn, payload);
     const db = await bancoLocal();
     const r = await db.query<{ r: T }>(`select deusede.${fn}($1::jsonb) as r`, [JSON.stringify(payload)]);
     return r.rows[0].r;
   } catch (e) {
+    if (e instanceof PendenteOffline) throw e;
     throw new Error(mensagemDeErro(e, fn), { cause: e });
   }
+}
+
+// ---------------------------------------------------------------------
+// Supabase com modo offline (ver data/offline.ts)
+// ---------------------------------------------------------------------
+const armazenamento = novoArmazenamento();
+const usuarioId = () => usuarioAtual ?? sessaoGuardada()?.user.id ?? null;
+const chaveLeitura = (fn: string, payload: object) => `${usuarioId() ?? "-"}|${fn}|${JSON.stringify(payload)}`;
+
+async function rpcSupabase<T>(fn: string, payload: unknown): Promise<T> {
+  let resposta;
+  try {
+    resposta = await supabase!.schema("deusede").rpc(fn, { p: payload });
+  } catch (e) {
+    throw new ErroRede((e as Error)?.message ?? "sem internet");
+  }
+  const { data, error, status } = resposta;
+  if (error) {
+    if (ehErroDeRede(error, status)) throw new ErroRede(error.message);
+    throw error;
+  }
+  return data as T;
+}
+
+let semEnvioOffline = false; // banco ainda sem a migração 0026
+
+/** Envia uma ação da fila: uma vez só por chave, com a data em que aconteceu. */
+async function enviarItem(item: Pick<ItemFila, "chave" | "fn" | "payload" | "feito_em">): Promise<unknown> {
+  if (!semEnvioOffline) {
+    try {
+      return await rpcSupabase("executar_offline", { chave: item.chave, funcao: item.fn, payload: item.payload, feito_em: item.feito_em });
+    } catch (e) {
+      const msg = (e as Error)?.message ?? "";
+      if (!(/Could not find the function|does not exist/i.test(msg) && /executar_offline/.test(msg))) {
+        if (e instanceof ErroRede) throw e;
+        throw new Error(mensagemDeErro(e, item.fn as FuncaoRPC), { cause: e });
+      }
+      semEnvioOffline = true; // segue pelo caminho antigo (sem proteção contra repetição)
+    }
+  }
+  try {
+    return await rpcSupabase(item.fn, item.payload);
+  } catch (e) {
+    if (e instanceof ErroRede) throw e;
+    throw new Error(mensagemDeErro(e, item.fn as FuncaoRPC), { cause: e });
+  }
+}
+
+export const filaOffline = supabase
+  ? new FilaOffline({
+      armazenamento,
+      transporte: enviarItem,
+      usuario: usuarioId,
+      aoEnviar: () => invalidar(),
+      online: typeof navigator === "undefined" ? true : navigator.onLine,
+    })
+  : null;
+
+async function pinGuardado(pin: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`deu-sede|${usuarioId() ?? "-"}|${pin}`);
+  const h = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const CHAVE_PIN = () => `deusede:pin-offline:${usuarioId() ?? "-"}`;
+
+// Gravações nunca usam resposta guardada (as da fila passam por executar).
+const ESCRITAS = new Set<string>([...FUNCOES_OFFLINE, "salvar_seguranca", "salvar_rascunho", "apagar_rascunho", "registrar_atividade"]);
+
+async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
+  const fila = filaOffline!;
+  const k = chaveLeitura(fn, payload);
+  if (ESCRITAS.has(fn)) {
+    try {
+      const r = await rpcSupabase<T>(fn, payload);
+      fila.marcarOnline(true);
+      if (fn === "salvar_seguranca") {
+        // a resposta é a nova configuração da senha: vale para o modo offline
+        void armazenamento.gravarLeitura(chaveLeitura("config_senha", {}), { dados: r, em: Date.now() }).catch(() => undefined);
+        const novo = String((payload as { pin_novo?: string }).pin_novo ?? "");
+        if (novo) pinGuardado(novo).then((h) => localStorage.setItem(CHAVE_PIN(), h)).catch(() => undefined);
+      }
+      return r;
+    } catch (e) {
+      if (e instanceof ErroRede) {
+        fila.marcarOnline(false);
+        throw new Error("Sem conexão com o servidor. Verifique a internet e tente de novo.", { cause: e });
+      }
+      throw e;
+    }
+  }
+  try {
+    const dados = await rpcSupabase<T>(fn, payload);
+    fila.marcarOnline(true);
+    fila.marcarDadosGuardados(null);
+    if (fn === "verificar_senha") {
+      const pin = String((payload as { pin?: string }).pin ?? "");
+      if ((dados as { ok?: boolean })?.ok) pinGuardado(pin).then((h) => localStorage.setItem(CHAVE_PIN(), h)).catch(() => undefined);
+    } else {
+      void armazenamento.gravarLeitura(k, { dados, em: Date.now() }).catch(() => undefined);
+    }
+    return aplicarPendencias(fn, dados, fila.ler().pendentes);
+  } catch (e) {
+    if (!(e instanceof ErroRede)) throw e;
+    fila.marcarOnline(false);
+    if (fn === "verificar_senha") {
+      // sem internet: confere com a senha usada da última vez neste aparelho
+      const guardado = localStorage.getItem(CHAVE_PIN());
+      if (!guardado) throw new Error("Sem internet: a senha ainda não foi usada neste aparelho com internet.", { cause: e });
+      const ok = (await pinGuardado(String((payload as { pin?: string }).pin ?? ""))) === guardado;
+      return { ok, definida: true } as T;
+    }
+    const guardada = await armazenamento.lerLeitura(k).catch(() => undefined);
+    if (!guardada) {
+      throw new Error("Sem internet, e esta tela ainda não foi aberta neste aparelho com internet. Abra-a uma vez com internet para ela funcionar offline.", { cause: e });
+    }
+    fila.marcarDadosGuardados(guardada.em);
+    return aplicarPendencias(fn, guardada.dados as T, fila.ler().pendentes);
+  }
+}
+
+/** Gravação com modo offline: sem internet, vai para a fila do aparelho. */
+async function executarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
+  const fila = filaOffline!;
+  if (!FUNCOES_OFFLINE.has(fn)) return chamar<T>(fn, payload);
+  const chave = crypto.randomUUID();
+  // o que já está na fila vai primeiro (mantém a ordem das ações)
+  await fila.carregar();
+  if (fila.ler().pendentes.length && navigator.onLine) await fila.sincronizar();
+  if (!navigator.onLine || fila.ler().pendentes.length) {
+    const item = await fila.enfileirar(fn, payload, chave);
+    throw new PendenteOffline(item);
+  }
+  try {
+    const r = (await enviarItem({ chave, fn, payload, feito_em: new Date().toISOString() })) as T;
+    fila.marcarOnline(true);
+    return r;
+  } catch (e) {
+    if (!(e instanceof ErroRede)) throw e;
+    // a internet caiu: guarda com a MESMA chave (se a ação chegou ao banco,
+    // o reenvio devolve a mesma resposta, sem gravar de novo)
+    fila.marcarOnline(false);
+    const item = await fila.enfileirar(fn, payload, chave);
+    throw new PendenteOffline(item);
+  }
+}
+
+/** Guarda as telas principais no aparelho logo depois do login. */
+let preparado = false;
+export function prepararOffline() {
+  if (!supabase || preparado || !navigator.onLine) return;
+  preparado = true;
+  void (async () => {
+    for (const [fn, payload] of LEITURAS_INICIAIS) await chamar(fn as FuncaoRPC, payload).catch(() => undefined);
+  })();
+}
+
+if (supabase && typeof window !== "undefined") {
+  window.addEventListener("online", () => filaOffline!.marcarOnline(true));
+  window.addEventListener("offline", () => filaOffline!.marcarOnline(false));
+  // depois que o módulo terminou de carregar (sabe quem está logado)
+  setTimeout(() => void filaOffline!.carregar().then(() => filaOffline!.sincronizar()), 0);
+  setInterval(() => {
+    if (filaOffline!.ler().pendentes.length && navigator.onLine) void filaOffline!.sincronizar();
+  }, 20000);
 }
 
 // ---------------------------------------------------------------------
@@ -141,8 +314,10 @@ let usuarioAtual: string | null | undefined;
 let geracaoUsuario = 0;
 supabase?.auth.onAuthStateChange((_evento, sessao) => {
   const id = sessao?.user?.id ?? null;
+  if (id && navigator.onLine) setTimeout(prepararOffline, 1500);
   if (usuarioAtual !== undefined && id !== usuarioAtual) {
     geracaoUsuario++;
+    setTimeout(() => void filaOffline?.carregar(), 0);
     // fora do aviso do Supabase (ele segura a sessão enquanto avisa)
     setTimeout(invalidar, 0);
   }
@@ -156,9 +331,10 @@ function assinar(f: () => void) {
   };
 }
 
-/** Grava e avisa as telas para recarregarem. */
+/** Grava e avisa as telas para recarregarem. Sem internet (banco real), vai para a fila do aparelho. */
 export async function executar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {
   try {
+    if (supabase) return await executarSupabase<T>(fn, payload);
     return await chamar<T>(fn, payload);
   } finally {
     invalidar();

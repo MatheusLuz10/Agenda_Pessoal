@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Campo, Textarea } from "@/modules/deu-sede/components/ui/input";
@@ -113,6 +114,12 @@ export function Confirmar({
       setMotivo("");
       aoFechar();
     } catch (e) {
+      // sem internet a ação ficou guardada (a faixa do topo mostra): fecha
+      if (e instanceof PendenteOffline) {
+        setMotivo("");
+        aoFechar();
+        return;
+      }
       setErro((e as Error).message);
     } finally {
       setEnviando(false);

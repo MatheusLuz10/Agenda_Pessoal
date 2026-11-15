@@ -35,7 +35,9 @@ async function enviar() {
     });
   } catch {
     // sem internet (ou banco sem a 0017): tenta mais uma vez depois
-    const deNovo = lote.filter((a) => a.tentativas < 2).map((a) => ({ ...a, tentativas: a.tentativas + 1 }));
+    // sem internet, os registros esperam a conexão voltar (não contam tentativa)
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    const deNovo = lote.filter((a) => offline || a.tentativas < 2).map((a) => ({ ...a, tentativas: offline ? a.tentativas : a.tentativas + 1 }));
     fila = [...deNovo, ...fila].slice(-300);
     if (fila.length && !relogio) relogio = setTimeout(() => void enviar(), 15000);
   }
