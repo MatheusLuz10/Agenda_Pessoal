@@ -102,7 +102,10 @@ export type FuncaoRPC =
   | "braseiro_preparos"
   | "braseiro_formatos"
   | "braseiro_salvar_formato_receita"
-  | "braseiro_excluir_formato_receita";
+  | "braseiro_excluir_formato_receita"
+  | "braseiro_listar_vendas"
+  | "braseiro_alterar_pagamento"
+  | "braseiro_relatorio";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -135,6 +138,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_formatos: "0033_braseiro_cardapio_real.sql",
   braseiro_salvar_formato_receita: "0033_braseiro_cardapio_real.sql",
   braseiro_excluir_formato_receita: "0033_braseiro_cardapio_real.sql",
+  braseiro_listar_vendas: "0034_braseiro_vendas_relatorio.sql",
+  braseiro_alterar_pagamento: "0034_braseiro_vendas_relatorio.sql",
+  braseiro_relatorio: "0034_braseiro_vendas_relatorio.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
   braseiro_cardapio: "0028_braseiro_estoque.sql",
   braseiro_salvar_item: "0028_braseiro_estoque.sql",
@@ -267,6 +273,7 @@ const ESCRITAS = new Set<string>([
   "braseiro_excluir_preparo",
   "braseiro_salvar_formato_receita",
   "braseiro_excluir_formato_receita",
+  "braseiro_alterar_pagamento",
 ]);
 
 async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {

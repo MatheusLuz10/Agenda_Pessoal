@@ -25,6 +25,8 @@ export interface Relatorio {
   resumo: [string, string][];
   tabelas: TabelaRelatorio[];
   observacao?: string;
+  /** linha abaixo do nome no cabeçalho do PDF (padrão: "Gestão de compras") */
+  subtitulo?: string;
 }
 
 const VERDE: [number, number, number] = [30, 42, 36];
@@ -92,7 +94,7 @@ export async function exportarPdf(r: Relatorio) {
   doc.text(r.empresa || "DEU SEDE!", margem, 11);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text("Gestão de compras", margem, 17.5);
+  doc.text(r.subtitulo ?? "Gestão de compras", margem, 17.5);
   doc.text(`Emitido em ${dataHoraBR(new Date().toISOString())}`, larguraPagina - margem, 11, { align: "right" });
 
   let y = 34;

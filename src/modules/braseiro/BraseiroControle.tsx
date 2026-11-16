@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 
-type SecaoControle = "painel" | "vendas" | "gastos" | "estoque" | "compras" | "saidas";
+// A lista de vendas (cancelar, trocar pagamento) fica na parte "Vendas" do Gerenciar (BraseiroVendas).
+type SecaoControle = "painel" | "gastos" | "estoque" | "compras" | "saidas";
 interface Insumo {
   id: string; nome: string; tipo: "carne" | "descartavel" | "ingrediente"; unidade: "g" | "unidade";
   minimo: number; saldo: number; comprado: number; vendido: number; desperdicado: number; consumo_proprio: number;
@@ -59,7 +60,7 @@ export function BraseiroControle() {
     finally { emAcao.current = false; }
   }
 
-  const secoes: [SecaoControle, string][] = [["painel", "Visão geral"], ["vendas", "Vendas"], ["gastos", "Gastos"], ["estoque", "Estoque"], ["compras", "Compras"], ["saidas", "Desperdício e consumo"]];
+  const secoes: [SecaoControle, string][] = [["painel", "Visão geral"], ["gastos", "Gastos"], ["estoque", "Estoque"], ["compras", "Compras"], ["saidas", "Desperdício e consumo"]];
   return (
     <section className="mx-auto max-w-6xl">
       <div className="mb-4">
@@ -109,7 +110,6 @@ export function BraseiroControle() {
         </div>
       )}
 
-      {secao === "vendas" && <Vendas vendas={vendasLista} dias={dias} aoMudarDias={setDias} aoCancelar={(p) => executarAcao("braseiro_cancelar_venda", p, "Venda cancelada e estoque devolvido.")} />}
       {secao === "gastos" && <Gastos gastos={gastos.dados?.itens ?? []} total={gastos.dados?.total ?? 0} dias={dias} aoMudarDias={setDias} aoSalvar={(p) => executarAcao("braseiro_registrar_gasto", p, "Gasto registrado.")} />}
       {secao === "estoque" && <Estoque insumos={insumos} aoSalvar={(p) => executarAcao("braseiro_salvar_insumo", p, "Insumo cadastrado.")} fmtQtd={fmtQtd} />}
       {secao === "compras" && <Compras insumos={insumos} compras={painel.dados?.ultimas_compras ?? []} aoSalvar={(p) => executarAcao("braseiro_registrar_compra", p, "Compra registrada e saldo atualizado.")} fmtQtd={fmtQtd} />}
@@ -128,20 +128,6 @@ function FiltroDias({ dias, aoMudar }: { dias: number; aoMudar: (n: number) => v
       <option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option><option value={365}>12 meses</option>
     </select>
   </label>;
-}
-
-function Vendas({ vendas, dias, aoMudarDias, aoCancelar }: { vendas: VendaDetalhe[]; dias: number; aoMudarDias: (n: number) => void; aoCancelar: (p: object) => void }) {
-  const forma: Record<string, string> = { dinheiro: "Dinheiro", pix: "PIX", debito: "Cartão", credito: "Cartão", outro: "Outro" };
-  return <div>
-    <h3 className="mb-1 text-lg font-bold text-white">Vendas do Braseiro</h3>
-    <p className="mb-3 text-sm text-[var(--brs-suave)]">Comandas registradas ao enviar o pedido para preparo.</p>
-    <FiltroDias dias={dias} aoMudar={aoMudarDias} />
-    {!vendas.length ? <p className="rounded-xl border border-[var(--brs-linha)] p-4 text-sm text-[var(--brs-suave)]">Nenhuma venda nesse período.</p> : <ul className="grid gap-3 md:grid-cols-2">{vendas.map((v) => <li key={v.id} className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4">
-      <div className="flex items-start justify-between gap-3"><div><p className="font-bold text-white">Comanda #{v.numero} {v.status === "cancelada" && <span className="text-xs font-semibold text-[var(--brs-vermelho)]">CANCELADA</span>}</p><p className="text-xs text-[var(--brs-suave)]">{new Date(v.criada_em).toLocaleString("pt-BR")} · {forma[v.forma_pagamento] ?? v.forma_pagamento}</p></div><strong className={`text-lg ${v.status === "cancelada" ? "text-[var(--brs-suave)] line-through" : "text-[var(--brs-chama)]"}`}>{real(v.total)}</strong></div>
-      <ul className="mt-3 border-t border-[var(--brs-linha)] pt-2">{v.itens.map((i, n) => <li key={`${i.nome}-${n}`} className="flex justify-between gap-2 py-1 text-sm"><span className="text-white">{i.nome} × {nfmt(i.quantidade, 2)}</span><span className="text-[var(--brs-suave)]">{real(i.subtotal)}</span></li>)}</ul>
-      {v.status === "cancelada" ? <p className="mt-2 text-xs text-[var(--brs-vermelho)]">Motivo: {v.motivo_cancelamento} · estoque devolvido</p> : <button type="button" onClick={() => { if (!window.confirm(`Cancelar a comanda #${v.numero} e devolver os itens ao estoque?`)) return; const motivo = window.prompt("Informe o motivo do cancelamento (mínimo 5 letras):"); if (motivo?.trim()) aoCancelar({ id: v.id, motivo: motivo.trim() }); }} className="mt-3 h-9 rounded-lg border border-[var(--brs-vermelho)] px-3 text-xs font-semibold text-[var(--brs-vermelho)] hover:bg-[var(--brs-vermelho)]/10">Cancelar venda</button>}
-    </li>)}</ul>}
-  </div>;
 }
 
 function Gastos({ gastos, total, dias, aoMudarDias, aoSalvar }: { gastos: Gasto[]; total: number; dias: number; aoMudarDias: (n: number) => void; aoSalvar: (p: object) => void }) {

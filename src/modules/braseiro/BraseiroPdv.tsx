@@ -237,6 +237,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
       setLinhas([]);
       setRecebido("");
       setChave(crypto.randomUUID());
+      setCarrinhoAberto(false); // celular: o carrinho vazio não fica por cima depois da venda
     } catch (e) {
       setErro((e as Error).message);
     } finally {
