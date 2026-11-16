@@ -6,7 +6,7 @@ import type { ItemCardapio } from "@/modules/braseiro/cardapio";
 import { BraseiroPdv, type VendaFeita } from "@/modules/braseiro/BraseiroPdv";
 import { BraseiroGerenciar } from "@/modules/braseiro/BraseiroGerenciar";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
-import { useSenha } from "@/modules/deu-sede/senha";
+import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import "@/modules/braseiro/braseiro.css";
 
 // BRASEIRO — aba com visual próprio (preto e vermelho).
@@ -45,6 +45,7 @@ export function BraseiroPage() {
             <p className="text-2xl leading-none font-black tracking-[0.2em] text-[var(--brs-vermelho)] sm:text-3xl">BRASEIRO</p>
             <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Espetinhos na brasa</p>
           </div>
+          <PessoaAtual tom="escuro" />
         </div>
         <nav className={`mx-auto flex gap-1 overflow-x-auto px-4 pb-2 ${aba === "pdv" ? "w-full max-w-none" : "max-w-7xl"}`} aria-label="Seções do BRASEIRO">
           {(

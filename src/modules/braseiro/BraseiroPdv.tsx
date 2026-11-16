@@ -85,7 +85,8 @@ function desenhoBebida(p: ProdutoPdv): Desenho {
   if (/água|agua/.test(t)) return "agua";
   if (/guaran/.test(t)) return "lata-guarana";
   if (/refri|coca|fanta|soda|refrigerante/.test(t)) return "lata-refri";
-  if (/600|litr|garrafa|long neck|whisk|vodka|cacha|gin|rum|tequila|vinho|destilad|quente/.test(t)) return "garrafa-cerveja";
+  if (/whisk|vodka|cacha|gin\b|rum\b|tequila|vinho|destilad|quente|conhaque|licor/.test(t)) return "destilado";
+  if (/600|litr|garrafa|long neck/.test(t)) return "garrafa-cerveja";
   if (/energ/.test(t)) return "lata-guarana";
   return "lata-cerveja";
 }
@@ -587,7 +588,7 @@ function MontarCombo({
 }) {
   const sabores = cardapio.filter((i) => i.formatos && !i.esgotado);
   // no combo entram as bebidas de lata / 350 ml (refri, cerveja, água...), não garrafas e destilados
-  const latas = bebidas.filter((b) => precoTabela(b, "unidade") !== null && Number(b.saldo_unidades) > 0 && desenhoBebida(b) !== "garrafa-cerveja");
+  const latas = bebidas.filter((b) => precoTabela(b, "unidade") !== null && Number(b.saldo_unidades) > 0 && !["garrafa-cerveja", "destilado"].includes(desenhoBebida(b)));
   // cada espeto do combo vira uma escolha (sabor + formato)
   const vagas = (combo.composicao ?? []).flatMap((p) =>
     p.tipo === "espeto" ? Array.from({ length: p.quantidade }, () => p.formato) : [],

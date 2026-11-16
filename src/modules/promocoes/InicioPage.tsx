@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ScanBarcode, ShoppingCart } from "lucide-react";
 import { Carrossel, type Slide } from "@/modules/promocoes/Carrossel";
-import { ArteBaldeGelado, ArteKitChurrasco } from "@/modules/promocoes/artes";
-import { CenaBrasa, DesenhoProduto, IconeChama } from "@/modules/braseiro/ilustracoes";
+import { IconeChama } from "@/modules/braseiro/ilustracoes";
 import "@/modules/braseiro/braseiro.css";
 
 // Página inicial do app: banners de promoção do BRASEIRO e da DEU SEDE!
@@ -30,28 +29,7 @@ interface Promocao {
 
 /** Foto real no banner (arquivo em public/). */
 export function FotoPromocao({ src, alt }: { src: string; alt: string }) {
-  return <img src={src} alt={alt} className="h-full max-h-80 w-full rounded-2xl object-cover" loading="lazy" />;
-}
-
-function Espetinhos() {
-  return (
-    <div className="relative mx-auto aspect-[4/3] w-full max-w-md">
-      <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_60%,rgba(255,106,19,0.45),transparent_65%)]" />
-      <DesenhoProduto desenho="carne" className="absolute top-[12%] left-[4%] w-[92%] -rotate-12" />
-      <DesenhoProduto desenho="frango" className="absolute top-[36%] left-[4%] w-[92%] rotate-3" />
-      <DesenhoProduto desenho="linguica" className="absolute top-[58%] left-[4%] w-[92%] rotate-12" />
-    </div>
-  );
-}
-
-function EspetinhoComCerveja() {
-  return (
-    <div className="relative mx-auto flex aspect-[4/3] w-full max-w-md items-center">
-      <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_60%,rgba(215,38,30,0.4),transparent_65%)]" />
-      <DesenhoProduto desenho="carne" className="relative w-[70%] -rotate-12" />
-      <DesenhoProduto desenho="lata-cerveja" className="relative -ml-[30%] w-[60%] scale-150" />
-    </div>
-  );
+  return <img src={src} alt={alt} className="aspect-[4/3] h-full max-h-80 w-full rounded-2xl object-cover shadow-[0_12px_40px_rgba(0,0,0,0.45)]" loading="lazy" decoding="async" />;
 }
 
 const PROMOCOES: Promocao[] = [
@@ -67,7 +45,7 @@ const PROMOCOES: Promocao[] = [
     texto: "12 espetinhos + 2 acompanhamentos + 4 latas geladas",
     preco: "R$ 129,00",
     link: { to: "/braseiro", rotulo: "Ver no Braseiro" },
-    arte: <CenaBrasa semFundo className="h-auto w-full max-w-lg" />,
+    arte: <FotoPromocao src="/fotos/espeto-misto-grande.webp" alt="Espetinhos variados na tábua" />,
   },
   {
     id: "cerveja-gelada",
@@ -80,7 +58,7 @@ const PROMOCOES: Promocao[] = [
     ),
     texto: "Pack com 12 latas, direto do freezer",
     preco: "a partir de R$ 39,90",
-    arte: <ArteBaldeGelado className="h-auto w-full max-w-md" />,
+    arte: <FotoPromocao src="/fotos/cerveja-grande.webp" alt="Caneca de cerveja gelada" />,
   },
   {
     id: "terca-espetinho",
@@ -95,7 +73,7 @@ const PROMOCOES: Promocao[] = [
     preco: "3º espeto 50% OFF",
     observacao: "Toda terça-feira",
     link: { to: "/braseiro", rotulo: "Ver cardápio" },
-    arte: <Espetinhos />,
+    arte: <FotoPromocao src="/fotos/espeto-batata-grande.webp" alt="Espetinhos com batata frita e tomate" />,
   },
   {
     id: "kit-churrasco",
@@ -108,7 +86,7 @@ const PROMOCOES: Promocao[] = [
     ),
     texto: "Carvão 5 kg + pack de 12 latas + gelo",
     preco: "R$ 79,90",
-    arte: <ArteKitChurrasco className="h-auto w-full max-w-md" />,
+    arte: <FotoPromocao src="/fotos/brasa-grande.webp" alt="Carne na grelha com fogo" />,
   },
   {
     id: "churrasquinho-gelada",
@@ -122,7 +100,7 @@ const PROMOCOES: Promocao[] = [
     texto: "Espetinho de carne + cerveja lata",
     preco: "R$ 13,00",
     link: { to: "/braseiro", rotulo: "Pedir no Braseiro" },
-    arte: <EspetinhoComCerveja />,
+    arte: <FotoPromocao src="/fotos/combo-grande.webp" alt="Amigos brindando com cerveja e petiscos" />,
   },
 ];
 

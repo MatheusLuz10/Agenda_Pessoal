@@ -176,7 +176,9 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaBr; aoFechar: () => voi
   const { gravar, erro, aviso, enviando } = useGravar();
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const concluida = venda.status === "concluida";
+  // cancelada agora: mostra na hora, sem esperar a lista recarregar
+  const [canceladaAqui, setCanceladaAqui] = useState<{ motivo: string; em: string } | null>(null);
+  const concluida = venda.status === "concluida" && !canceladaAqui;
   const lucro = Number(venda.total) - Number(venda.custo);
   const atual = grupoForma(venda.forma_pagamento);
 
@@ -199,7 +201,10 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaBr; aoFechar: () => voi
       await executar("braseiro_cancelar_venda", { id: venda.id, motivo: m });
       registrarAtividade("braseiro", "cancelou_venda", `Cancelou a comanda ${numeroComanda(venda.numero)} do Braseiro: ${m}`, { venda_id: venda.id, total: Number(venda.total) });
     }, "Comanda cancelada. Os insumos voltaram ao estoque.");
-    if (ok) setCancelando(false);
+    if (ok) {
+      setCancelando(false);
+      setCanceladaAqui({ motivo: m, em: new Date().toISOString() });
+    }
   }
 
   return (
@@ -214,7 +219,7 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaBr; aoFechar: () => voi
 
       {!concluida && (
         <p className="mb-4 rounded-xl border border-[var(--brs-vermelho)]/50 bg-[var(--brs-vermelho)]/10 p-3 text-sm text-white">
-          Cancelada em {dataHoraBR(venda.cancelada_em)}. Motivo: {venda.motivo_cancelamento}
+          Cancelada em {dataHoraBR(venda.cancelada_em ?? canceladaAqui?.em)}. Motivo: {venda.motivo_cancelamento ?? canceladaAqui?.motivo}
         </p>
       )}
 

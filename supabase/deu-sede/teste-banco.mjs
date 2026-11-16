@@ -1442,5 +1442,74 @@ r40(rel40d.resumo.bebidas_total) === r40(rel40a.resumo.bebidas_total) ? pass("as
   ? pass("a lista mostra a comanda cancelada com o motivo") : bad("motivo na lista");
 await asSuper();
 
+console.log("\n41) SENHAS POR PESSOA: 2 administradores e atendente (0035)");
+await as(ADMIN);
+const ops = await rpc("listar_operadores", {});
+ops.length === 3 && ops[0].nome === "Matheus Luz" && ops[1].nome === "J. Heron" && ops[2].papel === "atendente"
+  ? pass("Matheus Luz e J. Heron (admin) e Atendente") : bad("operadores", JSON.stringify(ops));
+!JSON.stringify(ops).includes("pin_hash") ? pass("a lista não mostra as senhas") : bad("lista expõe senha");
+const e1 = await rpc("entrar_operador", { pin: "1234" });
+e1.ok && e1.operador.nome === "Matheus Luz" && e1.operador.papel === "admin" ? pass("1234 entra como Matheus Luz") : bad("1234", JSON.stringify(e1));
+const e2 = await rpc("entrar_operador", { pin: "5678" });
+e2.ok && e2.operador.nome === "J. Heron" ? pass("5678 entra como J. Heron") : bad("5678", JSON.stringify(e2));
+const e3 = await rpc("entrar_operador", { pin: "1122" });
+e3.ok && e3.operador.papel === "atendente" ? pass("1122 entra como atendente") : bad("1122", JSON.stringify(e3));
+(await rpc("entrar_operador", { pin: "9999" })).ok === false ? pass("senha errada não entra") : bad("senha errada entrou");
+(await rpc("verificar_senha", { pin: "1122" })).ok === false && (await rpc("verificar_senha", { pin: "5678" })).ok === true
+  ? pass("área protegida: só senha de administrador libera") : bad("verificar_senha");
+await rpcErr("trocar com a senha atual errada", "trocar_senha_operador", { pin_atual: "0000", pin_novo: "4321" }, /atual incorreta/);
+await rpcErr("não pode usar a senha de outra pessoa", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "5678" }, /outra pessoa/);
+await rpcErr("senha nova precisa de 4 números", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "12" }, /4 números/);
+const tr = await rpcOk("Matheus Luz troca a senha para 4321", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "4321" });
+tr?.operador?.pin_trocado === true ? pass("senha trocada") : bad("troca", JSON.stringify(tr));
+(await rpc("entrar_operador", { pin: "1234" })).ok === false && (await rpc("entrar_operador", { pin: "4321" })).operador?.nome === "Matheus Luz"
+  ? pass("a senha antiga não vale mais; a nova vale") : bad("senha nova");
+await rpcErr("J. Heron não troca a senha do Matheus", "trocar_senha_operador", { operador_id: ops[0].id, pin_admin: "5678", pin_novo: "1111" }, /própria senha/);
+await rpcErr("atendente não autoriza troca", "trocar_senha_operador", { operador_id: ops[2].id, pin_admin: "1122", pin_novo: "3344" }, /administrador incorreta/);
+await rpcOk("administrador troca a senha da atendente", "trocar_senha_operador", { operador_id: ops[2].id, pin_admin: "5678", pin_novo: "3344" });
+(await rpc("entrar_operador", { pin: "3344" })).operador?.papel === "atendente" ? pass("atendente entra com a senha nova") : bad("senha atendente");
+await rpcOk("registro com quem usava e quem autorizou", "registrar_atividade", { itens: [{ area: "produtos", acao: "salvar_produto", descricao: "Alterou o preço", operador: "Atendente", autorizado_por: "J. Heron" }] });
+const regs40 = await rpc("listar_atividades", { operador: "J. Heron" });
+regs40.registros.some((r) => r.acao === "salvar_produto" && r.operador === "Atendente" && r.autorizado_por === "J. Heron")
+  && regs40.registros.some((r) => r.acao === "trocou_senha")
+  ? pass("Registros mostram quem usava, quem autorizou e as trocas de senha") : bad("registros", JSON.stringify(regs40.registros.slice(0, 3)));
+await as(LEITOR);
+(await rpc("entrar_operador", { pin: "5678" })).ok ? pass("perfil consulta também usa as senhas (aparelho do balcão)") : bad("leitor");
+await as(SEM_PERFIL);
+await rpcErr("login sem perfil não confere senha", "entrar_operador", { pin: "5678" }, /acesso/);
+await asSuper();
+await expectErr("registro não se apaga", "delete from deusede.atividades", /não podem ser alterados/);
+
+console.log("\n42) AVISOS ENTRE ADMINISTRADORES (0036)");
+await as(ADMIN);
+const av1 = await rpcOk("Matheus escreve um aviso urgente para o J. Heron", "salvar_recado", {
+  autor: "Matheus Luz", para: "J. Heron", categoria: "compras", prioridade: "urgente", assunto: "Fornecedor de carvão mudou o preço", texto: "Agora é R$ 45 o saco.", prazo: "2026-12-01" });
+av1?.numero && av1.lido_por?.includes("Matheus Luz") ? pass("aviso criado, já lido por quem escreveu") : bad("aviso", JSON.stringify(av1));
+await rpcErr("atendente não escreve aviso", "salvar_recado", { autor: "Atendente", assunto: "Teste" }, /Só os administradores/);
+await rpcErr("nome inventado não escreve aviso", "salvar_recado", { autor: "Fulano", assunto: "Teste" }, /Só os administradores/);
+await rpcErr("aviso sem assunto", "salvar_recado", { autor: "J. Heron", assunto: "" }, /assunto/);
+const nl1 = await rpc("recados_nao_lidos", { nome: "J. Heron" });
+num(nl1.total) === 1 && num(nl1.urgentes) === 1 ? pass("J. Heron tem 1 aviso urgente não lido") : bad("não lidos", JSON.stringify(nl1));
+num((await rpc("recados_nao_lidos", { nome: "Matheus Luz" })).total) === 0 ? pass("quem escreveu não conta como não lido") : bad("não lido do autor");
+await rpcOk("J. Heron marca como lido", "marcar_recado", { id: av1.id, autor: "J. Heron", acao: "lido" });
+num((await rpc("recados_nao_lidos", { nome: "J. Heron" })).total) === 0 ? pass("depois de ler, some da bolinha") : bad("leitura");
+await rpcOk("J. Heron responde", "responder_recado", { id: av1.id, autor: "J. Heron", texto: "Ok, vou ajustar o custo do carvão." });
+num((await rpc("recados_nao_lidos", { nome: "Matheus Luz" })).total) === 1 ? pass("a resposta volta como não lida para o Matheus") : bad("resposta não avisou");
+const lista41 = await rpc("recados", {});
+lista41[0]?.respostas?.length === 1 && lista41[0].respostas[0].autor === "J. Heron" ? pass("aviso traz as respostas") : bad("respostas", JSON.stringify(lista41[0]));
+await rpcOk("um aviso normal para todos", "salvar_recado", { autor: "J. Heron", assunto: "Reunião sábado", prioridade: "normal" });
+(await rpc("recados", {}))[0]?.prioridade === "urgente" ? pass("urgentes aparecem primeiro") : bad("ordem por prioridade");
+await rpcOk("Matheus resolve o aviso", "marcar_recado", { id: av1.id, autor: "Matheus Luz", acao: "resolver" });
+(await rpc("recados", {})).every((r) => r.id !== av1.id) && (await rpc("recados", { situacao: "resolvido" }))[0]?.resolvido_por === "Matheus Luz"
+  ? pass("resolvido sai dos abertos e fica guardado com quem resolveu") : bad("resolver");
+await rpcOk("reabre", "marcar_recado", { id: av1.id, autor: "J. Heron", acao: "reabrir" });
+const inf = await rpcOk("informação no quadro", "salvar_informacao_adm", { autor: "Matheus Luz", categoria: "compras", assunto: "Contato do fornecedor de gelo", informacao: "(93) 99999-0000, entrega até 10h" });
+const inf2 = await rpcOk("J. Heron atualiza a informação", "salvar_informacao_adm", { id: inf.id, autor: "J. Heron", categoria: "compras", assunto: "Contato do fornecedor de gelo", informacao: "(93) 99999-0000, entrega até 11h" });
+inf2.atualizado_por === "J. Heron" && (await rpc("informacoes_adm", {})).length === 1 ? pass("quadro guarda quem atualizou por último") : bad("quadro", JSON.stringify(inf2));
+await rpcOk("tira do quadro", "excluir_informacao_adm", { id: inf.id, autor: "Matheus Luz" });
+await as(LEITOR);
+await rpcErr("perfil consulta não lê os avisos", "recados", {}, /Só administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

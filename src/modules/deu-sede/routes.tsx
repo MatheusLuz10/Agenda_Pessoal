@@ -22,6 +22,8 @@ const EstoquePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/estoqu
 const EntradaNotaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/estoque/EntradaNotaPage"), "EntradaNotaPage");
 const RiscoPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RiscoPage"), "RiscoPage");
 const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RelatoriosPage"), "RelatoriosPage");
+const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
+const RegistrosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RegistrosPage"), "RegistrosPage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
 // Rotas da seção DEU SEDE!. Entram no App.tsx dentro do
@@ -53,6 +55,8 @@ export const deuSedeRoutes = (
     <Route path="risco" element={<RiscoPage />} />
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
+    <Route path="avisos" element={<AvisosAdmPage />} />
+    <Route path="registros" element={<RegistrosPage />} />
     <Route path="configuracoes" element={<SettingsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Route>

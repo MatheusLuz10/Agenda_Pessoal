@@ -167,6 +167,26 @@ const NOMES: Record<string, string> = {
   estornar_parcela: "Estorno de parcela",
   cancelar_conta_pagar: "Cancelamento de conta",
   movimentar_caixa: "Movimento de caixa",
+  salvar_recado: "Aviso para administrador",
+  responder_recado: "Resposta a aviso",
+  marcar_recado: "Aviso lido/resolvido",
+  salvar_informacao_adm: "Quadro de informações",
+  excluir_informacao_adm: "Retirada do quadro de informações",
+  braseiro_salvar_item: "Cardápio do Braseiro",
+  braseiro_excluir_item: "Exclusão no cardápio do Braseiro",
+  braseiro_definir_preco: "Preço no Braseiro",
+  braseiro_salvar_receita: "Receita do Braseiro",
+  braseiro_excluir_receita: "Receita do Braseiro (retirada)",
+  braseiro_salvar_formato_receita: "Formato do Braseiro",
+  braseiro_excluir_formato_receita: "Formato do Braseiro (retirada)",
+  braseiro_salvar_insumo: "Ingrediente do Braseiro",
+  braseiro_registrar_compra: "Compra do Braseiro",
+  braseiro_movimentar_insumo: "Saída/ajuste no Braseiro",
+  braseiro_salvar_config_custos: "Custos e margem do Braseiro",
+  braseiro_salvar_preparo: "Preparo do dia (Braseiro)",
+  braseiro_excluir_preparo: "Preparo apagado (Braseiro)",
+  braseiro_registrar_gasto: "Gasto do Braseiro",
+  braseiro_cancelar_venda: "Cancelamento no Braseiro",
 };
 
 const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -184,7 +204,8 @@ export function descreverEnvio(fn: string, payload: unknown): string {
     const total = typeof p.total_previsto === "number" ? ` de ${moeda(p.total_previsto)}` : "";
     return `${base}${total} (${n} ${n === 1 ? "item" : "itens"})`;
   }
-  const nome = typeof p.nome === "string" && p.nome.trim() ? ` "${p.nome.trim()}"` : "";
+  const titulo = [p.nome, p.assunto].find((x) => typeof x === "string" && x.trim()) as string | undefined;
+  const nome = titulo ? ` "${titulo.trim()}"` : "";
   return `${base}${nome}`;
 }
 

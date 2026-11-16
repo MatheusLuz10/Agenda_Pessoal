@@ -1,17 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Delete, Lock } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Delete, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
-import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { aoGravar, chamar, executar, useConsulta, type FuncaoRPC } from "@/modules/deu-sede/data/cliente";
+import { definirPessoa, registrarAtividade } from "@/modules/deu-sede/data/atividades";
+import { descreverEnvio } from "@/modules/deu-sede/data/offline";
 import type { Acesso } from "@/modules/deu-sede/data/tipos";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { cn } from "@/lib/utils";
 
-// Senha de 4 dígitos das áreas sensíveis (um app só: o caixa usa o PDV e
-// as áreas protegidas pedem a senha). Depois de digitada, as áreas ficam
-// liberadas por 10 minutos sem uso (ou até "Bloquear").
+// SENHAS POR PESSOA (migração 0035)
+//   * Ao abrir o app, "Quem está usando?": cada pessoa digita a SUA senha de
+//     4 números (ADMIN 1 Matheus Luz, ADMIN 2 J. Heron, Atendente).
+//   * A atendente vende nos PDVs; as áreas protegidas e qualquer mudança
+//     pedem a senha de um ADMINISTRADOR, que fica valendo por 10 minutos
+//     sem uso (ou até "Encerrar autorização").
+//   * Cada gravação vai para os Registros com QUEM usava e QUEM autorizou.
+//   * Cada pessoa troca a própria senha (crachá no cabeçalho).
+// Sem a 0035 rodada no banco, continua a senha única de antes.
 // É uma trava de tela para uso compartilhado; quem pode o quê no banco
 // continua definido pelo nível de acesso de cada login.
 
@@ -33,7 +41,7 @@ export type AreaSensivel =
   | "braseiro";
 
 const AREAS: { area: AreaSensivel; rotulo: string }[] = [
-  { area: "deu-sede", rotulo: "DEU SEDE! (entrada)" },
+  { area: "deu-sede", rotulo: "ADM - DEU SEDE!" },
   { area: "painel", rotulo: "Painel inicial (valores)" },
   { area: "pdv", rotulo: "PDV (vender)" },
   { area: "pdv_desconto", rotulo: "Desconto e preço manual no PDV" },
@@ -46,91 +54,214 @@ const AREAS: { area: AreaSensivel; rotulo: string }[] = [
   { area: "fornecedores", rotulo: "Fornecedores" },
   { area: "pedidos", rotulo: "Pedidos de compra" },
   { area: "relatorios", rotulo: "Relatórios" },
-  { area: "configuracoes", rotulo: "Configurações (sempre protegida)" },
-  { area: "braseiro", rotulo: "BRASEIRO: gerenciar cardápio (sempre protegida)" },
+  { area: "configuracoes", rotulo: "Configurações" },
+  { area: "braseiro", rotulo: "BRASEIRO: Gerenciar" },
 ];
+
+export interface Operador {
+  id: string;
+  nome: string;
+  papel: "admin" | "atendente";
+  pin_trocado?: boolean;
+}
 
 interface ConfigSenha {
   definida: boolean;
   areas: AreaSensivel[];
+  /** 0035: há senhas por pessoa */
+  operadores?: boolean;
 }
 
 const DURACAO_MS = 10 * 60 * 1000;
-const CHAVE = "deusede:desbloqueado-ate";
+const CHAVE_LEGADO = "deusede:desbloqueado-ate";
+const CHAVE_OPERADOR = "deusede:operador";
+const CHAVE_ADMIN = "deusede:autorizacao";
 
-function lerAte(): number {
+function ler<T>(armazem: () => Storage, chave: string): T | null {
   try {
-    return Number(sessionStorage.getItem(CHAVE)) || 0;
+    return JSON.parse(armazem().getItem(chave) ?? "null") as T | null;
   } catch {
-    return 0;
+    return null;
   }
 }
-function gravarAte(v: number) {
+function gravar(armazem: () => Storage, chave: string, v: unknown) {
   try {
-    if (v) sessionStorage.setItem(CHAVE, String(v));
-    else sessionStorage.removeItem(CHAVE);
+    if (v === null || v === undefined || v === 0) armazem().removeItem(chave);
+    else armazem().setItem(chave, JSON.stringify(v));
   } catch {
     /* sem armazenamento: vale enquanto a página estiver aberta */
   }
+}
+const local = () => localStorage;
+const sessao = () => sessionStorage;
+
+interface Autorizacao {
+  operador: Operador;
+  ate: number;
 }
 
 interface ContextoSenha {
   config: ConfigSenha | undefined;
   erroConfig: string | undefined;
+  /** senhas por pessoa ligadas (0035) */
+  porPessoa: boolean;
+  /** quem está usando o app */
+  operador: Operador | null;
+  /** administrador com autorização valendo (pode ser o próprio operador) */
+  autorizador: Operador | null;
+  autorizadoAte: number;
   desbloqueado: boolean;
   protegida: (area: AreaSensivel) => boolean;
   liberada: (area: AreaSensivel) => boolean;
   desbloquear: (pin: string) => Promise<boolean>;
   bloquear: () => void;
   renovar: () => void;
-  /** Para ações: resolve true se liberado (pede a senha se precisar). */
+  entrar: (o: Operador) => void;
+  /** um administrador autoriza por 10 minutos, sem trocar quem está usando */
+  autorizar: (o: Operador) => void;
+  trocarUsuario: () => void;
+  /** Para ações: resolve true se liberado (pede a senha de um administrador se precisar). */
   pedirSenha: (area: AreaSensivel) => Promise<boolean>;
   /**
-   * Pede a senha SEMPRE (ex.: cancelar item no PDV), mesmo com a tela já
-   * liberada, e não libera as outras áreas por 10 minutos.
+   * Pede a senha de um administrador SEMPRE (ex.: cancelar item no PDV),
+   * mesmo com a tela já liberada, e não libera as outras áreas.
    */
   confirmarComSenha: (motivo: string) => Promise<boolean>;
 }
 
 interface PedidoSenha {
   area: AreaSensivel;
-  /** texto do que está sendo autorizado (só na confirmação avulsa) */
   motivo?: string;
   resolver: (ok: boolean) => void;
 }
 
 const Contexto = createContext<ContextoSenha | null>(null);
 
+// gravações que não entram nos Registros como "mudança"
+const NAO_REGISTRAR = new Set<string>(["registrar_atividade", "salvar_rascunho", "apagar_rascunho", "trocar_senha_operador", "salvar_seguranca"]);
+
+function areaDaGravacao(fn: string) {
+  if (fn === "registrar_venda" || fn === "cancelar_venda") return "pdv";
+  if (fn.startsWith("braseiro_")) return "braseiro";
+  return "alteracoes";
+}
+
+/** Os dados da gravação, sem senhas e sem passar do tamanho. */
+function resumo(payload: object): Record<string, unknown> {
+  const limpo = JSON.parse(JSON.stringify(payload, (k, v) => (/pin|senha/i.test(k) ? undefined : v))) as Record<string, unknown>;
+  const texto = JSON.stringify(limpo);
+  return texto.length <= 6000 ? { dados: limpo } : { dados_resumo: texto.slice(0, 6000) };
+}
+
 export function SenhaProvider({ children }: { children: ReactNode }) {
   const { dados: config, erro: erroConfig } = useConsulta<ConfigSenha | null>("config_senha");
-  const [ate, setAte] = useState(lerAte);
+  const cfg = config ?? undefined;
+  const porPessoa = !!cfg?.operadores;
+  const { dados: operadores } = useConsulta<Operador[]>("listar_operadores", porPessoa ? {} : null);
+  const [operador, setOperador] = useState<Operador | null>(() => ler<Operador>(local, CHAVE_OPERADOR));
+  const [auto, setAuto] = useState<Autorizacao | null>(() => ler<Autorizacao>(sessao, CHAVE_ADMIN));
+  const [ateLegado, setAteLegado] = useState(() => Number(ler<number>(sessao, CHAVE_LEGADO)) || 0);
   const [agora, setAgora] = useState(() => Date.now());
   const [pedido, setPedido] = useState<PedidoSenha | null>(null);
+  // autorização de uma ação só (confirmarComSenha): vale para a gravação logo em seguida
+  const avulsa = useRef<{ nome: string; ate: number } | null>(null);
 
-  // relógio de 15 s para expirar a liberação
+  // relógio de 15 s para expirar a autorização
   useEffect(() => {
     const t = setInterval(() => setAgora(Date.now()), 15000);
     return () => clearInterval(t);
   }, []);
 
-  const desbloqueado = ate > agora;
-  const cfg = config ?? undefined;
-  // "configuracoes" e "braseiro" (gerenciar o cardápio) pedem a senha sempre;
-  // "braseiro" fica protegida desde o início, antes mesmo de a configuração
-  // chegar (senão um toque rápido em "Gerenciar" abriria sem a senha)
+  const autorizador = porPessoa && auto && auto.ate > agora ? auto.operador : null;
+  const desbloqueado = porPessoa ? !!autorizador : ateLegado > agora && !!cfg?.definida;
+
+  // administrador sem uso por 10 minutos: o app volta para a atendente
+  const atendente = (operadores ?? []).find((o) => o.papel === "atendente") ?? null;
+  const operadorEfetivo: Operador | null =
+    operador && operador.papel === "admin" && autorizador?.id !== operador.id ? (operadores ? atendente : operador) : operador;
+
+  // quem usa / quem autorizou vai em cada registro
+  useEffect(() => {
+    definirPessoa(porPessoa ? { operador: operadorEfetivo?.nome, autorizado_por: autorizador?.nome } : {});
+  }, [porPessoa, operadorEfetivo, autorizador]);
+
+  // cada gravação vira um registro ("qualquer mudança fica guardada")
+  useEffect(() => {
+    aoGravar((fn: FuncaoRPC, payload, situacao) => {
+      if (NAO_REGISTRAR.has(fn)) return;
+      const av = avulsa.current && avulsa.current.ate > Date.now() ? avulsa.current.nome : undefined;
+      avulsa.current = null;
+      registrarAtividade(
+        areaDaGravacao(fn),
+        fn,
+        `${descreverEnvio(fn, payload)}${situacao === "na_fila" ? " (sem internet: enviado depois)" : ""}`,
+        resumo(payload),
+        av ? { autorizado_por: av } : undefined,
+      );
+    });
+    return () => aoGravar(null);
+  }, []);
+
   const protegida = useCallback(
     (area: AreaSensivel) => area === "deu-sede" || area === "braseiro" || (!!cfg && (cfg.areas.includes(area) || area === "configuracoes")),
     [cfg],
   );
-  const liberada = useCallback((area: AreaSensivel) => !protegida(area) || (!!cfg?.definida && desbloqueado), [protegida, cfg, desbloqueado]);
+  const liberada = useCallback((area: AreaSensivel) => !protegida(area) || desbloqueado, [protegida, desbloqueado]);
 
   const renovar = useCallback(() => {
-    const novo = Date.now() + DURACAO_MS;
-    gravarAte(novo);
-    setAte(novo);
+    const ate = Date.now() + DURACAO_MS;
     setAgora(Date.now());
+    if (porPessoa) {
+      setAuto((a) => {
+        if (!a) return a;
+        const novo = { ...a, ate };
+        gravar(sessao, CHAVE_ADMIN, novo);
+        return novo;
+      });
+    } else {
+      gravar(sessao, CHAVE_LEGADO, ate);
+      setAteLegado(ate);
+    }
+  }, [porPessoa]);
+
+  const autorizar = useCallback((o: Operador) => {
+    if (o.papel !== "admin") return;
+    const novo = { operador: o, ate: Date.now() + DURACAO_MS };
+    gravar(sessao, CHAVE_ADMIN, novo);
+    setAuto(novo);
+    setAgora(Date.now());
+    registrarAtividade("autorizacao", "autorizou", `${o.nome} autorizou o acesso às áreas de administrador`, {}, { autorizado_por: o.nome });
   }, []);
 
+  const entrar = useCallback(
+    (o: Operador) => {
+      setOperador(o);
+      gravar(local, CHAVE_OPERADOR, o);
+      if (o.papel === "admin") autorizar(o);
+      else {
+        gravar(sessao, CHAVE_ADMIN, null);
+        setAuto(null);
+      }
+      registrarAtividade("acesso", "entrou", `${o.nome} entrou no app`, {}, { operador: o.nome, autorizado_por: o.papel === "admin" ? o.nome : undefined });
+    },
+    [autorizar],
+  );
+
+  const bloquear = useCallback(() => {
+    gravar(sessao, CHAVE_ADMIN, null);
+    setAuto(null);
+    gravar(sessao, CHAVE_LEGADO, 0);
+    setAteLegado(0);
+  }, []);
+
+  const trocarUsuario = useCallback(() => {
+    if (operadorEfetivo) registrarAtividade("acesso", "saiu", `${operadorEfetivo.nome} saiu`, {}, { operador: operadorEfetivo.nome });
+    bloquear();
+    setOperador(null);
+    gravar(local, CHAVE_OPERADOR, null);
+  }, [bloquear, operadorEfetivo]);
+
+  // senha única de antes (sem a 0035)
   const desbloquear = useCallback(
     async (pin: string) => {
       const r = await chamar<{ ok: boolean }>("verificar_senha", { pin });
@@ -139,11 +270,6 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
     },
     [renovar],
   );
-
-  const bloquear = useCallback(() => {
-    gravarAte(0);
-    setAte(0);
-  }, []);
 
   const pedirSenha = useCallback(
     (area: AreaSensivel) => {
@@ -159,7 +285,6 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
   const confirmarComSenha = useCallback(
     (motivo: string) =>
       new Promise<boolean>((resolver) => {
-        // um pedido por vez: se já havia outro aberto, ele é recusado
         setPedido((anterior) => {
           anterior?.resolver(false);
           return { area: "pdv", motivo, resolver };
@@ -168,25 +293,40 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const valor = useMemo<ContextoSenha>(
+    () => ({
+      config: cfg, erroConfig, porPessoa, operador: porPessoa ? operadorEfetivo : null, autorizador,
+      autorizadoAte: auto?.ate ?? 0, desbloqueado, protegida, liberada, desbloquear, bloquear, renovar,
+      entrar, autorizar, trocarUsuario, pedirSenha, confirmarComSenha,
+    }),
+    [cfg, erroConfig, porPessoa, operadorEfetivo, autorizador, auto, desbloqueado, protegida, liberada, desbloquear, bloquear, renovar, entrar, autorizar, trocarUsuario, pedirSenha, confirmarComSenha],
+  );
+
   return (
-    <Contexto.Provider
-      value={{ config: cfg, erroConfig, desbloqueado: desbloqueado && !!cfg?.definida, protegida, liberada, desbloquear, bloquear, renovar, pedirSenha, confirmarComSenha }}
-    >
+    <Contexto.Provider value={valor}>
       {children}
       {pedido && (
         <Dialogo
           aberto
-          titulo={pedido.motivo ? "Senha do administrador" : "Área protegida"}
+          titulo={porPessoa ? "Autorização do administrador" : pedido.motivo ? "Senha do administrador" : "Área protegida"}
           aoFechar={() => {
             pedido.resolver(false);
             setPedido(null);
           }}
         >
-          {pedido.motivo && <p className="mb-4 text-center text-base font-semibold text-verde">{pedido.motivo}</p>}
+          {pedido.motivo && <p className="mb-2 text-center text-base font-semibold text-verde">{pedido.motivo}</p>}
+          {porPessoa && <p className="mb-4 text-center text-sm text-texto-suave">Digite a senha de Matheus Luz ou de J. Heron.</p>}
           <EntradaSenha
             area={pedido.area}
+            modo={porPessoa ? "admin" : "legado"}
             soConferir={!!pedido.motivo}
-            aoLiberar={() => {
+            aoLiberar={(o) => {
+              if (porPessoa && o) {
+                if (pedido.motivo) {
+                  avulsa.current = { nome: o.nome, ate: Date.now() + 60000 };
+                  registrarAtividade("autorizacao", "autorizou", `${o.nome} autorizou: ${pedido.motivo}`, {}, { autorizado_por: o.nome });
+                } else autorizar(o);
+              }
               pedido.resolver(true);
               setPedido(null);
             }}
@@ -204,10 +344,30 @@ export function useSenha() {
   return c;
 }
 
+/** "Quem está usando?": antes de qualquer tela, cada pessoa digita a sua senha. */
+export function PortaPessoa({ children }: { children: ReactNode }) {
+  const { config, porPessoa, operador, entrar } = useSenha();
+  const soPedidos = useSoPedidos();
+  if (soPedidos || !config || !porPessoa || operador) return <>{children}</>;
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-fundo p-4">
+      <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-linha bg-superficie p-6 text-center shadow-sm">
+        <span className="-mx-6 -mt-6 flex w-[calc(100%+3rem)] justify-center rounded-t-2xl bg-verde px-6 py-4">
+          <img src="/logo-deu-sede-horizontal.webp" alt="Distribuidora DEU SEDE!" className="h-12 w-auto" />
+        </span>
+        <div>
+          <h1 className="text-xl font-bold text-verde">Quem está usando?</h1>
+          <p className="text-sm text-texto-suave">Digite a sua senha de 4 números.</p>
+        </div>
+        <EntradaSenha area="pdv" modo="entrar" aoLiberar={(o) => o && entrar(o)} />
+      </div>
+    </div>
+  );
+}
+
 /** Tela inteira protegida: mostra a senha antes do conteúdo. */
 export function AreaProtegida({ area, children }: { area: AreaSensivel; children: ReactNode }) {
-  const { config, erroConfig, liberada, protegida, renovar } = useSenha();
-  // o login de pedidos já entrou com a própria senha e só vê a área de pedidos
+  const { config, erroConfig, liberada, protegida, renovar, porPessoa } = useSenha();
   const soPedidos = useSoPedidos();
   const ok = !!config && liberada(area);
   useEffect(() => {
@@ -226,15 +386,29 @@ export function AreaProtegida({ area, children }: { area: AreaSensivel; children
       </span>
       <div>
         <h1 className="text-xl font-bold text-verde">{rotulo}</h1>
-        <p className="text-sm text-texto-suave">Área protegida por senha.</p>
+        <p className="text-sm text-texto-suave">{porPessoa ? "Precisa da senha de um administrador." : "Área protegida por senha."}</p>
       </div>
-      <EntradaSenha area={area} />
+      <AutorizarAqui area={area} />
     </div>
   );
 }
 
+function AutorizarAqui({ area }: { area: AreaSensivel }) {
+  const { porPessoa, autorizar } = useSenha();
+  // a pessoa que está usando continua a mesma; o administrador autoriza por 10 minutos
+  return <EntradaSenha area={area} modo={porPessoa ? "admin" : "legado"} aoLiberar={(o) => porPessoa && o && autorizar(o)} />;
+}
+
 /** Teclado de 4 dígitos (também aceita o teclado do computador). */
-function EntradaSenha({ area, aoLiberar, soConferir }: { area: AreaSensivel; aoLiberar?: () => void; soConferir?: boolean }) {
+function EntradaSenha({
+  area, aoLiberar, soConferir, modo,
+}: {
+  area: AreaSensivel;
+  aoLiberar?: (o: Operador | null) => void;
+  soConferir?: boolean;
+  /** entrar: qualquer pessoa; admin: só administrador; legado: senha única antiga */
+  modo: "entrar" | "admin" | "legado";
+}) {
   const { config, desbloquear } = useSenha();
   const { dados: acesso } = useConsulta<Acesso | null>("meu_acesso");
   const [pin, setPin] = useState("");
@@ -246,18 +420,30 @@ function EntradaSenha({ area, aoLiberar, soConferir }: { area: AreaSensivel; aoL
 
   useEffect(() => campo.current?.focus(), []);
 
-  if (config && !config.definida) return <CriarSenha aoCriar={aoLiberar} admin={acesso?.papel === "admin"} />;
+  if (modo === "legado" && config && !config.definida) return <CriarSenha aoCriar={() => aoLiberar?.(null)} admin={acesso?.papel === "admin"} />;
 
   async function conferir(valor: string) {
     if (Date.now() < bloqueadoAte) return;
     setVerificando(true);
     try {
-      // soConferir: autoriza só esta ação, sem liberar as áreas por 10 minutos
-      const ok = soConferir ? (await chamar<{ ok: boolean }>("verificar_senha", { pin: valor })).ok : await desbloquear(valor);
-      if (ok) {
-        setErro(null);
-        aoLiberar?.();
-        return;
+      if (modo === "legado") {
+        const ok = soConferir ? (await chamar<{ ok: boolean }>("verificar_senha", { pin: valor })).ok : await desbloquear(valor);
+        if (ok) {
+          setErro(null);
+          aoLiberar?.(null);
+          return;
+        }
+      } else {
+        const r = await chamar<{ ok: boolean; operador?: Operador }>("entrar_operador", { pin: valor });
+        if (r.ok && r.operador) {
+          if (modo === "admin" && r.operador.papel !== "admin") {
+            setErro("Essa senha não é de administrador.");
+            return;
+          }
+          setErro(null);
+          aoLiberar?.(r.operador);
+          return;
+        }
       }
       const n = tentativas + 1;
       setTentativas(n);
@@ -370,6 +556,123 @@ function CriarSenha({ aoCriar, admin }: { aoCriar?: () => void; admin: boolean }
       <Button onClick={criar} disabled={salvando}>
         Criar senha
       </Button>
+    </div>
+  );
+}
+
+/** Crachá de quem está usando (cabeçalhos): trocar usuário, trocar a própria senha, encerrar a autorização. */
+export function PessoaAtual({ tom = "claro" }: { tom?: "claro" | "escuro" | "verde" }) {
+  const { porPessoa, operador, autorizador, autorizadoAte, trocarUsuario, bloquear } = useSenha();
+  const [aberto, setAberto] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  if (!porPessoa || !operador) return null;
+  const autorizado = autorizador && autorizador.id !== operador.id;
+  const cores =
+    tom === "escuro"
+      ? "border-[var(--brs-linha)] text-[var(--brs-suave)] hover:text-white"
+      : tom === "verde"
+        ? "border-verde-600 text-creme/90 hover:bg-verde-600"
+        : "border-linha text-verde hover:bg-offwhite";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className={cn("relative flex h-9 max-w-44 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-sm font-semibold", cores)}
+        title="Quem está usando"
+      >
+        {autorizador ? <ShieldCheck className="size-4 shrink-0 text-amber-500" /> : <UserRound className="size-4 shrink-0" />}
+        <span className={cn("truncate", tom === "escuro" && "hidden sm:inline")}>{operador.nome}</span>
+        {!operador.pin_trocado && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500" aria-label="Troque a senha inicial" />}
+      </button>
+      {aberto && (
+        <Dialogo aberto titulo="Quem está usando" aoFechar={() => (setAberto(false), setTrocando(false))}>
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-base">
+              <strong className="text-verde">{operador.nome}</strong> <span className="text-texto-suave">· {operador.papel === "admin" ? "administrador" : "atendente"}</span>
+            </p>
+            {autorizador && (
+              <Aviso tom="atencao">
+                {autorizado ? `Autorizado por ${autorizador.nome}` : "Acesso de administrador"} até {new Date(autorizadoAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} (renova a cada uso).
+              </Aviso>
+            )}
+            {!operador.pin_trocado && !trocando && <Aviso tom="atencao">Ainda é a senha inicial. Troque por uma só sua.</Aviso>}
+            {trocando ? (
+              <TrocarMinhaSenha aoTerminar={() => setTrocando(false)} />
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Button variant="contorno" onClick={() => setTrocando(true)}>
+                  Trocar minha senha
+                </Button>
+                {autorizador && (
+                  <Button variant="contorno" onClick={() => (bloquear(), setAberto(false))}>
+                    <Lock className="size-4" /> {autorizado ? "Encerrar autorização" : "Bloquear áreas de administrador"}
+                  </Button>
+                )}
+                <Button onClick={() => (trocarUsuario(), setAberto(false))}>
+                  <LogOut className="size-4" /> Trocar usuário
+                </Button>
+              </div>
+            )}
+          </div>
+        </Dialogo>
+      )}
+    </>
+  );
+}
+
+function TrocarMinhaSenha({ aoTerminar }: { aoTerminar: () => void }) {
+  const { entrar, operador } = useSenha();
+  const [atual, setAtual] = useState("");
+  const [nova, setNova] = useState("");
+  const [repetir, setRepetir] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const so4 = (v: string) => v.replace(/\D/g, "").slice(0, 4);
+  async function salvar() {
+    if (!/^\d{4}$/.test(nova)) return setErro("A senha nova deve ter exatamente 4 números.");
+    if (nova !== repetir) return setErro("As duas senhas novas não são iguais.");
+    setSalvando(true);
+    setErro(null);
+    try {
+      const r = await executar<{ operador: Operador }>("trocar_senha_operador", { pin_atual: atual, pin_novo: nova });
+      if (r.operador.id !== operador?.id) throw new Error("A senha atual é de outra pessoa.");
+      entrar({ ...operador, ...r.operador });
+      setOk(true);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+  if (ok)
+    return (
+      <div className="flex flex-col gap-2">
+        <Aviso tom="sucesso">Senha trocada. Use a nova a partir de agora.</Aviso>
+        <Button onClick={aoTerminar}>Pronto</Button>
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      <Campo rotulo="Senha atual">
+        {(id) => <Input id={id} type="password" inputMode="numeric" maxLength={4} value={atual} onChange={(e) => setAtual(so4(e.target.value))} />}
+      </Campo>
+      <Campo rotulo="Senha nova (4 números)">
+        {(id) => <Input id={id} type="password" inputMode="numeric" maxLength={4} value={nova} onChange={(e) => setNova(so4(e.target.value))} />}
+      </Campo>
+      <Campo rotulo="Repita a senha nova">
+        {(id) => <Input id={id} type="password" inputMode="numeric" maxLength={4} value={repetir} onChange={(e) => setRepetir(so4(e.target.value))} />}
+      </Campo>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      <div className="flex gap-2">
+        <Button variant="contorno" onClick={aoTerminar}>
+          Voltar
+        </Button>
+        <Button onClick={salvar} disabled={salvando || atual.length < 4}>
+          Salvar senha nova
+        </Button>
+      </div>
     </div>
   );
 }

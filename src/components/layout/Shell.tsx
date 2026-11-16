@@ -97,6 +97,7 @@ export function Shell({
   rotuloMenu,
   rodape,
   acaoCabecalho,
+  pessoa,
   extrasMenuMais,
   aviso,
   telaCheia = false,
@@ -109,6 +110,8 @@ export function Shell({
   rodape?: ReactNode;
   /** canto direito do cabeçalho (celular) */
   acaoCabecalho?: ReactNode;
+  /** crachá de quem está usando (senhas por pessoa) */
+  pessoa?: ReactNode;
   /** itens extras no fim do menu "Mais" (celular) */
   extrasMenuMais?: ReactNode;
   /** faixa de aviso logo abaixo do cabeçalho */
@@ -190,6 +193,7 @@ export function Shell({
           <LogoMarca marca={marca} horizontal />
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {pessoa}
           {acaoCabecalho}
           <ThemeToggle />
         </div>
@@ -210,7 +214,10 @@ export function Shell({
           ) : (
             <span />
           )}
-          <ThemeToggle variante="pagina" />
+          <div className="flex items-center gap-2 [&_button]:border-linha [&_button]:text-verde">
+            {pessoa}
+            <ThemeToggle variante="pagina" />
+          </div>
         </div>
       )}
 
