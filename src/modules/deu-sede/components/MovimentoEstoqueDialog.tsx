@@ -9,7 +9,7 @@ import { useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { ItemEstoque } from "@/modules/deu-sede/data/tipos";
 import { descreverEmbalagem, descreverQuantidade, lerDecimal, rotuloEmbalagem } from "@/modules/deu-sede/domain/formatos";
 
-const MOTIVOS = ["Venda fora do PDV", "Consumo interno", "Perda / avaria", "Vencimento", "Devolução ao fornecedor"];
+const MOTIVOS = ["Consumo pessoal", "Consumo interno", "Venda fora do PDV", "Perda / avaria", "Vencimento", "Devolução ao fornecedor"];
 
 // Entrada manual (quantidade e custo opcional), saída manual (com motivo)
 // ou ajuste pela contagem física do estoque.
@@ -23,6 +23,9 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
   const [outro, setOutro] = useState("");
   const [contEmb, setContEmb] = useState("");
   const [contUn, setContUn] = useState("");
+  // saída maior que o saldo: "comprei e já usei" lança a entrada que faltava e a saída
+  const [entrouJunto, setEntrouJunto] = useState(false);
+  const [custoJunto, setCustoJunto] = useState("");
   const { enviando, erro, setErro, enviar } = useEnvio();
   const porEmb = item.unidades_por_embalagem;
   const contagem = (lerDecimal(contEmb) ?? 0) * porEmb + (lerDecimal(contUn) ?? 0);
@@ -49,7 +52,24 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
       if (q === null || Number.isNaN(q) || q <= 0) return setErro("Informe a quantidade que saiu.");
       const m = motivo === "Outro" ? outro.trim() : motivo;
       if (m.length < 3) return setErro("Informe o motivo.");
-      const ok = await enviar(() => executar("registrar_movimento_estoque", { produto_id: item.produto_id, tipo, quantidade: q, unidade, motivo: m }));
+      const unidadesSaida = q * (unidade === "embalagem" ? porEmb : 1);
+      const falta = unidadesSaida - Math.max(Number(item.saldo_unidades), 0);
+      if (falta > 0 && !entrouJunto) return setErro(`O estoque tem só ${descreverQuantidade(Math.max(Number(item.saldo_unidades), 0), porEmb, item.tipo_embalagem)}. Marque "Comprei e já usei" para lançar a entrada junto.`);
+      const cj = lerDecimal(custoJunto);
+      if (cj !== null && (Number.isNaN(cj) || cj < 0)) return setErro("Custo inválido.");
+      const ok = await enviar(async () => {
+        if (falta > 0)
+          await executar("registrar_movimento_estoque", {
+            produto_id: item.produto_id,
+            tipo: "entrada",
+            quantidade: falta,
+            unidade: "unidade",
+            custo: cj ?? undefined,
+            motivo: `Entrada junto com a saída (${m})`,
+          });
+        await executar("registrar_movimento_estoque", { produto_id: item.produto_id, tipo, quantidade: q, unidade, motivo: m });
+        return true;
+      });
       if (ok) aoFechar();
     } else {
       if (Number.isNaN(contagem) || contagem < 0 || (!contEmb && !contUn)) return setErro("Informe a quantidade contada.");
@@ -136,6 +156,27 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
               )}
             </Campo>
             {motivo === "Outro" && <Campo rotulo="Qual?">{(id) => <Input id={id} value={outro} onChange={(e) => setOutro(e.target.value)} />}</Campo>}
+            {(() => {
+              const q = lerDecimal(qtd) ?? 0;
+              const falta = q * (unidade === "embalagem" ? porEmb : 1) - Math.max(Number(item.saldo_unidades), 0);
+              if (!(q > 0) || falta <= 0) return null;
+              return (
+                <div className="flex flex-col gap-2 rounded-lg border border-amarelo bg-amarelo/10 p-3">
+                  <p className="text-texto">
+                    O estoque tem só {descreverQuantidade(Math.max(Number(item.saldo_unidades), 0), porEmb, item.tipo_embalagem)}. Faltam <strong>{falta} un</strong>.
+                  </p>
+                  <label className="flex items-center gap-2 font-semibold text-verde">
+                    <input type="checkbox" className="size-5 accent-verde" checked={entrouJunto} onChange={(e) => setEntrouJunto(e.target.checked)} />
+                    Comprei e já usei: lançar a entrada de {falta} un junto
+                  </label>
+                  {entrouJunto && (
+                    <Campo rotulo="Custo por unidade (opcional)">
+                      {(id) => <Input id={id} inputMode="decimal" placeholder="R$" value={custoJunto} onChange={(e) => setCustoJunto(e.target.value)} />}
+                    </Campo>
+                  )}
+                </div>
+              );
+            })()}
           </>
         ) : (
           <>

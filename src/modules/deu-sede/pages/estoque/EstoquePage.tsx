@@ -117,7 +117,8 @@ function Saldo() {
   const { confirmarComSenha } = useSenha();
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("com_saldo");
+  // todos os produtos ativos aparecem (inclusive cadastrados à mão, ainda com saldo zero)
+  const [filtro, setFiltro] = useState<Filtro>("todos");
   const [movendo, setMovendo] = useState<ItemEstoque | null>(null);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
 
@@ -127,7 +128,7 @@ function Saldo() {
         (e) =>
           contemBusca(busca, e.produto_nome, e.codigo) &&
           (!categoria || e.categoria_id === categoria) &&
-          (filtro === "todos" || (filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0)),
+          (filtro === "todos" ? e.ativo || Number(e.saldo_unidades) !== 0 : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
       ),
     [dados, busca, categoria, filtro],
   );

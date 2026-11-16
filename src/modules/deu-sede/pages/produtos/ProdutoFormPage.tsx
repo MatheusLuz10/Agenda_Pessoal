@@ -106,6 +106,9 @@ function Formulario({
     setMargem(margemDe(lerDecimal(vendaUnidade), custoUnDe(texto, unidades) ?? custoUnitario));
   }
   const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
+  // produto novo: quanto já tem (entra no estoque junto com o cadastro)
+  const [estoqueInicial, setEstoqueInicial] = useState("");
+  const [estoqueEm, setEstoqueEm] = useState<"embalagem" | "unidade">("unidade");
   const { enviando, erro, setErro, enviar } = useEnvio();
   const envioCategoria = useEnvio();
   const envioFornecedor = useEnvio();
@@ -124,6 +127,8 @@ function Formulario({
     if (vendaEmbNum !== null && (Number.isNaN(vendaEmbNum) || vendaEmbNum < 0)) return setErro("Preço de venda da embalagem inválido.");
     const custoNum = lerDecimal(custo);
     if (custoNum !== null && (Number.isNaN(custoNum) || custoNum < 0)) return setErro("Preço de custo inválido.");
+    const inicialNum = produto ? null : lerDecimal(estoqueInicial);
+    if (inicialNum !== null && (Number.isNaN(inicialNum) || inicialNum < 0)) return setErro("Quantidade em estoque inválida.");
     const salvo = await enviar(async () => {
       const p = await executar<Produto>("salvar_produto", {
         id: produto?.id,
@@ -151,6 +156,18 @@ function Formulario({
           unidades_por_embalagem: unidadesNum,
           preco_atual: custoNum === null ? null : arredondar(custoNum),
           ativo: true,
+        });
+      }
+      // integra ao estoque: o que já tem entra como "estoque inicial"
+      if (inicialNum && inicialNum > 0) {
+        const emEmbalagem = estoqueEm === "embalagem" && unidadesNum > 1;
+        await executar("registrar_movimento_estoque", {
+          produto_id: p.id,
+          tipo: "entrada",
+          quantidade: inicialNum,
+          unidade: emEmbalagem ? "embalagem" : "unidade",
+          custo: custoNum === null ? undefined : emEmbalagem ? arredondar(custoNum) : arredondar(custoNum / unidadesNum, 4),
+          motivo: "Estoque inicial (cadastro do produto)",
         });
       }
       return p;
@@ -323,6 +340,24 @@ function Formulario({
               )}
             </div>
           </fieldset>
+          {!produto && (
+            <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
+              <legend className="px-1 text-sm font-semibold">Estoque</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Campo rotulo="Quanto você tem agora" ajuda="Entra no estoque junto com o cadastro. Em branco: o produto fica no estoque com saldo zero.">
+                  {(id) => <Input id={id} inputMode="decimal" placeholder="Ex.: 10" value={estoqueInicial} onChange={(e) => setEstoqueInicial(e.target.value)} />}
+                </Campo>
+                <Campo rotulo="Em">
+                  {(id) => (
+                    <Select id={id} value={unidadesNum > 1 ? estoqueEm : "unidade"} onChange={(e) => setEstoqueEm(e.target.value as "embalagem" | "unidade")}>
+                      <option value="unidade">Unidades</option>
+                      {unidadesNum > 1 && <option value="embalagem">{descreverEmbalagem(tipo, unidadesNum)}</option>}
+                    </Select>
+                  )}
+                </Campo>
+              </div>
+            </fieldset>
+          )}
           <Campo rotulo="Observações">
             {(id) => <Textarea id={id} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />}
           </Campo>
