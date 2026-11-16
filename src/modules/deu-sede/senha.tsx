@@ -582,7 +582,7 @@ export function PessoaAtual({ tom = "claro" }: { tom?: "claro" | "escuro" | "ver
         title="Quem está usando"
       >
         {autorizador ? <ShieldCheck className="size-4 shrink-0 text-amber-500" /> : <UserRound className="size-4 shrink-0" />}
-        <span className="truncate">{operador.nome}</span>
+        <span className={cn("truncate", tom === "escuro" && "hidden sm:inline")}>{operador.nome}</span>
         {!operador.pin_trocado && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500" aria-label="Troque a senha inicial" />}
       </button>
       {aberto && (

@@ -258,6 +258,8 @@ export type Desenho =
   | "lata-guarana"
   | "lata-cerveja"
   | "garrafa-cerveja"
+  /** destilados (só no PDV: vem da DEU SEDE!) — desenho de garrafa, sem foto */
+  | "destilado"
   | "agua"
   | "farofa"
   | "vinagrete"
@@ -293,8 +295,45 @@ function Porcao({ cor, pontos }: { cor: string; pontos: string[] }) {
   );
 }
 
-/** Desenho de qualquer produto do cardápio. */
-export function DesenhoProduto({ desenho, className }: { desenho: Desenho; className?: string }) {
+/**
+ * Fotos reais (public/fotos, Unsplash — uso livre, ver public/fotos/CREDITOS.md).
+ * O que não tem foto continua com o desenho.
+ */
+const FOTOS: Partial<Record<Desenho, string>> = {
+  carne: "/fotos/espeto-carne.webp",
+  misto: "/fotos/espeto-misto.webp",
+  linguica: "/fotos/espeto-linguica.webp",
+  coracao: "/fotos/espeto-batata.webp",
+  kafta: "/fotos/espeto-batata.webp",
+  frango: "/fotos/frango.webp",
+  queijo: "/fotos/queijo.webp",
+  pao: "/fotos/pao.webp",
+  mandioca: "/fotos/mandioca.webp",
+  arroz: "/fotos/arroz.webp",
+  combo: "/fotos/combo.webp",
+  "lata-cerveja": "/fotos/cerveja.webp",
+  "garrafa-cerveja": "/fotos/cerveja-copo.webp",
+  "lata-refri": "/fotos/refrigerante.webp",
+  "lata-guarana": "/fotos/refrigerante.webp",
+  agua: "/fotos/agua.webp",
+};
+
+/** Foto (ou desenho) de qualquer produto do cardápio. `desenhado` força o desenho. */
+export function DesenhoProduto({ desenho, className, desenhado }: { desenho: Desenho; className?: string; desenhado?: boolean }) {
+  const foto = !desenhado && FOTOS[desenho];
+  if (foto)
+    return (
+      <img
+        src={foto}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        decoding="async"
+        width={320}
+        height={240}
+        className={`${className ?? ""} aspect-[4/3] rounded-lg object-cover`}
+      />
+    );
   if ((ESPETINHOS as string[]).includes(desenho)) return <Espetinho tipo={desenho as TipoEspetinho} className={className} />;
   return (
     <svg viewBox="0 0 220 70" className={className} role="img" aria-label={desenho}>
@@ -302,7 +341,7 @@ export function DesenhoProduto({ desenho, className }: { desenho: Desenho; class
       {desenho === "lata-refri" && <Lata cor="#c8102e" faixa="#1a1a1a" />}
       {desenho === "lata-guarana" && <Lata cor="#1e7a2e" faixa="#f4c20d" />}
       {desenho === "lata-cerveja" && <Lata cor="#d9a520" faixa="#b3170f" />}
-      {desenho === "garrafa-cerveja" && (
+      {(desenho === "garrafa-cerveja" || desenho === "destilado") && (
         <g>
           <path d="M102 4 h16 v14 c0 6 10 10 10 20 v24 c0 4 -3 6 -6 6 h-24 c-3 0 -6 -2 -6 -6 v-24 c0 -10 10 -14 10 -20 z" fill="#6b3a12" />
           <rect x="94" y="38" width="32" height="14" fill="#f2e3c0" />
