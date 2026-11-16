@@ -76,7 +76,7 @@ function LogoMarca({ marca, horizontal = false }: { marca: Marca; horizontal?: b
           alt="Distribuidora DEU SEDE!"
           width={720}
           height={155}
-          className="h-10 w-auto min-w-0 max-w-full object-contain object-left"
+          className="h-12 w-auto min-w-0 max-w-full object-contain object-left"
         />
       ) : (
         <img

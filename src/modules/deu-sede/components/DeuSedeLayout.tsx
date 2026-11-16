@@ -95,10 +95,12 @@ export function DeuSedeLayout() {
           ) : (
           <Link
             to={INICIO}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-creme/90 hover:bg-verde-600"
+            aria-label="Início"
+            title="Início"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl text-creme/90 hover:bg-verde-600"
           >
-            {/* a seta fica só no "Voltar" da esquerda */}
-            <House className="size-4" /> Início
+            {/* no celular, só a casinha (sobra espaço para o logo) */}
+            <House className="size-5" />
           </Link>
           )
         }

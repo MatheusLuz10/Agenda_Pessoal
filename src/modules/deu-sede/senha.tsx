@@ -560,6 +560,13 @@ function CriarSenha({ aoCriar, admin }: { aoCriar?: () => void; admin: boolean }
   );
 }
 
+/** "Matheus Luz" -> ML, "J. Heron" -> JH, "Atendente" -> AT */
+function iniciais(nome: string) {
+  const partes = nome.replace(/\./g, " ").split(/\s+/).filter(Boolean);
+  if (partes.length >= 2) return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+  return (partes[0] ?? "?").slice(0, 2).toUpperCase();
+}
+
 /** Crachá de quem está usando (cabeçalhos): trocar usuário, trocar a própria senha, encerrar a autorização. */
 export function PessoaAtual({ tom = "claro" }: { tom?: "claro" | "escuro" | "verde" }) {
   const { porPessoa, operador, autorizador, autorizadoAte, trocarUsuario, bloquear } = useSenha();
@@ -578,11 +585,14 @@ export function PessoaAtual({ tom = "claro" }: { tom?: "claro" | "escuro" | "ver
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className={cn("relative flex h-9 max-w-44 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-sm font-semibold", cores)}
+        className={cn("relative flex h-9 max-w-44 shrink-0 items-center gap-1 rounded-xl border px-2 text-sm font-semibold sm:gap-1.5 sm:px-2.5", cores)}
         title="Quem está usando"
+        aria-label={`Quem está usando: ${operador.nome}`}
       >
         {autorizador ? <ShieldCheck className="size-4 shrink-0 text-amber-500" /> : <UserRound className="size-4 shrink-0" />}
-        <span className={cn("truncate", tom === "escuro" && "hidden sm:inline")}>{operador.nome}</span>
+        {/* celular: só as iniciais (ML, JH); computador: o nome */}
+        <span className="sm:hidden">{iniciais(operador.nome)}</span>
+        <span className="hidden truncate sm:inline">{operador.nome}</span>
         {!operador.pin_trocado && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500" aria-label="Troque a senha inicial" />}
       </button>
       {aberto && (
