@@ -1,5 +1,5 @@
 -- =====================================================================
--- DEU SEDE! — Migração 0035: AVISOS ENTRE ADMINISTRADORES.
+-- DEU SEDE! — Migração 0036: AVISOS ENTRE ADMINISTRADORES.
 --
 -- Aba "Avisos ADM" (dentro do ADM, só administradores):
 --   * recados: aviso de um administrador para o outro (ou para os dois),
@@ -10,7 +10,7 @@
 -- Nada se apaga: aviso resolvido sai da lista de abertos, mas fica guardado.
 --
 -- Como aplicar: SQL Editor -> colar este arquivo inteiro -> Run.
--- Rodar depois da 0034. Pode rodar de novo sem problema (idempotente).
+-- Rodar depois da 0035. Pode rodar de novo sem problema (idempotente).
 -- =====================================================================
 
 create table if not exists deusede.recados (
@@ -56,7 +56,7 @@ alter table deusede.informacoes_adm enable row level security;
 revoke all on deusede.recados, deusede.recado_respostas, deusede.informacoes_adm from anon, authenticated;
 grant all on deusede.recados, deusede.recado_respostas, deusede.informacoes_adm to service_role;
 
--- quem escreve precisa ser um dos administradores (senhas por pessoa, 0034)
+-- quem escreve precisa ser um dos administradores (senhas por pessoa, 0035)
 create or replace function deusede.admin_valido(p_nome text)
 returns text language plpgsql stable security definer set search_path = deusede as $$
 declare v text := btrim(coalesce(p_nome, ''));

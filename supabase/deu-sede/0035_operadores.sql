@@ -1,5 +1,5 @@
 -- =====================================================================
--- DEU SEDE! — Migração 0034: SENHAS POR PESSOA (operadores).
+-- DEU SEDE! — Migração 0035: SENHAS POR PESSOA (operadores).
 --
 -- Antes havia UMA senha de 4 números para as áreas protegidas. Agora cada
 -- pessoa tem a sua:

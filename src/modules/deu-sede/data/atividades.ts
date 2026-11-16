@@ -14,7 +14,7 @@ interface Anotacao {
   momento: string;
   usuario: string | null | undefined;
   tentativas: number;
-  /** quem estava usando o app (senha por pessoa, 0034) */
+  /** quem estava usando o app (senha por pessoa, 0035) */
   operador?: string;
   /** administrador que autorizou */
   autorizado_por?: string;

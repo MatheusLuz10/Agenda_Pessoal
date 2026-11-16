@@ -11,7 +11,7 @@ import type { Acesso } from "@/modules/deu-sede/data/tipos";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { cn } from "@/lib/utils";
 
-// SENHAS POR PESSOA (migração 0034)
+// SENHAS POR PESSOA (migração 0035)
 //   * Ao abrir o app, "Quem está usando?": cada pessoa digita a SUA senha de
 //     4 números (ADMIN 1 Matheus Luz, ADMIN 2 J. Heron, Atendente).
 //   * A atendente vende nos PDVs; as áreas protegidas e qualquer mudança
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 //     sem uso (ou até "Encerrar autorização").
 //   * Cada gravação vai para os Registros com QUEM usava e QUEM autorizou.
 //   * Cada pessoa troca a própria senha (crachá no cabeçalho).
-// Sem a 0034 rodada no banco, continua a senha única de antes.
+// Sem a 0035 rodada no banco, continua a senha única de antes.
 // É uma trava de tela para uso compartilhado; quem pode o quê no banco
 // continua definido pelo nível de acesso de cada login.
 
@@ -68,7 +68,7 @@ export interface Operador {
 interface ConfigSenha {
   definida: boolean;
   areas: AreaSensivel[];
-  /** 0034: há senhas por pessoa */
+  /** 0035: há senhas por pessoa */
   operadores?: boolean;
 }
 
@@ -103,7 +103,7 @@ interface Autorizacao {
 interface ContextoSenha {
   config: ConfigSenha | undefined;
   erroConfig: string | undefined;
-  /** senhas por pessoa ligadas (0034) */
+  /** senhas por pessoa ligadas (0035) */
   porPessoa: boolean;
   /** quem está usando o app */
   operador: Operador | null;
@@ -261,7 +261,7 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
     gravar(local, CHAVE_OPERADOR, null);
   }, [bloquear, operadorEfetivo]);
 
-  // senha única de antes (sem a 0034)
+  // senha única de antes (sem a 0035)
   const desbloquear = useCallback(
     async (pin: string) => {
       const r = await chamar<{ ok: boolean }>("verificar_senha", { pin });

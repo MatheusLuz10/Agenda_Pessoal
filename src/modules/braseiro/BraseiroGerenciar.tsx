@@ -5,14 +5,18 @@ import { ReceitasPrecos } from "@/modules/braseiro/ReceitasPrecos";
 import { HistoricoPreparos } from "@/modules/braseiro/HistoricoPreparos";
 import { GerenciarCardapio } from "@/modules/braseiro/GerenciarCardapio";
 import { BraseiroControle } from "@/modules/braseiro/BraseiroControle";
+import { BraseiroVendas } from "@/modules/braseiro/BraseiroVendas";
+import { BraseiroRelatorio } from "@/modules/braseiro/BraseiroRelatorio";
 
-// GERENCIAR do Braseiro (senha do ADM): preparo do dia, receitas e preços,
-// histórico, cardápio e controle, tudo junto.
+// GERENCIAR do Braseiro (senha do ADM): preparo do dia, vendas, relatório,
+// receitas e preços, histórico, cardápio e controle, tudo junto.
 
-type Parte = "preparo" | "receitas" | "historico" | "cardapio" | "controle";
+type Parte = "preparo" | "vendas" | "relatorio" | "receitas" | "historico" | "cardapio" | "controle";
 
 const PARTES: [Parte, string][] = [
   ["preparo", "Preparo do dia"],
+  ["vendas", "Vendas"],
+  ["relatorio", "Relatório"],
   ["receitas", "Receitas e preços"],
   ["historico", "Histórico"],
   ["cardapio", "Cardápio"],
@@ -37,6 +41,8 @@ export function BraseiroGerenciar({ itens }: { itens: ItemCardapio[] }) {
         ))}
       </nav>
       {parte === "preparo" && <PreparoDoDia itens={itens} aoIrParaReceitas={() => setParte("receitas")} />}
+      {parte === "vendas" && <BraseiroVendas />}
+      {parte === "relatorio" && <BraseiroRelatorio />}
       {parte === "receitas" && <ReceitasPrecos itens={itens} />}
       {parte === "historico" && <HistoricoPreparos />}
       {parte === "cardapio" && <GerenciarCardapio itens={itens} />}

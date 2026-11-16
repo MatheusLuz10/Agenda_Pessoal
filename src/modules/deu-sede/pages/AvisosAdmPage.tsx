@@ -12,7 +12,7 @@ import { contemBusca } from "@/modules/deu-sede/domain/formatos";
 import { useSenha, type Operador } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 
-// AVISOS ENTRE ADMINISTRADORES (migração 0035): mural em tabela (quem
+// AVISOS ENTRE ADMINISTRADORES (migração 0036): mural em tabela (quem
 // escreveu, para quem, prioridade, prazo, quem já leu, respostas,
 // resolvido) e quadro de informações fixas. Quem escreve é o administrador
 // que está com a senha valendo.

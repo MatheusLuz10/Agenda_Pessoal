@@ -1367,7 +1367,82 @@ await as(LEITOR);
 await rpcErr("perfil consulta não muda receita de formato", "braseiro_salvar_formato_receita", { formato: "simples", insumo_id: farofaIns.id, quantidade: 1 }, /Só administrador/);
 await asSuper();
 
-console.log("\n40) SENHAS POR PESSOA: 2 administradores e atendente (0034)");
+console.log("\n40) BRASEIRO: gerenciar vendas e relatório completo (0034)");
+await as(ADMIN);
+const hoje40 = (await one("select (now() at time zone 'America/Sao_Paulo')::date::text d")).d;
+const periodo40 = { de: hoje40, ate: hoje40 };
+const r40 = (v) => Math.round(Number(v) * 100) / 100;
+const formaRel = (rel, f) => num(rel.por_forma.find((x) => x.forma === f)?.total ?? 0);
+const rel40a = await rpcOk("relatório de hoje antes da venda", "braseiro_relatorio", periodo40);
+const v40 = await rpcOk("venda: 2 carne bovina simples + combo Casal com 2 bebidas, no dinheiro", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "40404040-4040-4040-8040-404040404041", forma_pagamento: "dinheiro",
+  itens: [
+    { item_id: bov.id, quantidade: 2, formato: "simples" },
+    { item_id: casal.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 2 }], bebidas: [{ produto_id: refri39.id, quantidade: 2 }] },
+  ] });
+num(v40?.braseiro?.total) === 66 ? pass("comanda de R$ 66,00 (2 × R$ 10 + combo R$ 58 − R$ 12 das bebidas)") : bad("total da comanda", v40?.braseiro?.total);
+
+const lista40 = await rpcOk("lista as vendas de hoje", "braseiro_listar_vendas", periodo40);
+const linha40 = lista40?.itens?.find((x) => x.id === v40?.braseiro?.id);
+const casal40 = linha40?.itens?.find((i) => /^Casal/.test(i.nome));
+linha40?.itens?.length === 2 && casal40?.combo?.length === 2
+  ? pass("a comanda traz 2 linhas; o combo traz o que foi escolhido (jantinhas e pão de alho)") : bad("itens da comanda", JSON.stringify(linha40?.itens));
+num(linha40?.bebidas?.total) === 12 && /^VEN-/.test(linha40?.bebidas?.numero_formatado ?? "")
+  ? pass(`as bebidas vendidas junto aparecem na comanda (${linha40?.bebidas?.numero_formatado}, R$ 12,00)`) : bad("bebidas da comanda", JSON.stringify(linha40?.bebidas));
+num(linha40?.custo) > 0 ? pass("a comanda mostra o custo dos itens pelas receitas") : bad("custo da comanda", linha40?.custo);
+
+const rel40b = await rpc("braseiro_relatorio", periodo40);
+r40(rel40b.resumo.total - rel40a.resumo.total) === 66 && rel40b.resumo.comandas - rel40a.resumo.comandas === 1
+  ? pass("relatório: +R$ 66,00 vendidos e +1 comanda") : bad("relatório vendido", [rel40a.resumo.total, rel40b.resumo.total]);
+r40(rel40b.resumo.bebidas_total - rel40a.resumo.bebidas_total) === 12 ? pass("relatório separa as bebidas (+R$ 12,00, vão para a DEU SEDE!)") : bad("bebidas no relatório", [rel40a.resumo.bebidas_total, rel40b.resumo.bebidas_total]);
+num(rel40b.resumo.espetos) - num(rel40a.resumo.espetos) === 5 ? pass("espetos vendidos: +5 (2 simples, 2 jantinhas do combo e o pão de alho)") : bad("espetos", [rel40a.resumo.espetos, rel40b.resumo.espetos]);
+const fmt40 = (rel, f, campo) => num(rel.por_formato.find((x) => x.formato === f)?.[campo] ?? 0);
+fmt40(rel40b, "simples", "quantidade") - fmt40(rel40a, "simples", "quantidade") === 2 && fmt40(rel40b, "jantinha", "em_combos") - fmt40(rel40a, "jantinha", "em_combos") === 2
+  ? pass("por formato: +2 simples e +2 jantinhas dentro de combo") : bad("por formato", JSON.stringify(rel40b.por_formato));
+const casalRel = (rel) => num(rel.por_item.find((x) => x.nome === "Casal")?.receita ?? 0);
+r40(casalRel(rel40b) - casalRel(rel40a)) === 46 ? pass("por item: o combo Casal soma R$ 46,00") : bad("Casal no relatório", [casalRel(rel40a), casalRel(rel40b)]);
+r40(formaRel(rel40b, "dinheiro") - formaRel(rel40a, "dinheiro")) === 66 ? pass("por forma: +R$ 66,00 no dinheiro") : bad("por forma", JSON.stringify(rel40b.por_forma));
+const somaLista40 = r40(lista40.itens.filter((x) => x.status === "concluida").reduce((s, x) => s + num(x.total), 0));
+somaLista40 === r40(rel40b.resumo.total) ? pass("o total do relatório bate com a soma da lista de vendas") : bad("relatório x lista", [somaLista40, rel40b.resumo.total]);
+const s40 = rel40b.resumo;
+r40(s40.lucro) === r40(num(s40.total) - num(s40.custo) - num(s40.desperdicio) - num(s40.consumo_proprio) - num(s40.gastos))
+  ? pass("lucro estimado = vendido − custo − desperdício − consumo próprio − gastos") : bad("conta do lucro", JSON.stringify(s40));
+r40(rel40b.por_dia.reduce((s, d) => s + num(d.total), 0)) === r40(s40.total) && rel40b.por_dia.length === 1
+  ? pass("vendas por dia somam o total do período") : bad("por dia", JSON.stringify(rel40b.por_dia));
+const sem40 = await rpc("braseiro_relatorio", { de: hoje40, ate: (await one("select ($1::date + 6)::text d", [hoje40])).d });
+sem40.por_dia.length === 7 ? pass("período de 7 dias traz os 7 dias (os sem venda com zero)") : bad("dias do período", sem40.por_dia.length);
+
+const alt40 = await rpcOk("troca o pagamento da comanda para Pix", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "pix" });
+alt40?.forma_pagamento === "pix" && alt40?.alteracoes?.length === 1 && alt40.alteracoes[0].de === "dinheiro" && alt40.alteracoes[0].para === "pix"
+  ? pass("comanda agora no Pix, com a troca anotada (dinheiro → pix)") : bad("troca de pagamento", JSON.stringify(alt40));
+await asSuper();
+(await one("select forma_pagamento f from deusede.vendas where id = $1", [v40.bebidas.id]))?.f === "pix"
+  ? pass("as bebidas da comanda também passam para Pix na DEU SEDE!") : bad("pagamento das bebidas");
+await as(ADMIN);
+const rel40c = await rpc("braseiro_relatorio", periodo40);
+r40(formaRel(rel40c, "pix") - formaRel(rel40b, "pix")) === 66 && r40(formaRel(rel40b, "dinheiro") - formaRel(rel40c, "dinheiro")) === 66
+  ? pass("relatório: os R$ 66,00 saem do dinheiro e vão para o Pix") : bad("por forma depois da troca", JSON.stringify(rel40c.por_forma));
+const alt40b = await rpc("braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "pix" });
+alt40b?.alteracoes?.length === 1 ? pass("trocar para a mesma forma não anota de novo") : bad("troca repetida", alt40b?.alteracoes?.length);
+await rpcErr("forma de pagamento inválida", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "fiado" }, /Forma de pagamento inválida/);
+await rpcErr("período com a data final antes da inicial", "braseiro_relatorio", { de: hoje40, ate: "2000-01-01" }, /data final/);
+await rpcErr("período maior que 1 ano", "braseiro_listar_vendas", { de: "2020-01-01", ate: "2026-01-01" }, /até 1 ano/);
+await as(LEITOR);
+(await rpc("braseiro_listar_vendas", periodo40))?.sem_acesso === true && (await rpc("braseiro_relatorio", periodo40))?.sem_acesso === true
+  ? pass("perfil consulta não vê as vendas nem o relatório do Braseiro") : bad("vendas abertas ao leitor");
+await rpcErr("perfil consulta não troca pagamento", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "dinheiro" }, /Só administrador/);
+await as(ADMIN);
+await rpcOk("cancela a comanda", "braseiro_cancelar_venda", { id: v40.braseiro.id, motivo: "Teste do relatório" });
+await rpcErr("comanda cancelada não troca pagamento", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "dinheiro" }, /cancelada/);
+const rel40d = await rpc("braseiro_relatorio", periodo40);
+r40(rel40d.resumo.total) === r40(rel40a.resumo.total) && rel40d.resumo.canceladas - rel40a.resumo.canceladas === 1 && r40(rel40d.resumo.total_cancelado - rel40a.resumo.total_cancelado) === 66
+  ? pass("cancelada sai do vendido e aparece em canceladas (1 · R$ 66,00)") : bad("relatório depois de cancelar", JSON.stringify(rel40d.resumo));
+r40(rel40d.resumo.bebidas_total) === r40(rel40a.resumo.bebidas_total) ? pass("as bebidas canceladas saem do relatório") : bad("bebidas depois de cancelar", [rel40a.resumo.bebidas_total, rel40d.resumo.bebidas_total]);
+(await rpc("braseiro_listar_vendas", periodo40)).itens.find((x) => x.id === v40.braseiro.id)?.motivo_cancelamento === "Teste do relatório"
+  ? pass("a lista mostra a comanda cancelada com o motivo") : bad("motivo na lista");
+await asSuper();
+
+console.log("\n41) SENHAS POR PESSOA: 2 administradores e atendente (0035)");
 await as(ADMIN);
 const ops = await rpc("listar_operadores", {});
 ops.length === 3 && ops[0].nome === "Matheus Luz" && ops[1].nome === "J. Heron" && ops[2].papel === "atendente"
@@ -1405,7 +1480,7 @@ await rpcErr("login sem perfil não confere senha", "entrar_operador", { pin: "5
 await asSuper();
 await expectErr("registro não se apaga", "delete from deusede.atividades", /não podem ser alterados/);
 
-console.log("\n41) AVISOS ENTRE ADMINISTRADORES (0035)");
+console.log("\n42) AVISOS ENTRE ADMINISTRADORES (0036)");
 await as(ADMIN);
 const av1 = await rpcOk("Matheus escreve um aviso urgente para o J. Heron", "salvar_recado", {
   autor: "Matheus Luz", para: "J. Heron", categoria: "compras", prioridade: "urgente", assunto: "Fornecedor de carvão mudou o preço", texto: "Agora é R$ 45 o saco.", prazo: "2026-12-01" });

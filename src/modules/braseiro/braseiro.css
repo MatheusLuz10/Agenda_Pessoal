@@ -11,6 +11,8 @@
   --brs-chama: #ffb000;
   --brs-texto: #f5f1ea;
   --brs-suave: #b8b1a8;
+  /* cor das colunas dos gráficos (conferida contra o fundo escuro) */
+  --brs-grafico: #e8451a;
   background: var(--brs-preto);
   color: var(--brs-texto);
   min-height: 100dvh;

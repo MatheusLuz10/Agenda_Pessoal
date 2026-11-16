@@ -24,7 +24,7 @@ const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPag
 // pública /solicitar-servico), "Gestão de tempo", "Finanças", "Documentos"
 // e as Configurações da Agenda saíram do app. Os arquivos continuam em src/pages e src/contexts, sem uso — para
 // voltar com alguma, basta recolocar a rota e o provider aqui.
-// Senhas por pessoa (0034): uma só para o app todo; antes de qualquer tela,
+// Senhas por pessoa (0035): uma só para o app todo; antes de qualquer tela,
 // "Quem está usando?".
 function ComSenha() {
   return (

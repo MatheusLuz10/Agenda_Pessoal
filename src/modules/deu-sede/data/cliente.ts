@@ -103,6 +103,9 @@ export type FuncaoRPC =
   | "braseiro_formatos"
   | "braseiro_salvar_formato_receita"
   | "braseiro_excluir_formato_receita"
+  | "braseiro_listar_vendas"
+  | "braseiro_alterar_pagamento"
+  | "braseiro_relatorio"
   | "entrar_operador"
   | "listar_operadores"
   | "trocar_senha_operador"
@@ -144,19 +147,22 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_excluir_preparo: "0032_braseiro_preparo.sql",
   braseiro_preparos: "0032_braseiro_preparo.sql",
   braseiro_formatos: "0033_braseiro_cardapio_real.sql",
-  entrar_operador: "0034_operadores.sql",
-  listar_operadores: "0034_operadores.sql",
-  trocar_senha_operador: "0034_operadores.sql",
-  recados: "0035_avisos_admins.sql",
-  salvar_recado: "0035_avisos_admins.sql",
-  responder_recado: "0035_avisos_admins.sql",
-  marcar_recado: "0035_avisos_admins.sql",
-  recados_nao_lidos: "0035_avisos_admins.sql",
-  informacoes_adm: "0035_avisos_admins.sql",
-  salvar_informacao_adm: "0035_avisos_admins.sql",
-  excluir_informacao_adm: "0035_avisos_admins.sql",
+  entrar_operador: "0035_operadores.sql",
+  listar_operadores: "0035_operadores.sql",
+  trocar_senha_operador: "0035_operadores.sql",
+  recados: "0036_avisos_admins.sql",
+  salvar_recado: "0036_avisos_admins.sql",
+  responder_recado: "0036_avisos_admins.sql",
+  marcar_recado: "0036_avisos_admins.sql",
+  recados_nao_lidos: "0036_avisos_admins.sql",
+  informacoes_adm: "0036_avisos_admins.sql",
+  salvar_informacao_adm: "0036_avisos_admins.sql",
+  excluir_informacao_adm: "0036_avisos_admins.sql",
   braseiro_salvar_formato_receita: "0033_braseiro_cardapio_real.sql",
   braseiro_excluir_formato_receita: "0033_braseiro_cardapio_real.sql",
+  braseiro_listar_vendas: "0034_braseiro_vendas_relatorio.sql",
+  braseiro_alterar_pagamento: "0034_braseiro_vendas_relatorio.sql",
+  braseiro_relatorio: "0034_braseiro_vendas_relatorio.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
   braseiro_cardapio: "0028_braseiro_estoque.sql",
   braseiro_salvar_item: "0028_braseiro_estoque.sql",
@@ -264,7 +270,7 @@ async function pinGuardado(pin: string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const CHAVE_PIN = () => `deusede:pin-offline:${usuarioId() ?? "-"}`;
-// senhas por pessoa (0034): quem entrou com internet neste aparelho, para conferir sem internet
+// senhas por pessoa (0035): quem entrou com internet neste aparelho, para conferir sem internet
 const CHAVE_OPERADORES = () => `deusede:operadores-offline:${usuarioId() ?? "-"}`;
 function lerOperadoresOffline(): Record<string, unknown> {
   try {
@@ -298,6 +304,7 @@ const ESCRITAS = new Set<string>([
   "braseiro_excluir_preparo",
   "braseiro_salvar_formato_receita",
   "braseiro_excluir_formato_receita",
+  "braseiro_alterar_pagamento",
   "trocar_senha_operador",
   "salvar_recado",
   "responder_recado",

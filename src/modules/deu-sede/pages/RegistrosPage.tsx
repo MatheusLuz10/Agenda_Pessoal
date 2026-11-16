@@ -31,6 +31,7 @@ const AREAS: { valor: string; rotulo: string }[] = [
   { valor: "pedidos", rotulo: "Pedidos de compra" },
   { valor: "acesso", rotulo: "Entradas no sistema" },
   { valor: "recebimentos", rotulo: "Recebimentos" },
+  { valor: "braseiro", rotulo: "Braseiro (vendas)" },
 ];
 
 // Registros (logs, migração 0017): o que cada login fez — produtos marcados
