@@ -16,7 +16,7 @@ import type { FormaPagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } fro
 import { FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, subtotalItem, totaisCarrinho, unidadesDoItem, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
-import { useSenha } from "@/modules/deu-sede/senha";
+import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 
@@ -43,6 +43,7 @@ export function PdvPage() {
             <h1 className="truncate text-xl font-bold leading-tight text-verde">Ponto de venda</h1>
           </div>
         </div>
+        <PessoaAtual />
         <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
           {([
             ["vender", "Vender"],

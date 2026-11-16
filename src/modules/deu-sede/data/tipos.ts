@@ -520,11 +520,17 @@ export interface Registro {
   acao: string;
   descricao: string;
   detalhes: Record<string, unknown>;
+  /** quem estava usando o app (senhas por pessoa, 0034) */
+  operador?: string | null;
+  /** administrador que autorizou */
+  autorizado_por?: string | null;
 }
 
 export interface ListaRegistros {
   de: string;
   ate: string;
   usuarios: { id: string; nome: string; papel: string }[];
+  /** pessoas (senhas por pessoa, 0034) */
+  operadores?: string[];
   registros: Registro[];
 }

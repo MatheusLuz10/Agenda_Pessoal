@@ -102,7 +102,18 @@ export type FuncaoRPC =
   | "braseiro_preparos"
   | "braseiro_formatos"
   | "braseiro_salvar_formato_receita"
-  | "braseiro_excluir_formato_receita";
+  | "braseiro_excluir_formato_receita"
+  | "entrar_operador"
+  | "listar_operadores"
+  | "trocar_senha_operador"
+  | "recados"
+  | "salvar_recado"
+  | "responder_recado"
+  | "marcar_recado"
+  | "recados_nao_lidos"
+  | "informacoes_adm"
+  | "salvar_informacao_adm"
+  | "excluir_informacao_adm";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -133,6 +144,17 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_excluir_preparo: "0032_braseiro_preparo.sql",
   braseiro_preparos: "0032_braseiro_preparo.sql",
   braseiro_formatos: "0033_braseiro_cardapio_real.sql",
+  entrar_operador: "0034_operadores.sql",
+  listar_operadores: "0034_operadores.sql",
+  trocar_senha_operador: "0034_operadores.sql",
+  recados: "0035_avisos_admins.sql",
+  salvar_recado: "0035_avisos_admins.sql",
+  responder_recado: "0035_avisos_admins.sql",
+  marcar_recado: "0035_avisos_admins.sql",
+  recados_nao_lidos: "0035_avisos_admins.sql",
+  informacoes_adm: "0035_avisos_admins.sql",
+  salvar_informacao_adm: "0035_avisos_admins.sql",
+  excluir_informacao_adm: "0035_avisos_admins.sql",
   braseiro_salvar_formato_receita: "0033_braseiro_cardapio_real.sql",
   braseiro_excluir_formato_receita: "0033_braseiro_cardapio_real.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
@@ -242,6 +264,15 @@ async function pinGuardado(pin: string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const CHAVE_PIN = () => `deusede:pin-offline:${usuarioId() ?? "-"}`;
+// senhas por pessoa (0034): quem entrou com internet neste aparelho, para conferir sem internet
+const CHAVE_OPERADORES = () => `deusede:operadores-offline:${usuarioId() ?? "-"}`;
+function lerOperadoresOffline(): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_OPERADORES()) ?? "{}") as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
@@ -267,6 +298,12 @@ const ESCRITAS = new Set<string>([
   "braseiro_excluir_preparo",
   "braseiro_salvar_formato_receita",
   "braseiro_excluir_formato_receita",
+  "trocar_senha_operador",
+  "salvar_recado",
+  "responder_recado",
+  "marcar_recado",
+  "salvar_informacao_adm",
+  "excluir_informacao_adm",
 ]);
 
 async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
@@ -298,6 +335,20 @@ async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
     if (fn === "verificar_senha") {
       const pin = String((payload as { pin?: string }).pin ?? "");
       if ((dados as { ok?: boolean })?.ok) pinGuardado(pin).then((h) => localStorage.setItem(CHAVE_PIN(), h)).catch(() => undefined);
+    } else if (fn === "entrar_operador") {
+      const r = dados as { ok?: boolean; operador?: unknown };
+      if (r?.ok && r.operador) {
+        const pin = String((payload as { pin?: string }).pin ?? "");
+        void pinGuardado(pin)
+          .then((h) => {
+            // a mesma pessoa só fica com a senha mais nova
+            const id = (r.operador as { id?: string }).id;
+            const m = Object.fromEntries(Object.entries(lerOperadoresOffline()).filter(([, o]) => (o as { id?: string })?.id !== id));
+            m[h] = r.operador;
+            localStorage.setItem(CHAVE_OPERADORES(), JSON.stringify(m));
+          })
+          .catch(() => undefined);
+      }
     } else {
       void armazenamento.gravarLeitura(k, { dados, em: Date.now() }).catch(() => undefined);
     }
@@ -311,6 +362,13 @@ async function chamarSupabase<T>(fn: FuncaoRPC, payload: object): Promise<T> {
       if (!guardado) throw new Error("Sem internet: a senha ainda não foi usada neste aparelho com internet.", { cause: e });
       const ok = (await pinGuardado(String((payload as { pin?: string }).pin ?? ""))) === guardado;
       return { ok, definida: true } as T;
+    }
+    if (fn === "entrar_operador") {
+      // sem internet: só quem já entrou com internet neste aparelho
+      const m = lerOperadoresOffline();
+      if (!Object.keys(m).length) throw new Error("Sem internet: as senhas ainda não foram usadas neste aparelho com internet.", { cause: e });
+      const op = m[await pinGuardado(String((payload as { pin?: string }).pin ?? ""))];
+      return (op ? { ok: true, operador: op } : { ok: false }) as T;
     }
     const guardada = await armazenamento.lerLeitura(k).catch(() => undefined);
     if (!guardada) {
@@ -407,10 +465,31 @@ function assinar(f: () => void) {
 }
 
 /** Grava e avisa as telas para recarregarem. Sem internet (banco real), vai para a fila do aparelho. */
+// Registro de cada gravação (quem usava e quem autorizou): a senha avisa aqui.
+type OuvinteGravacao = (fn: FuncaoRPC, payload: object, situacao: "gravado" | "na_fila") => void;
+let ouvinteGravacao: OuvinteGravacao | null = null;
+export function aoGravar(f: OuvinteGravacao | null) {
+  ouvinteGravacao = f;
+}
+
 export async function executar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {
   try {
-    if (supabase) return await executarSupabase<T>(fn, payload);
-    return await chamar<T>(fn, payload);
+    const r = supabase ? await executarSupabase<T>(fn, payload) : await chamar<T>(fn, payload);
+    try {
+      ouvinteGravacao?.(fn, payload, "gravado");
+    } catch {
+      /* o registro nunca atrapalha a gravação */
+    }
+    return r;
+  } catch (e) {
+    if (e instanceof PendenteOffline) {
+      try {
+        ouvinteGravacao?.(fn, payload, "na_fila");
+      } catch {
+        /* idem */
+      }
+    }
+    throw e;
   } finally {
     invalidar();
   }

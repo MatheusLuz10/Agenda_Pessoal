@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { totalAvisos, useAvisos } from "@/modules/deu-sede/data/avisos";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
+import { PessoaAtual } from "@/modules/deu-sede/senha";
 
 // Esqueleto principal da Distribuidora DEU SEDE! (Shell). O botão "Voltar"
 // de todas as telas fica no Shell.
@@ -24,6 +25,7 @@ export function AppLayout() {
       rotuloMenu="Menu principal"
       telaCheia={pathname === "/pdv"}
       aviso={<StatusOffline />}
+      pessoa={<PessoaAtual tom="verde" />}
       acaoCabecalho={
         isSupabaseConfigured ? (
           <button

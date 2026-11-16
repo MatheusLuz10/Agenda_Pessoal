@@ -1,10 +1,10 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RequireAuth } from "@/components/layout/RequireAuth";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LoginPage } from "@/pages/LoginPage";
 import { deuSedeRoutes } from "@/modules/deu-sede/routes";
-import { SenhaProvider } from "@/modules/deu-sede/senha";
+import { PortaPessoa, SenhaProvider } from "@/modules/deu-sede/senha";
 import { TravaSoPedidos } from "@/modules/deu-sede/acessoPedidos";
 import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
@@ -24,6 +24,18 @@ const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPag
 // pública /solicitar-servico), "Gestão de tempo", "Finanças", "Documentos"
 // e as Configurações da Agenda saíram do app. Os arquivos continuam em src/pages e src/contexts, sem uso — para
 // voltar com alguma, basta recolocar a rota e o provider aqui.
+// Senhas por pessoa (0034): uma só para o app todo; antes de qualquer tela,
+// "Quem está usando?".
+function ComSenha() {
+  return (
+    <SenhaProvider>
+      <PortaPessoa>
+        <Outlet />
+      </PortaPessoa>
+    </SenhaProvider>
+  );
+}
+
 function App() {
   return (
     <ThemeProvider>
@@ -34,6 +46,7 @@ function App() {
 
             <Route element={<RequireAuth />}>
             {/* login "só pedidos de compra": fica preso em /deu-sede/pedidos */}
+            <Route element={<ComSenha />}>
             <Route element={<TravaSoPedidos />}>
             {/* DEU SEDE! (gestão de compras): menu próprio, mesmo visual —
                 ver src/modules/deu-sede. */}
@@ -43,24 +56,17 @@ function App() {
                 pede a senha do ADM */}
             <Route
               path="/braseiro"
-              element={
-                <SenhaProvider>
-                  <BraseiroPage />
-                </SenhaProvider>
-              }
+              element={<BraseiroPage />}
             />
 
             <Route element={<AppLayout />}>
               <Route index element={<InicioPage />} />
               <Route
                 path="/pdv"
-                element={
-                  <SenhaProvider>
-                    <PdvPage />
-                  </SenhaProvider>
-                }
+                element={<PdvPage />}
               />
               <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
             </Route>
             </Route>
             </Route>

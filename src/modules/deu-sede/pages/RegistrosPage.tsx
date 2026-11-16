@@ -23,6 +23,11 @@ const PAPEL: Record<string, string> = {
 
 const AREAS: { valor: string; rotulo: string }[] = [
   { valor: "", rotulo: "Tudo" },
+  { valor: "alteracoes", rotulo: "Alterações (ADM)" },
+  { valor: "pdv", rotulo: "Vendas e cancelamentos" },
+  { valor: "braseiro", rotulo: "BRASEIRO" },
+  { valor: "autorizacao", rotulo: "Autorizações de administrador" },
+  { valor: "senhas", rotulo: "Trocas de senha" },
   { valor: "pedidos", rotulo: "Pedidos de compra" },
   { valor: "acesso", rotulo: "Entradas no sistema" },
   { valor: "recebimentos", rotulo: "Recebimentos" },
@@ -35,6 +40,7 @@ const AREAS: { valor: string; rotulo: string }[] = [
 export function RegistrosPage() {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("hoje"));
   const [usuario, setUsuario] = useState("");
+  const [pessoa, setPessoa] = useState("");
   const [area, setArea] = useState("");
   const [busca, setBusca] = useState("");
   const [abertos, setAbertos] = useState<Set<number | string>>(new Set());
@@ -43,10 +49,11 @@ export function RegistrosPage() {
     ate: periodo.ate,
     usuario_id: usuario || undefined,
     area: area || undefined,
+    operador: pessoa || undefined,
   });
 
   const lista = useMemo(
-    () => (dados?.registros ?? []).filter((r) => contemBusca(busca, r.descricao, r.usuario_nome, JSON.stringify(r.detalhes))),
+    () => (dados?.registros ?? []).filter((r) => contemBusca(busca, r.descricao, r.usuario_nome, r.operador, r.autorizado_por, JSON.stringify(r.detalhes))),
     [dados, busca],
   );
   // separados por dia
@@ -63,11 +70,19 @@ export function RegistrosPage() {
     <>
       <PageHeader
         title="Registros (logs)"
-        description="O que cada login fez: produtos marcados e desmarcados no Montar pedido, quantidades e valores, pedidos realizados, WhatsApp, PDF e entradas no sistema."
+        description="Tudo o que foi alterado no app, com quem estava usando e qual administrador autorizou. Registros não se alteram nem se apagam."
       />
       <div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-2">
         <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} comHoje />
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[14rem_14rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[12rem_12rem_12rem_minmax(0,1fr)]">
+          <Select value={pessoa} onChange={(e) => setPessoa(e.target.value)} aria-label="Pessoa">
+            <option value="">Todas as pessoas</option>
+            {(dados?.operadores ?? []).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </Select>
           <Select value={usuario} onChange={(e) => setUsuario(e.target.value)} aria-label="Usuário">
             <option value="">Todos os usuários</option>
             {(dados?.usuarios ?? []).map((u) => (
@@ -127,7 +142,11 @@ export function RegistrosPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block break-words text-verde">{r.descricao}</span>
                           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-texto-suave">
-                            {r.usuario_nome ?? "—"}
+                            {r.operador ? (
+                              <strong className="text-verde">{r.operador}</strong>
+                            ) : null}
+                            {r.autorizado_por && r.autorizado_por !== r.operador && <Badge tone="amarelo">autorizado por {r.autorizado_por}</Badge>}
+                            {r.operador ? <span>· login {r.usuario_nome ?? "—"}</span> : (r.usuario_nome ?? "—")}
                             {r.papel && <Badge tone={r.papel === "pedidos" ? "amarelo" : "neutro"}>{PAPEL[r.papel] ?? r.papel}</Badge>}
                             {r.origem === "historico" && <span>· histórico</span>}
                           </span>

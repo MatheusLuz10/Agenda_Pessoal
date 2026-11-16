@@ -5,7 +5,7 @@ import { TELEFONE_CONTATO, TELEFONE_LINK } from "@/config/contato";
 import { DEU_SEDE_BASE, MODULES } from "@/modules/deu-sede/config/modules";
 import { useSessaoDeuSede } from "@/modules/deu-sede/sessao";
 import { useConsulta, useRecarregarAoVoltar } from "@/modules/deu-sede/data/cliente";
-import { AreaProtegida, SenhaProvider } from "@/modules/deu-sede/senha";
+import { AreaProtegida, PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import { INICIO_PEDIDOS, useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { useAvisos } from "@/modules/deu-sede/data/avisos";
@@ -56,9 +56,12 @@ export function DeuSedeLayout() {
   // login "só pedidos de compra": menu só com Pedidos, sem atalhos de volta
   const soPedidos = useSoPedidos() === true;
   const avisos = useAvisos();
+  // avisos entre administradores ainda não lidos por quem está com a senha de admin
+  const { autorizador } = useSenha();
+  const { dados: recados } = useConsulta<{ total: number }>("recados_nao_lidos", autorizador ? { nome: autorizador.nome } : null);
   const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES).map((m) => ({
     ...m,
-    alerta: avisos[m.key as keyof typeof avisos] ?? 0,
+    alerta: m.key === "avisos" ? Number(recados?.total ?? 0) : (avisos[m.key as keyof typeof avisos] ?? 0),
   }));
   const sair = mode === "supabase" && (
     <button type="button" onClick={() => signOut()} className="mt-1 flex h-10 items-center gap-2 text-creme/85 hover:text-creme">
@@ -78,6 +81,7 @@ export function DeuSedeLayout() {
             <StatusOffline />
           </>
         }
+        pessoa={soPedidos ? null : <PessoaAtual tom="verde" />}
         acaoCabecalho={
           soPedidos ? (
             <button
@@ -133,9 +137,7 @@ export function DeuSedeLayout() {
           )
         }
       >
-        <SenhaProvider>
-          <ConteudoProtegido />
-        </SenhaProvider>
+        <ConteudoProtegido />
       </Shell>
     </div>
   );
