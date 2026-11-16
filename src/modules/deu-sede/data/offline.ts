@@ -325,8 +325,10 @@ export function unidadesPendentes(fila: ItemFila[], porEmbalagem: (produtoId: st
   for (const item of fila) {
     // vendas da DEU SEDE! e bebidas vendidas no churrasquinho (Braseiro)
     if (item.fn !== "registrar_venda" && item.fn !== "braseiro_registrar_venda_pdv") continue;
-    const p = item.payload as { itens?: ItemVendaFila[]; bebidas?: ItemVendaFila[] };
-    const itens = ((item.fn === "registrar_venda" ? p?.itens : p?.bebidas) ?? []) as ItemVendaFila[];
+    const p = item.payload as { itens?: (ItemVendaFila & { bebidas?: ItemVendaFila[] })[]; bebidas?: ItemVendaFila[] };
+    // no churrasquinho, as bebidas escolhidas nos combos também saem da DEU SEDE!
+    const doCombo = item.fn === "braseiro_registrar_venda_pdv" ? (p?.itens ?? []).flatMap((x) => x?.bebidas ?? []) : [];
+    const itens = [...((item.fn === "registrar_venda" ? p?.itens : p?.bebidas) ?? []), ...doCombo] as ItemVendaFila[];
     for (const it of itens) {
       const un = Number(it.quantidade) * (it.unidade_venda === "embalagem" ? porEmbalagem(it.produto_id) : 1);
       m.set(it.produto_id, (m.get(it.produto_id) ?? 0) + un);

@@ -1,4 +1,4 @@
-import type { Categoria, ItemCardapio } from "@/modules/braseiro/cardapio";
+import { FORMATOS, type Categoria, type Formato, type ItemCardapio } from "@/modules/braseiro/cardapio";
 
 // Contas do PREPARO DO DIA e das RECEITAS do Braseiro (sem tela, para testar).
 // Quantidades dos insumos: em gramas (unidade "g") ou em unidades ("unidade").
@@ -17,6 +17,16 @@ export interface InsumoCusto {
   /** último preço pago, por g ou un (a compra já entra sem a perda) */
   custo_ultimo: number | null;
   custo_medio: number | null;
+  /** preço de referência, por g ou un (usado até haver compra) — migração 0033 */
+  custo_referencia?: number | null;
+}
+
+/** O que cada formato leva (farofa, vinagrete, arroz...). */
+export interface ReceitaFormato {
+  codigo: Formato;
+  nome: string;
+  descricao: string;
+  receita: { insumo_id: string; insumo_nome: string; unidade: "g" | "unidade"; quantidade: number }[];
 }
 
 export interface LinhaReceita {
@@ -38,7 +48,8 @@ export interface CompraDia {
   perda_pct: number;
 }
 
-export const CATEGORIAS_PREPARO: Categoria[] = ["espetinhos", "acompanhamentos"];
+/** No preparo do dia, conta-se os espetos (sabores e pão de alho); os acompanhamentos vão em kg. */
+export const CATEGORIAS_PREPARO: Categoria[] = ["espetinhos"];
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -50,7 +61,7 @@ export function custoDoInsumo(insumo: InsumoCusto, compra?: CompraDia | null): n
   if (compra && n(compra.quantidade) > 0 && n(compra.valor_total) > 0) {
     return n(compra.valor_total) / quantidadeUtil(compra.quantidade, compra.perda_pct);
   }
-  const ultimo = insumo.custo_ultimo ?? insumo.custo_medio;
+  const ultimo = insumo.custo_ultimo ?? insumo.custo_medio ?? insumo.custo_referencia;
   return ultimo === null || ultimo === undefined ? null : n(ultimo);
 }
 
@@ -91,6 +102,69 @@ export function custoDoItem(
   return { insumos: custoInsumos, extra, carvao, total: custoInsumos + extra + carvao, semReceita: !linhas.length, semPreco };
 }
 
+/** Custo do que o formato leva (sem o espeto). */
+export function custoDoFormato(formato: Formato, formatos: ReceitaFormato[], insumos: InsumoCusto[], compras: Record<string, CompraDia | undefined> = {}) {
+  const f = formatos.find((x) => x.codigo === formato);
+  let total = 0;
+  const semPreco: string[] = [];
+  for (const r of f?.receita ?? []) {
+    const ins = insumos.find((i) => i.id === r.insumo_id);
+    if (!ins) continue;
+    const c = custoDoInsumo(ins, compras[ins.id]);
+    if (c === null) semPreco.push(ins.nome);
+    else total += c * n(r.quantidade);
+  }
+  return { total, semPreco };
+}
+
+/** Custo de um sabor num formato = espeto (carne, palito, extra, carvão) + o que o formato leva. */
+export function custoNoFormato(
+  item: Pick<ItemCardapio, "id" | "categoria">,
+  formato: Formato,
+  receitas: LinhaReceita[],
+  formatos: ReceitaFormato[],
+  insumos: InsumoCusto[],
+  config: ConfigCustos,
+  espetosNoDia: number,
+): number {
+  return custoDoItem(item, receitas, insumos, config, espetosNoDia).total + custoDoFormato(formato, formatos, insumos).total;
+}
+
+/** Custo médio da comida de um combo (espetos pela média dos sabores; bebidas ficam de fora: são da DEU SEDE!). */
+export function custoDoCombo(
+  combo: ItemCardapio,
+  itens: ItemCardapio[],
+  receitas: LinhaReceita[],
+  formatos: ReceitaFormato[],
+  insumos: InsumoCusto[],
+  config: ConfigCustos,
+  espetosNoDia: number,
+): { comida: number; bebidas: number } {
+  const sabores = itens.filter((i) => i.formatos);
+  let comida = 0;
+  let bebidas = 0;
+  for (const p of combo.composicao ?? []) {
+    if (p.tipo === "bebida") bebidas += p.quantidade;
+    else if (p.tipo === "item") {
+      const it = itens.find((i) => i.id === p.item_id);
+      if (it) comida += custoDoItem(it, receitas, insumos, config, espetosNoDia).total * p.quantidade;
+    } else if (sabores.length) {
+      const f: Formato = p.formato === "coberto" ? "coberto_alho" : p.formato;
+      const media = sabores.reduce((s, sb) => s + custoNoFormato(sb, f, receitas, formatos, insumos, config, espetosNoDia), 0) / sabores.length;
+      comida += media * p.quantidade;
+    }
+  }
+  return { comida, bebidas };
+}
+
+export const FORMATOS_PRECO: { valor: Formato; campo: "preco" | "preco_simples" | "preco_jantinha" | "preco_coberto"; rotulo: string }[] = [
+  { valor: "adicional", campo: "preco", rotulo: "Só o espeto" },
+  { valor: "simples", campo: "preco_simples", rotulo: "Simples" },
+  { valor: "jantinha", campo: "preco_jantinha", rotulo: "Jantinha" },
+  { valor: "coberto_alho", campo: "preco_coberto", rotulo: "Coberto" },
+];
+export const nomeFormato = (f: Formato) => FORMATOS.find((x) => x.valor === f)?.rotulo ?? f;
+
 /** Preço que dá a margem pedida (margem sobre o preço de venda), arredondado para cima de R$ 0,50 em R$ 0,50. */
 export function precoSugerido(custo: number, margemPct: number): number {
   if (!(custo > 0)) return 0;
@@ -121,8 +195,16 @@ export interface NecessidadeInsumo {
   custoUnitario: number | null;
 }
 
+export interface LinhaAcompanhamento {
+  insumo: InsumoCusto;
+  quantidade: number;
+  custoUnitario: number | null;
+}
+
 export interface Plano {
   linhas: LinhaPlano[];
+  acompanhamentos: LinhaAcompanhamento[];
+  custoAcompanhamentos: number;
   necessidades: NecessidadeInsumo[];
   espetos: number;
   custoTotal: number;
@@ -142,19 +224,32 @@ export function planejarPreparo(
   insumos: InsumoCusto[],
   config: ConfigCustos,
   compras: Record<string, CompraDia | undefined> = {},
+  /** acompanhamentos que vou preparar: insumo -> g (ou un) */
+  acompanhamentos: Record<string, number> = {},
 ): Plano {
   const escolhidos = itens.filter((i) => CATEGORIAS_PREPARO.includes(i.categoria) && n(quantidades[i.id]) > 0);
   const espetos = escolhidos.filter((i) => i.categoria === "espetinhos").reduce((s, i) => s + n(quantidades[i.id]), 0);
   const linhas: LinhaPlano[] = escolhidos.map((item) => {
     const quantidade = n(quantidades[item.id]);
     const custo = custoDoItem(item, receitas, insumos, config, espetos, compras);
-    const receita = n(item.preco) * quantidade;
+    const receita = n(item.preco_simples ?? item.preco) * quantidade;
     return { item, quantidade, custo, custoTotal: custo.total * quantidade, receita, lucro: receita - custo.total * quantidade };
   });
 
   const precisa = new Map<string, number>();
   for (const l of linhas)
     for (const r of receitas.filter((r) => r.item_id === l.item.id)) precisa.set(r.insumo_id, (precisa.get(r.insumo_id) ?? 0) + n(r.quantidade) * l.quantidade);
+  let custoAcomp = 0;
+  const acompLinhas: LinhaAcompanhamento[] = [];
+  for (const [id, q] of Object.entries(acompanhamentos)) {
+    if (!(n(q) > 0)) continue;
+    const insumo = insumos.find((i) => i.id === id);
+    if (!insumo) continue;
+    precisa.set(id, (precisa.get(id) ?? 0) + n(q));
+    const c = custoDoInsumo(insumo, compras[id]);
+    custoAcomp += (c ?? 0) * n(q);
+    acompLinhas.push({ insumo, quantidade: n(q), custoUnitario: c });
+  }
   const necessidades: NecessidadeInsumo[] = [];
   for (const [id, q] of precisa) {
     const insumo = insumos.find((i) => i.id === id);
@@ -166,10 +261,12 @@ export function planejarPreparo(
   necessidades.sort((a, b) => ordemTipo(a.insumo.tipo) - ordemTipo(b.insumo.tipo) || a.insumo.nome.localeCompare(b.insumo.nome));
 
   const soma = (f: (l: LinhaPlano) => number) => linhas.reduce((s, l) => s + f(l), 0);
-  const custoTotal = soma((l) => l.custoTotal);
+  const custoTotal = soma((l) => l.custoTotal) + custoAcomp;
   const receita = soma((l) => l.receita);
   return {
     linhas,
+    acompanhamentos: acompLinhas,
+    custoAcompanhamentos: custoAcomp,
     necessidades,
     espetos,
     custoTotal,
@@ -179,7 +276,7 @@ export function planejarPreparo(
     receita,
     lucro: receita - custoTotal,
     semReceita: linhas.filter((l) => l.custo.semReceita).map((l) => l.item.nome),
-    semPreco: [...new Set(linhas.flatMap((l) => l.custo.semPreco))],
+    semPreco: [...new Set([...linhas.flatMap((l) => l.custo.semPreco), ...acompLinhas.filter((a) => a.custoUnitario === null).map((a) => a.insumo.nome)])],
   };
 }
 
@@ -200,6 +297,8 @@ export interface PreparoSalvo {
   dia: string;
   itens: { item_id: string; nome: string; categoria: Categoria; quantidade: number; custo_unitario: number; preco_venda: number }[];
   compras: { insumo_id: string; nome: string; unidade: "g" | "unidade"; quantidade_comprada: number; quantidade_util: number; valor_total: number; perda_pct: number }[];
+  /** acompanhamentos preparados (0033) */
+  insumos?: { insumo_id: string; nome: string; unidade: "g" | "unidade"; quantidade: number; custo_unitario: number }[];
   custo_total: number;
   receita_prevista: number;
   extra_por_espeto: number;
@@ -215,10 +314,16 @@ export interface DiaDePreparo {
   receitaPrevista: number;
   itens: { item_id: string; nome: string; preparado: number; vendido: number; sobra: number; custoUnitario: number; custoParado: number }[];
   compras: { insumo_id: string; nome: string; unidade: "g" | "unidade"; precoUtil: number; precoAnterior: number | null }[];
+  /** acompanhamentos: preparado × consumido pelas vendas */
+  acompanhamentos: { insumo_id: string; nome: string; unidade: "g" | "unidade"; preparado: number; consumido: number; sobra: number; custoParado: number }[];
 }
 
 /** Junta os preparos por dia e compara com o que foi vendido no PDV naquele dia. */
-export function historicoPorDia(preparos: PreparoSalvo[], vendidos: { dia: string; item_id: string; quantidade: number }[]): DiaDePreparo[] {
+export function historicoPorDia(
+  preparos: PreparoSalvo[],
+  vendidos: { dia: string; item_id: string; quantidade: number }[],
+  consumo: { dia: string; insumo_id: string; quantidade: number }[] = [],
+): DiaDePreparo[] {
   const porDia = new Map<string, PreparoSalvo[]>();
   for (const p of preparos) porDia.set(p.dia, [...(porDia.get(p.dia) ?? []), p]);
   const dias = [...porDia.keys()].sort((a, b) => b.localeCompare(a));
@@ -250,9 +355,24 @@ export function historicoPorDia(preparos: PreparoSalvo[], vendidos: { dia: strin
         const anterior = anteriores.length ? anteriores[anteriores.length - 1].precoUtil : null;
         return { insumo_id: c.insumo_id, nome: c.nome, unidade: c.unidade, precoUtil: c.precoUtil, precoAnterior: anterior };
       });
+    const acomp = new Map<string, { insumo_id: string; nome: string; unidade: "g" | "unidade"; preparado: number; custo: number }>();
+    for (const p of ps)
+      for (const a of p.insumos ?? []) {
+        const x = acomp.get(a.insumo_id) ?? { insumo_id: a.insumo_id, nome: a.nome, unidade: a.unidade, preparado: 0, custo: 0 };
+        x.preparado += n(a.quantidade);
+        x.custo += n(a.quantidade) * n(a.custo_unitario);
+        acomp.set(a.insumo_id, x);
+      }
+    const acompanhamentos = [...acomp.values()].map((a) => {
+      const consumido = consumo.filter((c) => c.dia === dia && c.insumo_id === a.insumo_id).reduce((s, c) => s + n(c.quantidade), 0);
+      const sobra = a.preparado - consumido;
+      const cu = a.preparado ? a.custo / a.preparado : 0;
+      return { insumo_id: a.insumo_id, nome: a.nome, unidade: a.unidade, preparado: a.preparado, consumido, sobra, custoParado: Math.max(sobra, 0) * cu };
+    });
     return {
       dia,
       preparos: ps,
+      acompanhamentos,
       custoTotal: ps.reduce((s, p) => s + n(p.custo_total), 0),
       receitaPrevista: ps.reduce((s, p) => s + n(p.receita_prevista), 0),
       itens,

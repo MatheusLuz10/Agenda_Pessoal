@@ -4,7 +4,7 @@ import { executar } from "@/modules/deu-sede/data/cliente";
 import { lerDecimal } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto } from "@/modules/braseiro/ilustracoes";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { CATEGORIAS_PREPARO, formatarQuantidade, margemDoPreco, planejarPreparo, precoPorKgOuUn, type CompraDia } from "@/modules/braseiro/custos";
+import { CATEGORIAS_PREPARO, custoDoInsumo, formatarQuantidade, margemDoPreco, planejarPreparo, precoPorKgOuUn, type CompraDia } from "@/modules/braseiro/custos";
 import { botao, campoPequeno, numero, real, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
 
@@ -18,10 +18,11 @@ interface CompraCampos {
 }
 
 export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[]; aoIrParaReceitas: () => void }) {
-  const { insumos, receitas, config, carregando, erro: erroDados } = useDadosCustos();
+  const { insumos, receitas, formatos, config, carregando, erro: erroDados } = useDadosCustos();
   const { gravar, erro, aviso, enviando } = useGravar();
   const [quantidades, setQuantidades] = useState<Record<string, string>>({});
   const [compras, setCompras] = useState<Record<string, CompraCampos>>({});
+  const [acomp, setAcomp] = useState<Record<string, string>>({});
   const [observacoes, setObservacoes] = useState("");
   const [chave, setChave] = useState(() => crypto.randomUUID());
 
@@ -39,7 +40,20 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
     }
     return r;
   }, [compras, insumos]);
-  const plano = useMemo(() => planejarPreparo(itens, qtdNum, receitas, insumos, config, comprasNum), [itens, qtdNum, receitas, insumos, config, comprasNum]);
+  // acompanhamentos que se preparam (em kg): o que os formatos e os extras levam, menos o que já entra no espeto
+  const insumosAcomp = useMemo(() => {
+    const doEspeto = new Set(receitas.filter((r) => itens.find((i) => i.id === r.item_id)?.categoria === "espetinhos").map((r) => r.insumo_id));
+    const usados = new Set([
+      ...formatos.flatMap((f) => f.receita.map((r) => r.insumo_id)),
+      ...receitas.filter((r) => itens.find((i) => i.id === r.item_id)?.categoria === "acompanhamentos").map((r) => r.insumo_id),
+    ]);
+    return insumos.filter((i) => i.unidade === "g" && i.tipo === "ingrediente" && usados.has(i.id) && !doEspeto.has(i.id));
+  }, [insumos, receitas, formatos, itens]);
+  const acompNum = useMemo(() => Object.fromEntries(Object.entries(acomp).map(([k, v]) => [k, Math.max((lerDecimal(v) ?? 0) * 1000, 0)])), [acomp]);
+  const plano = useMemo(
+    () => planejarPreparo(itens, qtdNum, receitas, insumos, config, comprasNum, acompNum),
+    [itens, qtdNum, receitas, insumos, config, comprasNum, acompNum],
+  );
 
   const mudarQtd = (id: string, v: number | string) => setQuantidades((q) => ({ ...q, [id]: String(typeof v === "number" ? Math.max(v, 0) : v.replace(/\D/g, "")) }));
   const mudarCompra = (id: string, campo: keyof CompraCampos, v: string) =>
@@ -58,6 +72,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
           chave_idempotencia: chave,
           itens: plano.linhas.map((l) => ({ item_id: l.item.id, quantidade: l.quantidade, custo_unitario: Math.round(l.custo.total * 10000) / 10000 })),
           compras: Object.entries(comprasNum).map(([insumo_id, c]) => ({ insumo_id, quantidade: c.quantidade, valor_total: c.valor_total, perda_pct: c.perda_pct })),
+          insumos: plano.acompanhamentos.map((a) => ({ insumo_id: a.insumo.id, quantidade: a.quantidade, custo_unitario: a.custoUnitario ?? 0 })),
           custo_total: Math.round(plano.custoTotal * 100) / 100,
           extra_por_espeto: config.extra_por_espeto,
           carvao: Math.round(plano.carvao * 100) / 100,
@@ -68,6 +83,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
     if (ok) {
       setQuantidades({});
       setCompras({});
+      setAcomp({});
       setObservacoes("");
       setChave(crypto.randomUUID());
     }
@@ -82,7 +98,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* 1. quanto vou preparar */}
-          <Cartao titulo="1. Quanto vou preparar" subtitulo="O custo de cada um aparece na hora. O carvão do dia é dividido entre os espetinhos.">
+          <Cartao titulo="1. Quantos espetos vou preparar" subtitulo="O custo do espeto (carne, palito, tempero e carvão) aparece na hora. O carvão do dia é dividido entre os espetos.">
             {CATEGORIAS_PREPARO.map((cat) => {
               const lista = doPreparo.filter((i) => i.categoria === cat);
               if (!lista.length) return null;
@@ -101,11 +117,11 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
                             <p className="text-xs text-[var(--brs-suave)]">
                               {linha ? (
                                 <>
-                                  custo {real(linha.custo.total)} · vende {real(item.preco)}
+                                  custo {real(linha.custo.total)} · simples {real(Number(item.preco_simples ?? item.preco))}
                                   {linha.custo.semReceita && <span className="text-[var(--brs-chama)]"> · sem receita</span>}
                                 </>
                               ) : (
-                                <>vende {real(item.preco)}</>
+                                <>simples {real(Number(item.preco_simples ?? item.preco))}</>
                               )}
                             </p>
                           </div>
@@ -128,9 +144,42 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
             {!doPreparo.length && <p className="text-sm text-[var(--brs-suave)]">Cadastre espetinhos e acompanhamentos no Cardápio.</p>}
           </Cartao>
 
-          {/* 2. compras */}
+          {/* acompanhamentos em kg */}
+          <Cartao titulo="2. Acompanhamentos que vou preparar" subtitulo="Em kg: farofa, vinagrete, molho, arroz, mandioca, maionese... No histórico, compara com o que as vendas usaram.">
+            {!insumosAcomp.length ? (
+              <p className="text-sm text-[var(--brs-suave)]">Nenhum acompanhamento nas receitas dos formatos.</p>
+            ) : (
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {insumosAcomp.map((i) => {
+                  const c = custoDoInsumo(i, comprasNum[i.id]);
+                  const kg = lerDecimal(acomp[i.id]) ?? 0;
+                  return (
+                    <li key={i.id} className="flex items-center gap-2 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)]/60 px-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-tight font-semibold text-white">{i.nome}</p>
+                        <p className="text-xs text-[var(--brs-suave)]">
+                          {c === null ? "sem preço" : `${real(c * 1000)}/kg`}
+                          {kg > 0 && c !== null && <> · {real(c * kg * 1000)}</>}
+                        </p>
+                      </div>
+                      <input
+                        aria-label={`Quilos de ${i.nome}`}
+                        inputMode="decimal"
+                        placeholder="kg"
+                        value={acomp[i.id] ?? ""}
+                        onChange={(e) => setAcomp((a) => ({ ...a, [i.id]: e.target.value }))}
+                        className={`${campoPequeno.replace("w-full", "w-16")} text-center`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Cartao>
+
+          {/* 3. compras */}
           <Cartao
-            titulo="2. Carne e ingredientes"
+            titulo="3. Compras de hoje"
             subtitulo="Coloque o que comprou hoje (quanto veio e quanto pagou). A perda é o que vai fora ao limpar. Sem compra, vale o último preço pago."
           >
             {!plano.necessidades.length ? (
@@ -205,14 +254,15 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
 
         {/* 3. resultado */}
         <div className="lg:sticky lg:top-32 lg:self-start">
-          <Cartao titulo="3. Resultado do preparo">
+          <Cartao titulo="Resultado do preparo">
             <dl className="flex flex-col gap-1.5 text-sm">
-              <Linha rotulo={`Carne, ingredientes e descartáveis`} valor={real(plano.custoInsumos)} />
-              <Linha rotulo={`Palito, tempero, embalagem (${real(config.extra_por_espeto)}/espeto)`} valor={real(plano.custoExtras)} />
+              <Linha rotulo={`Espetos (carne, palito)`} valor={real(plano.custoInsumos)} />
+              <Linha rotulo={`Tempero e outros (${real(config.extra_por_espeto)}/espeto)`} valor={real(plano.custoExtras)} />
+              <Linha rotulo={`Acompanhamentos`} valor={real(plano.custoAcompanhamentos)} />
               <Linha rotulo={`Carvão do dia`} valor={real(plano.carvao)} />
               <div className="my-1 border-t border-[var(--brs-linha)]" />
               <Linha rotulo="Vou gastar" valor={real(plano.custoTotal)} forte />
-              <Linha rotulo="Se vender tudo, entra" valor={real(plano.receita)} />
+              <Linha rotulo="Se vender tudo como simples" valor={real(plano.receita)} />
               <Linha rotulo="Lucro previsto" valor={real(plano.lucro)} forte destaque={plano.lucro >= 0 ? "chama" : "vermelho"} />
               {plano.receita > 0 && <p className="text-right text-xs text-[var(--brs-suave)]">margem de {numero(margemDoPreco(plano.receita, plano.custoTotal), 0)}%</p>}
             </dl>
@@ -254,7 +304,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
               Observação (opcional)
               <input value={observacoes} maxLength={300} onChange={(e) => setObservacoes(e.target.value)} placeholder="Ex.: sábado com jogo" className={`${campoPequeno} mt-1`} />
             </label>
-            <button type="button" onClick={() => void salvar()} disabled={!plano.linhas.length || enviando} className={`${botao} mt-3 w-full`}>
+            <button type="button" onClick={() => void salvar()} disabled={(!plano.linhas.length && !plano.acompanhamentos.length) || enviando} className={`${botao} mt-3 w-full`}>
               <Save className="size-4" /> {enviando ? "Salvando…" : "Salvar preparo"}
             </button>
             <p className="mt-2 text-center text-xs text-[var(--brs-suave)]">Fica no histórico para comparar com as vendas do dia.</p>

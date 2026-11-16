@@ -1092,10 +1092,11 @@ pend.n === 3 ? pass("3 envios recebidos guardados (o repetido não conta)") : ba
 console.log("\n35) BRASEIRO: cardápio na nuvem (0027)");
 await as(ADMIN);
 const card0 = await rpcOk("lê o cardápio", "braseiro_cardapio", {});
-card0?.length === 23 ? pass("cardápio inicial com os 23 produtos de teste") : bad("cardápio inicial", card0?.length);
+const nCard = card0?.length ?? 0;
+nCard === 18 ? pass("cardápio inicial real: 11 espetos, 2 extras e 5 combos") : bad("cardápio inicial", nCard);
 card0?.[0]?.categoria === "espetinhos" && card0?.at(-1)?.categoria === "combos"
   ? pass("na ordem: espetinhos primeiro, combos por último") : bad("ordem do cardápio", JSON.stringify(card0?.map((i) => i.categoria)));
-card0?.filter((i) => i.esgotado).length === 2 ? pass("2 itens de teste esgotados (kafta e água)") : bad("esgotados", card0?.filter((i) => i.esgotado).length);
+card0?.filter((i) => i.formatos).length === 10 ? pass("10 sabores vendidos em formatos (pão de alho só avulso)") : bad("sabores com formato", card0?.filter((i) => i.formatos).length);
 
 const novoBr = await rpcOk("cadastra item novo", "braseiro_salvar_item", {
   nome: "  Espetinho de cupim ", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 12.5, desenho: "carne" });
@@ -1104,7 +1105,7 @@ novoBr?.nome === "Espetinho de cupim" && num(novoBr?.preco) === 12.5 && novoBr?.
 const editBr = await rpcOk("altera preço e marca esgotado", "braseiro_salvar_item", {
   id: novoBr.id, nome: "Espetinho de cupim", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 13, desenho: "carne", esgotado: true });
 num(editBr?.preco) === 13 && editBr?.esgotado === true && editBr?.id === novoBr.id ? pass("alteração gravada no mesmo item") : bad("alteração", JSON.stringify(editBr));
-(await rpc("braseiro_cardapio", {})).length === 24 ? pass("o cardápio passa a ter 24 itens") : bad("cardápio depois de cadastrar");
+(await rpc("braseiro_cardapio", {})).length === nCard + 1 ? pass("o cardápio ganha 1 item") : bad("cardápio depois de cadastrar");
 
 await rpcErr("nome curto é recusado", "braseiro_salvar_item", { nome: "x", categoria: "bebidas", preco: 5, desenho: "agua" }, /nome/);
 await rpcErr("categoria inválida é recusada", "braseiro_salvar_item", { nome: "Teste", categoria: "sobremesas", preco: 5, desenho: "agua" }, /categoria/);
@@ -1114,7 +1115,7 @@ await rpcErr("desenho inválido é recusado", "braseiro_salvar_item", { nome: "T
 await rpcErr("alterar item que não existe", "braseiro_salvar_item", { id: "00000000-0000-0000-0000-000000000999", nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /não encontrado/);
 
 await as(LEITOR);
-(await rpc("braseiro_cardapio", {})).length === 24 ? pass("perfil consulta lê o cardápio") : bad("consulta não lê");
+(await rpc("braseiro_cardapio", {})).length === nCard + 1 ? pass("perfil consulta lê o cardápio") : bad("consulta não lê");
 await rpcErr("perfil consulta não altera o cardápio", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /administrador ou comprador/);
 await rpcErr("perfil consulta não apaga item", "braseiro_excluir_item", { id: novoBr.id }, /administrador ou comprador/);
 await expectErr("nem grava direto na tabela", "insert into deusede.braseiro_itens (nome, categoria, preco) values ('Direto', 'bebidas', 1)", /permission denied/);
@@ -1123,7 +1124,7 @@ await as(SEM_PERFIL);
 
 await as(ADMIN);
 const exBr = await rpcOk("apaga o item", "braseiro_excluir_item", { id: novoBr.id });
-exBr?.excluido === true && (await rpc("braseiro_cardapio", {})).length === 23 ? pass("item apagado, cardápio volta a 23") : bad("apagar item");
+exBr?.excluido === true && (await rpc("braseiro_cardapio", {})).length === nCard ? pass("item apagado, cardápio volta ao tamanho de antes") : bad("apagar item");
 await rpcErr("apagar de novo avisa", "braseiro_excluir_item", { id: novoBr.id }, /não encontrado/);
 await asSuper();
 
@@ -1209,7 +1210,7 @@ const tela37 = async () => {
     bruto: r2x37(pn.vendas),
   };
 };
-const carne37 = (await rpc("braseiro_cardapio", {})).find((i) => i.nome === "Espetinho de carne");
+const carne37 = await rpcOk("item do teste: espetinho de R$ 9,00", "braseiro_salvar_item", { nome: "Espetinho do painel", categoria: "espetinhos", preco: 9, desenho: "carne" });
 const ins37 = await rpcOk("insumo do teste (picanha, em gramas)", "braseiro_salvar_insumo", { nome: "Picanha do painel", tipo: "carne", unidade: "g", minimo: 0 });
 await rpcOk("compra 1 kg por R$ 50,00 (R$ 0,05/g)", "braseiro_registrar_compra", { insumo_id: ins37.id, quantidade: 1000, valor_total: 50 });
 await rpcOk("receita: espetinho de carne usa 100 g", "braseiro_salvar_receita", { item_id: carne37.id, insumo_id: ins37.id, quantidade: 100 });
@@ -1264,7 +1265,7 @@ const prep = await rpcOk("salva o preparo: 40 espetinhos + 10 farofas, compra de
   itens: [{ item_id: carne.id, quantidade: 40, custo_unitario: 5.69 }, { item_id: farofa.id, quantidade: 10, custo_unitario: 0.4 }, { item_id: carne.id, quantidade: 0 }],
   compras: [{ insumo_id: alcatra.id, quantidade: 5000, valor_total: 200 }, { insumo_id: farinha.id, quantidade: 0, valor_total: 0 }],
   extra_por_espeto: 0.5, carvao: 30 });
-prep?.itens?.length === 2 && num(prep?.receita_prevista) === Math.round((40 * num(carne.preco) + 10 * num(farofa.preco)) * 100) / 100
+prep?.itens?.length === 2 && num(prep?.receita_prevista) === Math.round((40 * num(carne.preco_simples ?? carne.preco) + 10 * num(farofa.preco)) * 100) / 100
   ? pass("preparo guardado com 2 itens e a receita prevista pelo preço do cardápio") : bad("preparo", JSON.stringify(prep));
 num(prep?.compras?.[0]?.quantidade_util) === 4500 ? pass("compra entra no estoque sem a perda: 5 kg − 10% = 4,5 kg") : bad("quantidade útil", JSON.stringify(prep?.compras));
 const estPrep = (await rpc("braseiro_estoque", {})).find((i) => i.id === alcatra.id);
@@ -1292,6 +1293,78 @@ await rpcErr("perfil consulta não muda preço", "braseiro_definir_preco", { ite
 (await rpc("braseiro_preparos", {}))?.sem_acesso === true ? pass("perfil consulta não vê o histórico de custos") : bad("histórico aberto ao leitor");
 await as(ADMIN);
 await rpcOk("apaga o preparo", "braseiro_excluir_preparo", { id: prep?.id });
+await asSuper();
+
+console.log("\n39) BRASEIRO: cardápio real, formatos e combos (0033)");
+await as(ADMIN);
+const card39 = await rpc("braseiro_cardapio", {});
+const bov = card39.find((i) => i.nome === "Carne bovina");
+const fra = card39.find((i) => i.nome === "Medalhão de frango");
+const casal = card39.find((i) => i.nome === "Casal");
+const dupla = card39.find((i) => i.nome === "Jantinha Dupla");
+const cobDobro = card39.find((i) => i.nome === "Coberto em Dobro");
+bov?.formatos && num(bov.preco_simples) === 10 && num(bov.preco_jantinha) === 22 && num(bov.preco_coberto) === 13
+  ? pass("Carne bovina: simples R$ 10, jantinha R$ 22, coberto R$ 13") : bad("preços da carne bovina", JSON.stringify(bov));
+casal?.composicao?.length === 3 ? pass("combo Casal com 2 jantinhas, pão de alho e 2 bebidas") : bad("composição do Casal", JSON.stringify(casal?.composicao));
+const fmts = await rpc("braseiro_formatos", {});
+fmts.length === 6 && fmts.find((f) => f.codigo === "jantinha")?.receita?.length === 6
+  ? pass("6 formatos; a jantinha leva arroz, mandioca, farofa, vinagrete, molho e marmitex") : bad("formatos", JSON.stringify(fmts.map((f) => [f.codigo, f.receita.length])));
+const est39 = async (nome) => num((await rpc("braseiro_estoque", {})).find((i) => i.nome === nome)?.saldo);
+const arroz0 = await est39("Arroz pronto"), carne0 = await est39("Carne bovina (alcatra)"), palha0 = await est39("Batata palha"), pao0 = await est39("Pão de alho (unidade)");
+const refri39 = await rpcOk("bebida da DEU SEDE! para os combos (R$ 6,00)", "salvar_produto", {
+  nome: "Refri Combo Teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 6 });
+await rpcOk("10 latas no estoque", "registrar_movimento_estoque", { produto_id: refri39.id, tipo: "entrada", quantidade: 10, custo: 3 });
+const v39 = await rpcOk("venda: carne bovina jantinha + coberto alho + combo Casal", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "99999999-9999-4999-8999-999999999991", forma_pagamento: "pix",
+  itens: [
+    { item_id: bov.id, quantidade: 1, formato: "jantinha" },
+    { item_id: fra.id, quantidade: 1, formato: "coberto_alho" },
+    { item_id: casal.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 1 }, { item_id: fra.id, formato: "jantinha", quantidade: 1 }],
+      bebidas: [{ produto_id: refri39.id, quantidade: 2 }] },
+  ] });
+num(v39?.braseiro?.total) === 22 + 14 + (58 - 12) ? pass("Braseiro recebe R$ 82,00: jantinha 22 + coberto 14 + combo 58 − 12 das bebidas") : bad("total Braseiro", v39?.braseiro?.total);
+num(v39?.bebidas?.total) === 12 ? pass("as 2 bebidas do combo vão para a DEU SEDE! (R$ 12,00)") : bad("bebidas do combo", v39?.bebidas?.total);
+(await saldoDe(refri39.id)) === 8 ? pass("bebidas do combo saem do estoque da DEU SEDE!") : bad("estoque refri", await saldoDe(refri39.id));
+r2x37(arroz0 - (await est39("Arroz pronto"))) === 360 ? pass("arroz: 3 jantinhas × 120 g = 360 g") : bad("baixa arroz", arroz0 - (await est39("Arroz pronto")));
+r2x37(carne0 - (await est39("Carne bovina (alcatra)"))) === 200 ? pass("carne bovina: 2 espetos × 100 g (o do combo também)") : bad("baixa carne", carne0 - (await est39("Carne bovina (alcatra)")));
+r2x37(palha0 - (await est39("Batata palha"))) === 20 && r2x37(pao0 - (await est39("Pão de alho (unidade)"))) === 1
+  ? pass("coberto alho baixa 20 g de batata palha; o pão de alho do combo baixa 1") : bad("baixa coberto/pão");
+const hist39 = await rpc("braseiro_preparos", { dias: 1 });
+const vendBov = (hist39.vendidos ?? []).filter((x) => x.item_id === bov.id).reduce((a, x) => a + num(x.quantidade), 0);
+vendBov >= 2 ? pass("histórico conta os espetos de carne bovina vendidos, inclusive no combo") : bad("vendidos no histórico", vendBov);
+(hist39.consumo ?? []).some((c) => num(c.quantidade) > 0) ? pass("histórico traz o consumo de insumos das vendas") : bad("consumo no histórico");
+const vendasLista39 = (await rpc("braseiro_vendas", { dias: 1 })).itens.find((x) => x.id === v39?.braseiro?.id);
+vendasLista39?.itens?.some((i) => /Carne bovina · Jantinha completa/.test(i.nome)) ? pass("a linha mostra sabor e formato (Carne bovina · Jantinha completa)") : bad("nome da linha", JSON.stringify(vendasLista39?.itens));
+
+await rpcErr("combo sem escolher os sabores", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "99999999-9999-4999-8999-999999999992", itens: [{ item_id: dupla.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 1 }] }] }, /sabores do combo/);
+await rpcErr("combo com bebida faltando", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "99999999-9999-4999-8999-999999999993", itens: [{ item_id: casal.id, quantidade: 1,
+    escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 2 }], bebidas: [{ produto_id: refri39.id, quantidade: 1 }] }] }, /bebidas do combo/);
+await rpcOk("coberto em dobro: um de alho e um verde", "braseiro_registrar_venda_pdv", {
+  chave_idempotencia: "99999999-9999-4999-8999-999999999994", itens: [{ item_id: cobDobro.id, quantidade: 1,
+    escolhas: [{ item_id: bov.id, formato: "coberto_alho", quantidade: 1 }, { item_id: fra.id, formato: "coberto_verde", quantidade: 1 }] }] });
+const pao = card39.find((i) => i.nome === "Pão de alho");
+await rpcErr("formato inválido", "braseiro_registrar_venda_pdv", { chave_idempotencia: "99999999-9999-4999-8999-999999999995", itens: [{ item_id: bov.id, quantidade: 1, formato: "pizza" }] }, /Formato inválido/);
+const v39b = await rpcOk("pão de alho (sem formato) sai pelo preço dele", "braseiro_registrar_venda_pdv", { chave_idempotencia: "99999999-9999-4999-8999-999999999996", itens: [{ item_id: pao.id, quantidade: 2 }] });
+num(v39b?.braseiro?.total) === 12 ? pass("2 pães de alho = R$ 12,00") : bad("pão de alho", v39b?.braseiro?.total);
+const preco39 = await rpcOk("muda só o preço da jantinha da carne bovina", "braseiro_definir_preco", { item_id: bov.id, preco_jantinha: 23.5 });
+num(preco39?.preco_jantinha) === 23.5 && num(preco39?.preco_simples) === 10 ? pass("jantinha R$ 23,50; o resto fica igual") : bad("preço de formato", JSON.stringify(preco39));
+const farofaIns = (await rpc("braseiro_estoque", {})).find((i) => i.nome === "Farofa pronta");
+await rpcOk("muda a farofa do espetinho simples para 40 g", "braseiro_salvar_formato_receita", { formato: "simples", insumo_id: farofaIns.id, quantidade: 40 });
+num((await rpc("braseiro_formatos", {})).find((f) => f.codigo === "simples").receita.find((r) => r.insumo_id === farofaIns.id)?.quantidade) === 40
+  ? pass("receita do formato atualizada") : bad("receita do formato");
+await rpcErr("combo com parte inválida", "braseiro_salvar_item", { nome: "Combo X", categoria: "combos", preco: 10, desenho: "combo", composicao: [{ tipo: "espeto", formato: "pizza", quantidade: 1 }] }, /Formato inválido/);
+const ref39 = await rpcOk("preço de referência do insumo (R$ 15/kg)", "braseiro_salvar_insumo", { id: farofaIns.id, nome: farofaIns.nome, tipo: farofaIns.tipo, unidade: farofaIns.unidade, minimo: 0, custo_referencia: 0.015 });
+num(ref39?.custo_referencia) === 0.015 ? pass("preço de referência guardado") : bad("referência", ref39?.custo_referencia);
+const prep39 = await rpcOk("preparo com espetos e acompanhamentos em kg", "braseiro_salvar_preparo", {
+  chave_idempotencia: "99999999-9999-4999-8999-999999999997", custo_total: 100,
+  itens: [{ item_id: bov.id, quantidade: 30, custo_unitario: 4.5 }], insumos: [{ insumo_id: farofaIns.id, quantidade: 2000, custo_unitario: 0.012 }] });
+prep39?.insumos?.[0]?.quantidade && num(prep39.receita_prevista) === 300
+  ? pass("preparo guarda os acompanhamentos e prevê a receita pelo espetinho simples (30 × R$ 10)") : bad("preparo 0033", JSON.stringify(prep39));
+await as(LEITOR);
+(await rpc("braseiro_formatos", {})).length === 6 ? pass("perfil consulta lê os formatos (para o PDV)") : bad("formatos para leitor");
+await rpcErr("perfil consulta não muda receita de formato", "braseiro_salvar_formato_receita", { formato: "simples", insumo_id: farofaIns.id, quantidade: 1 }, /Só administrador/);
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Flame, Minus, Plus, Printer, Search, ShoppingCart, Trash2, X } from "lucide-react";
 import { DesenhoProduto, type Desenho } from "@/modules/braseiro/ilustracoes";
-import { real, type ItemCardapio } from "@/modules/braseiro/cardapio";
+import { descreverComposicao, FORMATOS, menorPreco, precoNoFormato, real, ROTULO_GRUPO, rotuloFormato, type Formato, type ItemCardapio } from "@/modules/braseiro/cardapio";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
@@ -15,6 +15,10 @@ import { contemBusca, descreverEmbalagem, lerDecimal } from "@/modules/deu-sede/
 //   * Bebidas: produtos do ESTOQUE DA DEU SEDE! (preço e saldo de lá). Na
 //     venda, viram uma venda da DEU SEDE! com a observação "Vendida no
 //     churrasquinho" (migração 0031); o painel do Braseiro não as soma.
+//   * Sabores: o espeto é vendido num FORMATO (simples, jantinha, coberto ou
+//     só o espeto), cada um com o seu preço (migração 0033).
+//   * Combos: na hora pergunta os sabores e as bebidas; as bebidas vão para a
+//     DEU SEDE! pelo preço normal e o resto do combo fica com o Braseiro.
 
 type Cat = "todos" | "espetinhos" | "acompanhamentos" | "combos" | "bebidas";
 const CATS: { valor: Cat; rotulo: string }[] = [
@@ -33,8 +37,13 @@ const FORMAS: { valor: Forma; rotulo: string }[] = [
 ];
 const QR_PIX = "/pix-qrcode.png";
 
+interface EscolhaCombo {
+  item: ItemCardapio;
+  formato: Formato;
+}
 type Linha =
-  | { chave: string; tipo: "braseiro"; item: ItemCardapio; quantidade: number }
+  | { chave: string; tipo: "braseiro"; item: ItemCardapio; formato: Formato | null; quantidade: number }
+  | { chave: string; tipo: "combo"; item: ItemCardapio; escolhas: EscolhaCombo[]; bebidas: ProdutoPdv[]; quantidade: number }
   | { chave: string; tipo: "bebida"; produto: ProdutoPdv; unidade: "unidade" | "embalagem"; quantidade: number };
 
 /** O que vai para a aba "Na brasa" depois da venda. */
@@ -60,7 +69,14 @@ interface Recibo {
 }
 
 const arred = (v: number) => Math.round(v * 100) / 100;
-const precoLinha = (l: Linha): number | null => (l.tipo === "braseiro" ? Number(l.item.preco) : precoTabela(l.produto, l.unidade));
+const precoLinha = (l: Linha): number | null =>
+  l.tipo === "braseiro" ? precoNoFormato(l.item, l.formato) : l.tipo === "combo" ? Number(l.item.preco) : precoTabela(l.produto, l.unidade);
+/** Parte do combo que vai para a DEU SEDE! (bebidas pelo preço normal). */
+const bebidasDoCombo = (l: Linha) => (l.tipo === "combo" ? arred(l.bebidas.reduce((s, b) => s + (precoTabela(b, "unidade") ?? 0), 0)) : 0);
+const nomeLinha = (l: Linha) =>
+  l.tipo === "braseiro" ? `${l.item.nome}${l.formato ? ` · ${rotuloFormato(l.formato)}` : ""}` : l.tipo === "combo" ? `Combo ${l.item.nome}` : l.produto.nome;
+const detalheCombo = (l: Extract<Linha, { tipo: "combo" }>) =>
+  [...l.escolhas.map((e) => `${e.item.nome} (${rotuloFormato(e.formato).toLowerCase()})`), ...l.bebidas.map((b) => b.nome)].join(", ");
 const unidadesBebida = (l: Extract<Linha, { tipo: "bebida" }>) => l.quantidade * (l.unidade === "embalagem" ? Number(l.produto.unidades_por_embalagem) || 1 : 1);
 
 /** Desenho para a bebida, pela categoria/nome do produto da DEU SEDE!. */
@@ -87,6 +103,8 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [pixGrande, setPixGrande] = useState(false);
   const [carrinhoAberto, setCarrinhoAberto] = useState(false);
+  const [escolhendoFormato, setEscolhendoFormato] = useState<ItemCardapio | null>(null);
+  const [montandoCombo, setMontandoCombo] = useState<ItemCardapio | null>(null);
 
   // cardápio do Braseiro (sem as bebidas antigas: agora elas vêm da DEU SEDE!)
   const itensBraseiro = useMemo(() => cardapio.filter((i) => i.categoria !== "bebidas"), [cardapio]);
@@ -97,8 +115,8 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   const listaBebidas = cat === "todos" || cat === "bebidas" ? bebidas.filter((p) => contemBusca(busca, p.nome, p.codigo, p.marca, p.categoria_nome)) : [];
 
   // totais
-  const churrasco = arred(linhas.filter((l) => l.tipo === "braseiro").reduce((s, l) => s + (precoLinha(l) ?? 0) * l.quantidade, 0));
-  const totalBebidas = arred(linhas.filter((l) => l.tipo === "bebida").reduce((s, l) => s + (precoLinha(l) ?? 0) * l.quantidade, 0));
+  const churrasco = arred(linhas.filter((l) => l.tipo !== "bebida").reduce((s, l) => s + ((precoLinha(l) ?? 0) - bebidasDoCombo(l)) * l.quantidade, 0));
+  const totalBebidas = arred(linhas.reduce((s, l) => s + (l.tipo === "bebida" ? (precoLinha(l) ?? 0) * l.quantidade : bebidasDoCombo(l) * l.quantidade), 0));
   const total = arred(churrasco + totalBebidas);
   const valorRecebido = lerDecimal(recebido);
   const troco = forma === "dinheiro" && valorRecebido !== null && !Number.isNaN(valorRecebido) && valorRecebido >= total ? arred(valorRecebido - total) : null;
@@ -107,22 +125,35 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   // bebidas pedindo mais que o saldo da DEU SEDE!
   const semSaldo = useMemo(() => {
     const pedido = new Map<string, { p: ProdutoPdv; un: number }>();
-    for (const l of linhas)
-      if (l.tipo === "bebida") {
-        const x = pedido.get(l.produto.produto_id) ?? { p: l.produto, un: 0 };
-        x.un += unidadesBebida(l);
-        pedido.set(l.produto.produto_id, x);
-      }
+    const somar = (p: ProdutoPdv, un: number) => {
+      const x = pedido.get(p.produto_id) ?? { p, un: 0 };
+      x.un += un;
+      pedido.set(p.produto_id, x);
+    };
+    for (const l of linhas) {
+      if (l.tipo === "bebida") somar(l.produto, unidadesBebida(l));
+      if (l.tipo === "combo") for (const b of l.bebidas) somar(b, l.quantidade);
+    }
     return [...pedido.values()].filter((x) => x.un > Number(x.p.saldo_unidades) + 1e-9);
   }, [linhas]);
 
-  function adicionarBraseiro(item: ItemCardapio) {
+  // sabor com formatos pergunta o formato; combo pergunta sabores e bebidas
+  function tocarItem(item: ItemCardapio) {
+    if (item.categoria === "combos" && item.composicao?.length) return setMontandoCombo(item);
+    if (item.formatos) return setEscolhendoFormato(item);
+    adicionarBraseiro(item, null);
+  }
+  function adicionarBraseiro(item: ItemCardapio, formato: Formato | null) {
     setErro(null);
     setLinhas((ls) => {
-      const i = ls.findIndex((l) => l.tipo === "braseiro" && l.item.id === item.id);
+      const i = ls.findIndex((l) => l.tipo === "braseiro" && l.item.id === item.id && l.formato === formato);
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, quantidade: l.quantidade + 1 } : l));
-      return [...ls, { chave: crypto.randomUUID(), tipo: "braseiro", item, quantidade: 1 }];
+      return [...ls, { chave: crypto.randomUUID(), tipo: "braseiro", item, formato, quantidade: 1 }];
     });
+  }
+  function adicionarCombo(item: ItemCardapio, escolhas: EscolhaCombo[], bebidasCombo: ProdutoPdv[]) {
+    setErro(null);
+    setLinhas((ls) => [...ls, { chave: crypto.randomUUID(), tipo: "combo", item, escolhas, bebidas: bebidasCombo, quantidade: 1 }]);
   }
   function adicionarBebida(produto: ProdutoPdv, unidade: "unidade" | "embalagem") {
     setErro(null);
@@ -139,7 +170,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
   function aoTeclarBusca(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     const b = listaBraseiro.find((i) => !i.esgotado);
-    if (b) adicionarBraseiro(b);
+    if (b) tocarItem(b);
     else if (listaBebidas[0] && precoTabela(listaBebidas[0], "unidade") !== null) adicionarBebida(listaBebidas[0], "unidade");
     setBusca("");
   }
@@ -150,7 +181,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
     if (forma === "dinheiro" && valorRecebido !== null && valorRecebido < total) return setErro("Valor recebido menor que o total.");
     setFinalizando(true);
     setErro(null);
-    const itensBr = linhas.filter((l): l is Extract<Linha, { tipo: "braseiro" }> => l.tipo === "braseiro");
+    const itensBr = linhas.filter((l): l is Exclude<Linha, { tipo: "bebida" }> => l.tipo !== "bebida");
     const beb = linhas.filter((l): l is Extract<Linha, { tipo: "bebida" }> => l.tipo === "bebida");
     try {
       let offline = false;
@@ -158,7 +189,16 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
         chave_idempotencia: chave,
         forma_pagamento: forma === "cartao" ? "debito" : forma,
         total_previsto: total,
-        itens: itensBr.map((l) => ({ item_id: l.item.id, quantidade: l.quantidade })),
+        itens: itensBr.flatMap((l): object[] =>
+          l.tipo === "braseiro"
+            ? [{ item_id: l.item.id, quantidade: l.quantidade, ...(l.formato ? { formato: l.formato } : {}) }]
+            : Array.from({ length: l.quantidade }, () => ({
+                item_id: l.item.id,
+                quantidade: 1,
+                escolhas: l.escolhas.map((e) => ({ item_id: e.item.id, formato: e.formato, quantidade: 1 })),
+                bebidas: l.bebidas.map((b) => ({ produto_id: b.produto_id, quantidade: 1 })),
+              })),
+        ),
         bebidas: beb.map((l) => ({ produto_id: l.produto.produto_id, unidade_venda: l.unidade, quantidade: l.quantidade })),
       }).catch((e) => {
         // sem internet: guardada no aparelho, enviada sozinha depois
@@ -173,7 +213,12 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
         numero: numero !== null ? `#${String(numero).padStart(3, "0")}` : offline ? "(aguardando envio)" : "só bebidas",
         bebidasNumero: r.bebidas?.numero_formatado ?? null,
         linhas: linhas.map((l) => ({
-          nome: l.tipo === "braseiro" ? l.item.nome : `${l.produto.nome}${l.unidade === "embalagem" ? ` (${descreverEmbalagem(l.produto.tipo_embalagem, l.produto.unidades_por_embalagem).toLowerCase()})` : ""}`,
+          nome:
+            l.tipo === "bebida"
+              ? `${l.produto.nome}${l.unidade === "embalagem" ? ` (${descreverEmbalagem(l.produto.tipo_embalagem, l.produto.unidades_por_embalagem).toLowerCase()})` : ""}`
+              : l.tipo === "combo"
+                ? `${nomeLinha(l)}: ${detalheCombo(l)}`
+                : nomeLinha(l),
           qtd: l.quantidade,
           subtotal: arred((precoLinha(l) ?? 0) * l.quantidade),
           deuSede: l.tipo === "bebida",
@@ -242,15 +287,34 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
                 <DesenhoProduto desenho={i.desenho} className="h-auto w-14 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm leading-tight font-semibold break-words text-white">{i.nome}</p>
-                  <p className="text-xs text-[var(--brs-suave)]">{i.esgotado ? "Acabou por hoje" : i.categoria === "acompanhamentos" ? "Acompanhamento" : i.categoria === "combos" ? "Combo" : "Espetinho"}</p>
+                  <p className="text-xs text-[var(--brs-suave)]">
+                    {i.esgotado
+                      ? "Acabou por hoje"
+                      : i.categoria === "combos"
+                        ? descreverComposicao(i.composicao, cardapio) || i.descricao || "Combo"
+                        : i.formatos
+                          ? "Simples, jantinha ou coberto"
+                          : i.categoria === "acompanhamentos"
+                            ? "Acompanhamento"
+                            : "Espetinho"}
+                  </p>
                 </div>
                 <button
                   type="button"
                   disabled={i.esgotado}
-                  onClick={() => adicionarBraseiro(i)}
+                  onClick={() => tocarItem(i)}
+                  aria-label={`Adicionar ${i.nome}`}
                   className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[var(--brs-vermelho)] px-3 text-sm font-bold text-white hover:bg-[var(--brs-vermelho-escuro)] disabled:bg-[var(--brs-carvao-2)] disabled:text-[var(--brs-suave)]"
                 >
-                  <Plus className="size-3.5" /> {real(Number(i.preco))}
+                  <Plus className="size-3.5" />
+                  {i.formatos ? (
+                    <span className="flex flex-col items-start leading-none">
+                      <span className="text-[10px] font-semibold opacity-80">a partir de</span>
+                      {real(menorPreco(i))}
+                    </span>
+                  ) : (
+                    real(menorPreco(i))
+                  )}
                 </button>
               </li>
             ))}
@@ -321,7 +385,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
           <ul className="min-h-0 flex-1 divide-y divide-[var(--brs-linha)] overflow-y-auto overscroll-contain px-4">
             {linhas.map((l) => {
               const preco = precoLinha(l) ?? 0;
-              const nome = l.tipo === "braseiro" ? l.item.nome : l.produto.nome;
+              const nome = nomeLinha(l);
               return (
                 <li key={l.chave} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                   <div className="min-w-[9rem] flex-1">
@@ -333,7 +397,14 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
                           {l.unidade === "embalagem" ? ` · ${descreverEmbalagem(l.produto.tipo_embalagem, l.produto.unidades_por_embalagem).toLowerCase()}` : " · unidade"} ·{" "}
                         </>
                       ) : null}
-                      {real(preco)} cada
+                      {l.tipo === "combo" ? (
+                        <>
+                          {detalheCombo(l)}
+                          {l.bebidas.length > 0 && <span className="text-[var(--brs-chama)]"> · {real(bebidasDoCombo(l))} das bebidas vão para a DEU SEDE!</span>}
+                        </>
+                      ) : (
+                        <>{real(preco)} cada</>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)]">
@@ -341,7 +412,7 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
                       <Minus className="size-4" />
                     </button>
                     <span className="w-8 text-center font-bold text-white tabular-nums">{l.quantidade}</span>
-                    <button type="button" aria-label={`Mais ${nome}`} onClick={() => mudarQtd(l.chave, 1)} className="flex size-10 items-center justify-center text-[var(--brs-vermelho)]">
+                    <button type="button" aria-label={`Mais ${nome}`} disabled={l.tipo === "combo"} onClick={() => mudarQtd(l.chave, 1)} className="flex size-10 items-center justify-center text-[var(--brs-vermelho)] disabled:opacity-30">
                       <Plus className="size-4" />
                     </button>
                   </div>
@@ -448,9 +519,168 @@ export function BraseiroPdv({ cardapio, aoVender }: { cardapio: ItemCardapio[]; 
         </button>
       )}
 
+      {escolhendoFormato && (
+        <EscolherFormato
+          item={escolhendoFormato}
+          aoEscolher={(f) => {
+            adicionarBraseiro(escolhendoFormato, f);
+            setEscolhendoFormato(null);
+          }}
+          aoFechar={() => setEscolhendoFormato(null)}
+        />
+      )}
+      {montandoCombo && (
+        <MontarCombo
+          combo={montandoCombo}
+          cardapio={cardapio}
+          bebidas={bebidas}
+          aoConfirmar={(esc, bebs) => {
+            adicionarCombo(montandoCombo, esc, bebs);
+            setMontandoCombo(null);
+          }}
+          aoFechar={() => setMontandoCombo(null)}
+        />
+      )}
       {pixGrande && <PixGrande total={total} aoFechar={() => setPixGrande(false)} />}
       {recibo && <Comprovante recibo={recibo} aoFechar={() => setRecibo(null)} />}
     </div>
+  );
+}
+
+function EscolherFormato({ item, aoEscolher, aoFechar }: { item: ItemCardapio; aoEscolher: (f: Formato) => void; aoFechar: () => void }) {
+  return (
+    <Janela titulo={item.nome} aoFechar={aoFechar}>
+      <p className="mb-3 text-sm text-[var(--brs-suave)]">Como vai ser?</p>
+      <ul className="grid gap-2">
+        {FORMATOS.map((f) => {
+          const preco = precoNoFormato(item, f.valor);
+          if (preco === null) return null;
+          return (
+            <li key={f.valor}>
+              <button
+                type="button"
+                onClick={() => aoEscolher(f.valor)}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)] px-4 py-3 text-left hover:border-[var(--brs-vermelho)]"
+              >
+                <span className="min-w-0">
+                  <span className="block font-bold text-white">{f.rotulo}</span>
+                  <span className="block text-xs text-[var(--brs-suave)]">{f.descricao}</span>
+                </span>
+                <span className="shrink-0 text-lg font-black text-[var(--brs-chama)] tabular-nums">{real(preco)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Janela>
+  );
+}
+
+const COBERTURAS: Formato[] = ["coberto_alho", "coberto_verde", "coberto_crocante"];
+
+function MontarCombo({
+  combo, cardapio, bebidas, aoConfirmar, aoFechar,
+}: {
+  combo: ItemCardapio; cardapio: ItemCardapio[]; bebidas: ProdutoPdv[];
+  aoConfirmar: (escolhas: EscolhaCombo[], bebidas: ProdutoPdv[]) => void; aoFechar: () => void;
+}) {
+  const sabores = cardapio.filter((i) => i.formatos && !i.esgotado);
+  // no combo entram as bebidas de lata / 350 ml (refri, cerveja, água...), não garrafas e destilados
+  const latas = bebidas.filter((b) => precoTabela(b, "unidade") !== null && Number(b.saldo_unidades) > 0 && desenhoBebida(b) !== "garrafa-cerveja");
+  // cada espeto do combo vira uma escolha (sabor + formato)
+  const vagas = (combo.composicao ?? []).flatMap((p) =>
+    p.tipo === "espeto" ? Array.from({ length: p.quantidade }, () => p.formato) : [],
+  );
+  const nBebidas = (combo.composicao ?? []).reduce((s, p) => s + (p.tipo === "bebida" ? p.quantidade : 0), 0);
+  const fixos = (combo.composicao ?? []).flatMap((p) => (p.tipo === "item" ? [p] : []));
+  const [escolhas, setEscolhas] = useState<{ item: string; formato: Formato }[]>(() =>
+    vagas.map((g) => ({ item: sabores[0]?.id ?? "", formato: g === "coberto" ? "coberto_alho" : g })),
+  );
+  const [bebs, setBebs] = useState<string[]>(() => Array.from({ length: nBebidas }, () => ""));
+  const pronto = escolhas.every((e) => e.item) && bebs.every(Boolean);
+  const valorBebidas = arred(
+    bebs.reduce((s, id) => {
+      const b = latas.find((x) => x.produto_id === id);
+      return s + (b ? (precoTabela(b, "unidade") ?? 0) : 0);
+    }, 0),
+  );
+  const campoSel = "h-11 w-full rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)] px-3 text-sm text-white focus:border-[var(--brs-vermelho)] focus:outline-none";
+  return (
+    <Janela titulo={`Combo ${combo.nome} · ${real(Number(combo.preco))}`} aoFechar={aoFechar}>
+      <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
+        {vagas.map((g, n) => (
+          <fieldset key={n} className="rounded-xl border border-[var(--brs-linha)] p-3">
+            <legend className="px-1 text-xs font-bold tracking-wide text-[var(--brs-chama)] uppercase">
+              {n + 1}º · {ROTULO_GRUPO[g]}
+            </legend>
+            <div className={`grid gap-2 ${g === "coberto" ? "grid-cols-[minmax(0,1fr)_8.5rem]" : ""}`}>
+              <select
+                aria-label={`Sabor do ${n + 1}º espeto`}
+                value={escolhas[n].item}
+                onChange={(e) => setEscolhas((es) => es.map((x, j) => (j === n ? { ...x, item: e.target.value } : x)))}
+                className={campoSel}
+              >
+                {sabores.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nome}
+                  </option>
+                ))}
+              </select>
+              {g === "coberto" && (
+                <select
+                  aria-label={`Cobertura do ${n + 1}º espeto`}
+                  value={escolhas[n].formato}
+                  onChange={(e) => setEscolhas((es) => es.map((x, j) => (j === n ? { ...x, formato: e.target.value as Formato } : x)))}
+                  className={campoSel}
+                >
+                  {COBERTURAS.map((c) => (
+                    <option key={c} value={c}>
+                      {rotuloFormato(c).replace("Coberto ", "")}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </fieldset>
+        ))}
+        {bebs.map((b, n) => (
+          <label key={`b${n}`} className="text-xs font-bold tracking-wide text-[var(--brs-chama)] uppercase">
+            {n + 1}ª bebida (DEU SEDE!)
+            <select aria-label={`${n + 1}ª bebida`} value={b} onChange={(e) => setBebs((bs) => bs.map((x, j) => (j === n ? e.target.value : x)))} className={`${campoSel} mt-1 normal-case`}>
+              <option value="">Escolha a bebida…</option>
+              {latas.map((l) => (
+                <option key={l.produto_id} value={l.produto_id}>
+                  {l.nome} · {real(precoTabela(l, "unidade") ?? 0)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {fixos.length > 0 && (
+          <p className="text-sm text-[var(--brs-suave)]">
+            Já vem: {fixos.map((f) => `${f.quantidade > 1 ? `${f.quantidade} × ` : ""}${cardapio.find((i) => i.id === f.item_id)?.nome ?? "item"}`).join(", ")}.
+          </p>
+        )}
+        {nBebidas > 0 && (
+          <p className="text-xs text-[var(--brs-suave)]">
+            Das {real(Number(combo.preco))}, {real(valorBebidas)} das bebidas vão para a DEU SEDE! e {real(Number(combo.preco) - valorBebidas)} ficam com o Braseiro.
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        disabled={!pronto || Number(combo.preco) < valorBebidas}
+        onClick={() =>
+          aoConfirmar(
+            escolhas.map((e) => ({ item: sabores.find((s) => s.id === e.item)!, formato: e.formato })),
+            bebs.map((id) => latas.find((l) => l.produto_id === id)!),
+          )
+        }
+        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brs-vermelho)] text-base font-black text-white disabled:opacity-50"
+      >
+        <Plus className="size-5" /> Pôr no carrinho
+      </button>
+    </Janela>
   );
 }
 

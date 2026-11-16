@@ -5,7 +5,7 @@ import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { lerDecimal, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto, type Desenho } from "@/modules/braseiro/ilustracoes";
-import { CATEGORIAS, DESENHO_PADRAO, DESENHOS, real, type Categoria, type ItemCardapio } from "@/modules/braseiro/cardapio";
+import { CATEGORIAS, DESENHO_PADRAO, DESENHOS, descreverComposicao, real, ROTULO_GRUPO, type Categoria, type GrupoFormato, type ItemCardapio, type ParteCombo } from "@/modules/braseiro/cardapio";
 
 // "Gerenciar" do BRASEIRO: cadastrar, alterar, marcar esgotado e apagar
 // itens do cardápio. A aba só abre com a senha do ADM, e cada gravação
@@ -21,6 +21,11 @@ interface Rascunho {
   esgotado: boolean;
   produto_estoque_id: string;
   unidades_estoque: string;
+  formatos: boolean;
+  preco_simples: string;
+  preco_jantinha: string;
+  preco_coberto: string;
+  composicao: ParteCombo[];
 }
 
 const vazio = (categoria: Categoria = "espetinhos"): Rascunho => ({
@@ -32,6 +37,11 @@ const vazio = (categoria: Categoria = "espetinhos"): Rascunho => ({
   esgotado: false,
   produto_estoque_id: "",
   unidades_estoque: "1",
+  formatos: categoria === "espetinhos",
+  preco_simples: "",
+  preco_jantinha: "",
+  preco_coberto: "",
+  composicao: categoria === "combos" ? [{ tipo: "espeto", formato: "jantinha", quantidade: 1 }] : [],
 });
 
 const doItem = (i: ItemCardapio): Rascunho => ({
@@ -44,7 +54,37 @@ const doItem = (i: ItemCardapio): Rascunho => ({
   esgotado: i.esgotado,
   produto_estoque_id: i.produto_estoque_id ?? "",
   unidades_estoque: String(i.unidades_estoque ?? 1),
+  formatos: !!i.formatos,
+  preco_simples: i.preco_simples === null || i.preco_simples === undefined ? "" : paraCampo(Number(i.preco_simples), 2),
+  preco_jantinha: i.preco_jantinha === null || i.preco_jantinha === undefined ? "" : paraCampo(Number(i.preco_jantinha), 2),
+  preco_coberto: i.preco_coberto === null || i.preco_coberto === undefined ? "" : paraCampo(Number(i.preco_coberto), 2),
+  composicao: i.composicao ?? [],
 });
+
+/** Rascunho -> o que o banco recebe (preços em número; vazio = não vende nesse formato). */
+function paraEnvio(r: Rascunho, preco: number) {
+  const num = (t: string) => {
+    const v = lerDecimal(t);
+    return v === null || Number.isNaN(v) ? null : v;
+  };
+  const formatos = r.categoria === "espetinhos" && r.formatos;
+  return {
+    id: r.id,
+    nome: r.nome.trim(),
+    descricao: r.descricao.trim(),
+    categoria: r.categoria,
+    preco,
+    desenho: r.desenho,
+    esgotado: r.esgotado,
+    produto_estoque_id: r.produto_estoque_id || null,
+    unidades_estoque: Number(r.unidades_estoque) || 1,
+    formatos,
+    preco_simples: formatos ? num(r.preco_simples) : null,
+    preco_jantinha: formatos ? num(r.preco_jantinha) : null,
+    preco_coberto: formatos ? num(r.preco_coberto) : null,
+    composicao: r.categoria === "combos" ? r.composicao : [],
+  };
+}
 
 const campo =
   "h-11 w-full rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)] px-3 text-white placeholder:text-[var(--brs-suave)] focus:border-[var(--brs-vermelho)] focus:outline-none";
@@ -83,7 +123,7 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
     if (form.nome.trim().length < 2) return setErro("Informe o nome do item.");
     if (preco === null || Number.isNaN(preco) || preco < 0) return setErro("Informe o preço (ex.: 9,50).");
     const ok = await gravar(
-      () => executar("braseiro_salvar_item", { ...form, produto_estoque_id: form.produto_estoque_id || null, unidades_estoque: Number(form.unidades_estoque), nome: form.nome.trim(), descricao: form.descricao.trim(), preco }),
+      () => executar("braseiro_salvar_item", paraEnvio(form, preco)),
       form.id ? `${form.nome.trim()} alterado.` : `${form.nome.trim()} cadastrado.`,
     );
     if (ok) setForm(null);
@@ -91,7 +131,7 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
 
   const alternarEsgotado = (i: ItemCardapio) =>
     gravar(
-      () => executar("braseiro_salvar_item", { ...doItem(i), preco: Number(i.preco), esgotado: !i.esgotado }),
+      () => executar("braseiro_salvar_item", { ...paraEnvio(doItem(i), Number(i.preco)), esgotado: !i.esgotado }),
       i.esgotado ? `${i.nome} voltou ao cardápio.` : `${i.nome} marcado como esgotado.`,
     );
 
@@ -164,8 +204,17 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
                         {i.nome} {i.esgotado && <span className="ml-1 rounded-full px-2 py-0.5 text-xs font-bold text-[var(--brs-vermelho)] ring-1 ring-[var(--brs-vermelho)]">Esgotado</span>}
                       </p>
                       {i.descricao && <p className="text-sm break-words text-[var(--brs-suave)]">{i.descricao}</p>}
+                      {i.categoria === "combos" && !!i.composicao?.length && <p className="text-xs text-[var(--brs-chama)]">{descreverComposicao(i.composicao, itens)}</p>}
+                      {i.formatos && (
+                        <p className="text-xs text-[var(--brs-suave)] tabular-nums">
+                          simples {fmt(i.preco_simples)} · jantinha {fmt(i.preco_jantinha)} · coberto {fmt(i.preco_coberto)}
+                        </p>
+                      )}
                     </div>
-                    <span className="font-black text-[var(--brs-chama)] tabular-nums">{real(Number(i.preco))}</span>
+                    <span className="font-black text-[var(--brs-chama)] tabular-nums">
+                      {i.formatos && <span className="mr-1 text-xs font-semibold text-[var(--brs-suave)]">só o espeto</span>}
+                      {real(Number(i.preco))}
+                    </span>
                     <div className="flex w-full justify-end gap-1.5 sm:w-auto">
                       <button
                         type="button"
@@ -245,10 +294,34 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
                   </select>
                 )}
               </Rotulo>
-              <Rotulo texto="Preço (R$)">
+              <Rotulo texto={form.categoria === "espetinhos" && form.formatos ? "Só o espeto (R$)" : "Preço (R$)"}>
                 {(id) => <input id={id} className={campo} inputMode="decimal" placeholder="Ex.: 9,50" value={form.preco} onChange={(e) => setForm({ ...form, preco: e.target.value })} />}
               </Rotulo>
             </div>
+            {form.categoria === "espetinhos" && (
+              <div className="rounded-xl border border-[var(--brs-linha)] p-3">
+                <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-semibold text-white">
+                  <input type="checkbox" className="size-5 accent-[var(--brs-vermelho)]" checked={form.formatos} onChange={(e) => setForm({ ...form, formatos: e.target.checked })} />
+                  Vende em formatos (simples, jantinha, coberto)
+                </label>
+                {form.formatos && (
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        ["preco_simples", "Simples"],
+                        ["preco_jantinha", "Jantinha"],
+                        ["preco_coberto", "Coberto"],
+                      ] as const
+                    ).map(([k, rot]) => (
+                      <Rotulo key={k} texto={`${rot} (R$)`}>
+                        {(id) => <input id={id} className={campo} inputMode="decimal" placeholder="—" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />}
+                      </Rotulo>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {form.categoria === "combos" && <EditorCombo partes={form.composicao} itens={itens} aoMudar={(composicao) => setForm({ ...form, composicao })} />}
             <Rotulo texto="Desenho">
               {(id) => (
                 <div className="flex items-center gap-3">
@@ -314,6 +387,64 @@ export function GerenciarCardapio({ itens }: { itens: ItemCardapio[] }) {
         </Janela>
       )}
     </section>
+  );
+}
+
+const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "—" : real(Number(v)));
+
+const GRUPOS: GrupoFormato[] = ["jantinha", "simples", "coberto", "adicional"];
+
+/** O que vem no combo: espetos (num formato), itens fixos e bebidas da DEU SEDE!. */
+function EditorCombo({ partes, itens, aoMudar }: { partes: ParteCombo[]; itens: ItemCardapio[]; aoMudar: (p: ParteCombo[]) => void }) {
+  const fixos = itens.filter((i) => i.categoria !== "combos" && i.categoria !== "bebidas" && !i.formatos);
+  const mudar = (n: number, p: ParteCombo) => aoMudar(partes.map((x, j) => (j === n ? p : x)));
+  const sel = `${campo} h-10 text-sm`;
+  return (
+    <div className="rounded-xl border border-[var(--brs-linha)] p-3">
+      <p className="mb-2 text-sm font-semibold text-white">O que vem no combo</p>
+      <ul className="flex flex-col gap-2">
+        {partes.map((p, n) => (
+          <li key={n} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2">
+            <input
+              aria-label="Quantidade"
+              type="number"
+              min={1}
+              className={sel}
+              value={p.quantidade}
+              onChange={(e) => mudar(n, { ...p, quantidade: Math.max(1, Math.trunc(Number(e.target.value) || 1)) })}
+            />
+            <select
+              aria-label="Parte do combo"
+              className={sel}
+              value={p.tipo === "espeto" ? `espeto:${p.formato}` : p.tipo === "item" ? `item:${p.item_id}` : "bebida"}
+              onChange={(e) => {
+                const [t, v] = e.target.value.split(":");
+                mudar(n, t === "espeto" ? { tipo: "espeto", formato: v as GrupoFormato, quantidade: p.quantidade } : t === "item" ? { tipo: "item", item_id: v, quantidade: p.quantidade } : { tipo: "bebida", quantidade: p.quantidade });
+              }}
+            >
+              {GRUPOS.map((g) => (
+                <option key={g} value={`espeto:${g}`}>
+                  Espeto · {ROTULO_GRUPO[g]} (sabor na hora)
+                </option>
+              ))}
+              {fixos.map((i) => (
+                <option key={i.id} value={`item:${i.id}`}>
+                  {i.nome}
+                </option>
+              ))}
+              <option value="bebida">Bebida da DEU SEDE! (na hora)</option>
+            </select>
+            <button type="button" aria-label="Tirar do combo" onClick={() => aoMudar(partes.filter((_, j) => j !== n))} className="flex size-9 items-center justify-center rounded-lg text-[var(--brs-suave)] hover:text-[var(--brs-vermelho)]">
+              <Trash2 className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => aoMudar([...partes, { tipo: "espeto", formato: "adicional", quantidade: 1 }])} className="mt-2 flex h-9 items-center gap-1 rounded-lg border border-[var(--brs-linha)] px-3 text-xs font-semibold text-white">
+        <Plus className="size-3.5" /> Adicionar parte
+      </button>
+      <p className="mt-2 text-xs text-[var(--brs-suave)]">As bebidas vão para a DEU SEDE! pelo preço normal; o resto do preço do combo fica com o Braseiro.</p>
+    </div>
   );
 }
 

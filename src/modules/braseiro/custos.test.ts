@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { custoDoInsumo, custoDoItem, historicoPorDia, margemDoPreco, planejarPreparo, precoSugerido, quantidadeUtil, type InsumoCusto, type PreparoSalvo } from "@/modules/braseiro/custos";
+import { custoDoCombo, custoDoFormato, custoDoInsumo, custoDoItem, custoNoFormato, historicoPorDia, margemDoPreco, planejarPreparo, precoSugerido, quantidadeUtil, type InsumoCusto, type PreparoSalvo, type ReceitaFormato } from "@/modules/braseiro/custos";
 
 const item = (id: string, categoria: ItemCardapio["categoria"], preco: number): ItemCardapio => ({ id, nome: id, descricao: "", preco, categoria, desenho: "carne", esgotado: false, ordem: 0 });
 const ins = (id: string, o: Partial<InsumoCusto> = {}): InsumoCusto => ({ id, nome: id, tipo: "carne", unidade: "g", minimo: 0, perda_pct: 0, saldo: 0, custo_ultimo: null, custo_medio: null, ...o });
@@ -34,22 +34,42 @@ describe("custos do Braseiro", () => {
     expect(precoSugerido(0, 60)).toBe(0);
     expect(margemDoPreco(10, 4)).toBe(60);
   });
-  it("plano do dia: necessidade de carne, falta, custo, receita e lucro", () => {
-    const itens = [item("carne", "espetinhos", 10), item("farofa", "acompanhamentos", 5), item("refri", "bebidas", 6)];
-    const receitas = [{ item_id: "carne", insumo_id: "alc", quantidade: 100 }, { item_id: "farofa", insumo_id: "far", quantidade: 50 }];
-    const insumos = [ins("alc", { saldo: 1000, custo_ultimo: 0.04 }), ins("far", { tipo: "ingrediente", custo_ultimo: 0.008 })];
-    const p = planejarPreparo(itens, { carne: 60, farofa: 20, refri: 10 }, receitas, insumos, cfg, { alc: { quantidade: 5000, valor_total: 200, perda_pct: 10 } });
-    expect(p.linhas.map((l) => l.item.id)).toEqual(["carne", "farofa"]);
+  it("plano do dia: espetos + acompanhamentos em kg, falta de carne, custo, receita e lucro", () => {
+    const itens = [{ ...item("carne", "espetinhos", 8), formatos: true, preco_simples: 10 }, item("molho", "acompanhamentos", 2), item("refri", "bebidas", 6)];
+    const receitas = [{ item_id: "carne", insumo_id: "alc", quantidade: 100 }, { item_id: "molho", insumo_id: "mol", quantidade: 30 }];
+    const insumos = [ins("alc", { saldo: 1000, custo_ultimo: 0.04 }), ins("far", { tipo: "ingrediente", custo_referencia: 0.012 })];
+    const p = planejarPreparo(itens, { carne: 60, molho: 5, refri: 10 }, receitas, insumos, cfg, { alc: { quantidade: 5000, valor_total: 200, perda_pct: 10 } }, { far: 2000 });
+    expect(p.linhas.map((l) => l.item.id)).toEqual(["carne"]);
     expect(p.espetos).toBe(60);
     const alc = p.necessidades.find((x) => x.insumo.id === "alc")!;
     expect(alc.precisa).toBe(6000);
     expect(alc.disponivel).toBe(5500);
     expect(alc.falta).toBe(500);
-    // carne 100 g a 0,04444 = 4,444 + 0,5 + 0,5 = 5,444 × 60 ; farofa 0,4 × 20
-    expect(p.custoTotal).toBeCloseTo(60 * (4.4444 + 1) + 8, 1);
+    expect(p.necessidades.find((x) => x.insumo.id === "far")?.precisa).toBe(2000);
+    expect(p.custoAcompanhamentos).toBeCloseTo(24);
+    // carne 100 g a 0,04444 = 4,444 + 0,5 + 0,5 = 5,444 × 60 ; farofa 2 kg × R$ 12
+    expect(p.custoTotal).toBeCloseTo(60 * (4.4444 + 1) + 24, 1);
     expect(p.carvao).toBeCloseTo(30);
-    expect(p.receita).toBe(700);
-    expect(p.lucro).toBeCloseTo(700 - p.custoTotal);
+    expect(p.receita).toBe(600); // pelo preço do espetinho simples
+    expect(p.lucro).toBeCloseTo(600 - p.custoTotal);
+  });
+  it("formatos: custo do sabor na jantinha e custo médio da comida do combo", () => {
+    const formatos: ReceitaFormato[] = [
+      { codigo: "jantinha", nome: "Jantinha", descricao: "", receita: [{ insumo_id: "arr", insumo_nome: "Arroz", unidade: "g", quantidade: 120 }] },
+      { codigo: "adicional", nome: "Só o espeto", descricao: "", receita: [] },
+    ];
+    const insumos = [ins("alc", { custo_referencia: 0.04 }), ins("fra", { custo_referencia: 0.02 }), ins("arr", { tipo: "ingrediente", custo_referencia: 0.005 })];
+    const receitas = [{ item_id: "b", insumo_id: "alc", quantidade: 100 }, { item_id: "f", insumo_id: "fra", quantidade: 100 }];
+    const semExtra = { extra_por_espeto: 0, carvao_por_dia: 0, margem_pct: 60 };
+    const b = { ...item("b", "espetinhos", 8), formatos: true };
+    const f = { ...item("f", "espetinhos", 7), formatos: true };
+    expect(custoDoFormato("jantinha", formatos, insumos).total).toBeCloseTo(0.6);
+    expect(custoNoFormato(b, "jantinha", receitas, formatos, insumos, semExtra, 0)).toBeCloseTo(4.6);
+    const combo = { ...item("c", "combos", 35), composicao: [{ tipo: "espeto" as const, formato: "jantinha" as const, quantidade: 1 }, { tipo: "espeto" as const, formato: "adicional" as const, quantidade: 2 }, { tipo: "bebida" as const, quantidade: 1 }] };
+    const c = custoDoCombo(combo, [b, f, combo], receitas, formatos, insumos, semExtra, 0);
+    // média dos sabores: jantinha (4,6 + 2,6)/2 = 3,6 ; espeto (4 + 2)/2 = 3 × 2
+    expect(c.comida).toBeCloseTo(9.6);
+    expect(c.bebidas).toBe(1);
   });
   it("avisa item sem receita e insumo sem preço", () => {
     const p = planejarPreparo([item("kafta", "espetinhos", 9), item("carne", "espetinhos", 10)], { kafta: 5, carne: 5 }, [{ item_id: "carne", insumo_id: "alc", quantidade: 100 }], [ins("alc", { nome: "Alcatra" })], cfg);

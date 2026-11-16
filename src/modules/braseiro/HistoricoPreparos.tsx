@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Trash2 } from "lucide-react";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { historicoPorDia, precoPorKgOuUn, type PreparoSalvo } from "@/modules/braseiro/custos";
+import { formatarQuantidade, historicoPorDia, precoPorKgOuUn, type PreparoSalvo } from "@/modules/braseiro/custos";
 import { campoPequeno, numero, real, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
 
@@ -12,6 +12,7 @@ interface Resposta {
   sem_acesso?: boolean;
   preparos: PreparoSalvo[];
   vendidos: { dia: string; item_id: string; quantidade: number }[];
+  consumo?: { dia: string; insumo_id: string; quantidade: number }[];
 }
 
 const dataLonga = (dia: string) => new Date(`${dia}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
@@ -20,7 +21,7 @@ export function HistoricoPreparos() {
   const [dias, setDias] = useState(30);
   const { dados, erro: erroDados } = useConsulta<Resposta>("braseiro_preparos", { dias });
   const g = useGravar();
-  const historico = useMemo(() => historicoPorDia(dados?.preparos ?? [], dados?.vendidos ?? []), [dados]);
+  const historico = useMemo(() => historicoPorDia(dados?.preparos ?? [], dados?.vendidos ?? [], dados?.consumo ?? []), [dados]);
 
   return (
     <div>
@@ -44,7 +45,7 @@ export function HistoricoPreparos() {
       ) : (
         <ul className="flex flex-col gap-4">
           {historico.map((d) => {
-            const parado = d.itens.reduce((s, i) => s + i.custoParado, 0);
+            const parado = d.itens.reduce((s, i) => s + i.custoParado, 0) + d.acompanhamentos.reduce((s, a) => s + a.custoParado, 0);
             const totalPrep = d.itens.reduce((s, i) => s + i.preparado, 0);
             const totalVend = d.itens.reduce((s, i) => s + Math.min(i.vendido, i.preparado), 0);
             return (
@@ -84,6 +85,34 @@ export function HistoricoPreparos() {
                       </tbody>
                     </table>
                   </div>
+                  {d.acompanhamentos.length > 0 && (
+                    <div className="mt-3 overflow-x-auto border-t border-[var(--brs-linha)] pt-2">
+                      <table className="w-full min-w-[22rem] text-sm">
+                        <thead className="text-xs text-[var(--brs-suave)]">
+                          <tr>
+                            <th className="pb-1 text-left font-semibold">Acompanhamento</th>
+                            <th className="pb-1 text-right font-semibold">Preparei</th>
+                            <th className="pb-1 text-right font-semibold">Vendas usaram</th>
+                            <th className="pb-1 text-right font-semibold">Sobra</th>
+                            <th className="pb-1 text-right font-semibold">Custo parado</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {d.acompanhamentos.map((a) => (
+                            <tr key={a.insumo_id} className="border-t border-[var(--brs-linha)] text-white">
+                              <td className="py-1.5 pr-2">{a.nome}</td>
+                              <td className="py-1.5 text-right tabular-nums">{formatarQuantidade(a.preparado, a.unidade)}</td>
+                              <td className="py-1.5 text-right tabular-nums">{formatarQuantidade(a.consumido, a.unidade)}</td>
+                              <td className={`py-1.5 text-right font-bold tabular-nums ${a.sobra > 0 ? "text-[var(--brs-vermelho)]" : a.sobra < 0 ? "text-[var(--brs-chama)]" : "text-emerald-400"}`}>
+                                {a.sobra < 0 ? `faltou ${formatarQuantidade(-a.sobra, a.unidade)}` : formatarQuantidade(a.sobra, a.unidade)}
+                              </td>
+                              <td className="py-1.5 text-right tabular-nums">{a.custoParado > 0 ? real(a.custoParado) : "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   {totalPrep > 0 && (
                     <p className="mt-2 text-xs text-[var(--brs-suave)]">
                       Aproveitamento: {numero((totalVend / totalPrep) * 100, 0)}% do que foi preparado foi vendido.

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useSenha } from "@/modules/deu-sede/senha";
-import type { ConfigCustos, InsumoCusto, LinhaReceita } from "@/modules/braseiro/custos";
+import type { ConfigCustos, InsumoCusto, LinhaReceita, ReceitaFormato } from "@/modules/braseiro/custos";
 
 // Peças usadas pelas telas do Gerenciar do Braseiro (preparo, receitas, histórico).
 
@@ -53,6 +53,7 @@ export function useDadosCustos() {
   const estoque = useConsulta<InsumoCusto[]>("braseiro_estoque");
   const receitas = useConsulta<(LinhaReceita & { insumo_nome: string; unidade: string })[]>("braseiro_receitas");
   const config = useConsulta<ConfigCustos & { sem_acesso?: boolean }>("braseiro_config_custos");
+  const formatosQ = useConsulta<ReceitaFormato[]>("braseiro_formatos");
   const insumos = useMemo(
     () =>
       (estoque.dados ?? []).map((i) => ({
@@ -62,6 +63,7 @@ export function useDadosCustos() {
         minimo: Number(i.minimo ?? 0),
         custo_ultimo: i.custo_ultimo === null || i.custo_ultimo === undefined ? null : Number(i.custo_ultimo),
         custo_medio: i.custo_medio === null || i.custo_medio === undefined ? null : Number(i.custo_medio),
+        custo_referencia: i.custo_referencia === null || i.custo_referencia === undefined ? null : Number(i.custo_referencia),
       })),
     [estoque.dados],
   );
@@ -73,12 +75,17 @@ export function useDadosCustos() {
         : CONFIG_PADRAO,
     [config.dados],
   );
+  const formatos = useMemo(
+    () => (formatosQ.dados ?? []).map((f) => ({ ...f, receita: f.receita.map((r) => ({ ...r, quantidade: Number(r.quantidade) })) })),
+    [formatosQ.dados],
+  );
   return {
     insumos,
+    formatos,
     receitas: linhas,
     config: cfg,
     carregando: !estoque.dados || !receitas.dados || !config.dados,
-    erro: estoque.erro || receitas.erro || config.erro,
+    erro: estoque.erro || receitas.erro || config.erro || formatosQ.erro,
   };
 }
 
