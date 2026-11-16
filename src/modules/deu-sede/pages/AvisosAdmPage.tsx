@@ -63,7 +63,7 @@ const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-
 const dataCurta = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 const hojeISO = () => new Date().toLocaleDateString("en-CA");
 
-type Filtro = "abertos" | "para_mim" | "resolvidos" | "todos";
+type Filtro = "abertos" | "para_mim" | "enviados" | "resolvidos" | "todos";
 
 export function AvisosAdmPage() {
   const { autorizador } = useSenha();
@@ -104,14 +104,15 @@ function Mural({ eu }: { eu: Operador }) {
   const [novo, setNovo] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const { dados, erro: erroLista } = useConsulta<Recado[]>("recados", { situacao: filtro === "resolvidos" ? "resolvido" : filtro === "todos" ? "todos" : "aberto" });
+  const { dados, erro: erroLista } = useConsulta<Recado[]>("recados", { situacao: filtro === "resolvidos" ? "resolvido" : filtro === "abertos" ? "aberto" : "todos" });
   const { dados: pessoas } = useConsulta<Operador[]>("listar_operadores");
   const admins = (pessoas ?? []).filter((o) => o.papel === "admin");
 
   const lista = useMemo(
     () =>
       (dados ?? [])
-        .filter((r) => filtro !== "para_mim" || r.para === eu.nome || r.para === "todos" || r.autor === eu.nome)
+        // "Para mim": só os endereçados a mim; "Enviados por mim": os que eu escrevi
+        .filter((r) => (filtro === "para_mim" ? r.para === eu.nome : filtro === "enviados" ? r.autor === eu.nome : true))
         .filter((r) => contemBusca(busca, r.assunto, r.texto, r.autor, ROT_CAT[r.categoria], ...r.respostas.map((x) => x.texto))),
     [dados, filtro, busca, eu.nome],
   );
@@ -142,6 +143,7 @@ function Mural({ eu }: { eu: Operador }) {
             opcoes={[
               { valor: "abertos", rotulo: "Abertos" },
               { valor: "para_mim", rotulo: "Para mim" },
+              { valor: "enviados", rotulo: "Enviados por mim" },
               { valor: "resolvidos", rotulo: "Resolvidos" },
               { valor: "todos", rotulo: "Todos" },
             ]}
