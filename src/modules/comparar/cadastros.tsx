@@ -54,6 +54,7 @@ type RascunhoForn = {
   id?: string;
   nome: string;
   cnpj: string;
+  inscricao_estadual: string;
   vendedor: string;
   telefone: string;
   whatsapp: string;
@@ -74,6 +75,7 @@ const doFornecedor = (f?: CpFornecedor): RascunhoForn => ({
   id: f?.id,
   nome: txt(f?.nome),
   cnpj: txt(f?.cnpj),
+  inscricao_estadual: txt(f?.inscricao_estadual),
   vendedor: txt(f?.vendedor),
   telefone: txt(f?.telefone),
   whatsapp: txt(f?.whatsapp),
@@ -150,7 +152,7 @@ export function Fornecedores({ dados }: { dados: CpDados }) {
                       {f.nome} {!f.ativo && <Badge tone="neutro">inativo</Badge>}
                     </p>
                     <p className="text-xs text-texto-suave">
-                      {[f.cnpj && f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"), [f.cidade, f.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ") || "—"}
+                      {[f.cnpj && f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"), f.inscricao_estadual && `IE ${f.inscricao_estadual}`, [f.cidade, f.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ") || "—"}
                     </p>
                   </td>
                   <td className="px-4 py-2">
@@ -186,6 +188,7 @@ export function Fornecedores({ dados }: { dados: CpDados }) {
             </Campo>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Campo rotulo="CNPJ">{(id) => <Input id={id} inputMode="numeric" value={form.cnpj} placeholder="00.000.000/0000-00" onChange={(e) => setForm({ ...form, cnpj: e.target.value })} />}</Campo>
+              <Campo rotulo="Inscrição Estadual">{(id) => <Input id={id} value={form.inscricao_estadual} maxLength={20} placeholder="Ou ISENTO" onChange={(e) => setForm({ ...form, inscricao_estadual: e.target.value })} />}</Campo>
               <Campo rotulo="Vendedor ou representante">{(id) => <Input id={id} value={form.vendedor} onChange={(e) => setForm({ ...form, vendedor: e.target.value })} />}</Campo>
               <Campo rotulo="WhatsApp (com DDD)">{(id) => <Input id={id} inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />}</Campo>
               <Campo rotulo="Telefone">{(id) => <Input id={id} inputMode="tel" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} />}</Campo>

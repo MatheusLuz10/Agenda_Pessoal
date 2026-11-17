@@ -1518,9 +1518,9 @@ await rpcErr("categoria repetida", "cp_salvar_categoria", { nome: " bebidas " },
 const cpA = await rpcOk("fornecedor só com o nome", "cp_salvar_fornecedor", { nome: "Atacadão Teste" });
 cpA?.nome === "Atacadão Teste" && cpA.cnpj === null ? pass("só o nome é obrigatório") : bad("fornecedor mínimo", JSON.stringify(cpA));
 const cpB = await rpcOk("fornecedor completo", "cp_salvar_fornecedor", {
-  nome: "Distribuidora B", cnpj: "12.345.678/0001-90", whatsapp: "(93) 99999-0000", cidade: "Uruará", uf: "pa",
+  nome: "Distribuidora B", cnpj: "12.345.678/0001-90", inscricao_estadual: "15.123.456-7", whatsapp: "(93) 99999-0000", cidade: "Uruará", uf: "pa",
   prazo_entrega_dias: 2, pedido_minimo: 300, formas_pagamento: ["boleto", "pix", "xx"], categorias: [cpCat.id] });
-cpB?.cnpj === "12345678000190" && cpB.uf === "PA" && cpB.formas_pagamento.length === 2 && cpB.categorias[0] === cpCat.id
+cpB?.cnpj === "12345678000190" && cpB.inscricao_estadual === "15.123.456-7" && cpB.uf === "PA" && cpB.formas_pagamento.length === 2 && cpB.categorias[0] === cpCat.id
   ? pass("CNPJ e WhatsApp só com números, UF em maiúscula, formas válidas e categoria") : bad("fornecedor completo", JSON.stringify(cpB));
 await rpcErr("CNPJ curto", "cp_salvar_fornecedor", { nome: "X Ltda", cnpj: "123" }, /14 números/);
 await rpcErr("CNPJ repetido", "cp_salvar_fornecedor", { nome: "Outra", cnpj: "12345678000190" }, /CNPJ/);

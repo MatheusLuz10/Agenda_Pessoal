@@ -27,6 +27,7 @@ create table if not exists deusede.cp_fornecedores (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (length(btrim(nome)) between 2 and 120),
   cnpj text check (cnpj is null or cnpj ~ '^[0-9]{14}$'),
+  inscricao_estadual text check (inscricao_estadual is null or length(inscricao_estadual) <= 20),
   vendedor text,
   telefone text,
   whatsapp text check (whatsapp is null or whatsapp ~ '^[0-9]{10,13}$'),
@@ -44,6 +45,7 @@ create table if not exists deusede.cp_fornecedores (
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
+alter table deusede.cp_fornecedores add column if not exists inscricao_estadual text;
 create unique index if not exists cp_fornecedores_nome_uk on deusede.cp_fornecedores (lower(btrim(nome)));
 create unique index if not exists cp_fornecedores_cnpj_uk on deusede.cp_fornecedores (cnpj) where cnpj is not null;
 
@@ -140,6 +142,7 @@ begin
   if v_cnpj is not null and length(v_cnpj) <> 14 then raise exception 'CNPJ deve ter 14 números.'; end if;
   if v_whats is not null and (length(v_whats) < 10 or length(v_whats) > 13) then raise exception 'WhatsApp com DDD (10 a 13 números).'; end if;
   if v_uf is not null and v_uf !~ '^[A-Z]{2}$' then raise exception 'UF com 2 letras (ex.: PA).'; end if;
+  if length(btrim(coalesce(deusede.txt(p, 'inscricao_estadual'), ''))) > 20 then raise exception 'Inscrição estadual muito longa.'; end if;
   if exists (select 1 from deusede.cp_fornecedores where lower(btrim(nome)) = lower(v_nome) and id is distinct from v_id) then
     raise exception 'Já existe o fornecedor %.', v_nome;
   end if;
@@ -158,6 +161,7 @@ begin
   end if;
   update deusede.cp_fornecedores set
     nome = v_nome, cnpj = v_cnpj,
+    inscricao_estadual = nullif(btrim(coalesce(deusede.txt(p, 'inscricao_estadual'), '')), ''),
     vendedor = nullif(btrim(coalesce(deusede.txt(p, 'vendedor'), '')), ''),
     telefone = nullif(btrim(coalesce(deusede.txt(p, 'telefone'), '')), ''),
     whatsapp = v_whats,

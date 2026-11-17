@@ -13,6 +13,7 @@ export interface CpFornecedor {
   id: string;
   nome: string;
   cnpj: string | null;
+  inscricao_estadual?: string | null;
   vendedor: string | null;
   telefone: string | null;
   whatsapp: string | null;
