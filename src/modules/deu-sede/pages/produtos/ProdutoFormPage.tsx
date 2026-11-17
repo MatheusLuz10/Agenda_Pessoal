@@ -10,7 +10,7 @@ import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
-import type { Categoria, Embalagem, Fornecedor, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
+import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
 import { arredondar, descreverEmbalagem, EMBALAGENS, lerDecimal, moeda, moedaUnitaria, paraCampo, UNIDADES_MEDIDA } from "@/modules/deu-sede/domain/formatos";
 
 export function ProdutoFormPage() {
@@ -31,6 +31,7 @@ export function ProdutoFormPage() {
       produto={produto ?? null}
       categorias={dados.categorias}
       fornecedores={dados.fornecedores.filter((f) => f.ativo)}
+      vinculos={id ? (vinculosPorProduto.get(id) ?? []) : []}
       custoUnitario={custoUnitario}
     />
   );
@@ -42,11 +43,14 @@ function Formulario({
   produto,
   categorias,
   fornecedores,
+  vinculos,
   custoUnitario,
 }: {
   produto: Produto | null;
   categorias: Categoria[];
   fornecedores: Fornecedor[];
+  /** preços deste produto em cada fornecedor (produto já cadastrado) */
+  vinculos: FornecedorProduto[];
   custoUnitario: number | null;
 }) {
   const navigate = useNavigate();
@@ -62,8 +66,17 @@ function Formulario({
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
   const [vendaUnidade, setVendaUnidade] = useState(paraCampo(produto?.preco_venda, 2));
   const [vendaEmbalagem, setVendaEmbalagem] = useState(paraCampo(produto?.preco_venda_embalagem, 2));
-  // produto novo: já liga a um fornecedor (opcional); o preço de custo vira o preço dele
-  const [fornecedorId, setFornecedorId] = useState("");
+  // fornecedor do preço de custo: o preço de custo vira o preço dele (é o que
+  // aparece como preço de compra e no Montar pedido). Produto já cadastrado:
+  // vem o fornecedor com o preço mais recente.
+  const [fornecedorId, setFornecedorId] = useState(() => {
+    const ativos = vinculos.filter((v) => v.ativo && fornecedores.some((f) => f.id === v.fornecedor_id));
+    ativos.sort((a, b) => (b.preco_atualizado_em ?? "").localeCompare(a.preco_atualizado_em ?? ""));
+    return ativos[0]?.fornecedor_id ?? "";
+  });
+  const [fornecedorInicial] = useState(fornecedorId);
+  // trocou o fornecedor: tirar o(s) anterior(es) deste produto (o histórico de preços fica)
+  const [tirarAnteriores, setTirarAnteriores] = useState(false);
   const [fornecedorCriado, setFornecedorCriado] = useState<Fornecedor | null>(null);
   const [novoFornecedorNome, setNovoFornecedorNome] = useState("");
   const [criarFornecedorAberto, setCriarFornecedorAberto] = useState(false);
@@ -113,6 +126,14 @@ function Formulario({
   const envioCategoria = useEnvio();
   const envioFornecedor = useEnvio();
 
+  // preço deste fornecedor para o produto: o da mesma embalagem; se ele só
+  // tem um, esse (a embalagem acompanha o cadastro)
+  function vinculoDoFornecedor(fornId: string, tipoEmb: Embalagem, unid: number): FornecedorProduto | null {
+    if (!fornId) return null;
+    const doFornecedor = vinculos.filter((v) => v.fornecedor_id === fornId);
+    return doFornecedor.find((v) => v.tipo_embalagem === tipoEmb && v.unidades_por_embalagem === unid) ?? (doFornecedor.length === 1 ? doFornecedor[0] : null);
+  }
+
   async function salvar(e: FormEvent) {
     e.preventDefault();
     const unidadesNum = Number(unidades);
@@ -148,15 +169,41 @@ function Formulario({
         preco_venda_embalagem: vendaEmbNum === null || unidadesNum <= 1 ? null : arredondar(vendaEmbNum),
         custo_referencia: custoNum === null ? null : arredondar(custoNum / unidadesNum, 4),
       });
-      if (!produto && fornecedorId) {
+      // o preço de custo vira o preço do fornecedor escolhido (novo ou já ligado)
+      const alvo = vinculoDoFornecedor(fornecedorId, tipo, unidadesNum);
+      const precoEmb = custoNum === null ? null : arredondar(custoNum);
+      if (alvo) {
+        if (precoEmb !== null && (Number(alvo.preco_atual) !== precoEmb || alvo.preco_atual === null || !alvo.ativo || alvo.tipo_embalagem !== tipo || alvo.unidades_por_embalagem !== unidadesNum)) {
+          await executar("salvar_fornecedor_produto", {
+            id: alvo.id,
+            // a função grava o código que vier: mandar o atual para não apagar
+            codigo_no_fornecedor: alvo.codigo_no_fornecedor,
+            tipo_embalagem: tipo,
+            unidades_por_embalagem: unidadesNum,
+            preco_atual: precoEmb,
+            ativo: true,
+          });
+        }
+      } else if (fornecedorId) {
         await executar("salvar_fornecedor_produto", {
           fornecedor_id: fornecedorId,
           produto_id: p.id,
           tipo_embalagem: tipo,
           unidades_por_embalagem: unidadesNum,
-          preco_atual: custoNum === null ? null : arredondar(custoNum),
+          preco_atual: precoEmb,
           ativo: true,
         });
+      }
+      if (tirarAnteriores && fornecedorId) {
+        for (const v of anteriores) {
+          await executar("salvar_fornecedor_produto", {
+            id: v.id,
+            // a função grava o que vier: mandar código e preço atuais para não apagar
+            codigo_no_fornecedor: v.codigo_no_fornecedor,
+            preco_atual: v.preco_atual,
+            ativo: false,
+          });
+        }
       }
       // integra ao estoque: o que já tem entra como "estoque inicial"
       if (inicialNum && inicialNum > 0) {
@@ -192,6 +239,7 @@ function Formulario({
     if (criado) {
       setFornecedorCriado(criado);
       setFornecedorId(criado.id);
+      setTirarAnteriores(!!produto);
       setCriarFornecedorAberto(false);
       setNovoFornecedorNome("");
     }
@@ -211,6 +259,24 @@ function Formulario({
         ? `Custo do fornecedor: ${moedaUnitaria(custoUnitario)} por unidade.`
         : "Quanto você paga. Opcional.";
   const ajudaVendaUnidade = "Preço que aparece no PDV.";
+  // fornecedor: mostra o preço dele e o que muda ao salvar
+  const nomeFornecedor = (fid: string) => fornecedores.find((f) => f.id === fid)?.nome ?? (fornecedorCriado?.id === fid ? fornecedorCriado.nome : "fornecedor inativo");
+  const custoLido = lerDecimal(custo);
+  const custoEmb = custoLido !== null && !Number.isNaN(custoLido) && custoLido >= 0 ? arredondar(custoLido) : null;
+  const alvoAtual = vinculoDoFornecedor(fornecedorId, tipo, unidadesNum);
+  const ajudaFornecedor = !fornecedorId
+    ? produto
+      ? "Escolha quem vende este produto: o preço de custo vira o preço dele (preço de compra e Montar pedido)."
+      : "Quem vende este produto. O preço de custo abaixo vira o preço dele."
+    : alvoAtual?.preco_atual != null
+      ? custoEmb !== null && custoEmb !== Number(alvoAtual.preco_atual)
+        ? `Preço dele hoje: ${moeda(alvoAtual.preco_atual)} (${descreverEmbalagem(alvoAtual.tipo_embalagem, alvoAtual.unidades_por_embalagem).toLowerCase()}). Ao salvar, passa a ser ${moeda(custoEmb)}.`
+        : `Preço dele: ${moeda(alvoAtual.preco_atual)} (${descreverEmbalagem(alvoAtual.tipo_embalagem, alvoAtual.unidades_por_embalagem).toLowerCase()}).`
+      : custoEmb !== null
+        ? `Ao salvar, o preço dele fica ${moeda(custoEmb)}.`
+        : "Informe o preço de custo abaixo para guardar o preço dele.";
+  // outros fornecedores ligados a este produto (para a troca de fornecedor)
+  const anteriores = vinculos.filter((v) => v.ativo && v.fornecedor_id !== fornecedorId);
 
   const voltar = produto ? rota("produtos", produto.id) : rota("produtos");
   const categoriasVisiveis = categorias.filter((c) => c.ativo || c.id === categoriaId);
@@ -280,11 +346,10 @@ function Formulario({
               {(id) => <Input id={id} inputMode="numeric" value={unidades} onChange={(e) => setUnidades(e.target.value)} />}
             </Campo>
           </div>
-          {!produto && (
-            <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
-              <legend className="px-1 text-sm font-semibold">Fornecedor (opcional)</legend>
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
+              <legend className="px-1 text-sm font-semibold">{produto ? "Fornecedor do preço de custo" : "Fornecedor (opcional)"}</legend>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Campo rotulo="Fornecedor" ajuda="Quem vende este produto. O preço de custo abaixo vira o preço dele.">
+                <Campo rotulo="Fornecedor" ajuda={ajudaFornecedor}>
                   {(id) => (
                     <Select id={id} value={fornecedorId} onChange={(e) => {
                       if (e.target.value === CRIAR_FORNECEDOR) {
@@ -293,9 +358,10 @@ function Formulario({
                         setCriarFornecedorAberto(true);
                       } else {
                         setFornecedorId(e.target.value);
+                        setTirarAnteriores(!!produto && e.target.value !== "" && e.target.value !== fornecedorInicial);
                       }
                     }}>
-                      <option value="">Nenhum</option>
+                      <option value="">{produto ? "Nenhum (o custo fica só no cadastro)" : "Nenhum"}</option>
                       {[...fornecedores, ...(fornecedorCriado && !fornecedores.some((f) => f.id === fornecedorCriado.id) ? [fornecedorCriado] : [])].map((f) => (
                         <option key={f.id} value={f.id}>
                           {f.nome}
@@ -306,8 +372,16 @@ function Formulario({
                   )}
                 </Campo>
               </div>
+              {produto && fornecedorId && fornecedorId !== fornecedorInicial && anteriores.length > 0 && (
+                <label className="flex items-start gap-2 text-sm text-texto">
+                  <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-verde" checked={tirarAnteriores} onChange={(e) => setTirarAnteriores(e.target.checked)} />
+                  <span>
+                    Trocar de fornecedor: tirar {anteriores.map((v) => nomeFornecedor(v.fornecedor_id)).join(", ")} deste produto.
+                    <span className="block text-xs text-texto-suave">O histórico de preços continua guardado.</span>
+                  </span>
+                </label>
+              )}
             </fieldset>
-          )}
           <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
             <legend className="px-1 text-sm font-semibold">Preço de custo e de venda</legend>
             <div className="grid gap-4 sm:grid-cols-2">
