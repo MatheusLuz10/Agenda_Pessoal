@@ -1688,5 +1688,31 @@ Array.isArray(await rpc("pedidos_comprados", {})) || (await one("select count(*)
   ? pass("relatório de compras (pedidos_comprados) continua funcionando") : bad("pedidos_comprados");
 await asSuper();
 
+console.log("\n46) NOTA LIGA O PRODUTO AO FORNECEDOR (0042)");
+await as(ADMIN);
+const fAvis = await rpcOk("fornecedor AVISPARÁ teste", "salvar_fornecedor", { nome: "AVISPARÁ Teste" });
+const pSem = await rpcOk("produto sem preço na nota", "salvar_produto", { nome: "Produto nota sem preço", categoria_id: catBebida, tipo_embalagem: "fardo", unidades_por_embalagem: 6 });
+const pCom = await rpcOk("produto com preço na nota", "salvar_produto", { nome: "Produto nota com preço", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12 });
+await rpcOk("nota com fornecedor, sem 'atualizar preços'", "registrar_entrada_nota", {
+  fornecedor_id: fAvis.id, numero_nota: "777", atualizar_precos: false,
+  itens: [{ produto_id: pSem.id, quantidade_embalagens: 2 }, { produto_id: pCom.id, quantidade_embalagens: 1, preco_embalagem: 48 }] });
+await asSuper();
+const vinc46 = (await db.query(`select produto_id, preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1`, [fAvis.id])).rows;
+vinc46.length === 2 ? pass("os 2 produtos da nota aparecem no fornecedor") : bad("vínculos", JSON.stringify(vinc46));
+vinc46.find((v) => v.produto_id === pSem.id)?.preco_atual === null && num(vinc46.find((v) => v.produto_id === pCom.id)?.preco_atual) === 48
+  ? pass("sem preço: ligado sem preço; com preço: vínculo novo leva o preço da nota") : bad("preços dos vínculos", JSON.stringify(vinc46));
+await as(ADMIN);
+await rpcOk("outra nota, preço 50, sem 'atualizar preços'", "registrar_entrada_nota", {
+  fornecedor_id: fAvis.id, atualizar_precos: false, itens: [{ produto_id: pCom.id, quantidade_embalagens: 1, preco_embalagem: 50 }] });
+await asSuper();
+num((await one(`select preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1 and produto_id = $2`, [fAvis.id, pCom.id])).preco_atual) === 48
+  ? pass("sem a opção marcada, o preço do fornecedor não muda") : bad("preço mudou sem a opção");
+// conserto das notas antigas: apaga o vínculo e roda a 0042 de novo
+await db.exec(`delete from deusede.fornecedor_produtos where fornecedor_id = '${fAvis.id}'`);
+await db.exec(readFileSync(new URL("0042_nota_vincula_fornecedor.sql", dir), "utf8"));
+const vinc2 = (await db.query(`select produto_id, preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1`, [fAvis.id])).rows;
+vinc2.length === 2 && num(vinc2.find((v) => v.produto_id === pCom.id)?.preco_atual) === 50
+  ? pass("notas já lançadas: os produtos voltam para o fornecedor (com o preço da nota mais recente)") : bad("conserto das notas antigas", JSON.stringify(vinc2));
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
