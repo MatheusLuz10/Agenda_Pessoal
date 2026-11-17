@@ -40,6 +40,9 @@ function hash(texto: string): string {
 }
 
 async function carregarMigracoes(): Promise<string> {
+  // segurança: no site publicado (com Supabase), os arquivos do banco não
+  // vão junto (o modo de teste local só existe sem .env.local)
+  if (import.meta.env.VITE_SUPABASE_URL) return "";
   const arquivos = import.meta.glob("/supabase/deu-sede/*.sql", { query: "?raw", import: "default" });
   const nomes = Object.keys(arquivos).sort();
   const conteudos = await Promise.all(nomes.map((n) => arquivos[n]() as Promise<string>));
@@ -49,6 +52,7 @@ async function carregarMigracoes(): Promise<string> {
 async function abrir(): Promise<PGlite> {
   const t0 = performance.now();
   const marca = (etapa: string) => console.debug(`[deu-sede] ${etapa}: ${Math.round(performance.now() - t0)} ms`);
+  if (import.meta.env.VITE_SUPABASE_URL) throw new Error("Modo de teste local desligado no site publicado.");
   const [{ PGlite }, migracoes] = await Promise.all([import("@electric-sql/pglite"), carregarMigracoes()]);
   marca("pglite carregado");
   // Modo durável (padrão): cada consulta só termina depois de gravada no
