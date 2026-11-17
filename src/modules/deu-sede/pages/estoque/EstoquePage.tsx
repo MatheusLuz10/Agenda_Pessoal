@@ -18,8 +18,9 @@ import type { EntradaNotaResumo, ItemEstoque, MovimentoEstoque } from "@/modules
 import { contemBusca, dataBR, dataHoraBR, descreverEmbalagem, descreverQuantidade, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { ConsumoPessoal } from "@/modules/deu-sede/pages/estoque/ConsumoPessoal";
 
-type Aba = "saldo" | "movimentos" | "entradas" | "registrar";
+type Aba = "saldo" | "movimentos" | "entradas" | "registrar" | "consumo";
 type Filtro = "com_saldo" | "abaixo" | "todos";
 
 export function EstoquePage() {
@@ -45,6 +46,7 @@ export function EstoquePage() {
             { valor: "movimentos", rotulo: "Movimentações" },
             { valor: "registrar", rotulo: "Entrada / saída" },
             { valor: "entradas", rotulo: "Entradas por nota" },
+            { valor: "consumo", rotulo: "Consumo pessoal" },
           ]}
         />
       </div>
@@ -52,6 +54,7 @@ export function EstoquePage() {
       {aba === "movimentos" && <Movimentos />}
       {aba === "registrar" && <RegistrarMovimentacao />}
       {aba === "entradas" && <Entradas />}
+      {aba === "consumo" && <ConsumoPessoal />}
     </>
   );
 }

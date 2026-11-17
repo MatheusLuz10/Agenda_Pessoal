@@ -4,10 +4,14 @@ import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Campo, Input, Select } from "@/modules/deu-sede/components/ui/input";
 import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
-import { executar } from "@/modules/deu-sede/data/cliente";
+import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { ItemEstoque } from "@/modules/deu-sede/data/tipos";
 import { descreverEmbalagem, descreverQuantidade, lerDecimal, rotuloEmbalagem } from "@/modules/deu-sede/domain/formatos";
+
+// quem consumiu (consumo pessoal): os administradores (senhas por pessoa, 0035)
+const ADMINS_PADRAO = ["Matheus Luz", "J. Heron"];
+const textoQuemConsumiu = (quem: string, admins: string[]) => (quem === "ambos" ? admins.join(" e ") : quem);
 
 const MOTIVOS = ["Consumo pessoal", "Consumo interno", "Venda fora do PDV", "Perda / avaria", "Vencimento", "Devolução ao fornecedor"];
 
@@ -20,6 +24,9 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
   const [qtd, setQtd] = useState("");
   const [unidade, setUnidade] = useState<"embalagem" | "unidade">(item.unidades_por_embalagem > 1 ? "embalagem" : "unidade");
   const [motivo, setMotivo] = useState(MOTIVOS[0]);
+  const { dados: pessoas } = useConsulta<{ nome: string; papel: string }[]>("listar_operadores");
+  const admins = pessoas?.filter((o) => o.papel === "admin").map((o) => o.nome) ?? ADMINS_PADRAO;
+  const [quem, setQuem] = useState("");
   const [outro, setOutro] = useState("");
   const [contEmb, setContEmb] = useState("");
   const [contUn, setContUn] = useState("");
@@ -50,7 +57,8 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
     } else if (tipo === "saida") {
       const q = lerDecimal(qtd);
       if (q === null || Number.isNaN(q) || q <= 0) return setErro("Informe a quantidade que saiu.");
-      const m = motivo === "Outro" ? outro.trim() : motivo;
+      if (motivo === "Consumo pessoal" && !quem) return setErro("Escolha quem consumiu.");
+      const m = motivo === "Outro" ? outro.trim() : motivo === "Consumo pessoal" ? `Consumo pessoal — ${textoQuemConsumiu(quem, admins)}` : motivo;
       if (m.length < 3) return setErro("Informe o motivo.");
       const unidadesSaida = q * (unidade === "embalagem" ? porEmb : 1);
       const falta = unidadesSaida - Math.max(Number(item.saldo_unidades), 0);
@@ -106,6 +114,8 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
           valor={tipo}
           aoMudar={(v) => {
             setTipo(v);
+            // saída (consumo, perda...) começa em unidades, para não tirar um fardo inteiro sem querer
+            if (v === "saida") setUnidade("unidade");
             setErro(null);
           }}
           opcoes={[
@@ -155,6 +165,21 @@ export function MovimentoEstoqueDialog({ item, aoFechar }: { item: ItemEstoque; 
                 </Select>
               )}
             </Campo>
+            {motivo === "Consumo pessoal" && (
+              <Campo rotulo="Quem consumiu">
+                {(id) => (
+                  <Select id={id} value={quem} onChange={(e) => setQuem(e.target.value)}>
+                    <option value="">Escolha…</option>
+                    {admins.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                    {admins.length > 1 && <option value="ambos">Os dois ({admins.join(" e ")})</option>}
+                  </Select>
+                )}
+              </Campo>
+            )}
             {motivo === "Outro" && <Campo rotulo="Qual?">{(id) => <Input id={id} value={outro} onChange={(e) => setOutro(e.target.value)} />}</Campo>}
             {(() => {
               const q = lerDecimal(qtd) ?? 0;

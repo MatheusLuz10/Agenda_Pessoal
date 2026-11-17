@@ -1575,5 +1575,27 @@ await as(SEM_PERFIL);
 await expectErr("ninguém lê a tabela de tentativas pela internet", "select * from deusede.senha_tentativas", /permission denied/);
 await asSuper();
 
+console.log("\n45) CONSUMO PESSOAL: quem consumiu e relatório (0039)");
+await as(ADMIN);
+const cpGelo = await rpcOk("produto gelo (venda R$ 15)", "salvar_produto", { nome: "Gelo consumo teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
+await rpcOk("entrada de 10 a R$ 8", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "entrada", quantidade: 10, custo: 8 });
+await rpcOk("Matheus consome 2", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 2, motivo: "Consumo pessoal — Matheus Luz" });
+await rpcOk("os dois consomem 1", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Consumo pessoal — Matheus Luz e J. Heron" });
+await rpcOk("perda não entra no relatório", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Perda / avaria" });
+const cpIns = await rpcOk("insumo do Braseiro", "braseiro_salvar_insumo", { nome: "Picanha consumo teste", tipo: "carne", unidade: "g" });
+await rpcOk("compra 1 kg por R$ 60", "braseiro_registrar_compra", { insumo_id: cpIns.id, quantidade: 1000, valor_total: 60 });
+await rpcOk("J. Heron consome 200 g no Braseiro", "braseiro_movimentar_insumo", { insumo_id: cpIns.id, tipo: "consumo_proprio", quantidade: 200, motivo: "Consumo pessoal — J. Heron" });
+const rel = await rpc("relatorio_consumo_pessoal", {});
+const doGelo = rel.itens.filter((x) => x.produto === "Gelo consumo teste");
+const doBr = rel.itens.find((x) => x.produto === "Picanha consumo teste");
+doGelo.length === 2 && doGelo.every((x) => num(x.custo_unitario) === 8 && num(x.preco_venda_unitario) === 15)
+  ? pass("DEU SEDE!: só o consumo pessoal (sem a perda), custo da última entrada R$ 8 e venda R$ 15") : bad("itens DEU SEDE", JSON.stringify(doGelo));
+num(doGelo.find((x) => /e J\. Heron/.test(x.motivo))?.quantidade) === 1 ? pass("guarda quem consumiu (os dois)") : bad("quem consumiu");
+doBr && num(doBr.quantidade) === 200 && Math.abs(num(doBr.custo_unitario) - 0.06) < 1e-6 && doBr.origem === "braseiro"
+  ? pass("Braseiro: 200 g a R$ 0,06/g") : bad("item Braseiro", JSON.stringify(doBr));
+await as(LEITOR);
+await rpcErr("perfil consulta não vê o consumo pessoal", "relatorio_consumo_pessoal", {}, /Só administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
