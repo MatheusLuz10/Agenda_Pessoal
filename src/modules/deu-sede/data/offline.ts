@@ -90,6 +90,8 @@ export interface Armazenamento {
   listarFila(): Promise<ItemFila[]>;
   gravarItem(item: ItemFila): Promise<void>;
   apagarItem(chave: string): Promise<void>;
+  /** apaga as cópias guardadas para o modo sem internet (a fila de envios fica) */
+  limparLeituras(): Promise<void>;
 }
 
 export function armazenamentoMemoria(): Armazenamento {
@@ -101,6 +103,7 @@ export function armazenamentoMemoria(): Armazenamento {
     listarFila: async () => [...fila.values()].map((i) => ({ ...i })),
     gravarItem: async (i) => void fila.set(i.chave, { ...i }),
     apagarItem: async (k) => void fila.delete(k),
+    limparLeituras: async () => void leituras.clear(),
   };
 }
 
@@ -137,6 +140,7 @@ function armazenamentoIndexedDB(): Armazenamento {
     listarFila: () => pedido<ItemFila[]>("fila", "readonly", (s) => s.getAll()),
     gravarItem: (i) => pedido("fila", "readwrite", (s) => s.put(i)).then(() => undefined),
     apagarItem: (k) => pedido("fila", "readwrite", (s) => s.delete(k)).then(() => undefined),
+    limparLeituras: () => pedido("leituras", "readwrite", (s) => s.clear()).then(() => undefined),
   };
 }
 

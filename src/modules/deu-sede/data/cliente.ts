@@ -226,6 +226,25 @@ export async function chamar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T>
 // Supabase com modo offline (ver data/offline.ts)
 // ---------------------------------------------------------------------
 const armazenamento = novoArmazenamento();
+
+/**
+ * Ao "Sair": apaga do aparelho as cópias dos dados (modo sem internet), as
+ * senhas guardadas para conferir sem internet e quem estava usando.
+ * Os envios que ainda esperam internet NÃO são apagados.
+ */
+export async function limparDadosDoAparelho() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i) ?? "";
+      if (k.startsWith("deusede:pin-offline:") || k.startsWith("deusede:operadores-offline:") || k === "deusede:operador") localStorage.removeItem(k);
+    }
+    sessionStorage.removeItem("deusede:autorizacao");
+    sessionStorage.removeItem("deusede:desbloqueado-ate");
+  } catch {
+    /* sem armazenamento */
+  }
+  await armazenamento.limparLeituras().catch(() => undefined);
+}
 const usuarioId = () => usuarioAtual ?? sessaoGuardada()?.user.id ?? null;
 const chaveLeitura = (fn: string, payload: object) => `${usuarioId() ?? "-"}|${fn}|${JSON.stringify(payload)}`;
 

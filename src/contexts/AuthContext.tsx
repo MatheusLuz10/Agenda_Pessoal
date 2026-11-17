@@ -73,6 +73,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // segurança: ao sair, os dados guardados no aparelho são apagados
+    // (os envios que ainda esperam internet continuam guardados)
+    await import("@/modules/deu-sede/data/cliente").then((m) => m.limparDadosDoAparelho()).catch(() => undefined);
     if (supabase) await supabase.auth.signOut();
   };
 

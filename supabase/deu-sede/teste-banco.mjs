@@ -1457,7 +1457,7 @@ e3.ok && e3.operador.papel === "atendente" ? pass("1122 entra como atendente") :
 (await rpc("entrar_operador", { pin: "9999" })).ok === false ? pass("senha errada não entra") : bad("senha errada entrou");
 (await rpc("verificar_senha", { pin: "1122" })).ok === false && (await rpc("verificar_senha", { pin: "5678" })).ok === true
   ? pass("área protegida: só senha de administrador libera") : bad("verificar_senha");
-await rpcErr("trocar com a senha atual errada", "trocar_senha_operador", { pin_atual: "0000", pin_novo: "4321" }, /atual incorreta/);
+(await rpc("trocar_senha_operador", { pin_atual: "0000", pin_novo: "4321" }))?.erro === "Senha atual incorreta." ? pass("trocar com a senha atual errada é recusado") : bad("senha atual errada");
 await rpcErr("não pode usar a senha de outra pessoa", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "5678" }, /outra pessoa/);
 await rpcErr("senha nova precisa de 4 números", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "12" }, /4 números/);
 const tr = await rpcOk("Matheus Luz troca a senha para 4321", "trocar_senha_operador", { pin_atual: "1234", pin_novo: "4321" });
@@ -1465,7 +1465,7 @@ tr?.operador?.pin_trocado === true ? pass("senha trocada") : bad("troca", JSON.s
 (await rpc("entrar_operador", { pin: "1234" })).ok === false && (await rpc("entrar_operador", { pin: "4321" })).operador?.nome === "Matheus Luz"
   ? pass("a senha antiga não vale mais; a nova vale") : bad("senha nova");
 await rpcErr("J. Heron não troca a senha do Matheus", "trocar_senha_operador", { operador_id: ops[0].id, pin_admin: "5678", pin_novo: "1111" }, /própria senha/);
-await rpcErr("atendente não autoriza troca", "trocar_senha_operador", { operador_id: ops[2].id, pin_admin: "1122", pin_novo: "3344" }, /administrador incorreta/);
+(await rpc("trocar_senha_operador", { operador_id: ops[2].id, pin_admin: "1122", pin_novo: "3344" }))?.erro === "Senha do administrador incorreta." ? pass("atendente não autoriza troca") : bad("atendente autorizou troca");
 await rpcOk("administrador troca a senha da atendente", "trocar_senha_operador", { operador_id: ops[2].id, pin_admin: "5678", pin_novo: "3344" });
 (await rpc("entrar_operador", { pin: "3344" })).operador?.papel === "atendente" ? pass("atendente entra com a senha nova") : bad("senha atendente");
 await rpcOk("registro com quem usava e quem autorizou", "registrar_atividade", { itens: [{ area: "produtos", acao: "salvar_produto", descricao: "Alterou o preço", operador: "Atendente", autorizado_por: "J. Heron" }] });
@@ -1539,6 +1539,40 @@ await rpcOk("apaga a categoria (sai do fornecedor)", "cp_excluir_categoria", { i
 (await rpc("cp_dados", {})).fornecedores.find((f) => f.id === cpB.id).categorias.length === 0 ? pass("categoria apagada sai do fornecedor") : bad("categoria no fornecedor");
 await as(LEITOR);
 await rpcErr("perfil consulta não usa a aba", "cp_dados", {}, /Só administrador/);
+await asSuper();
+
+console.log("\n44) SEGURANÇA (0038)");
+await as(ADMIN);
+(await one("select deusede.e_dono() d")).d === true ? pass("o dono (usuário mais antigo) é reconhecido") : bad("e_dono do admin");
+await as(LEITOR);
+(await one("select deusede.e_dono() d")).d === false ? pass("outro login não é o dono") : bad("leitor virou dono");
+(await db.query("select * from public.calendars")).rows.length === 0 ? pass("outro login não lê mais os dados da Agenda") : bad("Agenda aberta para outro login");
+await expectErr("outro login não grava na Agenda", "insert into public.calendars (nome) values ('x')", /row-level security|violates/);
+await as(ADMIN);
+(await db.query("select * from public.calendars")).rows.length >= 1 ? pass("o dono continua vendo a Agenda") : bad("dono perdeu a Agenda");
+await as(null);
+await expectErr("visitante sem login não cria solicitação", "insert into public.service_requests (descricao) values ('spam')", /permission denied/);
+await expectErr("visitante sem login não confere senha", "select deusede.entrar_operador('{\"pin\":\"5678\"}')", /permission denied/);
+// força bruta: 10 erros travam por 5 minutos
+await as(OUTRO_ANTIGO);
+await asSuper();
+await db.exec(`insert into deusede.perfis (id, nome, papel) values ('${SEM_PERFIL}', 'Balcão teste', 'vendedor') on conflict (id) do nothing`);
+await as(SEM_PERFIL);
+let travou = false;
+for (let i = 0; i < 12; i++) {
+  try { await db.query(`select deusede.entrar_operador('{"pin":"${String(9000 + i)}"}')`); }
+  catch (e) { if (/Muitas senhas erradas/.test(e.message)) { travou = i; break; } }
+}
+travou === 10 ? pass("depois de 10 senhas erradas, trava (a 11ª é recusada)") : bad("não travou", travou);
+await rpcErr("travado, nem a senha certa entra", "entrar_operador", { pin: "5678" }, /Muitas senhas erradas/);
+await asSuper();
+await db.exec(`update deusede.senha_tentativas set bloqueado_ate = now() - interval '1 second' where usuario_id = '${SEM_PERFIL}'`);
+await as(SEM_PERFIL);
+(await rpc("entrar_operador", { pin: "5678" }))?.ok === true ? pass("passado o tempo, a senha certa entra e zera a contagem") : bad("não destravou");
+await asSuper();
+(await one(`select count(*)::int n from deusede.senha_tentativas where usuario_id = '${SEM_PERFIL}'`)).n === 0 ? pass("contagem zerada depois do acerto") : bad("contagem não zerou");
+await as(SEM_PERFIL);
+await expectErr("ninguém lê a tabela de tentativas pela internet", "select * from deusede.senha_tentativas", /permission denied/);
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

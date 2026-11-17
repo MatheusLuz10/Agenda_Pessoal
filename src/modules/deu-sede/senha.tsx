@@ -646,7 +646,9 @@ function TrocarMinhaSenha({ aoTerminar }: { aoTerminar: () => void }) {
     setSalvando(true);
     setErro(null);
     try {
-      const r = await executar<{ operador: Operador }>("trocar_senha_operador", { pin_atual: atual, pin_novo: nova });
+      const r = await executar<{ ok?: boolean; erro?: string; operador: Operador }>("trocar_senha_operador", { pin_atual: atual, pin_novo: nova });
+      // 0038: senha errada volta como resposta (para o servidor contar a tentativa)
+      if (r.ok === false) throw new Error(r.erro ?? "Senha atual incorreta.");
       if (r.operador.id !== operador?.id) throw new Error("A senha atual é de outra pessoa.");
       entrar({ ...operador, ...r.operador });
       setOk(true);
