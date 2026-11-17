@@ -1,4 +1,4 @@
-import type { FormaConta } from "@/modules/deu-sede/data/tipos";
+import type { FormaConta, MovimentoCaixa } from "@/modules/deu-sede/data/tipos";
 import { hojeISO, somarDias } from "@/modules/deu-sede/domain/formatos";
 
 // Contas a pagar (migração 0016): à vista = paga na hora (sai do caixa);
@@ -53,4 +53,18 @@ export function situacaoVencimento(vencimento: string, hoje = hojeISO()): { text
   if (d <= 7) return { texto: `Vence em ${d} ${d === 1 ? "dia" : "dias"}`, tom: "atencao" };
   const [y, m, dia] = vencimento.slice(0, 10).split("-");
   return { texto: `Vence ${dia}/${m}/${y}`, tom: "normal" };
+}
+
+// Troco inicial: o dinheiro que já havia quando o caixa começou. Entra uma
+// vez só, como entrada avulsa "Troco inicial" no 1º dia do caixa. Um
+// "saldo inicial" lançado antes em "Movimentar caixa" vale como o mesmo.
+export const DESCRICAO_TROCO_INICIAL = "Troco inicial";
+
+export function trocoInicialLancado(movimentos: Pick<MovimentoCaixa, "origem" | "descricao">[]): boolean {
+  return movimentos.some((m) => m.origem === "entrada_manual" && /^(troco|saldo)\s+inicial/i.test(String(m.descricao ?? "").trim()));
+}
+
+/** Dia do 1º lançamento do caixa (sem lançamentos: hoje). */
+export function primeiroDiaDoCaixa(movimentos: Pick<MovimentoCaixa, "data">[], hoje = hojeISO()): string {
+  return movimentos.reduce((menor, m) => (m.data.slice(0, 10) < menor ? m.data.slice(0, 10) : menor), hoje);
 }
