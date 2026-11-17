@@ -13,6 +13,7 @@ import { useCadastros } from "@/modules/deu-sede/data/hooks";
 import type { Embalagem, ItemEstoque, Produto } from "@/modules/deu-sede/data/tipos";
 import { arredondar, contemBusca, descreverEmbalagem, descreverVolume, lerDecimal, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { EditarEmGrupo } from "./EditarEmGrupo";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
@@ -74,6 +75,8 @@ export function ProdutosPage() {
   const [escopoMargem, setEscopoMargem] = useState<EscopoMargem>("todos");
   const [categoriaMargem, setCategoriaMargem] = useState("");
   const [soSemPreco, setSoSemPreco] = useState(false);
+  // 2 ou mais marcados: editar fornecedor, categoria, embalagem, marca e observação juntos
+  const [editandoGrupo, setEditandoGrupo] = useState(false);
 
   const estoquePorProduto = useMemo(() => new Map((estoque.dados ?? []).map((e) => [e.produto_id, e])), [estoque.dados]);
 
@@ -303,6 +306,18 @@ export function ProdutosPage() {
                   <Pencil className="size-4" /> Editar
                 </LinkBotao>
               )}
+              {marcados.length > 1 && (
+                <Button
+                  variant="contorno"
+                  size="sm"
+                  onClick={() => {
+                    setResultado(null);
+                    setEditandoGrupo(true);
+                  }}
+                >
+                  <Pencil className="size-4" /> Editar juntos
+                </Button>
+              )}
               <Button variant="contorno" size="sm" onClick={() => abrirMargem("selecionados")}>
                 <Tag className="size-4" /> Margem de venda
               </Button>
@@ -501,6 +516,20 @@ export function ProdutosPage() {
         aoFechar={() => setPrecoDe(null)}
         aoSalvar={(p) => setResultado({ tom: "sucesso", texto: `Preço de venda de ${p.nome}: ${moeda(p.preco_venda)} por unidade.` })}
       />
+      {editandoGrupo && dados && (
+        <EditarEmGrupo
+          produtos={marcados}
+          categorias={dados.categorias}
+          fornecedores={dados.fornecedores.filter((f) => f.ativo)}
+          vinculosPorProduto={vinculosPorProduto}
+          aoFechar={() => setEditandoGrupo(false)}
+          aoConcluir={(r) => {
+            setResultado(r);
+            setEditandoGrupo(false);
+            setSelecionados(new Set());
+          }}
+        />
+      )}
       <Confirmar
         aberto={precificando}
         titulo="Margem de venda"
