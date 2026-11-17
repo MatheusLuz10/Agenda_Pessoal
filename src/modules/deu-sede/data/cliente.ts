@@ -128,7 +128,7 @@ export type FuncaoRPC =
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
-  relatorio_consumo_pessoal: "0039_consumo_pessoal.sql",
+  relatorio_consumo_pessoal: "0043_consumo_pessoal.sql",
   cp_dados: "0037_comparar_precos.sql",
   cp_salvar_categoria: "0037_comparar_precos.sql",
   cp_excluir_categoria: "0037_comparar_precos.sql",

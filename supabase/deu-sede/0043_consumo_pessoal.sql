@@ -1,5 +1,5 @@
 -- =====================================================================
--- DEU SEDE! — Migração 0039: RELATÓRIO DE CONSUMO PESSOAL.
+-- DEU SEDE! — Migração 0043: RELATÓRIO DE CONSUMO PESSOAL.
 --
 -- Junta o que saiu como "Consumo pessoal":
 --   * DEU SEDE!: saídas do estoque com o motivo "Consumo pessoal — Nome";
@@ -10,7 +10,7 @@
 -- custo cadastrado no produto.
 --
 -- Como aplicar: SQL Editor -> colar este arquivo inteiro -> Run.
--- Rodar depois da 0038. Pode rodar de novo sem problema (idempotente).
+-- Rodar depois da 0042. Pode rodar de novo sem problema (idempotente).
 -- =====================================================================
 
 -- p: { de, ate }

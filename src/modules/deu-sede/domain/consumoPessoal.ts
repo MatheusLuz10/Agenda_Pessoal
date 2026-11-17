@@ -1,4 +1,4 @@
-// RELATÓRIO DE CONSUMO PESSOAL (migração 0039): quem consumiu, quantidade
+// RELATÓRIO DE CONSUMO PESSOAL (migração 0043): quem consumiu, quantidade
 // e valores. "Os dois" divide o valor ao meio na conta de cada um.
 
 export interface ItemConsumo {

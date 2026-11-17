@@ -1575,7 +1575,7 @@ await as(SEM_PERFIL);
 await expectErr("ninguém lê a tabela de tentativas pela internet", "select * from deusede.senha_tentativas", /permission denied/);
 await asSuper();
 
-console.log("\n45) CONSUMO PESSOAL: quem consumiu e relatório (0039)");
+console.log("\n45) CONSUMO PESSOAL: quem consumiu e relatório (0043)");
 await as(ADMIN);
 const cpGelo = await rpcOk("produto gelo (venda R$ 15)", "salvar_produto", { nome: "Gelo consumo teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
 await rpcOk("entrada de 10 a R$ 8", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "entrada", quantidade: 10, custo: 8 });

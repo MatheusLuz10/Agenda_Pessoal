@@ -11,7 +11,7 @@ import { exportarExcel, exportarPdf, type Relatorio } from "@/modules/deu-sede/e
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { descreverQuem, montarConsumo, totaisPorPessoa, type ItemConsumo } from "@/modules/deu-sede/domain/consumoPessoal";
 
-// RELATÓRIO DE CONSUMO PESSOAL (migração 0039): o que saiu como consumo
+// RELATÓRIO DE CONSUMO PESSOAL (migração 0043): o que saiu como consumo
 // pessoal na DEU SEDE! e no Braseiro, quem consumiu e quanto vale.
 
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
