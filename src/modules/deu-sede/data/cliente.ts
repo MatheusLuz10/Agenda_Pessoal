@@ -116,10 +116,24 @@ export type FuncaoRPC =
   | "recados_nao_lidos"
   | "informacoes_adm"
   | "salvar_informacao_adm"
-  | "excluir_informacao_adm";
+  | "excluir_informacao_adm"
+  | "cp_dados"
+  | "cp_salvar_categoria"
+  | "cp_excluir_categoria"
+  | "cp_salvar_fornecedor"
+  | "cp_salvar_produto"
+  | "cp_lancar_precos"
+  | "cp_excluir_preco";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
+  cp_dados: "0037_comparar_precos.sql",
+  cp_salvar_categoria: "0037_comparar_precos.sql",
+  cp_excluir_categoria: "0037_comparar_precos.sql",
+  cp_salvar_fornecedor: "0037_comparar_precos.sql",
+  cp_salvar_produto: "0037_comparar_precos.sql",
+  cp_lancar_precos: "0037_comparar_precos.sql",
+  cp_excluir_preco: "0037_comparar_precos.sql",
   registrar_venda: "0024_corrigir_baixa_vendas_estoque.sql",
   listar_vendas: "0009_pdv.sql",
   resumo_vendas: "0009_pdv.sql",
@@ -282,6 +296,13 @@ function lerOperadoresOffline(): Record<string, unknown> {
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
+  // comparar preços (0037): grava só com internet
+  "cp_salvar_categoria",
+  "cp_excluir_categoria",
+  "cp_salvar_fornecedor",
+  "cp_salvar_produto",
+  "cp_lancar_precos",
+  "cp_excluir_preco",
   ...FUNCOES_OFFLINE,
   "salvar_seguranca",
   "salvar_rascunho",

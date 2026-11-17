@@ -1,6 +1,7 @@
 import {
   ChartColumn,
   LayoutDashboard,
+  Scale,
   Megaphone,
   ScrollText,
   Package,
@@ -44,6 +45,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "produtos", to: rota("produtos"), label: "Produtos", shortLabel: "Produtos", icon: Package, noCelular: false },
   { key: "fornecedores", to: rota("fornecedores"), label: "Fornecedores", shortLabel: "Fornec.", icon: Store, noCelular: false },
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
+  { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
   { key: "registros", to: rota("registros"), label: "Registros", shortLabel: "Registros", icon: ScrollText, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },

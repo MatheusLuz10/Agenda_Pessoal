@@ -1511,5 +1511,35 @@ await as(LEITOR);
 await rpcErr("perfil consulta não lê os avisos", "recados", {}, /Só administrador/);
 await asSuper();
 
+console.log("\n43) COMPARAR PREÇOS: aba própria (0037)");
+await as(ADMIN);
+const cpCat = await rpcOk("categoria Bebidas", "cp_salvar_categoria", { nome: "Bebidas" });
+await rpcErr("categoria repetida", "cp_salvar_categoria", { nome: " bebidas " }, /Já existe/);
+const cpA = await rpcOk("fornecedor só com o nome", "cp_salvar_fornecedor", { nome: "Atacadão Teste" });
+cpA?.nome === "Atacadão Teste" && cpA.cnpj === null ? pass("só o nome é obrigatório") : bad("fornecedor mínimo", JSON.stringify(cpA));
+const cpB = await rpcOk("fornecedor completo", "cp_salvar_fornecedor", {
+  nome: "Distribuidora B", cnpj: "12.345.678/0001-90", whatsapp: "(93) 99999-0000", cidade: "Uruará", uf: "pa",
+  prazo_entrega_dias: 2, pedido_minimo: 300, formas_pagamento: ["boleto", "pix", "xx"], categorias: [cpCat.id] });
+cpB?.cnpj === "12345678000190" && cpB.uf === "PA" && cpB.formas_pagamento.length === 2 && cpB.categorias[0] === cpCat.id
+  ? pass("CNPJ e WhatsApp só com números, UF em maiúscula, formas válidas e categoria") : bad("fornecedor completo", JSON.stringify(cpB));
+await rpcErr("CNPJ curto", "cp_salvar_fornecedor", { nome: "X Ltda", cnpj: "123" }, /14 números/);
+await rpcErr("CNPJ repetido", "cp_salvar_fornecedor", { nome: "Outra", cnpj: "12345678000190" }, /CNPJ/);
+await rpcErr("sem nome", "cp_salvar_fornecedor", { nome: "" }, /nome/);
+const cpP = await rpcOk("produto com categoria", "cp_salvar_produto", { nome: "Cerveja lata 350", categoria_id: cpCat.id });
+await rpcOk("preços: A fardo 12 por R$ 36 e B caixa 15 por R$ 42", "cp_lancar_precos", { autor: "Matheus Luz", precos: [
+  { fornecedor_id: cpA.id, produto_id: cpP.id, embalagem: "fardo", unidades: 12, preco: 36, data: "2026-11-01" },
+  { fornecedor_id: cpB.id, produto_id: cpP.id, embalagem: "caixa", unidades: 15, preco: 42, data: "2026-11-01" },
+  { fornecedor_id: cpA.id, produto_id: cpP.id, embalagem: "fardo", unidades: 12, preco: 39.6, data: "2026-11-10" } ] });
+const cpD = await rpc("cp_dados", {});
+const cpPa = cpD.precos.filter((x) => x.fornecedor_id === cpA.id);
+cpPa.length === 2 && num(cpPa[0].preco_unitario) === 3.3 && num(cpD.precos.find((x) => x.fornecedor_id === cpB.id).preco_unitario) === 2.8
+  ? pass("preço por unidade calculado (A R$ 3,30, B R$ 2,80) e histórico guardado") : bad("preços", JSON.stringify(cpD.precos));
+await rpcErr("preço negativo", "cp_lancar_precos", { precos: [{ fornecedor_id: cpA.id, produto_id: cpP.id, preco: -1 }] }, /Preço inválido/);
+await rpcOk("apaga a categoria (sai do fornecedor)", "cp_excluir_categoria", { id: cpCat.id });
+(await rpc("cp_dados", {})).fornecedores.find((f) => f.id === cpB.id).categorias.length === 0 ? pass("categoria apagada sai do fornecedor") : bad("categoria no fornecedor");
+await as(LEITOR);
+await rpcErr("perfil consulta não usa a aba", "cp_dados", {}, /Só administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
