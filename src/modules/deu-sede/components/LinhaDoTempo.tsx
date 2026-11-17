@@ -16,6 +16,8 @@ function descrever(e: Evento): string {
       return `Recebimento cancelado: ${e.detalhe}`;
     case "concluido_com_pendencia":
       return "Concluído com itens pendentes";
+    case "itens_alterados":
+      return "Produtos alterados";
     default:
       return e.acao;
   }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleCheck, ClipboardCopy, FileDown, List, MessageCircle, Minus, Plus, ShoppingCart, X } from "lucide-react";
+import { CircleCheck, ClipboardCopy, FileDown, List, MessageCircle, ShoppingCart, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -11,7 +11,7 @@ import { Secao } from "@/modules/deu-sede/components/ui/secao";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
-import type { ContaPagar, Embalagem, ItemEstoque, PainelFinanceiro, PedidoDetalhe, PedidoResumo, Produto } from "@/modules/deu-sede/data/tipos";
+import type { ContaPagar, ItemEstoque, PainelFinanceiro, PedidoDetalhe, PedidoResumo, Produto } from "@/modules/deu-sede/data/tipos";
 import { arredondar, contemBusca, dataBR, descreverEmbalagem, lerDecimal, moeda, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { erroEscolha, escolhaInicial, payloadEscolha } from "@/modules/deu-sede/domain/financeiro";
 import { EscolhaPagamentoCampos } from "@/modules/deu-sede/components/EscolhaPagamento";
@@ -20,15 +20,8 @@ import { registrarAtividade } from "@/modules/deu-sede/data/atividades";
 import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
 import { cn } from "@/lib/utils";
-
-// Valor de partida de cada produto para o fornecedor escolhido: preço atual
-// do fornecedor > custo da última entrada (nota) > custo do cadastro.
-interface Base {
-  tipo: Embalagem;
-  unidades: number;
-  preco: number | null;
-  origem: string;
-}
+import { Contador } from "./Contador";
+import { precoDePartida, type Base } from "./precoBase";
 
 interface Marcado {
   qtd: string;
@@ -87,16 +80,7 @@ export function PedidoSimplesPage() {
 
   const custoEntrada = useMemo(() => new Map((estoque.dados ?? []).map((e) => [e.produto_id, e.ultimo_custo_unitario])), [estoque.dados]);
 
-  const base = (p: Produto): Base => {
-    const v = (vinculosPorFornecedor.get(fornecedorId) ?? []).find((x) => x.produto_id === p.id && x.ativo && x.preco_atual !== null);
-    if (v) return { tipo: v.tipo_embalagem, unidades: v.unidades_por_embalagem, preco: Number(v.preco_atual), origem: "preço do fornecedor" };
-    const c = custoEntrada.get(p.id);
-    if (c !== null && c !== undefined)
-      return { tipo: p.tipo_embalagem, unidades: p.unidades_por_embalagem, preco: arredondar(Number(c) * p.unidades_por_embalagem), origem: "último custo" };
-    if (p.custo_referencia != null)
-      return { tipo: p.tipo_embalagem, unidades: p.unidades_por_embalagem, preco: arredondar(Number(p.custo_referencia) * p.unidades_por_embalagem), origem: "custo do cadastro" };
-    return { tipo: p.tipo_embalagem, unidades: p.unidades_por_embalagem, preco: null, origem: "sem preço" };
-  };
+  const base = (p: Produto): Base => precoDePartida(p, vinculosPorFornecedor.get(fornecedorId) ?? [], custoEntrada);
 
   // ---- Registros (logs): o que foi marcado, desmarcado e alterado
   const nomeProduto = (id: string) => cad?.produtos.find((x) => x.id === id)?.nome ?? "produto";
@@ -498,42 +482,6 @@ export function PedidoSimplesPage() {
         aoConfirmar={realizar}
       />
     </>
-  );
-}
-
-// Quantidade com − e + ao lado (o campo continua editável). "+" num produto
-// não marcado já marca com 1; "−" até zero desmarca.
-function Contador({ nome, valor, aoMudar }: { nome: string; valor: string; aoMudar: (qtd: string | null) => void }) {
-  const n = lerDecimal(valor);
-  const atual = n === null || Number.isNaN(n) ? 0 : n;
-  const botao =
-    "flex size-10 shrink-0 items-center justify-center rounded-xl border border-linha bg-superficie text-verde hover:border-amarelo disabled:opacity-40";
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        className={botao}
-        aria-label={`Diminuir ${nome}`}
-        disabled={atual <= 0}
-        onClick={() => {
-          const novo = arredondar(atual - 1, 3);
-          aoMudar(novo <= 0 ? null : paraCampo(novo));
-        }}
-      >
-        <Minus className="size-4" />
-      </button>
-      <Input
-        aria-label={`Quantidade de ${nome}`}
-        inputMode="decimal"
-        placeholder="0"
-        className="h-10 w-12 min-w-0 px-1 text-center"
-        value={valor}
-        onChange={(e) => aoMudar(e.target.value)}
-      />
-      <button type="button" className={botao} aria-label={`Aumentar ${nome}`} onClick={() => aoMudar(paraCampo(arredondar(atual + 1, 3)))}>
-        <Plus className="size-4" />
-      </button>
-    </div>
   );
 }
 

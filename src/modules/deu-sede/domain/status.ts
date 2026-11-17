@@ -55,9 +55,13 @@ export function pedidoEncerrado(status: PedidoStatus): boolean {
   return status === "recebido" || status === "cancelado";
 }
 
-/** Só pedidos em elaboração podem ter itens, preços e frete alterados. */
+/**
+ * Produtos do pedido (entrar, sair, quantidade, valor) mudam até o primeiro
+ * recebimento, mesmo depois de enviado ao fornecedor (ver 0040). Quem chama
+ * confere também se não há recebimento registrado.
+ */
 export function pedidoPermiteEditarItens(status: PedidoStatus): boolean {
-  return status === "em_elaboracao" || status === "aguardando_aprovacao";
+  return ["em_elaboracao", "aguardando_aprovacao", "aprovado", "enviado", "confirmado", "em_transporte"].includes(status);
 }
 
 /** Recebimentos só podem ser lançados depois que o pedido saiu para o fornecedor. */

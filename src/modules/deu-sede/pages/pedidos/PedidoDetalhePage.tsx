@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { CalendarClock, ClipboardCopy, FileDown, MessageCircle, PackageCheck, XCircle } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { CalendarClock, ClipboardCopy, FileDown, MessageCircle, PackageCheck, Pencil, X, XCircle } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -13,13 +13,14 @@ import { LinhaDoTempo } from "@/modules/deu-sede/components/LinhaDoTempo";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useEnvio } from "@/modules/deu-sede/data/hooks";
-import type { ContaPagar, PainelFinanceiro, PedidoDetalhe } from "@/modules/deu-sede/data/tipos";
+import type { ContaPagar, EdicaoPedido, PainelFinanceiro, PedidoDetalhe } from "@/modules/deu-sede/data/tipos";
 import { EscolhaPagamentoCampos } from "@/modules/deu-sede/components/EscolhaPagamento";
 import { erroEscolha, escolhaInicial, payloadEscolha, situacaoVencimento } from "@/modules/deu-sede/domain/financeiro";
 import {
   PEDIDO_STATUS_LABEL,
   pedidoAceitaRecebimento,
   pedidoEncerrado,
+  pedidoPermiteEditarItens,
   proximosStatusPedido,
   type PedidoStatus,
 } from "@/modules/deu-sede/domain/status";
@@ -48,6 +49,9 @@ export function PedidoDetalhePage() {
   const [concluir, setConcluir] = useState(false);
   const [editarEntrega, setEditarEntrega] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  // voltou da tela "Editar pedido": mostra o que aconteceu (uma vez)
+  const edicaoRecebida = (useLocation().state as { edicao?: EdicaoPedido } | null)?.edicao ?? null;
+  const [edicao, setEdicao] = useState(edicaoRecebida);
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (p === undefined || (carregando && !p)) return <Carregando />;
@@ -60,6 +64,7 @@ export function PedidoDetalhePage() {
   const proximos = proximosStatusPedido(p.status).filter((s) => BOTOES[s]);
   const podeCancelar = proximosStatusPedido(p.status).includes("cancelado");
   const divergencias = p.itens.filter((i) => i.maior_preco_cobrado !== null && Number(i.maior_preco_cobrado) !== Number(i.preco_embalagem));
+  const podeEditarProdutos = pedidoPermiteEditarItens(p.status) && !p.recebimentos.some((r) => !r.cancelado_em);
 
   function abrirWhatsapp() {
     if (!numeroWa) return;
@@ -97,6 +102,8 @@ export function PedidoDetalhePage() {
           </>
         }
       />
+
+      {edicao && <AvisoEdicao edicao={edicao} reenviar={reenviar && !!numeroWa} aoReenviar={abrirWhatsapp} aoFechar={() => setEdicao(null)} />}
 
       {(podeEnviar || reenviar) && !numeroWa && (
         <Aviso tom="atencao" className="mb-4">
@@ -155,7 +162,17 @@ export function PedidoDetalhePage() {
             )}
           </Secao>
 
-          <Secao titulo="Produtos" semPadding>
+          <Secao
+            titulo="Produtos"
+            semPadding
+            acoes={
+              podeEditarProdutos && (
+                <LinkBotao size="sm" variant="contorno" to={rota("pedidos", p.id, "editar")}>
+                  <Pencil className="size-4" /> Editar produtos
+                </LinkBotao>
+              )
+            }
+          >
             <Tabela>
               <thead>
                 <tr>
@@ -318,6 +335,47 @@ export function PedidoDetalhePage() {
       />
       {editarEntrega && <EditarEntrega pedido={p} aoFechar={() => setEditarEntrega(false)} />}
     </>
+  );
+}
+
+// Resultado da edição dos produtos: novo total, o que houve com a conta e
+// o lembrete de mandar a lista nova ao fornecedor.
+function AvisoEdicao({ edicao, reenviar, aoReenviar, aoFechar }: { edicao: EdicaoPedido; reenviar: boolean; aoReenviar: () => void; aoFechar: () => void }) {
+  const c = edicao.conta;
+  const dif = Number(c?.diferenca ?? 0);
+  return (
+    <Aviso tom={c && !c.ajustada ? "atencao" : "sucesso"} className="mb-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          {edicao.mudou ? (
+            <p>
+              <strong>Produtos alterados.</strong> Total {moeda(edicao.total_antes)} → {moeda(edicao.total_depois)}.
+            </p>
+          ) : (
+            <p>Nada mudou no pedido.</p>
+          )}
+          {c?.como === "repago_a_vista" && dif !== 0 && (
+            <p>
+              Pago à vista: {dif > 0 ? `mais ${moeda(dif)} saiu do caixa` : `${moeda(-dif)} voltou para o caixa`}
+              {c.saldo_caixa !== undefined && c.saldo_caixa !== null && ` (saldo ${moeda(c.saldo_caixa)})`}.
+            </p>
+          )}
+          {c?.como === "parcelas_refeitas" && <p>Contas a pagar: {c.parcelas === 1 ? "a conta foi atualizada" : `as ${c.parcelas} parcelas foram refeitas`} com o valor novo.</p>}
+          {c && !c.ajustada && c.aviso && <p>{c.aviso}</p>}
+          {edicao.mudou && reenviar && (
+            <p>
+              O fornecedor ainda tem a lista antiga.{" "}
+              <Button size="sm" variant="contorno" className="ml-1" onClick={aoReenviar}>
+                <MessageCircle className="size-4" /> Mandar a lista nova
+              </Button>
+            </p>
+          )}
+        </div>
+        <button type="button" aria-label="Fechar aviso" onClick={aoFechar} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-texto-suave hover:text-texto">
+          <X className="size-4" />
+        </button>
+      </div>
+    </Aviso>
   );
 }
 
