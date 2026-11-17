@@ -597,6 +597,7 @@ function textoComprovante(v: Venda): string {
   const l: string[] = [];
   l.push(v.empresa?.nome || "DEU SEDE!");
   if (v.empresa?.cnpj) l.push(`CNPJ ${v.empresa.cnpj}`);
+  if (v.empresa?.inscricao_estadual) l.push(`IE ${v.empresa.inscricao_estadual}`);
   l.push(`Venda ${v.numero_formatado} · ${dataHoraBR(v.created_at)}`);
   l.push("--------------------------------");
   for (const i of v.itens) {

@@ -1575,5 +1575,19 @@ await as(SEM_PERFIL);
 await expectErr("ninguém lê a tabela de tentativas pela internet", "select * from deusede.senha_tentativas", /permission denied/);
 await asSuper();
 
+console.log("\n45) Inscrição Estadual da empresa (0039)");
+await as(ADMIN);
+const emp45 = await rpcOk("salva a inscrição estadual", "salvar_empresa", { nome: "DEU SEDE!", cnpj: "11222333000181", inscricao_estadual: " 15.123.456-7 " });
+emp45?.inscricao_estadual === "15.123.456-7" ? pass("guarda sem espaços nas pontas") : bad("IE salva", emp45?.inscricao_estadual);
+(await rpc("empresa"))?.inscricao_estadual === "15.123.456-7" ? pass("aparece ao ler os dados da empresa") : bad("IE na leitura");
+(await rpcOk("tela antiga (sem o campo) não apaga a inscrição", "salvar_empresa", { nome: "DEU SEDE!", cnpj: "11222333000181" }))?.inscricao_estadual === "15.123.456-7"
+  ? pass("inscrição continua lá") : bad("IE apagada por tela antiga");
+(await rpcOk("aceita ISENTO", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "isento" }))?.inscricao_estadual === "ISENTO" ? pass("ISENTO em maiúsculas") : bad("ISENTO");
+(await rpcOk("campo vazio limpa", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "" }))?.inscricao_estadual === null ? pass("vazio vira sem inscrição") : bad("IE vazia");
+await rpcErr("mais de 20 caracteres é recusado", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "1".repeat(21) }, /muito longa/);
+await as(LEITOR);
+await rpcErr("só o administrador altera", "salvar_empresa", { nome: "X", inscricao_estadual: "123" }, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

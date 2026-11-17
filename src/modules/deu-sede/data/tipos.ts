@@ -176,6 +176,8 @@ export interface Recebimento {
 export interface Empresa {
   nome: string;
   cnpj: string | null;
+  /** 0039 (opcional) */
+  inscricao_estadual?: string | null;
   telefone: string | null;
   email: string | null;
   endereco: string | null;
