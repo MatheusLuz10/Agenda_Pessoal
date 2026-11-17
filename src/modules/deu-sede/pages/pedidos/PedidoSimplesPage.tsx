@@ -22,6 +22,7 @@ import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
 import { cn } from "@/lib/utils";
 import { Contador } from "./Contador";
 import { precoDePartida, type Base } from "./precoBase";
+import { itemAOrcar } from "@/modules/deu-sede/domain/status";
 
 interface Marcado {
   qtd: string;
@@ -173,6 +174,8 @@ export function PedidoSimplesPage() {
   const escolhidas = linhas.filter((l) => l.m);
   const todosVisiveisMarcados = visiveis.length > 0 && visiveis.every((l) => l.m);
   const totalGeral = arredondar(escolhidas.reduce((s, l) => s + (l.total ?? 0), 0));
+  // produtos marcados sem valor: vão no pedido como solicitação de orçamento
+  const aOrcar = escolhidas.filter((l) => l.preco === null || !(l.preco > 0)).length;
   const ativosForn = cad.fornecedores.filter((f) => f.ativo);
   const fornecedor = fornecedores.get(fornecedorId);
 
@@ -181,14 +184,15 @@ export function PedidoSimplesPage() {
     if (escolhidas.length === 0) return envio.setErro("Marque ao menos um produto.");
     for (const l of escolhidas) {
       if (l.qtd === null || Number.isNaN(l.qtd) || l.qtd <= 0) return envio.setErro(`Informe a quantidade de "${l.p.nome}".`);
-      if (l.preco === null || Number.isNaN(l.preco) || l.preco < 0) return envio.setErro(`Informe o valor de "${l.p.nome}".`);
+      // sem valor: vai como solicitação de orçamento; só valor inválido barra
+      if (l.preco !== null && (Number.isNaN(l.preco) || l.preco < 0)) return envio.setErro(`Valor inválido em "${l.p.nome}".`);
     }
     envio.setErro(null);
     setConfirmar(true);
   }
 
   async function realizar() {
-    const erroPag = erroEscolha(pagamento, totalGeral);
+    const erroPag = totalGeral > 0 ? erroEscolha(pagamento, totalGeral) : null;
     if (erroPag) throw new Error(erroPag);
     const itensLog = escolhidas.map((l) => ({ produto: l.p.nome, quantidade: l.qtd, valor: l.preco, total: l.total }));
     let r: { pedidos: PedidoResumo[] };
@@ -201,7 +205,8 @@ export function PedidoSimplesPage() {
           tipo_embalagem: l.b.tipo,
           unidades_por_embalagem: l.b.unidades,
           quantidade_embalagens: l.qtd,
-          preco_embalagem: l.preco,
+          // sem valor = 0: sai como "solicito orçamento"
+          preco_embalagem: l.preco ?? 0,
           desconto_valor: 0,
         })),
         fornecedores: [{ fornecedor_id: fornecedorId, frete: 0, desconto_geral: 0, observacoes: observacoes.trim() || undefined }],
@@ -217,10 +222,13 @@ export function PedidoSimplesPage() {
     // feito e a conta pode ser lançada depois pela tela do pedido
     let conta: ContaPagar | null = null;
     let erroConta: string | null = null;
-    try {
-      conta = await executar<ContaPagar>("lancar_conta_pagar", { pedido_id: r.pedidos[0].id, ...payloadEscolha(pagamento) });
-    } catch (e) {
-      erroConta = (e as Error).message;
+    // só orçamento (sem valor nenhum): a conta é lançada depois, com os preços
+    if (Number(r.pedidos[0].valor_total) > 0) {
+      try {
+        conta = await executar<ContaPagar>("lancar_conta_pagar", { pedido_id: r.pedidos[0].id, ...payloadEscolha(pagamento) });
+      } catch (e) {
+        erroConta = (e as Error).message;
+      }
     }
     const pedido = await chamar<PedidoDetalhe>("obter_pedido", { id: r.pedidos[0].id });
     const formaTexto = pagamento.forma === "a_vista" ? "à vista" : `parcelado em ${pagamento.parcelas}x`;
@@ -349,7 +357,7 @@ export function PedidoSimplesPage() {
                           <Input
                             aria-label={`Valor por embalagem de ${p.nome}`}
                             inputMode="decimal"
-                            placeholder="R$"
+                            placeholder="a orçar"
                             className="h-10"
                             value={m?.preco ?? paraCampo(b.preco, 2)}
                             onChange={(e) => marcar(p.id, { qtd: m?.qtd ?? "1", preco: e.target.value })}
@@ -362,10 +370,11 @@ export function PedidoSimplesPage() {
                           <p
                             className={cn(
                               "col-span-2 text-right font-semibold text-verde tabular-nums sm:col-span-1",
-                              total === null && "hidden sm:block",
+                              total === null && !m && "hidden sm:block",
+                              m && !(total !== null && total > 0) && "text-sm font-medium text-marrom",
                             )}
                           >
-                            {total === null ? "—" : moeda(total)}
+                            {!m ? "—" : total !== null && total > 0 ? moeda(total) : "a orçar"}
                           </p>
                         </div>
                       </li>
@@ -392,11 +401,11 @@ export function PedidoSimplesPage() {
                       <span className="min-w-0 break-words text-verde">
                         <strong className="tabular-nums">{l.qtd === null || Number.isNaN(l.qtd) ? "?" : paraCampo(l.qtd)} ×</strong> {l.p.nome}{" "}
                         <span className="text-texto-suave">
-                          ({descreverEmbalagem(l.b.tipo, l.b.unidades).toLowerCase()} · {moeda(l.preco)})
+                          ({descreverEmbalagem(l.b.tipo, l.b.unidades).toLowerCase()} · {l.preco !== null && l.preco > 0 ? moeda(l.preco) : "a orçar"})
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
-                        <span className="font-semibold text-verde tabular-nums">{moeda(l.total)}</span>
+                        <span className="font-semibold text-verde tabular-nums">{l.total !== null && l.total > 0 ? moeda(l.total) : "a orçar"}</span>
                         <button
                           type="button"
                           aria-label={`Tirar ${l.p.nome} do pedido`}
@@ -418,6 +427,7 @@ export function PedidoSimplesPage() {
             <p className="min-w-0 leading-tight text-verde">
               <span className="block text-xs sm:inline sm:text-base">
                 {escolhidas.length} {escolhidas.length === 1 ? "produto" : "produtos"}
+                {aOrcar > 0 && ` (${aOrcar} a orçar)`}
                 <span className="hidden sm:inline"> · </span>
               </span>
               <strong className="text-base tabular-nums sm:text-lg">
@@ -450,7 +460,7 @@ export function PedidoSimplesPage() {
 
       <Confirmar
         aberto={confirmar}
-        titulo="Realizar pedido?"
+        titulo={aOrcar > 0 && aOrcar === escolhidas.length ? "Pedir orçamento?" : "Realizar pedido?"}
         mensagem={
           <>
             <p className="mb-2">
@@ -462,18 +472,28 @@ export function PedidoSimplesPage() {
                   <span className="min-w-0 break-words">
                     {paraCampo(l.qtd)} × {l.p.nome}
                   </span>
-                  <span className="shrink-0 tabular-nums">{moeda(l.total)}</span>
+                  <span className="shrink-0 tabular-nums">{l.total !== null && l.total > 0 ? moeda(l.total) : "a orçar"}</span>
                 </li>
               ))}
               <li className="flex justify-between gap-3 border-t border-linha pt-1 font-bold">
-                <span>Total</span>
+                <span>{aOrcar > 0 ? "Total (com preço)" : "Total"}</span>
                 <span className="tabular-nums">{moeda(totalGeral)}</span>
               </li>
             </ul>
-            <div className="mb-3 rounded-xl border border-linha p-3">
-              <p className="mb-2 text-sm font-semibold text-verde">Pagamento (vai para Contas a pagar)</p>
-              <EscolhaPagamentoCampos valor={pagamento} aoMudar={setPagamento} total={totalGeral} saldoCaixa={financeiro.dados?.saldo_caixa} />
-            </div>
+            {aOrcar > 0 && (
+              <p className="mb-3 rounded-xl bg-offwhite p-3 text-sm">
+                <strong>{aOrcar === 1 ? "1 produto sem valor vai" : `${aOrcar} produtos sem valor vão`}</strong> como <strong>solicitação de orçamento</strong>.
+                Quando o fornecedor responder, abra o pedido e use “Editar produtos” para pôr os valores.
+              </p>
+            )}
+            {totalGeral > 0 ? (
+              <div className="mb-3 rounded-xl border border-linha p-3">
+                <p className="mb-2 text-sm font-semibold text-verde">Pagamento (vai para Contas a pagar)</p>
+                <EscolhaPagamentoCampos valor={pagamento} aoMudar={setPagamento} total={totalGeral} saldoCaixa={financeiro.dados?.saldo_caixa} />
+              </div>
+            ) : (
+              <p className="mb-3 text-sm text-texto-suave">Sem valor ainda: o pagamento é lançado depois, quando os preços forem postos no pedido.</p>
+            )}
             <p>Em seguida aparecem a lista para o WhatsApp e o PDF do pedido.</p>
           </>
         }
@@ -551,6 +571,12 @@ function PedidoRealizado({
               Lançado em Contas a pagar: {conta.parcelas.length}× de {moeda(conta.parcelas[0]?.valor)}, a 1ª vence em {dataBR(conta.parcelas[0]?.vencimento)}.
             </>
           )}
+        </Aviso>
+      )}
+      {pedido.itens.some(itemAOrcar) && (
+        <Aviso tom="atencao" className="mb-4">
+          {pedido.itens.filter(itemAOrcar).length === 1 ? "1 produto foi" : `${pedido.itens.filter(itemAOrcar).length} produtos foram`} como solicitação de orçamento.
+          Quando o fornecedor mandar os valores, abra o pedido e use “Editar produtos”{conta ? "" : "; depois lance o pagamento"}.
         </Aviso>
       )}
       {erroConta && (

@@ -96,4 +96,22 @@ describe("WhatsApp", () => {
     expect(msg).toContain("Boleto 28 dias");
     expect(linkWhatsapp("5511999990000", "Olá & tchau")).toBe("https://wa.me/5511999990000?text=Ol%C3%A1%20%26%20tchau");
   });
+
+  it("produto sem preço vai como solicitação de orçamento", () => {
+    const item = (nome: string, preco: number) => ({
+      produto_nome: nome, quantidade_embalagens: 2, tipo_embalagem: "caixa", unidades_por_embalagem: 12,
+      preco_embalagem: preco, desconto_valor: 0, subtotal: preco * 2,
+    });
+    const base = { numero_formatado: "PED-00020", data_pedido: "2026-11-17", fornecedor_nome: "AmBev", total_descontos: 0, frete: 0,
+      condicao_pagamento: null, previsao_entrega: null, observacoes: null, empresa: { nome: "DEU SEDE!" }, fornecedor: null };
+    const misto = mensagemPedido({ ...base, itens: [item("Stella 600", 213.9), item("Corona 330", 0)], valor_bruto: 427.8, valor_total: 427.8 } as unknown as PedidoDetalhe);
+    expect(misto).toContain("*Pedido de compra PED-00020*");
+    expect(misto).toContain("2 × Caixa c/ 12 — *solicito orçamento*");
+    expect(misto.replace(/\s/g, " ")).toContain("*Total (itens com preço): R$ 427,80*");
+    expect(misto).toContain("1 item está sem preço");
+    const so = mensagemPedido({ ...base, itens: [item("Corona 330", 0)], valor_bruto: 0, valor_total: 0 } as unknown as PedidoDetalhe);
+    expect(so).toContain("*Solicitação de orçamento PED-00020*");
+    expect(so).not.toContain("Total");
+    expect(so).toContain("Por favor, envie o orçamento.");
+  });
 });

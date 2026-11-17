@@ -64,6 +64,14 @@ export function pedidoPermiteEditarItens(status: PedidoStatus): boolean {
   return ["em_elaboracao", "aguardando_aprovacao", "aprovado", "enviado", "confirmado", "em_transporte"].includes(status);
 }
 
+/**
+ * Produto do pedido sem preço (valor 0): vai como solicitação de orçamento.
+ * O valor entra depois, em "Editar produtos", quando o fornecedor responder.
+ */
+export function itemAOrcar(i: { preco_embalagem: number | string }): boolean {
+  return !(Number(i.preco_embalagem) > 0);
+}
+
 /** Recebimentos só podem ser lançados depois que o pedido saiu para o fornecedor. */
 export function pedidoAceitaRecebimento(status: PedidoStatus): boolean {
   return (

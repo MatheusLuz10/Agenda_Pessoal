@@ -19,6 +19,7 @@ import { erroEscolha, escolhaInicial, payloadEscolha, situacaoVencimento } from 
 import {
   PEDIDO_STATUS_LABEL,
   pedidoAceitaRecebimento,
+  itemAOrcar,
   pedidoEncerrado,
   pedidoPermiteEditarItens,
   proximosStatusPedido,
@@ -63,7 +64,8 @@ export function PedidoDetalhePage() {
   const reenviar = ["enviado", "confirmado", "em_transporte"].includes(p.status);
   const proximos = proximosStatusPedido(p.status).filter((s) => BOTOES[s]);
   const podeCancelar = proximosStatusPedido(p.status).includes("cancelado");
-  const divergencias = p.itens.filter((i) => i.maior_preco_cobrado !== null && Number(i.maior_preco_cobrado) !== Number(i.preco_embalagem));
+  const divergencias = p.itens.filter((i) => !itemAOrcar(i) && i.maior_preco_cobrado !== null && Number(i.maior_preco_cobrado) !== Number(i.preco_embalagem));
+  const aOrcar = p.itens.filter(itemAOrcar).length;
   const podeEditarProdutos = pedidoPermiteEditarItens(p.status) && !p.recebimentos.some((r) => !r.cancelado_em);
 
   function abrirWhatsapp() {
@@ -116,6 +118,12 @@ export function PedidoDetalhePage() {
           ) : (
             "Copie a mensagem abaixo e envie por outro meio."
           )}
+        </Aviso>
+      )}
+      {aOrcar > 0 && !pedidoEncerrado(p.status) && (
+        <Aviso tom="atencao" className="mb-4">
+          {aOrcar === 1 ? "1 produto está" : `${aOrcar} produtos estão`} sem preço: {aOrcar === 1 ? "foi" : "foram"} como <strong>solicitação de orçamento</strong>.
+          {podeEditarProdutos ? " Quando o fornecedor mandar os valores, use “Editar produtos” para pô-los no pedido." : ""}
         </Aviso>
       )}
       {divergencias.length > 0 && (
@@ -192,7 +200,7 @@ export function PedidoDetalhePage() {
                       <Link to={rota("produtos", i.produto_id)} className="font-medium text-verde hover:underline">
                         {i.produto_nome}
                       </Link>
-                      <span className="block text-xs text-texto-suave">{moedaUnitaria(i.preco_unitario)}/un</span>
+                      {!itemAOrcar(i) && <span className="block text-xs text-texto-suave">{moedaUnitaria(i.preco_unitario)}/un</span>}
                     </td>
                     <td>{descreverEmbalagem(i.tipo_embalagem, i.unidades_por_embalagem)}</td>
                     <td className="num">{numero(i.quantidade_embalagens)}</td>
@@ -201,9 +209,9 @@ export function PedidoDetalhePage() {
                       {Number(i.quantidade_danificada) > 0 && <span className="block text-xs text-perigo">{numero(i.quantidade_danificada)} avariada(s)</span>}
                     </td>
                     <td className="num">{Number(i.quantidade_pendente) > 0 ? <Badge tone="amarelo">{numero(i.quantidade_pendente)}</Badge> : "—"}</td>
-                    <td className="num">{moeda(i.preco_embalagem)}</td>
+                    <td className="num">{itemAOrcar(i) ? <Badge tone="amarelo">a orçar</Badge> : moeda(i.preco_embalagem)}</td>
                     <td className="num">
-                      {moeda(i.subtotal)}
+                      {itemAOrcar(i) ? "—" : moeda(i.subtotal)}
                       {Number(i.desconto_valor) > 0 && <span className="block text-xs text-texto-suave">desc. {moeda(i.desconto_valor)}</span>}
                     </td>
                   </tr>
@@ -215,9 +223,10 @@ export function PedidoDetalhePage() {
               <div className="flex justify-between"><dt>Descontos</dt><dd className="tabular-nums">− {moeda(p.total_descontos)}</dd></div>
               <div className="flex justify-between"><dt>Frete</dt><dd className="tabular-nums">{moeda(p.frete)}</dd></div>
               <div className="mt-1 flex justify-between border-t border-linha pt-2 text-base font-bold text-verde">
-                <dt>Total do pedido</dt>
+                <dt>{aOrcar > 0 ? "Total (itens com preço)" : "Total do pedido"}</dt>
                 <dd className="tabular-nums">{moeda(p.valor_total)}</dd>
               </div>
+              {aOrcar > 0 && <div className="flex justify-between text-marrom"><dt>A orçar</dt><dd>{aOrcar} {aOrcar === 1 ? "produto" : "produtos"}</dd></div>}
               <div className="flex justify-between text-texto-suave"><dt>Já recebido (valor)</dt><dd className="tabular-nums">{moeda(p.valor_recebido_itens)}</dd></div>
             </dl>
           </Secao>
@@ -362,6 +371,9 @@ function AvisoEdicao({ edicao, reenviar, aoReenviar, aoFechar }: { edicao: Edica
           )}
           {c?.como === "parcelas_refeitas" && <p>Contas a pagar: {c.parcelas === 1 ? "a conta foi atualizada" : `as ${c.parcelas} parcelas foram refeitas`} com o valor novo.</p>}
           {c && !c.ajustada && c.aviso && <p>{c.aviso}</p>}
+          {!c && edicao.mudou && Number(edicao.total_antes) === 0 && Number(edicao.total_depois) > 0 && (
+            <p>Agora o pedido tem valor: lance o pagamento em “Contas a pagar”, ao lado.</p>
+          )}
           {edicao.mudou && reenviar && (
             <p>
               O fornecedor ainda tem a lista antiga.{" "}
@@ -420,7 +432,7 @@ function ContaDoPedido({ pedido }: { pedido: PedidoDetalhe }) {
   const [lancando, setLancando] = useState(false);
   const [pagamento, setPagamento] = useState(escolhaInicial);
   const proxima = conta?.parcelas.find((x) => x.status === "aberta");
-  const podeLancar = pedido.status !== "cancelado" && (conta === null || conta?.status === "cancelada");
+  const podeLancar = pedido.status !== "cancelado" && Number(pedido.valor_total) > 0 && (conta === null || conta?.status === "cancelada");
 
   return (
     <Secao
@@ -444,7 +456,15 @@ function ContaDoPedido({ pedido }: { pedido: PedidoDetalhe }) {
           ]}
         />
       )}
-      {conta === null && <p className="text-sm text-texto-suave">{pedido.status === "cancelado" ? "Pedido cancelado: não vai para contas a pagar." : "Este pedido ainda não está em contas a pagar."}</p>}
+      {conta === null && (
+        <p className="text-sm text-texto-suave">
+          {pedido.status === "cancelado"
+            ? "Pedido cancelado: não vai para contas a pagar."
+            : Number(pedido.valor_total) > 0
+              ? "Este pedido ainda não está em contas a pagar."
+              : "Pedido sem valor ainda (orçamento): ponha os preços em “Editar produtos” e lance o pagamento aqui."}
+        </p>
+      )}
       {podeLancar && (
         <Button className="mt-3" variant="contorno" onClick={() => setLancando(true)}>
           Lançar pagamento ({moeda(pedido.valor_total)})

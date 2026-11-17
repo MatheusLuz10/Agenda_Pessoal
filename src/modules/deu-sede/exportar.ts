@@ -35,6 +35,8 @@ const OFFWHITE: [number, number, number] = [242, 232, 213];
 
 function formatar(v: string | number | null, f: Formato = "texto"): string {
   if (v === null || v === undefined || v === "") return "—";
+  // texto numa coluna de valor (ex.: "a orçar") sai como está
+  if (typeof v === "string" && f !== "texto" && f !== "data" && Number.isNaN(Number(v))) return v;
   const n = Number(v);
   switch (f) {
     case "moeda":
@@ -207,6 +209,7 @@ export async function exportarExcel(r: Relatorio) {
   };
   const valorExcel = (v: string | number | null, f: Formato = "texto") => {
     if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "string" && f !== "texto" && f !== "data" && Number.isNaN(Number(v))) return v;
     if (f === "data") {
       const [y, m, d] = String(v).slice(0, 10).split("-").map(Number);
       return new Date(Date.UTC(y, m - 1, d));

@@ -93,7 +93,9 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
   const [confirmar, setConfirmar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Record<string, Marcado>>(() =>
-    Object.fromEntries(pedido.itens.map((i) => [`i:${i.id}`, { qtd: paraCampo(Number(i.quantidade_embalagens)), preco: paraCampo(Number(i.preco_embalagem), 2) }])),
+    Object.fromEntries(
+      pedido.itens.map((i) => [`i:${i.id}`, { qtd: paraCampo(Number(i.quantidade_embalagens)), preco: Number(i.preco_embalagem) > 0 ? paraCampo(Number(i.preco_embalagem), 2) : "" }]),
+    ),
   );
 
   const linhas = useMemo<Linha[]>(() => {
@@ -112,7 +114,7 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
           unidades: i.unidades_por_embalagem,
           qtdAntes: Number(i.quantidade_embalagens),
           precoAntes: Number(i.preco_embalagem),
-          precoPartida: Number(i.preco_embalagem),
+          precoPartida: Number(i.preco_embalagem) > 0 ? Number(i.preco_embalagem) : null,
           desconto: Number(i.desconto_valor) || 0,
         };
       })
@@ -156,7 +158,9 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
   // o que muda (para o resumo e para saber se tem algo a salvar)
   const entram = escolhidas.filter((c) => !c.l.itemId);
   const saem = calc.filter((c) => c.l.itemId && !c.m);
-  const mudam = escolhidas.filter((c) => c.l.itemId && (c.qtd !== c.l.qtdAntes || (c.preco !== null && arredondar(c.preco) !== c.l.precoAntes)));
+  const mudam = escolhidas.filter((c) => c.l.itemId && (c.qtd !== c.l.qtdAntes || arredondar(c.preco ?? 0) !== c.l.precoAntes));
+  const aOrcar = escolhidas.filter((c) => !(c.preco !== null && c.preco > 0)).length;
+  const textoPreco = (v: number | null) => (v !== null && v > 0 ? moeda(v) : "a orçar");
   const temMudanca = entram.length + saem.length + mudam.length > 0;
   const jaEnviado = ["enviado", "confirmado", "em_transporte"].includes(pedido.status);
 
@@ -172,7 +176,8 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
     if (escolhidas.length === 0) return setErro("O pedido precisa de ao menos um produto. Para desistir de tudo, cancele o pedido.");
     for (const c of escolhidas) {
       if (c.qtd === null || Number.isNaN(c.qtd) || c.qtd <= 0) return setErro(`Informe a quantidade de "${c.l.nome}".`);
-      if (c.preco === null || Number.isNaN(c.preco) || c.preco < 0) return setErro(`Informe o valor de "${c.l.nome}".`);
+      // sem valor: fica como solicitação de orçamento
+      if (c.preco !== null && (Number.isNaN(c.preco) || c.preco < 0)) return setErro(`Valor inválido em "${c.l.nome}".`);
     }
     setErro(null);
     setConfirmar(true);
@@ -183,8 +188,8 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
       id: pedido.id,
       itens: escolhidas.map((c) =>
         c.l.itemId
-          ? { id: c.l.itemId, quantidade_embalagens: c.qtd, preco_embalagem: c.preco }
-          : { produto_id: c.l.produtoId, tipo_embalagem: c.l.tipo, unidades_por_embalagem: c.l.unidades, quantidade_embalagens: c.qtd, preco_embalagem: c.preco },
+          ? { id: c.l.itemId, quantidade_embalagens: c.qtd, preco_embalagem: c.preco ?? 0 }
+          : { produto_id: c.l.produtoId, tipo_embalagem: c.l.tipo, unidades_por_embalagem: c.l.unidades, quantidade_embalagens: c.qtd, preco_embalagem: c.preco ?? 0 },
       ),
     });
     if (r.mudou) {
@@ -231,7 +236,7 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
               <Input
                 aria-label={`Valor por embalagem de ${l.nome}`}
                 inputMode="decimal"
-                placeholder="R$"
+                placeholder="a orçar"
                 className="h-10"
                 value={m?.preco ?? paraCampo(l.precoPartida, 2)}
                 onChange={(e) => marcar(l.chave, { qtd: m?.qtd ?? (l.qtdAntes !== null ? paraCampo(l.qtdAntes) : "1"), preco: e.target.value })}
@@ -241,8 +246,14 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
                 valor={m?.qtd ?? ""}
                 aoMudar={(qtd) => marcar(l.chave, qtd === null ? null : { preco: m?.preco ?? paraCampo(l.precoPartida, 2), qtd })}
               />
-              <p className={cn("col-span-2 text-right font-semibold text-verde tabular-nums sm:col-span-1", total === null && "hidden sm:block")}>
-                {total === null ? "—" : moeda(total)}
+              <p
+                className={cn(
+                  "col-span-2 text-right font-semibold text-verde tabular-nums sm:col-span-1",
+                  total === null && !m && "hidden sm:block",
+                  m && !(total !== null && total > 0) && "text-sm font-medium text-marrom",
+                )}
+              >
+                {!m ? "—" : total !== null && total > 0 ? moeda(total) : "a orçar"}
               </p>
             </div>
           </li>
@@ -300,7 +311,8 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
         <div className="sticky bottom-20 z-10 flex items-center justify-between gap-2 rounded-xl border border-linha bg-superficie p-2 shadow-lg sm:gap-3 sm:p-3 lg:bottom-4">
           <p className="min-w-0 leading-tight text-verde">
             <span className="block text-xs sm:text-sm">
-              {escolhidas.length} {escolhidas.length === 1 ? "produto" : "produtos"} · antes {moeda(totalAntes)}
+              {escolhidas.length} {escolhidas.length === 1 ? "produto" : "produtos"}
+              {aOrcar > 0 && ` (${aOrcar} a orçar)`} · antes {moeda(totalAntes)}
             </span>
             <strong className="text-base tabular-nums sm:text-lg">
               <span className="hidden sm:inline">Total </span>
@@ -332,13 +344,18 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
               <p>
                 <strong>Mudam:</strong>{" "}
                 {mudam
-                  .map((c) => `${c.l.nome}: ${c.qtd !== c.l.qtdAntes ? `${paraCampo(c.l.qtdAntes)} → ${paraCampo(c.qtd)}` : ""}${c.qtd !== c.l.qtdAntes && c.preco !== c.l.precoAntes ? ", " : ""}${c.preco !== null && arredondar(c.preco) !== c.l.precoAntes ? `${moeda(c.l.precoAntes)} → ${moeda(c.preco)}` : ""}`)
+                  .map((c) => {
+                    const mudouQtd = c.qtd !== c.l.qtdAntes;
+                    const mudouPreco = arredondar(c.preco ?? 0) !== c.l.precoAntes;
+                    return `${c.l.nome}: ${mudouQtd ? `${paraCampo(c.l.qtdAntes)} → ${paraCampo(c.qtd)}` : ""}${mudouQtd && mudouPreco ? ", " : ""}${mudouPreco ? `${textoPreco(c.l.precoAntes)} → ${textoPreco(c.preco)}` : ""}`;
+                  })
                   .join("; ")}
               </p>
             )}
             <p className="font-semibold">
-              Total: {moeda(totalAntes)} → {moeda(totalNovo)}
+              Total{aOrcar > 0 ? " (com preço)" : ""}: {moeda(totalAntes)} → {moeda(totalNovo)}
             </p>
+            {aOrcar > 0 && <p className="text-sm">{aOrcar === 1 ? "1 produto continua" : `${aOrcar} produtos continuam`} sem valor (solicitação de orçamento).</p>}
             <p className="text-sm text-texto-suave">
               Se o pedido está em Contas a pagar, a conta acompanha o novo total (pago à vista: a diferença sai ou volta para o caixa).
               {jaEnviado && " Depois, mande a lista nova ao fornecedor."}
