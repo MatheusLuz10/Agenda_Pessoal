@@ -28,6 +28,7 @@ import {
 import { dataBR, dataHoraBR, descreverEmbalagem, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
+import { registrarAtividade } from "@/modules/deu-sede/data/atividades";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
 
 // Mudanças de status feitas por botão nesta tela (recebimento e
@@ -49,6 +50,7 @@ export function PedidoDetalhePage() {
   const [cancelar, setCancelar] = useState(false);
   const [concluir, setConcluir] = useState(false);
   const [editarEntrega, setEditarEntrega] = useState(false);
+  const [renomear, setRenomear] = useState(false);
   const [copiado, setCopiado] = useState(false);
   // voltou da tela "Editar pedido": mostra o que aconteceu (uma vez)
   const edicaoRecebida = (useLocation().state as { edicao?: EdicaoPedido } | null)?.edicao ?? null;
@@ -87,10 +89,13 @@ export function PedidoDetalhePage() {
   return (
     <>
       <PageHeader
-        title={`Pedido ${p.numero_formatado}`}
+        title={p.nome ? `${p.numero_formatado} · ${p.nome}` : `Pedido ${p.numero_formatado}`}
         description={`${p.fornecedor_nome} · ${dataBR(p.data_pedido)}`}
         actions={
           <>
+            <Button variant="contorno" onClick={() => setRenomear(true)}>
+              <Pencil className="size-4" /> {p.nome ? "Mudar nome" : "Dar nome"}
+            </Button>
             {pedidoAceitaRecebimento(p.status) && !soPedidos && (
               <LinkBotao to={rota("recebimentos", "novo", p.id)}>
                 <PackageCheck className="size-4" /> Registrar recebimento
@@ -343,6 +348,7 @@ export function PedidoDetalhePage() {
         }}
       />
       {editarEntrega && <EditarEntrega pedido={p} aoFechar={() => setEditarEntrega(false)} />}
+      {renomear && <Renomear pedido={p} aoFechar={() => setRenomear(false)} />}
     </>
   );
 }
@@ -388,6 +394,64 @@ function AvisoEdicao({ edicao, reenviar, aoReenviar, aoFechar }: { edicao: Edica
         </button>
       </div>
     </Aviso>
+  );
+}
+
+// Nome do pedido: só o nome muda; o código (PED-…) continua o mesmo.
+function Renomear({ pedido, aoFechar }: { pedido: PedidoDetalhe; aoFechar: () => void }) {
+  const [nome, setNome] = useState(pedido.nome ?? "");
+  const { enviando, erro, enviar } = useEnvio();
+  async function salvar() {
+    const novo = nome.trim();
+    const ok = await enviar(() => executar("renomear_pedido", { id: pedido.id, nome: novo }));
+    if (!ok) return;
+    if (novo !== (pedido.nome ?? "")) {
+      registrarAtividade("pedidos", "renomeou_pedido", `Nome do pedido ${pedido.numero_formatado}: ${pedido.nome || "sem nome"} → ${novo || "sem nome"}`, {
+        pedido_id: pedido.id,
+        pedido: pedido.numero_formatado,
+        de: pedido.nome ?? null,
+        para: novo || null,
+      });
+    }
+    aoFechar();
+  }
+  return (
+    <Dialogo
+      aberto
+      titulo={`Nome do pedido ${pedido.numero_formatado}`}
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="contorno" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button data-principal onClick={salvar} disabled={enviando}>
+            Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Campo rotulo="Nome do pedido" ajuda={`O código ${pedido.numero_formatado} não muda. Em branco: fica só o código.`}>
+          {(id) => (
+            <Input
+              id={id}
+              value={nome}
+              maxLength={80}
+              placeholder="Ex.: Cervejas da semana"
+              onChange={(e) => setNome(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void salvar();
+                }
+              }}
+            />
+          )}
+        </Campo>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
   );
 }
 

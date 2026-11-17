@@ -18,6 +18,8 @@ function descrever(e: Evento): string {
       return "Concluído com itens pendentes";
     case "itens_alterados":
       return "Produtos alterados";
+    case "renomeado":
+      return "Nome do pedido";
     default:
       return e.acao;
   }

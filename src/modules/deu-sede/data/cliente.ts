@@ -36,6 +36,7 @@ export type FuncaoRPC =
   | "mudar_status_pedido"
   | "atualizar_pedido"
   | "editar_itens_pedido"
+  | "renomear_pedido"
   | "registrar_recebimento"
   | "concluir_pedido"
   | "listar_recebimentos"
@@ -129,6 +130,7 @@ export type FuncaoRPC =
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   editar_itens_pedido: "0040_editar_itens_pedido.sql",
+  renomear_pedido: "0041_nome_do_pedido.sql",
   cp_dados: "0037_comparar_precos.sql",
   cp_salvar_categoria: "0037_comparar_precos.sql",
   cp_excluir_categoria: "0037_comparar_precos.sql",
@@ -319,6 +321,7 @@ function lerOperadoresOffline(): Record<string, unknown> {
 const ESCRITAS = new Set<string>([
   // editar produtos de pedido (0040): mexe em Contas a pagar, só com internet
   "editar_itens_pedido",
+  "renomear_pedido",
   // comparar preços (0037): grava só com internet
   "cp_salvar_categoria",
   "cp_excluir_categoria",

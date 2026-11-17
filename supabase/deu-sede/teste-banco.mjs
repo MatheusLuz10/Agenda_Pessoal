@@ -1662,5 +1662,31 @@ await rpcErr("pedido cancelado não muda", "editar_itens_pedido", { id: pedSo.id
 (await one("select deusede.texto_moeda(1234.5) t")).t === "R$ 1.234,50" ? pass("valores no histórico em reais (R$ 1.234,50)") : bad("texto_moeda");
 await asSuper();
 
+console.log("\n47) Nome do pedido (0041)");
+await as(PEDIDOS);
+const ren1 = await rpcOk("login de pedidos dá nome ao pedido", "renomear_pedido", { id: ped46.id, nome: "  Cervejas da semana  " });
+ren1?.nome === "Cervejas da semana" && ren1.numero_formatado === det46.numero_formatado
+  ? pass(`nome "Cervejas da semana"; o código continua ${ren1.numero_formatado}`) : bad("renomear", JSON.stringify([ren1?.nome, ren1?.numero_formatado]));
+const evRen = ren1?.eventos?.find((e) => e.acao === "renomeado");
+evRen && evRen.detalhe === "sem nome → “Cervejas da semana”" ? pass(`histórico: ${evRen.detalhe}`) : bad("evento renomeado", evRen?.detalhe);
+(await rpc("listar_pedidos", { busca: "semana" }))?.some((x) => x.id === ped46.id) ? pass("a busca da lista acha pelo nome") : bad("busca pelo nome");
+(await rpc("listar_pedidos", { busca: det46.numero_formatado }))?.[0]?.nome === "Cervejas da semana" ? pass("a lista traz o nome") : bad("nome na lista");
+const ren2 = await rpcOk("mesmo nome de novo não registra outra vez", "renomear_pedido", { id: ped46.id, nome: "Cervejas da semana" });
+ren2?.eventos?.filter((e) => e.acao === "renomeado").length === 1 ? pass("sem evento repetido") : bad("evento repetido");
+await rpcErr("nome com mais de 80 letras é recusado", "renomear_pedido", { id: ped46.id, nome: "x".repeat(81) }, /muito longo/);
+(await rpcOk("renomeia pedido cancelado", "renomear_pedido", { id: pedSo.id, nome: "Pedido desistido" }))?.nome === "Pedido desistido"
+  ? pass("cancelado aceita só o nome") : bad("renomear cancelado");
+await asSuper();
+await expectErr("cancelado continua travado para o resto", `update deusede.pedidos set observacoes = 'x' where id = '${pedSo.id}'`, /não pode mais ser alterado/);
+await expectErr("o código não muda", `update deusede.pedidos set numero = numero + 1000 where id = '${ped46.id}'`, /não podem ser alterados/);
+await as(PEDIDOS);
+(await rpc("renomear_pedido", { id: ped46.id, nome: "" }))?.nome === null ? pass("nome vazio: volta a ficar só com o código") : bad("limpar nome");
+await as(LEITOR);
+await rpcErr("perfil consulta não renomeia", "renomear_pedido", { id: ped46.id, nome: "X" }, /permissão/);
+await as(ADMIN);
+Array.isArray(await rpc("pedidos_comprados", {})) || (await one("select count(*)::int n from deusede.pedidos_comprados('{}')")).n >= 0
+  ? pass("relatório de compras (pedidos_comprados) continua funcionando") : bad("pedidos_comprados");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

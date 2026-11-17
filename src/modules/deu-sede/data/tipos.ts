@@ -130,6 +130,8 @@ export interface PedidoResumo {
   quantidade_pendente: number;
   created_at: string;
   nota_entrada_id?: string | null;
+  /** nome dado ao pedido (0041); o código continua o mesmo */
+  nome?: string | null;
 }
 
 export interface PedidoItem {
