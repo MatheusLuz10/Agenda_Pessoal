@@ -1575,7 +1575,7 @@ await as(SEM_PERFIL);
 await expectErr("ninguém lê a tabela de tentativas pela internet", "select * from deusede.senha_tentativas", /permission denied/);
 await asSuper();
 
-console.log("\n45) CONSUMO PESSOAL: quem consumiu e relatório (0043)");
+console.log("\n47) CONSUMO PESSOAL: quem consumiu e relatório (0043)");
 await as(ADMIN);
 const cpGelo = await rpcOk("produto gelo (venda R$ 15)", "salvar_produto", { nome: "Gelo consumo teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
 await rpcOk("entrada de 10 a R$ 8", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "entrada", quantidade: 10, custo: 8 });
@@ -1596,6 +1596,145 @@ doBr && num(doBr.quantidade) === 200 && Math.abs(num(doBr.custo_unitario) - 0.06
 await as(LEITOR);
 await rpcErr("perfil consulta não vê o consumo pessoal", "relatorio_consumo_pessoal", {}, /Só administrador/);
 await asSuper();
+
+console.log("\n45) Inscrição Estadual da empresa (0039)");
+await as(ADMIN);
+const emp45 = await rpcOk("salva a inscrição estadual", "salvar_empresa", { nome: "DEU SEDE!", cnpj: "11222333000181", inscricao_estadual: " 15.123.456-7 " });
+emp45?.inscricao_estadual === "15.123.456-7" ? pass("guarda sem espaços nas pontas") : bad("IE salva", emp45?.inscricao_estadual);
+(await rpc("empresa"))?.inscricao_estadual === "15.123.456-7" ? pass("aparece ao ler os dados da empresa") : bad("IE na leitura");
+(await rpcOk("tela antiga (sem o campo) não apaga a inscrição", "salvar_empresa", { nome: "DEU SEDE!", cnpj: "11222333000181" }))?.inscricao_estadual === "15.123.456-7"
+  ? pass("inscrição continua lá") : bad("IE apagada por tela antiga");
+(await rpcOk("aceita ISENTO", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "isento" }))?.inscricao_estadual === "ISENTO" ? pass("ISENTO em maiúsculas") : bad("ISENTO");
+(await rpcOk("campo vazio limpa", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "" }))?.inscricao_estadual === null ? pass("vazio vira sem inscrição") : bad("IE vazia");
+await rpcErr("mais de 20 caracteres é recusado", "salvar_empresa", { nome: "DEU SEDE!", inscricao_estadual: "1".repeat(21) }, /muito longa/);
+await as(LEITOR);
+await rpcErr("só o administrador altera", "salvar_empresa", { nome: "X", inscricao_estadual: "123" }, /administrador/);
+await asSuper();
+
+console.log("\n46) Editar os produtos de um pedido já feito (0040)");
+await as(PEDIDOS);
+const ped46 = (await rpcOk("login de pedidos faz um pedido (2 refri × 30)", "gerar_pedidos", {
+  lote_id: "46464646-4646-4646-4646-464646464646",
+  itens: [{ fornecedor_id: fa.id, produto_id: refri.id, tipo_embalagem: "fardo", unidades_por_embalagem: 6, quantidade_embalagens: 2, preco_embalagem: 30 }],
+  fornecedores: [{ fornecedor_id: fa.id }] }))?.pedidos?.[0];
+const conta46 = await rpcOk("pago à vista (R$ 60,00 sai do caixa)", "lancar_conta_pagar", { pedido_id: ped46.id, forma: "a_vista" });
+await rpcOk("enviado ao fornecedor", "mudar_status_pedido", { id: ped46.id, status: "enviado" });
+await as(ADMIN);
+const caixa46 = await saldoCaixa();
+await as(PEDIDOS);
+let det46 = await rpc("obter_pedido", { id: ped46.id });
+const itemRefri46 = det46.itens[0];
+const ed1 = await rpcOk("acrescenta 3 cervejas × 40 e muda o refri para 1", "editar_itens_pedido", { id: ped46.id, itens: [
+  { id: itemRefri46.id, quantidade_embalagens: 1, preco_embalagem: 30 },
+  { produto_id: brahma.id, quantidade_embalagens: 3, preco_embalagem: 40 }] });
+ed1?.mudou === true && num(ed1.total_antes) === 60 && num(ed1.total_depois) === 150 && ed1.pedido.itens.length === 2 && ed1.pedido.status === "enviado"
+  ? pass("total 60,00 → 150,00; continua enviado") : bad("edição 1", JSON.stringify([ed1?.total_antes, ed1?.total_depois, ed1?.pedido?.status]));
+ed1?.conta?.ajustada === true && ed1.conta.como === "repago_a_vista" && num(ed1.conta.diferenca) === 90
+  ? pass("conta à vista refeita: a diferença (R$ 90,00) sai do caixa") : bad("conta após edição", JSON.stringify(ed1?.conta));
+const ev46 = ed1?.pedido?.eventos?.find((e) => e.acao === "itens_alterados");
+ev46 && /Entrou: 3 × Cerveja Teste/.test(ev46.detalhe) && /Refrigerante Teste 2 L: 2 → 1/.test(ev46.detalhe) && /R\$ 60,00 → R\$ 150,00/.test(ev46.detalhe)
+  ? pass(`histórico: "${ev46.detalhe}"`) : bad("evento", ev46?.detalhe);
+await as(ADMIN);
+(await saldoCaixa()) === Math.round((caixa46 - 90) * 100) / 100 ? pass("caixa: só a diferença saiu") : bad("caixa", [caixa46, await saldoCaixa()]);
+const contas46 = await one("select count(*) filter (where status = 'cancelada')::int canceladas, count(*) filter (where status = 'paga')::int pagas, max(valor_total) filter (where status = 'paga') valor from contas_pagar where pedido_id = $1", [ped46.id]);
+contas46.canceladas === 1 && contas46.pagas === 1 && num(contas46.valor) === 150 ? pass("conta antiga cancelada, nova paga com R$ 150,00") : bad("contas do pedido", JSON.stringify(contas46));
+await as(PEDIDOS);
+det46 = await rpc("obter_pedido", { id: ped46.id });
+const itemCerv46 = det46.itens.find((i) => i.produto_id === brahma.id);
+const ed2 = await rpcOk("tira o refri do pedido", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemCerv46.id, quantidade_embalagens: 3, preco_embalagem: 40 }] });
+ed2?.pedido?.itens?.length === 1 && num(ed2.total_depois) === 120 && /Saiu: 1 × Refrigerante/.test(ed2.pedido.eventos.at(-1).detalhe)
+  ? pass("refri saiu; total R$ 120,00") : bad("tirar item", JSON.stringify([ed2?.pedido?.itens?.length, ed2?.total_depois]));
+await as(ADMIN);
+(await saldoCaixa()) === Math.round((caixa46 - 60) * 100) / 100 ? pass("tirou produto: R$ 30,00 voltou para o caixa") : bad("caixa após tirar", await saldoCaixa());
+await as(PEDIDOS);
+const ed3 = await rpcOk("salvar sem mudar nada", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemCerv46.id, quantidade_embalagens: 3, preco_embalagem: 40 }] });
+ed3?.mudou === false ? pass("nada mudou: não registra nem mexe na conta") : bad("sem mudança", ed3?.mudou);
+await rpcErr("pedido sem produto é recusado", "editar_itens_pedido", { id: ped46.id, itens: [] }, /ao menos um produto/);
+await rpcErr("produto repetido é recusado", "editar_itens_pedido", { id: ped46.id, itens: [
+  { id: itemCerv46.id, quantidade_embalagens: 3 }, { produto_id: brahma.id, quantidade_embalagens: 1, preco_embalagem: 40 }] }, /já está no pedido/);
+await rpcErr("quantidade zero é recusada", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemCerv46.id, quantidade_embalagens: 0 }] }, /quantidade/);
+await rpcErr("item de outro pedido é recusado", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemRefri46.id, quantidade_embalagens: 1 }] }, /não é deste pedido/);
+(await rpc("obter_pedido", { id: ped46.id })).itens.length === 1 ? pass("recusado não muda nada") : bad("erro mudou o pedido");
+await expectErr("a trava continua para quem mexe direto nos itens", `update deusede.pedido_itens set quantidade_embalagens = 9 where id = '${itemCerv46.id}'`, /não podem mais ser alterados|permission|row-level/);
+await as(LEITOR);
+await rpcErr("perfil consulta não edita", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemCerv46.id, quantidade_embalagens: 5 }] }, /permissão/);
+// parcelado sem nada pago: parcelas refeitas
+await as(PEDIDOS);
+const ped46b = (await rpc("gerar_pedidos", { lote_id: "46464646-4646-4646-4646-464646464647",
+  itens: [{ fornecedor_id: fa.id, produto_id: refri.id, tipo_embalagem: "fardo", unidades_por_embalagem: 6, quantidade_embalagens: 1, preco_embalagem: 30 }],
+  fornecedores: [{ fornecedor_id: fa.id }] })).pedidos[0];
+await rpc("lancar_conta_pagar", { pedido_id: ped46b.id, forma: "parcelado", parcelas: 3, primeiro_vencimento: "2030-02-10" });
+const it46b = (await rpc("obter_pedido", { id: ped46b.id })).itens[0];
+const ed4 = await rpcOk("parcelado em 3x sem pagamento: muda para 3 refri", "editar_itens_pedido", { id: ped46b.id, itens: [{ id: it46b.id, quantidade_embalagens: 3.5, preco_embalagem: 30 }] });
+await as(ADMIN);
+const parc46 = (await rpc("obter_conta_pagar", { pedido_id: ped46b.id }))?.parcelas?.map((x) => [num(x.valor), x.vencimento]);
+ed4?.conta?.como === "parcelas_refeitas" && JSON.stringify(parc46) === JSON.stringify([[35, "2030-02-10"], [35, "2030-03-10"], [35, "2030-04-10"]])
+  ? pass("parcelas refeitas: 3 × R$ 35,00 nas mesmas datas") : bad("parcelas", JSON.stringify([ed4?.conta, parc46]));
+// parcelado com parcela paga: não muda sozinho
+await rpc("pagar_parcela", { parcela_id: (await rpc("obter_conta_pagar", { pedido_id: ped46b.id })).parcelas[0].id });
+const ed5 = await rpcOk("com parcela paga, edita mesmo assim", "editar_itens_pedido", { id: ped46b.id, itens: [{ id: it46b.id, quantidade_embalagens: 2, preco_embalagem: 30 }] });
+ed5?.conta?.ajustada === false && /Contas a pagar/.test(ed5.conta.aviso) && num((await rpc("obter_conta_pagar", { pedido_id: ped46b.id })).valor_total) === 105
+  ? pass("conta com parcela paga não muda; aviso para ajustar") : bad("conta com parcela paga", JSON.stringify(ed5?.conta));
+// com recebimento: travado
+await rpc("mudar_status_pedido", { id: ped46b.id, status: "enviado" });
+(await rpc("registrar_recebimento", { pedido_id: ped46b.id, chave_idempotencia: "46464646-4646-4646-4646-46464646464a", itens: [{ pedido_item_id: it46b.id, quantidade_recebida: 1 }] }))?.status === "parcialmente_recebido"
+  ? pass("recebeu 1 de 2 (parcial)") : bad("recebimento parcial");
+await rpcErr("pedido com recebimento não muda mais", "editar_itens_pedido", { id: ped46b.id, itens: [{ id: it46b.id, quantidade_embalagens: 2 }] }, /já tem recebimento/);
+await rpcErr("pedido cancelado não muda", "editar_itens_pedido", { id: pedSo.id, itens: [{ produto_id: refri.id, quantidade_embalagens: 1, preco_embalagem: 1 }] }, /cancelado/);
+(await one("select deusede.texto_moeda(1234.5) t")).t === "R$ 1.234,50" ? pass("valores no histórico em reais (R$ 1.234,50)") : bad("texto_moeda");
+await asSuper();
+
+console.log("\n47) Nome do pedido (0041)");
+await as(PEDIDOS);
+const ren1 = await rpcOk("login de pedidos dá nome ao pedido", "renomear_pedido", { id: ped46.id, nome: "  Cervejas da semana  " });
+ren1?.nome === "Cervejas da semana" && ren1.numero_formatado === det46.numero_formatado
+  ? pass(`nome "Cervejas da semana"; o código continua ${ren1.numero_formatado}`) : bad("renomear", JSON.stringify([ren1?.nome, ren1?.numero_formatado]));
+const evRen = ren1?.eventos?.find((e) => e.acao === "renomeado");
+evRen && evRen.detalhe === "sem nome → “Cervejas da semana”" ? pass(`histórico: ${evRen.detalhe}`) : bad("evento renomeado", evRen?.detalhe);
+(await rpc("listar_pedidos", { busca: "semana" }))?.some((x) => x.id === ped46.id) ? pass("a busca da lista acha pelo nome") : bad("busca pelo nome");
+(await rpc("listar_pedidos", { busca: det46.numero_formatado }))?.[0]?.nome === "Cervejas da semana" ? pass("a lista traz o nome") : bad("nome na lista");
+const ren2 = await rpcOk("mesmo nome de novo não registra outra vez", "renomear_pedido", { id: ped46.id, nome: "Cervejas da semana" });
+ren2?.eventos?.filter((e) => e.acao === "renomeado").length === 1 ? pass("sem evento repetido") : bad("evento repetido");
+await rpcErr("nome com mais de 80 letras é recusado", "renomear_pedido", { id: ped46.id, nome: "x".repeat(81) }, /muito longo/);
+(await rpcOk("renomeia pedido cancelado", "renomear_pedido", { id: pedSo.id, nome: "Pedido desistido" }))?.nome === "Pedido desistido"
+  ? pass("cancelado aceita só o nome") : bad("renomear cancelado");
+await asSuper();
+await expectErr("cancelado continua travado para o resto", `update deusede.pedidos set observacoes = 'x' where id = '${pedSo.id}'`, /não pode mais ser alterado/);
+await expectErr("o código não muda", `update deusede.pedidos set numero = numero + 1000 where id = '${ped46.id}'`, /não podem ser alterados/);
+await as(PEDIDOS);
+(await rpc("renomear_pedido", { id: ped46.id, nome: "" }))?.nome === null ? pass("nome vazio: volta a ficar só com o código") : bad("limpar nome");
+await as(LEITOR);
+await rpcErr("perfil consulta não renomeia", "renomear_pedido", { id: ped46.id, nome: "X" }, /permissão/);
+await as(ADMIN);
+Array.isArray(await rpc("pedidos_comprados", {})) || (await one("select count(*)::int n from deusede.pedidos_comprados('{}')")).n >= 0
+  ? pass("relatório de compras (pedidos_comprados) continua funcionando") : bad("pedidos_comprados");
+await asSuper();
+
+console.log("\n46) NOTA LIGA O PRODUTO AO FORNECEDOR (0042)");
+await as(ADMIN);
+const fAvis = await rpcOk("fornecedor AVISPARÁ teste", "salvar_fornecedor", { nome: "AVISPARÁ Teste" });
+const pSem = await rpcOk("produto sem preço na nota", "salvar_produto", { nome: "Produto nota sem preço", categoria_id: catBebida, tipo_embalagem: "fardo", unidades_por_embalagem: 6 });
+const pCom = await rpcOk("produto com preço na nota", "salvar_produto", { nome: "Produto nota com preço", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12 });
+await rpcOk("nota com fornecedor, sem 'atualizar preços'", "registrar_entrada_nota", {
+  fornecedor_id: fAvis.id, numero_nota: "777", atualizar_precos: false,
+  itens: [{ produto_id: pSem.id, quantidade_embalagens: 2 }, { produto_id: pCom.id, quantidade_embalagens: 1, preco_embalagem: 48 }] });
+await asSuper();
+const vinc46 = (await db.query(`select produto_id, preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1`, [fAvis.id])).rows;
+vinc46.length === 2 ? pass("os 2 produtos da nota aparecem no fornecedor") : bad("vínculos", JSON.stringify(vinc46));
+vinc46.find((v) => v.produto_id === pSem.id)?.preco_atual === null && num(vinc46.find((v) => v.produto_id === pCom.id)?.preco_atual) === 48
+  ? pass("sem preço: ligado sem preço; com preço: vínculo novo leva o preço da nota") : bad("preços dos vínculos", JSON.stringify(vinc46));
+await as(ADMIN);
+await rpcOk("outra nota, preço 50, sem 'atualizar preços'", "registrar_entrada_nota", {
+  fornecedor_id: fAvis.id, atualizar_precos: false, itens: [{ produto_id: pCom.id, quantidade_embalagens: 1, preco_embalagem: 50 }] });
+await asSuper();
+num((await one(`select preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1 and produto_id = $2`, [fAvis.id, pCom.id])).preco_atual) === 48
+  ? pass("sem a opção marcada, o preço do fornecedor não muda") : bad("preço mudou sem a opção");
+// conserto das notas antigas: apaga o vínculo e roda a 0042 de novo
+await db.exec(`delete from deusede.fornecedor_produtos where fornecedor_id = '${fAvis.id}'`);
+await db.exec(readFileSync(new URL("0042_nota_vincula_fornecedor.sql", dir), "utf8"));
+const vinc2 = (await db.query(`select produto_id, preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1`, [fAvis.id])).rows;
+vinc2.length === 2 && num(vinc2.find((v) => v.produto_id === pCom.id)?.preco_atual) === 50
+  ? pass("notas já lançadas: os produtos voltam para o fornecedor (com o preço da nota mais recente)") : bad("conserto das notas antigas", JSON.stringify(vinc2));
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

@@ -460,6 +460,7 @@ export function EntradaNotaPage() {
                   <input type="checkbox" className="mt-0.5 size-5 accent-verde" checked={atualizarPrecos} onChange={(e) => setAtualizarPrecos(e.target.checked)} />
                   Atualizar o preço atual do fornecedor com os valores da nota
                 </label>
+                <p className="text-xs text-texto-suave">Os produtos da nota ficam ligados ao fornecedor de qualquer jeito (aparecem em Fornecedores → "Produtos que vende").</p>
               </div>
             )}
           </div>

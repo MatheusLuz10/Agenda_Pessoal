@@ -101,6 +101,7 @@ function DadosEmpresa({ empresa, editavel }: { empresa: Empresa | null; editavel
   const [v, setV] = useState({
     nome: empresa?.nome ?? "DEU SEDE!",
     cnpj: formatarCnpj(empresa?.cnpj),
+    inscricao_estadual: empresa?.inscricao_estadual ?? "",
     telefone: formatarTelefone(empresa?.telefone),
     email: empresa?.email ?? "",
     endereco: empresa?.endereco ?? "",
@@ -119,7 +120,12 @@ function DadosEmpresa({ empresa, editavel }: { empresa: Empresa | null; editavel
   async function salvar() {
     if (v.cnpj && !cnpjValido(v.cnpj)) return setErro("CNPJ inválido.");
     const ok = await enviar(() =>
-      executar("salvar_empresa", { ...v, cnpj: somenteDigitos(v.cnpj) || null, telefone: somenteDigitos(v.telefone) || null }),
+      executar("salvar_empresa", {
+        ...v,
+        cnpj: somenteDigitos(v.cnpj) || null,
+        inscricao_estadual: v.inscricao_estadual.trim().toUpperCase() || null,
+        telefone: somenteDigitos(v.telefone) || null,
+      }),
     );
     if (ok) setSalvo(true);
   }
@@ -129,9 +135,10 @@ function DadosEmpresa({ empresa, editavel }: { empresa: Empresa | null; editavel
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Nome" className="sm:col-span-2">{(id) => <Input id={id} {...campo("nome")} />}</Campo>
         <Campo rotulo="CNPJ">{(id) => <Input id={id} inputMode="numeric" {...campo("cnpj")} />}</Campo>
+        <Campo rotulo="Inscrição Estadual">{(id) => <Input id={id} maxLength={20} placeholder="Ou ISENTO" {...campo("inscricao_estadual")} />}</Campo>
         <Campo rotulo="Telefone">{(id) => <Input id={id} type="tel" {...campo("telefone")} />}</Campo>
         <Campo rotulo="E-mail">{(id) => <Input id={id} type="email" {...campo("email")} />}</Campo>
-        <Campo rotulo="Endereço">{(id) => <Input id={id} {...campo("endereco")} />}</Campo>
+        <Campo rotulo="Endereço" className="sm:col-span-2">{(id) => <Input id={id} {...campo("endereco")} />}</Campo>
       </div>
       {erro && <Aviso tom="erro" className="mt-3">{erro}</Aviso>}
       {salvo && <Aviso tom="sucesso" className="mt-3">Dados da empresa salvos.</Aviso>}

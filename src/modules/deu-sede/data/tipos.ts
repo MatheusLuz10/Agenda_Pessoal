@@ -130,6 +130,8 @@ export interface PedidoResumo {
   quantidade_pendente: number;
   created_at: string;
   nota_entrada_id?: string | null;
+  /** nome dado ao pedido (0041); o código continua o mesmo */
+  nome?: string | null;
 }
 
 export interface PedidoItem {
@@ -176,6 +178,8 @@ export interface Recebimento {
 export interface Empresa {
   nome: string;
   cnpj: string | null;
+  /** 0039 (opcional) */
+  inscricao_estadual?: string | null;
   telefone: string | null;
   email: string | null;
   endereco: string | null;
@@ -187,6 +191,27 @@ export interface PedidoDetalhe extends PedidoResumo {
   eventos: Evento[];
   fornecedor: Fornecedor | null;
   empresa: Empresa | null;
+}
+
+/** Resposta de editar_itens_pedido (0040). */
+export interface EdicaoPedido {
+  pedido: PedidoDetalhe;
+  mudou: boolean;
+  total_antes: number;
+  total_depois: number;
+  /** o que aconteceu com a conta do pedido em Contas a pagar (null: sem conta ou total igual) */
+  conta: {
+    ajustada: boolean;
+    forma: "a_vista" | "parcelado";
+    como?: "parcelas_refeitas" | "repago_a_vista";
+    parcelas?: number;
+    diferenca?: number;
+    saldo_caixa?: number;
+    aviso?: string;
+  } | null;
+  entrou?: string[];
+  saiu?: string[];
+  mudou_itens?: string[];
 }
 
 export interface RecebimentoResumo {

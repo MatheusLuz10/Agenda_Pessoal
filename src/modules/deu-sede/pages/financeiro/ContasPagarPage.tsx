@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, CircleCheck, Plus, Receipt, Undo2, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, CircleCheck, Coins, Plus, Receipt, Undo2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -15,7 +15,15 @@ import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { ContaPagar, ContasPagarResumo, ExtratoCaixa, ParcelaConta } from "@/modules/deu-sede/data/tipos";
-import { erroEscolha, escolhaInicial, payloadEscolha, situacaoVencimento } from "@/modules/deu-sede/domain/financeiro";
+import {
+  DESCRICAO_TROCO_INICIAL,
+  erroEscolha,
+  escolhaInicial,
+  payloadEscolha,
+  primeiroDiaDoCaixa,
+  situacaoVencimento,
+  trocoInicialLancado,
+} from "@/modules/deu-sede/domain/financeiro";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { arredondar, dataBR, hojeISO, lerDecimal, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
@@ -36,6 +44,10 @@ export function ContasPagarPage() {
   const [cancelando, setCancelando] = useState<ContaPagar | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const saldo = dados?.saldo_caixa ?? null;
+  // troco inicial: o caixa inteiro (desde o início) diz se já foi lançado e qual foi o 1º dia
+  const { dados: caixaTodo } = useConsulta<ExtratoCaixa>("caixa", { de: "2000-01-01", ate: hojeISO() });
+  const [lancarTroco, setLancarTroco] = useState(false);
+  const faltaTroco = !!caixaTodo && !trocoInicialLancado(caixaTodo.movimentos);
   const contasFiltradas = (dados?.contas ?? []).filter((c) => [c.descricao, c.fornecedor_nome, c.pedido_numero, c.observacoes, c.motivo_cancelamento].some((v) => String(v ?? "").toLocaleLowerCase("pt-BR").includes(buscaContas.trim().toLocaleLowerCase("pt-BR"))));
 
   return (
@@ -58,6 +70,19 @@ export function ContasPagarPage() {
       {!dados && !erro && <Carregando />}
       {dados && (
         <div className="grid gap-5">
+          {faltaTroco && (
+            <Aviso tom="atencao">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p className="min-w-0 flex-1 basis-64">
+                  <strong>Comece o caixa com o troco.</strong> Informe o dinheiro que já havia quando a loja começou a usar o sistema
+                  {dados.saldo_caixa < 0 ? ": sem ele, o saldo do caixa fica negativo." : "."}
+                </p>
+                <Button size="sm" onClick={() => setLancarTroco(true)}>
+                  <Coins className="size-4" /> Lançar troco inicial
+                </Button>
+              </div>
+            </Aviso>
+          )}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Numero rotulo="Saldo do caixa" valor={moeda(dados.saldo_caixa)} destaque negativo={dados.saldo_caixa < 0} />
             <Numero rotulo="Em aberto" valor={moeda(dados.em_aberto)} detalhe={`${dados.qtd_em_aberto} ${dados.qtd_em_aberto === 1 ? "parcela" : "parcelas"}`} />
@@ -121,6 +146,17 @@ export function ContasPagarPage() {
                 ? `Conta “${c.descricao}” paga à vista: ${moeda(c.valor_total)} saiu do caixa (saldo ${moeda(c.saldo_caixa ?? 0)}).`
                 : `Conta “${c.descricao}” lançada em ${c.parcelas.length} ${c.parcelas.length === 1 ? "parcela" : "parcelas"}.`,
             );
+          }}
+        />
+      )}
+      {lancarTroco && caixaTodo && (
+        <TrocoInicialDialogo
+          saldo={saldo}
+          data={primeiroDiaDoCaixa(caixaTodo.movimentos)}
+          aoFechar={() => setLancarTroco(false)}
+          aoSalvar={(valor, novoSaldo) => {
+            setLancarTroco(false);
+            setAviso(`Troco inicial de ${moeda(valor)} lançado. Saldo do caixa: ${moeda(novoSaldo)}.`);
           }}
         />
       )}
@@ -441,6 +477,71 @@ function MovimentarCaixaDialogo({ aoFechar, aoSalvar }: { aoFechar: () => void; 
         <Campo rotulo="Descrição" obrigatorio>
           {(id) => <Input id={id} value={descricao} placeholder={tipo === "entrada" ? "Ex.: saldo inicial" : "Ex.: retirada do dono"} onChange={(e) => setDescricao(e.target.value)} />}
         </Campo>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
+  );
+}
+
+// Troco inicial: entra uma vez só, como o 1º lançamento do caixa.
+function TrocoInicialDialogo({ saldo, data, aoFechar, aoSalvar }: { saldo: number | null; data: string; aoFechar: () => void; aoSalvar: (valor: number, saldo: number) => void }) {
+  const [valor, setValor] = useState("");
+  const { enviando, erro, setErro, enviar } = useEnvio();
+  const lido = lerDecimal(valor);
+  const v = lido !== null && !Number.isNaN(lido) && lido > 0 ? arredondar(lido) : null;
+
+  async function salvar() {
+    if (v === null) return setErro("Informe o valor do troco.");
+    const r = await enviar(() => executar<{ saldo_caixa: number }>("movimentar_caixa", { tipo: "entrada", valor: v, descricao: DESCRICAO_TROCO_INICIAL, data }));
+    if (r) aoSalvar(v, r.saldo_caixa);
+  }
+
+  return (
+    <Dialogo
+      aberto
+      titulo="Troco inicial do caixa"
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="contorno" onClick={aoFechar} disabled={enviando}>
+            Voltar
+          </Button>
+          <Button data-principal onClick={salvar} disabled={enviando}>
+            {enviando ? "Salvando…" : "Lançar troco"}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-texto-suave">
+          O dinheiro que já havia quando a loja começou a usar o sistema: o troco da gaveta e o que mais tiver guardado. Entra uma vez só, como o primeiro
+          lançamento do caixa ({dataBR(data)}).
+        </p>
+        <Campo rotulo="Valor do troco (R$)" obrigatorio>
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              placeholder="0,00"
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void salvar();
+                }
+              }}
+              autoFocus
+            />
+          )}
+        </Campo>
+        {v !== null && saldo !== null && (
+          <p className="text-sm">
+            Saldo do caixa: <span className="tabular-nums">{moeda(saldo)}</span> →{" "}
+            <strong className={cn("tabular-nums", saldo + v < 0 ? "text-perigo" : "text-verde")}>{moeda(arredondar(saldo + v))}</strong>
+          </p>
+        )}
+        <p className="text-xs text-texto-suave">Errou o valor? Depois é só corrigir em “Movimentar caixa”.</p>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
     </Dialogo>

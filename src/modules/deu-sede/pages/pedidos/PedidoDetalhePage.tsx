@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { CalendarClock, ClipboardCopy, FileDown, MessageCircle, PackageCheck, XCircle } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { CalendarClock, ClipboardCopy, FileDown, MessageCircle, PackageCheck, Pencil, X, XCircle } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -13,19 +13,22 @@ import { LinhaDoTempo } from "@/modules/deu-sede/components/LinhaDoTempo";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useEnvio } from "@/modules/deu-sede/data/hooks";
-import type { ContaPagar, PainelFinanceiro, PedidoDetalhe } from "@/modules/deu-sede/data/tipos";
+import type { ContaPagar, EdicaoPedido, PainelFinanceiro, PedidoDetalhe } from "@/modules/deu-sede/data/tipos";
 import { EscolhaPagamentoCampos } from "@/modules/deu-sede/components/EscolhaPagamento";
 import { erroEscolha, escolhaInicial, payloadEscolha, situacaoVencimento } from "@/modules/deu-sede/domain/financeiro";
 import {
   PEDIDO_STATUS_LABEL,
   pedidoAceitaRecebimento,
+  itemAOrcar,
   pedidoEncerrado,
+  pedidoPermiteEditarItens,
   proximosStatusPedido,
   type PedidoStatus,
 } from "@/modules/deu-sede/domain/status";
 import { dataBR, dataHoraBR, descreverEmbalagem, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
+import { registrarAtividade } from "@/modules/deu-sede/data/atividades";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
 
 // Mudanças de status feitas por botão nesta tela (recebimento e
@@ -47,7 +50,11 @@ export function PedidoDetalhePage() {
   const [cancelar, setCancelar] = useState(false);
   const [concluir, setConcluir] = useState(false);
   const [editarEntrega, setEditarEntrega] = useState(false);
+  const [renomear, setRenomear] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  // voltou da tela "Editar pedido": mostra o que aconteceu (uma vez)
+  const edicaoRecebida = (useLocation().state as { edicao?: EdicaoPedido } | null)?.edicao ?? null;
+  const [edicao, setEdicao] = useState(edicaoRecebida);
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (p === undefined || (carregando && !p)) return <Carregando />;
@@ -59,7 +66,9 @@ export function PedidoDetalhePage() {
   const reenviar = ["enviado", "confirmado", "em_transporte"].includes(p.status);
   const proximos = proximosStatusPedido(p.status).filter((s) => BOTOES[s]);
   const podeCancelar = proximosStatusPedido(p.status).includes("cancelado");
-  const divergencias = p.itens.filter((i) => i.maior_preco_cobrado !== null && Number(i.maior_preco_cobrado) !== Number(i.preco_embalagem));
+  const divergencias = p.itens.filter((i) => !itemAOrcar(i) && i.maior_preco_cobrado !== null && Number(i.maior_preco_cobrado) !== Number(i.preco_embalagem));
+  const aOrcar = p.itens.filter(itemAOrcar).length;
+  const podeEditarProdutos = pedidoPermiteEditarItens(p.status) && !p.recebimentos.some((r) => !r.cancelado_em);
 
   function abrirWhatsapp() {
     if (!numeroWa) return;
@@ -80,10 +89,13 @@ export function PedidoDetalhePage() {
   return (
     <>
       <PageHeader
-        title={`Pedido ${p.numero_formatado}`}
+        title={p.nome ? `${p.numero_formatado} · ${p.nome}` : `Pedido ${p.numero_formatado}`}
         description={`${p.fornecedor_nome} · ${dataBR(p.data_pedido)}`}
         actions={
           <>
+            <Button variant="contorno" onClick={() => setRenomear(true)}>
+              <Pencil className="size-4" /> {p.nome ? "Mudar nome" : "Dar nome"}
+            </Button>
             {pedidoAceitaRecebimento(p.status) && !soPedidos && (
               <LinkBotao to={rota("recebimentos", "novo", p.id)}>
                 <PackageCheck className="size-4" /> Registrar recebimento
@@ -98,6 +110,8 @@ export function PedidoDetalhePage() {
         }
       />
 
+      {edicao && <AvisoEdicao edicao={edicao} reenviar={reenviar && !!numeroWa} aoReenviar={abrirWhatsapp} aoFechar={() => setEdicao(null)} />}
+
       {(podeEnviar || reenviar) && !numeroWa && (
         <Aviso tom="atencao" className="mb-4">
           O fornecedor não tem WhatsApp cadastrado.{" "}
@@ -109,6 +123,12 @@ export function PedidoDetalhePage() {
           ) : (
             "Copie a mensagem abaixo e envie por outro meio."
           )}
+        </Aviso>
+      )}
+      {aOrcar > 0 && !pedidoEncerrado(p.status) && (
+        <Aviso tom="atencao" className="mb-4">
+          {aOrcar === 1 ? "1 produto está" : `${aOrcar} produtos estão`} sem preço: {aOrcar === 1 ? "foi" : "foram"} como <strong>solicitação de orçamento</strong>.
+          {podeEditarProdutos ? " Quando o fornecedor mandar os valores, use “Editar produtos” para pô-los no pedido." : ""}
         </Aviso>
       )}
       {divergencias.length > 0 && (
@@ -155,7 +175,17 @@ export function PedidoDetalhePage() {
             )}
           </Secao>
 
-          <Secao titulo="Produtos" semPadding>
+          <Secao
+            titulo="Produtos"
+            semPadding
+            acoes={
+              podeEditarProdutos && (
+                <LinkBotao size="sm" variant="contorno" to={rota("pedidos", p.id, "editar")}>
+                  <Pencil className="size-4" /> Editar produtos
+                </LinkBotao>
+              )
+            }
+          >
             <Tabela>
               <thead>
                 <tr>
@@ -175,7 +205,7 @@ export function PedidoDetalhePage() {
                       <Link to={rota("produtos", i.produto_id)} className="font-medium text-verde hover:underline">
                         {i.produto_nome}
                       </Link>
-                      <span className="block text-xs text-texto-suave">{moedaUnitaria(i.preco_unitario)}/un</span>
+                      {!itemAOrcar(i) && <span className="block text-xs text-texto-suave">{moedaUnitaria(i.preco_unitario)}/un</span>}
                     </td>
                     <td>{descreverEmbalagem(i.tipo_embalagem, i.unidades_por_embalagem)}</td>
                     <td className="num">{numero(i.quantidade_embalagens)}</td>
@@ -184,9 +214,9 @@ export function PedidoDetalhePage() {
                       {Number(i.quantidade_danificada) > 0 && <span className="block text-xs text-perigo">{numero(i.quantidade_danificada)} avariada(s)</span>}
                     </td>
                     <td className="num">{Number(i.quantidade_pendente) > 0 ? <Badge tone="amarelo">{numero(i.quantidade_pendente)}</Badge> : "—"}</td>
-                    <td className="num">{moeda(i.preco_embalagem)}</td>
+                    <td className="num">{itemAOrcar(i) ? <Badge tone="amarelo">a orçar</Badge> : moeda(i.preco_embalagem)}</td>
                     <td className="num">
-                      {moeda(i.subtotal)}
+                      {itemAOrcar(i) ? "—" : moeda(i.subtotal)}
                       {Number(i.desconto_valor) > 0 && <span className="block text-xs text-texto-suave">desc. {moeda(i.desconto_valor)}</span>}
                     </td>
                   </tr>
@@ -198,9 +228,10 @@ export function PedidoDetalhePage() {
               <div className="flex justify-between"><dt>Descontos</dt><dd className="tabular-nums">− {moeda(p.total_descontos)}</dd></div>
               <div className="flex justify-between"><dt>Frete</dt><dd className="tabular-nums">{moeda(p.frete)}</dd></div>
               <div className="mt-1 flex justify-between border-t border-linha pt-2 text-base font-bold text-verde">
-                <dt>Total do pedido</dt>
+                <dt>{aOrcar > 0 ? "Total (itens com preço)" : "Total do pedido"}</dt>
                 <dd className="tabular-nums">{moeda(p.valor_total)}</dd>
               </div>
+              {aOrcar > 0 && <div className="flex justify-between text-marrom"><dt>A orçar</dt><dd>{aOrcar} {aOrcar === 1 ? "produto" : "produtos"}</dd></div>}
               <div className="flex justify-between text-texto-suave"><dt>Já recebido (valor)</dt><dd className="tabular-nums">{moeda(p.valor_recebido_itens)}</dd></div>
             </dl>
           </Secao>
@@ -317,7 +348,110 @@ export function PedidoDetalhePage() {
         }}
       />
       {editarEntrega && <EditarEntrega pedido={p} aoFechar={() => setEditarEntrega(false)} />}
+      {renomear && <Renomear pedido={p} aoFechar={() => setRenomear(false)} />}
     </>
+  );
+}
+
+// Resultado da edição dos produtos: novo total, o que houve com a conta e
+// o lembrete de mandar a lista nova ao fornecedor.
+function AvisoEdicao({ edicao, reenviar, aoReenviar, aoFechar }: { edicao: EdicaoPedido; reenviar: boolean; aoReenviar: () => void; aoFechar: () => void }) {
+  const c = edicao.conta;
+  const dif = Number(c?.diferenca ?? 0);
+  return (
+    <Aviso tom={c && !c.ajustada ? "atencao" : "sucesso"} className="mb-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          {edicao.mudou ? (
+            <p>
+              <strong>Produtos alterados.</strong> Total {moeda(edicao.total_antes)} → {moeda(edicao.total_depois)}.
+            </p>
+          ) : (
+            <p>Nada mudou no pedido.</p>
+          )}
+          {c?.como === "repago_a_vista" && dif !== 0 && (
+            <p>
+              Pago à vista: {dif > 0 ? `mais ${moeda(dif)} saiu do caixa` : `${moeda(-dif)} voltou para o caixa`}
+              {c.saldo_caixa !== undefined && c.saldo_caixa !== null && ` (saldo ${moeda(c.saldo_caixa)})`}.
+            </p>
+          )}
+          {c?.como === "parcelas_refeitas" && <p>Contas a pagar: {c.parcelas === 1 ? "a conta foi atualizada" : `as ${c.parcelas} parcelas foram refeitas`} com o valor novo.</p>}
+          {c && !c.ajustada && c.aviso && <p>{c.aviso}</p>}
+          {!c && edicao.mudou && Number(edicao.total_antes) === 0 && Number(edicao.total_depois) > 0 && (
+            <p>Agora o pedido tem valor: lance o pagamento em “Contas a pagar”, ao lado.</p>
+          )}
+          {edicao.mudou && reenviar && (
+            <p>
+              O fornecedor ainda tem a lista antiga.{" "}
+              <Button size="sm" variant="contorno" className="ml-1" onClick={aoReenviar}>
+                <MessageCircle className="size-4" /> Mandar a lista nova
+              </Button>
+            </p>
+          )}
+        </div>
+        <button type="button" aria-label="Fechar aviso" onClick={aoFechar} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-texto-suave hover:text-texto">
+          <X className="size-4" />
+        </button>
+      </div>
+    </Aviso>
+  );
+}
+
+// Nome do pedido: só o nome muda; o código (PED-…) continua o mesmo.
+function Renomear({ pedido, aoFechar }: { pedido: PedidoDetalhe; aoFechar: () => void }) {
+  const [nome, setNome] = useState(pedido.nome ?? "");
+  const { enviando, erro, enviar } = useEnvio();
+  async function salvar() {
+    const novo = nome.trim();
+    const ok = await enviar(() => executar("renomear_pedido", { id: pedido.id, nome: novo }));
+    if (!ok) return;
+    if (novo !== (pedido.nome ?? "")) {
+      registrarAtividade("pedidos", "renomeou_pedido", `Nome do pedido ${pedido.numero_formatado}: ${pedido.nome || "sem nome"} → ${novo || "sem nome"}`, {
+        pedido_id: pedido.id,
+        pedido: pedido.numero_formatado,
+        de: pedido.nome ?? null,
+        para: novo || null,
+      });
+    }
+    aoFechar();
+  }
+  return (
+    <Dialogo
+      aberto
+      titulo={`Nome do pedido ${pedido.numero_formatado}`}
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="contorno" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button data-principal onClick={salvar} disabled={enviando}>
+            Salvar
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Campo rotulo="Nome do pedido" ajuda={`O código ${pedido.numero_formatado} não muda. Em branco: fica só o código.`}>
+          {(id) => (
+            <Input
+              id={id}
+              value={nome}
+              maxLength={80}
+              placeholder="Ex.: Cervejas da semana"
+              onChange={(e) => setNome(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void salvar();
+                }
+              }}
+            />
+          )}
+        </Campo>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
   );
 }
 
@@ -362,7 +496,7 @@ function ContaDoPedido({ pedido }: { pedido: PedidoDetalhe }) {
   const [lancando, setLancando] = useState(false);
   const [pagamento, setPagamento] = useState(escolhaInicial);
   const proxima = conta?.parcelas.find((x) => x.status === "aberta");
-  const podeLancar = pedido.status !== "cancelado" && (conta === null || conta?.status === "cancelada");
+  const podeLancar = pedido.status !== "cancelado" && Number(pedido.valor_total) > 0 && (conta === null || conta?.status === "cancelada");
 
   return (
     <Secao
@@ -386,7 +520,15 @@ function ContaDoPedido({ pedido }: { pedido: PedidoDetalhe }) {
           ]}
         />
       )}
-      {conta === null && <p className="text-sm text-texto-suave">{pedido.status === "cancelado" ? "Pedido cancelado: não vai para contas a pagar." : "Este pedido ainda não está em contas a pagar."}</p>}
+      {conta === null && (
+        <p className="text-sm text-texto-suave">
+          {pedido.status === "cancelado"
+            ? "Pedido cancelado: não vai para contas a pagar."
+            : Number(pedido.valor_total) > 0
+              ? "Este pedido ainda não está em contas a pagar."
+              : "Pedido sem valor ainda (orçamento): ponha os preços em “Editar produtos” e lance o pagamento aqui."}
+        </p>
+      )}
       {podeLancar && (
         <Button className="mt-3" variant="contorno" onClick={() => setLancando(true)}>
           Lançar pagamento ({moeda(pedido.valor_total)})

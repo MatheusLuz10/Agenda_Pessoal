@@ -16,6 +16,7 @@ const FornecedorDetalhePage = telaSobDemanda(() => import("@/modules/deu-sede/pa
 const PedidosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/pedidos/PedidosPage"), "PedidosPage");
 const PedidoSimplesPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/pedidos/PedidoSimplesPage"), "PedidoSimplesPage");
 const PedidoDetalhePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/pedidos/PedidoDetalhePage"), "PedidoDetalhePage");
+const PedidoEditarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/pedidos/PedidoEditarPage"), "PedidoEditarPage");
 const RecebimentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/recebimentos/RecebimentosPage"), "RecebimentosPage");
 const RegistrarRecebimentoPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/recebimentos/RegistrarRecebimentoPage"), "RegistrarRecebimentoPage");
 const EstoquePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/estoque/EstoquePage"), "EstoquePage");
@@ -48,6 +49,7 @@ export const deuSedeRoutes = (
     <Route path="pedidos/montar" element={<PedidoSimplesPage />} />
     <Route path="pedidos/montar-comparacao" element={<Navigate to={rota("pedidos", "montar")} replace />} />
     <Route path="pedidos/:id" element={<PedidoDetalhePage />} />
+    <Route path="pedidos/:id/editar" element={<PedidoEditarPage />} />
     <Route path="recebimentos" element={<RecebimentosPage />} />
     <Route path="recebimentos/novo/:pedidoId" element={<RegistrarRecebimentoPage />} />
     <Route path="pdv" element={<Navigate to="/pdv" replace />} />

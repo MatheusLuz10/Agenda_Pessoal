@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dividirParcelas, erroEscolha, escolhaInicial, payloadEscolha, situacaoVencimento } from "@/modules/deu-sede/domain/financeiro";
+import { dividirParcelas, erroEscolha, escolhaInicial, payloadEscolha, primeiroDiaDoCaixa, situacaoVencimento, trocoInicialLancado } from "@/modules/deu-sede/domain/financeiro";
 
 describe("dividirParcelas", () => {
   it("divide igual e põe os centavos na última (como o banco)", () => {
@@ -44,5 +44,20 @@ describe("situacaoVencimento", () => {
     expect(situacaoVencimento("2026-11-08", hoje)).toEqual({ texto: "Vence hoje", tom: "atencao" });
     expect(situacaoVencimento("2026-11-09", hoje)).toEqual({ texto: "Vence em 1 dia", tom: "atencao" });
     expect(situacaoVencimento("2026-12-31", hoje)).toEqual({ texto: "Vence 31/12/2026", tom: "normal" });
+  });
+});
+
+describe("troco inicial do caixa", () => {
+  it("só conta entrada avulsa de troco ou saldo inicial", () => {
+    expect(trocoInicialLancado([])).toBe(false);
+    expect(trocoInicialLancado([{ origem: "vendas", descricao: "Vendas do PDV" }, { origem: "entrada_manual", descricao: "Aporte do dono" }])).toBe(false);
+    expect(trocoInicialLancado([{ origem: "saida_manual", descricao: "Troco inicial" }])).toBe(false);
+    expect(trocoInicialLancado([{ origem: "entrada_manual", descricao: "Troco inicial" }])).toBe(true);
+    expect(trocoInicialLancado([{ origem: "entrada_manual", descricao: " saldo inicial do caixa" }])).toBe(true);
+  });
+
+  it("entra no 1º dia do caixa (sem lançamentos: hoje)", () => {
+    expect(primeiroDiaDoCaixa([], "2026-11-17")).toBe("2026-11-17");
+    expect(primeiroDiaDoCaixa([{ data: "2026-11-16" }, { data: "2026-11-03" }, { data: "2026-11-10" }], "2026-11-17")).toBe("2026-11-03");
   });
 });

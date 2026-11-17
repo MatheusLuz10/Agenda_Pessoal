@@ -41,7 +41,7 @@ export function PedidosPage() {
         }
       />
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_14rem_14rem]">
-        <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Número do pedido ou fornecedor" />
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Número, nome do pedido ou fornecedor" />
         <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           <option value="abertos">Em andamento</option>
           <option value="realizados">Pedidos realizados</option>
@@ -77,10 +77,11 @@ export function PedidosPage() {
                 className="flex flex-col gap-1 rounded-xl border border-linha bg-superficie p-4 hover:border-amarelo sm:flex-row sm:items-center sm:justify-between"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-semibold text-verde">
-                    {p.numero_formatado} · {p.fornecedor_nome} {p.nota_entrada_id && <Badge tone="amarelo">Pedido avulso</Badge>}
+                  <span className="font-semibold break-words text-verde">
+                    {p.numero_formatado} · {p.nome || p.fornecedor_nome} {p.nota_entrada_id && <Badge tone="amarelo">Pedido avulso</Badge>}
                   </span>
                   <span className="text-sm text-texto-suave">
+                    {p.nome && `${p.fornecedor_nome} · `}
                     {dataBR(p.data_pedido)} · {p.qtd_itens} {p.qtd_itens === 1 ? "produto" : "produtos"}
                     {p.previsao_entrega && ` · entrega prevista ${dataBR(p.previsao_entrega)}`}
                   </span>
