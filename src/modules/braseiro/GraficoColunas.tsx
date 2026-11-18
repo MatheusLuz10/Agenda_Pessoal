@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { passoDoEixo, topoDoEixo } from "@/modules/braseiro/vendasRelatorio";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // Gráfico de colunas do BRASEIRO (uma série só): colunas finas que crescem da
 // base, cantos de 4px em cima, 2px de folga entre elas, linhas de grade bem
@@ -111,7 +112,8 @@ export function GraficoColunas({
       </div>
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-xs font-semibold text-[var(--brs-suave)] hover:text-white">Ver os números</summary>
-        <table className="mt-2 w-full text-left text-sm">
+        <ComBusca tom="escuro" recuo={false} className="mt-2">
+        <table className="w-full text-left text-sm">
           <thead>
             <tr className="text-xs text-[var(--brs-suave)]">
               <th className="py-1 font-semibold">Quando</th>
@@ -129,6 +131,7 @@ export function GraficoColunas({
             ))}
           </tbody>
         </table>
+        </ComBusca>
       </details>
     </div>
   );

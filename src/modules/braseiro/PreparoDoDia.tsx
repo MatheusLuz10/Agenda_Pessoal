@@ -7,6 +7,7 @@ import type { ItemCardapio } from "@/modules/braseiro/cardapio";
 import { CATEGORIAS_PREPARO, custoDoInsumo, formatarQuantidade, margemDoPreco, planejarPreparo, precoPorKgOuUn, type CompraDia } from "@/modules/braseiro/custos";
 import { botao, campoPequeno, numero, real, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // PREPARO DO DIA: quantos espetinhos e acompanhamentos vou preparar, quanto
 // paguei na carne (com a perda), quanto custa cada um e quanto vou gastar e lucrar.
@@ -268,7 +269,8 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
             </dl>
 
             {!!plano.linhas.length && (
-              <table className="mt-4 w-full text-xs">
+              <ComBusca tom="escuro" recuo={false} className="mt-4" placeholder="Pesquisar item do preparo">
+              <table className="w-full text-xs">
                 <thead className="text-[var(--brs-suave)]">
                   <tr>
                     <th className="pb-1 text-left font-semibold">Item</th>
@@ -288,6 +290,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
                   ))}
                 </tbody>
               </table>
+              </ComBusca>
             )}
 
             {(plano.semReceita.length > 0 || plano.semPreco.length > 0) && (

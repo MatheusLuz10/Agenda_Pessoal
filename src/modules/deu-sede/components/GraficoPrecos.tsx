@@ -49,7 +49,7 @@ export function GraficoPrecos({ historico }: { historico: HistoricoPreco[] }) {
         </button>
       </div>
       {verTabela ? (
-        <Tabela>
+        <Tabela recuo={false} pesquisa="Pesquisar data ou preço">
           <thead>
             <tr>
               <th>Data</th>

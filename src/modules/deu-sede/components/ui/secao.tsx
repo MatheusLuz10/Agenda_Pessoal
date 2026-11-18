@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card } from "@/modules/deu-sede/components/ui/card";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 import { cn } from "@/lib/utils";
 
 /** Bloco com título (e ações opcionais) — base das telas de detalhe. */
@@ -49,12 +50,36 @@ export function Dados({ itens }: { itens: [string, ReactNode][] }) {
 }
 
 /** Tabela que rola dentro do cartão (a página nunca rola para o lado). */
-export function Tabela({ children, className }: { children: ReactNode; className?: string }) {
-  return (
+/**
+ * Tabela padrão. Com 6 linhas ou mais, aparece uma pesquisa em cima que
+ * esconde as linhas sem o texto (semBusca: a tela já tem a sua pesquisa).
+ * recuo: espaço dos lados do campo (seção sem espaço interno); a tabela
+ * dentro de uma seção com espaço usa recuo={false}.
+ */
+export function Tabela({
+  children,
+  className,
+  semBusca,
+  pesquisa = "Pesquisar na tabela",
+  recuo = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  semBusca?: boolean;
+  pesquisa?: string;
+  recuo?: boolean;
+}) {
+  const tabela = (
     <div className={cn("overflow-x-auto", className)}>
       <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-linha [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-texto-suave [&_th]:uppercase [&_td.num]:text-right [&_th.num]:text-right [&_td.num]:tabular-nums">
         {children}
       </table>
     </div>
+  );
+  if (semBusca) return tabela;
+  return (
+    <ComBusca placeholder={pesquisa} recuo={recuo}>
+      {tabela}
+    </ComBusca>
   );
 }

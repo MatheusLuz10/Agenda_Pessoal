@@ -186,7 +186,7 @@ export function PedidoDetalhePage() {
               )
             }
           >
-            <Tabela>
+            <Tabela pesquisa="Pesquisar produto do pedido">
               <thead>
                 <tr>
                   <th>Produto</th>

@@ -6,6 +6,9 @@ import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
+import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
+import { Select } from "@/modules/deu-sede/components/ui/input";
+import { linhaBate } from "@/modules/deu-sede/components/ui/buscaTabela";
 import { Dados, Secao, Tabela } from "@/modules/deu-sede/components/ui/secao";
 import { StatusPedido } from "@/modules/deu-sede/components/ui/status-badge";
 import { VinculoDialog } from "@/modules/deu-sede/components/VinculoDialog";
@@ -17,6 +20,8 @@ import { dataBR, descreverEmbalagem, formatarCnpj, formatarTelefone, moeda, moed
 import { numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
 
+type Situacao = "todos" | "vende" | "parados" | "sem_preco";
+
 interface Resumo {
   pedidos: PedidoResumo[];
   total_comprado: number;
@@ -26,13 +31,17 @@ interface Resumo {
 
 export function FornecedorDetalhePage() {
   const { id = "" } = useParams();
-  const { dados, erro, fornecedores, produtos, vinculosPorFornecedor } = useCadastros();
+  const { dados, erro, fornecedores, produtos, categorias, vinculosPorFornecedor } = useCadastros();
   const resumo = useConsulta<Resumo>("resumo_fornecedor", { id });
   const [vinculoAberto, setVinculoAberto] = useState<FornecedorProduto | "novo" | null>(null);
   const [confirmarAtivo, setConfirmarAtivo] = useState(false);
   const [texto, setTexto] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [erroLista, setErroLista] = useState<string | null>(null);
+  // "Produtos que vende": pesquisa e filtros
+  const [busca, setBusca] = useState("");
+  const [situacao, setSituacao] = useState<Situacao>("todos");
+  const [categoria, setCategoria] = useState("");
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
@@ -43,8 +52,30 @@ export function FornecedorDetalhePage() {
     .slice()
     .sort((a, b) => Number(b.ativo) - Number(a.ativo) || (produtos.get(a.produto_id)?.nome ?? "").localeCompare(produtos.get(b.produto_id)?.nome ?? ""));
   const wa = numeroWhatsapp(f.whatsapp);
-  // lista para texto/PDF: só o que o fornecedor ainda vende
-  const lista = vinculos
+  // categorias dos produtos deste fornecedor (para o filtro)
+  const categoriasDele = [...new Set(vinculos.map((v) => produtos.get(v.produto_id)?.categoria_id ?? ""))]
+    .filter(Boolean)
+    .map((cid) => ({ id: cid, nome: categorias.get(cid)?.nome ?? "Sem categoria" }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const semPreco = (v: FornecedorProduto) => v.preco_atual === null || v.preco_atual === undefined;
+  const filtrados = vinculos.filter((v) => {
+    const p = produtos.get(v.produto_id);
+    if (situacao === "vende" && !v.ativo) return false;
+    if (situacao === "parados" && v.ativo) return false;
+    if (situacao === "sem_preco" && !semPreco(v)) return false;
+    if (categoria && p?.categoria_id !== categoria) return false;
+    const cat = p?.categoria_id ? categorias.get(p.categoria_id)?.nome : "";
+    return linhaBate([p?.nome, p?.codigo, p?.marca, cat, v.codigo_no_fornecedor, descreverEmbalagem(v.tipo_embalagem, v.unidades_por_embalagem)].join(" "), busca);
+  });
+  const filtrando = busca.trim() !== "" || situacao !== "todos" || categoria !== "";
+  const qtdSituacao = {
+    todos: vinculos.length,
+    vende: vinculos.filter((v) => v.ativo).length,
+    parados: vinculos.filter((v) => !v.ativo).length,
+    sem_preco: vinculos.filter(semPreco).length,
+  };
+  // lista para texto/PDF: o que está na tela (pesquisa e filtros), só o que o fornecedor ainda vende
+  const lista = filtrados
     .filter((v) => v.ativo)
     .map((v) => ({
       nome: produtos.get(v.produto_id)?.nome ?? "",
@@ -171,10 +202,58 @@ export function FornecedorDetalhePage() {
           semPadding
         >
           {erroLista && <Aviso tom="erro" className="mx-5 mb-4">{erroLista}</Aviso>}
+          {vinculos.length > 0 && (
+            <div className="flex flex-col gap-2 px-4 pb-3 sm:px-5">
+              <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto, código ou marca" />
+              <div className="flex flex-wrap items-center gap-2">
+                <Segmentado<Situacao>
+                  rotulo="Mostrar"
+                  opcoes={[
+                    { valor: "todos", rotulo: `Todos (${qtdSituacao.todos})` },
+                    { valor: "vende", rotulo: `Vende (${qtdSituacao.vende})` },
+                    { valor: "parados", rotulo: `Não vende mais (${qtdSituacao.parados})` },
+                    { valor: "sem_preco", rotulo: `Sem preço (${qtdSituacao.sem_preco})` },
+                  ]}
+                  valor={situacao}
+                  aoMudar={setSituacao}
+                />
+                {categoriasDele.length > 1 && (
+                  <Select aria-label="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="w-full sm:w-56">
+                    <option value="">Todas as categorias</option>
+                    {categoriasDele.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              {filtrando && (
+                <p className="flex flex-wrap items-center gap-x-3 text-xs text-texto-suave" role="status">
+                  <span className="tabular-nums">
+                    {filtrados.length} de {vinculos.length} {vinculos.length === 1 ? "produto" : "produtos"} · Texto e PDF saem com o que está na lista
+                  </span>
+                  <button
+                    type="button"
+                    className="font-medium text-marrom underline"
+                    onClick={() => {
+                      setBusca("");
+                      setSituacao("todos");
+                      setCategoria("");
+                    }}
+                  >
+                    Limpar filtros
+                  </button>
+                </p>
+              )}
+            </div>
+          )}
           {vinculos.length === 0 ? (
             <p className="px-5 pb-4 text-sm text-texto-suave">Nenhum produto ligado a este fornecedor ainda.</p>
+          ) : filtrados.length === 0 ? (
+            <p className="px-5 pb-4 text-sm text-texto-suave">Nenhum produto com essa pesquisa ou filtro.</p>
           ) : (
-            <Tabela>
+            <Tabela semBusca>
               <thead>
                 <tr>
                   <th>Produto</th>
@@ -186,7 +265,7 @@ export function FornecedorDetalhePage() {
                 </tr>
               </thead>
               <tbody>
-                {vinculos.map((v) => (
+                {filtrados.map((v) => (
                   <tr key={v.id} className={!v.ativo ? "text-texto-suave" : undefined}>
                     <td>
                       <Link to={rota("produtos", v.produto_id)} className="font-medium text-verde hover:underline">

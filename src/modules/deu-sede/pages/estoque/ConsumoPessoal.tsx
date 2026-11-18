@@ -10,6 +10,7 @@ import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { exportarExcel, exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { descreverQuem, montarConsumo, totaisPorPessoa, type ItemConsumo } from "@/modules/deu-sede/domain/consumoPessoal";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // RELATÓRIO DE CONSUMO PESSOAL (migração 0043): o que saiu como consumo
 // pessoal na DEU SEDE! e no Braseiro, quem consumiu e quanto vale.
@@ -150,6 +151,7 @@ export function ConsumoPessoal() {
             ))}
           </div>
           {/* tabela */}
+          <ComBusca recuo={false} placeholder="Pesquisar produto, pessoa ou motivo">
           <div className="overflow-x-auto rounded-2xl border border-linha bg-superficie">
             <table className="w-full min-w-[42rem] text-sm">
               <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave uppercase">
@@ -190,6 +192,7 @@ export function ConsumoPessoal() {
               </tfoot>
             </table>
           </div>
+          </ComBusca>
         </>
       )}
       {texto !== null && (

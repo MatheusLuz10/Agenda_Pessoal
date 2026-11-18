@@ -368,7 +368,7 @@ function VerVendas({ vendas, resumo }: { vendas: VendaResumo[]; resumo: ResumoVe
         <Tile rotulo="Vendas canceladas" valor={String(resumo.canceladas)} />
       </div>
       <Secao titulo="Vendas do PDV no período" semPadding>
-        <Tabela>
+        <Tabela pesquisa="Pesquisar número, cliente, pagamento ou status">
           <thead>
             <tr><th>Número</th><th>Data</th><th>Cliente</th><th>Pagamento</th><th>Status</th><th className="num">Itens</th><th className="num">Desconto</th><th className="num">Total</th></tr>
           </thead>
@@ -407,7 +407,7 @@ function VerFinanceiro({ f }: { f: Financeiro }) {
         <Tile rotulo="Já recebido" valor={moeda(f.resumo.total_recebido)} />
       </div>
       <Secao titulo="Comparação mensal" semPadding>
-        <Tabela>
+        <Tabela pesquisa="Pesquisar mês">
           <thead>
             <tr>
               <th>Mês</th>
@@ -436,7 +436,7 @@ function VerFinanceiro({ f }: { f: Financeiro }) {
         </Tabela>
       </Secao>
       <Secao titulo="Total por fornecedor" semPadding>
-        <Tabela>
+        <Tabela pesquisa="Pesquisar fornecedor">
           <thead>
             <tr>
               <th>Fornecedor</th>
@@ -471,7 +471,7 @@ function VerFornecedores({ linhas }: { linhas: LinhaFornecedor[] }) {
   if (!Array.isArray(linhas)) return null;
   return (
     <Secao titulo="Fornecedores" descricao="Total comprado, quantidade de pedidos e evolução dos preços no período." semPadding>
-      <Tabela>
+      <Tabela pesquisa="Pesquisar fornecedor">
         <thead>
           <tr>
             <th>Fornecedor</th>
@@ -518,7 +518,7 @@ function VerProdutos({ linhas }: { linhas: LinhaProduto[] }) {
   if (!Array.isArray(linhas)) return null;
   return (
     <Secao titulo="Produtos" descricao="Quantidades compradas, faixa de preço por unidade no período e melhor preço atual." semPadding>
-      <Tabela>
+      <Tabela pesquisa="Pesquisar produto">
         <thead>
           <tr>
             <th>Produto</th>
@@ -578,7 +578,7 @@ function VerPedidos({ r }: { r: RelPedidos }) {
         ))}
       </div>
       <Secao titulo="Pedidos do período" semPadding>
-        <Tabela>
+        <Tabela pesquisa="Pesquisar número, fornecedor ou status">
           <thead>
             <tr>
               <th>Número</th>

@@ -120,7 +120,7 @@ export function ProdutoDetalhePage() {
               Nenhum fornecedor ligado a este produto ainda. Use “Adicionar fornecedor” ou dê entrada de uma nota com fornecedor.
             </p>
           ) : (
-            <Tabela>
+            <Tabela pesquisa="Pesquisar fornecedor">
               <thead>
                 <tr>
                   <th>Fornecedor</th>
@@ -171,7 +171,7 @@ export function ProdutoDetalhePage() {
           {historico.dados && historico.dados.length > 0 && (
             <div className="flex flex-col gap-5">
               <GraficoPrecos historico={historico.dados} />
-              <Tabela>
+              <Tabela recuo={false} pesquisa="Pesquisar data, fornecedor ou preço">
                 <thead>
                   <tr>
                     <th>Data</th>

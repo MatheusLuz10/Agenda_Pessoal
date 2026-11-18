@@ -216,7 +216,7 @@ function Comparativo({ mensal }: { mensal: Painel["mensal"] }) {
       }
     >
       {tabela ? (
-        <Tabela>
+        <Tabela recuo={false} pesquisa="Pesquisar mês">
           <thead>
             <tr>
               <th>Mês</th>

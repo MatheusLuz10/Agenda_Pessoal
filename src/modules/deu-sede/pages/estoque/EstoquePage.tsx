@@ -8,6 +8,7 @@ import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Select } from "@/modules/deu-sede/components/ui/input";
 import { Planilha } from "@/modules/deu-sede/components/ui/planilha";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 import { Secao, Tabela } from "@/modules/deu-sede/components/ui/secao";
 import { MovimentoEstoqueDialog } from "@/modules/deu-sede/components/MovimentoEstoqueDialog";
 import { NotaEntradaDialogo } from "@/modules/deu-sede/components/NotaEntradaDialogo";
@@ -284,7 +285,7 @@ const ORIGEM: Record<MovimentoEstoque["origem"], string> = {
 export function ListaMovimentos({ movimentos, mostrarProduto = true }: { movimentos: MovimentoEstoque[]; mostrarProduto?: boolean }) {
   if (movimentos.length === 0) return <p className="px-5 pb-4 text-sm text-texto-suave">Nenhuma movimentação.</p>;
   return (
-    <Tabela>
+    <Tabela pesquisa="Pesquisar produto, documento ou motivo">
       <thead>
         <tr>
           <th>Quando</th>
@@ -416,6 +417,7 @@ function Entradas() {
     <p className="mb-2 text-sm text-texto-suave">
       Toque numa nota para ver os produtos, as quantidades e a lista colada, e para ligar <strong>Compra avulsa</strong> (a nota passa a contar no Total comprado).
     </p>
+    <ComBusca recuo={false} placeholder="Pesquisar número da nota, fornecedor ou data">
     <Planilha<EntradaNotaResumo>
       rotulo="Entradas por nota (sem pedido)"
       linhas={dados}
@@ -448,6 +450,7 @@ function Entradas() {
         total: moeda(dados.reduce((s, n) => s + Number(n.total), 0)),
       }}
     />
+    </ComBusca>
     <NotaEntradaDialogo id={aberta} aoFechar={() => setAberta(null)} />
     </>
   );

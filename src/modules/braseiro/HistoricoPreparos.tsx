@@ -4,6 +4,7 @@ import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { formatarQuantidade, historicoPorDia, precoPorKgOuUn, type PreparoSalvo } from "@/modules/braseiro/custos";
 import { campoPequeno, numero, real, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // HISTÓRICO: cada dia de preparo, comparado com o que foi vendido no PDV
 // (preparei 40, vendi 35, sobraram 5) e a variação do preço da carne.
@@ -43,6 +44,7 @@ export function HistoricoPreparos() {
       ) : !historico.length ? (
         <p className="rounded-2xl border border-dashed border-[var(--brs-linha)] p-8 text-center text-sm text-[var(--brs-suave)]">Nenhum preparo salvo nesse período.</p>
       ) : (
+        <ComBusca tom="escuro" recuo={false} placeholder="Pesquisar item nos preparos">
         <ul className="flex flex-col gap-4">
           {historico.map((d) => {
             const parado = d.itens.reduce((s, i) => s + i.custoParado, 0) + d.acompanhamentos.reduce((s, a) => s + a.custoParado, 0);
@@ -164,6 +166,7 @@ export function HistoricoPreparos() {
             );
           })}
         </ul>
+        </ComBusca>
       )}
     </div>
   );

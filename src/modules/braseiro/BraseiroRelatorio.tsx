@@ -17,6 +17,7 @@ import {
   type PeriodoBr,
   type RelatorioBr,
 } from "@/modules/braseiro/vendasRelatorio";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // RELATÓRIO do Braseiro (Gerenciar, senha do ADM): resultado do período,
 // vendas por dia e por horário, formas de pagamento, dias da semana, itens,
@@ -282,6 +283,7 @@ function Conta({ rotulo, valor, subtotal, forte, menos }: { rotulo: string; valo
 
 function Tabela({ cabecalho, children, primeiraLarga }: { cabecalho: string[]; children: ReactNode; primeiraLarga?: boolean }) {
   return (
+    <ComBusca tom="escuro" recuo={false}>
     <table className="w-full text-left text-sm">
       <thead>
         <tr className="text-xs text-[var(--brs-suave)]">
@@ -297,6 +299,7 @@ function Tabela({ cabecalho, children, primeiraLarga }: { cabecalho: string[]; c
       </thead>
       <tbody className="divide-y divide-[var(--brs-linha)] [&_td+td]:pl-3">{children}</tbody>
     </table>
+    </ComBusca>
   );
 }
 

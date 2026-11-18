@@ -22,6 +22,7 @@ import {
 } from "@/modules/braseiro/custos";
 import { botao, botaoContorno, campoPequeno, numero, real, ROTULO_TIPO, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
+import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // RECEITAS E PREÇOS: o que leva cada espeto, o que leva cada formato
 // (simples, jantinha, coberto), extras e combos; custos extras, margem e
@@ -283,6 +284,7 @@ function Sabor({ item, aberto, aoAbrir, ctx }: { item: ItemCardapio; aberto: boo
           </p>
 
           <p className="mt-4 mb-2 text-xs font-bold tracking-wide text-[var(--brs-chama)] uppercase">Preço em cada formato</p>
+          <ComBusca tom="escuro" recuo={false}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[20rem] text-sm">
               <thead className="text-xs text-[var(--brs-suave)]">
@@ -323,6 +325,7 @@ function Sabor({ item, aberto, aoAbrir, ctx }: { item: ItemCardapio; aberto: boo
               </tbody>
             </table>
           </div>
+          </ComBusca>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
