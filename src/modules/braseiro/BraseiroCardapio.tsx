@@ -15,7 +15,8 @@ import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 // bebidas aparecem (migração 0045).
 
 interface Config extends InfoCardapio {
-  bebidas_ocultas: string[];
+  /** só as bebidas desta lista aparecem no cardápio do cliente */
+  bebidas_no_cardapio: string[];
 }
 
 const linkCardapio = () => `${window.location.origin}/cardapio`;
@@ -76,12 +77,12 @@ export function BraseiroCardapio({ itens }: { itens: ItemCardapio[] }) {
     }, "Informações do cardápio salvas.");
   const esgotar = (i: ItemCardapio) =>
     acao(() => executar("braseiro_definir_esgotado", { id: i.id, esgotado: !i.esgotado }), i.esgotado ? `${i.nome} voltou ao cardápio.` : `${i.nome}: esgotado hoje.`);
-  const ocultas = new Set(config?.bebidas_ocultas ?? []);
+  const noCardapio = new Set(config?.bebidas_no_cardapio ?? []);
   const alternarBebida = (id: string) => {
-    const nova = new Set(ocultas);
+    const nova = new Set(noCardapio);
     if (nova.has(id)) nova.delete(id);
     else nova.add(id);
-    return acao(() => executar("braseiro_salvar_cardapio_info", { bebidas_ocultas: [...nova] }), nova.has(id) ? "Bebida escondida do cardápio." : "Bebida de volta no cardápio.");
+    return acao(() => executar("braseiro_salvar_cardapio_info", { bebidas_no_cardapio: [...nova] }), nova.has(id) ? "Bebida no cardápio." : "Bebida tirada do cardápio.");
   };
   const bebidas = (produtos ?? []).filter((p) => p.preco_venda !== null || p.preco_venda_embalagem !== null);
   const itensBr = itens.filter((i) => i.categoria !== "bebidas");
@@ -174,7 +175,7 @@ export function BraseiroCardapio({ itens }: { itens: ItemCardapio[] }) {
       </Cartao>
 
       {/* bebidas */}
-      <Cartao titulo="Bebidas no cardápio" subtitulo="Vêm do estoque da DEU SEDE! (as que têm preço de venda). Sem estoque, aparecem como “Esgotado hoje” sozinhas. Desmarque o que não deve aparecer para o cliente (ex.: gelo, carvão).">
+      <Cartao titulo="Bebidas no cardápio" subtitulo="O cliente só vê as bebidas marcadas. Vêm do estoque da DEU SEDE! (as que têm preço de venda); sem estoque, aparecem como “Esgotado hoje” sozinhas. Produto novo da DEU SEDE! só entra no cardápio quando você marcar.">
         {bebidas.length === 0 ? (
           <p className="text-sm text-[var(--brs-suave)]">Nenhum produto da DEU SEDE! com preço de venda.</p>
         ) : (
@@ -184,7 +185,7 @@ export function BraseiroCardapio({ itens }: { itens: ItemCardapio[] }) {
               return (
                 <li key={b.produto_id} className="min-w-0">
                   <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-[var(--brs-linha)] px-3 py-2 text-sm text-white">
-                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--brs-vermelho)]" checked={!ocultas.has(b.produto_id)} disabled={ocupado} onChange={() => void alternarBebida(b.produto_id)} />
+                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--brs-vermelho)]" checked={noCardapio.has(b.produto_id)} disabled={ocupado} onChange={() => void alternarBebida(b.produto_id)} />
                     <span className="min-w-0 flex-1 truncate">{b.nome}</span>
                     {Number(b.saldo_unidades) <= 0 && <span className="shrink-0 text-[11px] font-bold text-[var(--brs-vermelho)]">sem estoque</span>}
                     <span className="shrink-0 font-semibold text-[var(--brs-chama)] tabular-nums">{moedaBR(p.valor)}</span>
