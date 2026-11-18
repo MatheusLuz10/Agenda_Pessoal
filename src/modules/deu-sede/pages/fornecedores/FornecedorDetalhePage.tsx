@@ -56,7 +56,12 @@ export function FornecedorDetalhePage() {
 
   function gerarTexto() {
     const out = [`*${f!.nome}* — produtos que vende`, `Lista de ${new Date().toLocaleDateString("pt-BR")}`, ""];
-    for (const l of lista) out.push(`• ${l.nome} (${l.embalagem}) — ${moeda(l.preco)} · ${moedaUnitaria(l.unitario)} por unidade`);
+    for (const l of lista)
+      out.push(
+        l.preco === null || l.preco === undefined
+          ? `• ${l.nome} (${l.embalagem}) — sem preço`
+          : `• ${l.nome} (${l.embalagem}) — ${moeda(l.preco)} · ${moedaUnitaria(l.unitario)} por unidade`,
+      );
     out.push("", `${lista.length} produto(s)`);
     setCopiado(false);
     setTexto(out.join("\n"));
