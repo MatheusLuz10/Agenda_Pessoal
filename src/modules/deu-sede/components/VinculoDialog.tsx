@@ -6,6 +6,7 @@ import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
+import { SelectCategoria } from "@/modules/deu-sede/components/SelectCategoria";
 import type { Embalagem, FornecedorProduto, Produto } from "@/modules/deu-sede/data/tipos";
 import { EMBALAGENS, lerDecimal, moedaUnitaria, paraCampo } from "@/modules/deu-sede/domain/formatos";
 
@@ -174,18 +175,7 @@ function Formulario({
               {(id) => <Input id={id} value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} autoFocus />}
             </Campo>
             <Campo rotulo="Categoria" obrigatorio>
-              {(id) => (
-                <Select id={id} value={categoriaNova} onChange={(e) => setCategoriaNova(e.target.value)}>
-                  <option value="">Escolha…</option>
-                  {(dados?.categorias ?? [])
-                    .filter((c) => c.ativo)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                </Select>
-              )}
+              {(id) => <SelectCategoria id={id} valor={categoriaNova} aoMudar={setCategoriaNova} categorias={(dados?.categorias ?? []).filter((c) => c.ativo)} />}
             </Campo>
             <Campo rotulo="Preço de venda por unidade" ajuda="Opcional. É o preço do PDV.">
               {(id) => <Input id={id} inputMode="decimal" placeholder="R$" value={vendaNovo} onChange={(e) => setVendaNovo(e.target.value)} />}

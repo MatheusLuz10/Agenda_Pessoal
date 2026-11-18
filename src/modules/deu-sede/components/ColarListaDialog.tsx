@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { SelectCategoria } from "@/modules/deu-sede/components/SelectCategoria";
 import { ClipboardCopy, ClipboardPaste, Pencil } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -576,16 +577,7 @@ export function ColarListaDialog({
                       </label>
                       <label className="flex flex-col gap-1 text-xs font-medium text-texto-suave">
                         Categoria
-                        <Select value={l.novoCategoria} onChange={(e) => mudar(i, { novoCategoria: e.target.value })}>
-                          <option value="">Escolha…</option>
-                          {categoriasNovos
-                            .filter((c) => c.ativo)
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.nome}
-                              </option>
-                            ))}
-                        </Select>
+                        <SelectCategoria compacto valor={l.novoCategoria} aoMudar={(c) => mudar(i, { novoCategoria: c })} categorias={categoriasNovos.filter((c) => c.ativo)} />
                       </label>
                       <div className="grid grid-cols-[1fr_5rem] gap-2">
                         <label className="flex flex-col gap-1 text-xs font-medium text-texto-suave">

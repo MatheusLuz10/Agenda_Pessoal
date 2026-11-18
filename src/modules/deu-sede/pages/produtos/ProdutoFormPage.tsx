@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
@@ -8,6 +7,7 @@ import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Campo, Input, Interruptor, Select, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { rota } from "@/modules/deu-sede/config/modules";
+import { SelectCategoria } from "@/modules/deu-sede/components/SelectCategoria";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
@@ -120,12 +120,10 @@ function Formulario({
     setCusto(texto);
     setMargem(margemDe(lerDecimal(vendaUnidade), custoUnDe(texto, unidades) ?? custoUnitario));
   }
-  const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
   // produto novo: quanto já tem (entra no estoque junto com o cadastro)
   const [estoqueInicial, setEstoqueInicial] = useState("");
   const [estoqueEm, setEstoqueEm] = useState<"embalagem" | "unidade">("unidade");
   const { enviando, erro, setErro, enviar } = useEnvio();
-  const envioCategoria = useEnvio();
   const envioFornecedor = useEnvio();
 
   // preço deste fornecedor para o produto: o da mesma embalagem; se ele só
@@ -225,16 +223,6 @@ function Formulario({
     if (salvo) navigate(rota("produtos", salvo.id), { replace: true });
   }
 
-  async function criarCategoria() {
-    const nomeCat = (novaCategoria ?? "").trim();
-    if (!nomeCat) return envioCategoria.setErro("Informe o nome da categoria.");
-    const criada = await envioCategoria.enviar(() => executar<Categoria>("salvar_categoria", { nome: nomeCat }));
-    if (criada) {
-      setCategoriaId(criada.id);
-      setNovaCategoria(null);
-    }
-  }
-
   async function criarFornecedor() {
     const nomeFornecedor = novoFornecedorNome.trim();
     if (!nomeFornecedor) return envioFornecedor.setErro("Informe o nome do fornecedor.");
@@ -294,21 +282,7 @@ function Formulario({
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Categoria" obrigatorio>
-              {(id) => (
-                <div className="flex gap-2">
-                  <Select id={id} value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
-                    <option value="">Escolha…</option>
-                    {categoriasVisiveis.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </Select>
-                  <Button variant="contorno" size="icone" aria-label="Nova categoria" title="Nova categoria" onClick={() => setNovaCategoria("")}>
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              )}
+              {(id) => <SelectCategoria id={id} valor={categoriaId} aoMudar={setCategoriaId} categorias={categoriasVisiveis} />}
             </Campo>
             <Campo rotulo="Marca">{(id) => <Input id={id} value={marca} onChange={(e) => setMarca(e.target.value)} />}</Campo>
           </div>
@@ -461,28 +435,6 @@ function Formulario({
         </form>
       </Card>
 
-      <Dialogo
-        aberto={novaCategoria !== null}
-        titulo="Nova categoria"
-        aoFechar={() => setNovaCategoria(null)}
-        rodape={
-          <>
-            <Button variant="contorno" onClick={() => setNovaCategoria(null)}>
-              Cancelar
-            </Button>
-            <Button data-principal onClick={criarCategoria} disabled={envioCategoria.enviando}>
-              Criar categoria
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <Campo rotulo="Nome da categoria" obrigatorio>
-            {(id) => <Input id={id} value={novaCategoria ?? ""} onChange={(e) => setNovaCategoria(e.target.value)} />}
-          </Campo>
-          {envioCategoria.erro && <Aviso tom="erro">{envioCategoria.erro}</Aviso>}
-        </div>
-      </Dialogo>
       <Dialogo
         aberto={criarFornecedorAberto}
         titulo="Criar fornecedor"
