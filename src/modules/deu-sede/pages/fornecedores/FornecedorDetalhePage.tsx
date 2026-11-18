@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MessageCircle, Pencil, Phone, Plus, Power } from "lucide-react";
+import { Copy, FileText, MessageCircle, MessageSquareText, Pencil, Phone, Plus, Power } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
-import { Confirmar } from "@/modules/deu-sede/components/ui/dialogo";
+import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Dados, Secao, Tabela } from "@/modules/deu-sede/components/ui/secao";
 import { StatusPedido } from "@/modules/deu-sede/components/ui/status-badge";
 import { VinculoDialog } from "@/modules/deu-sede/components/VinculoDialog";
@@ -15,6 +15,7 @@ import { useCadastros } from "@/modules/deu-sede/data/hooks";
 import type { FornecedorProduto, PedidoResumo } from "@/modules/deu-sede/data/tipos";
 import { dataBR, descreverEmbalagem, formatarCnpj, formatarTelefone, moeda, moedaUnitaria } from "@/modules/deu-sede/domain/formatos";
 import { numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
+import { exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
 
 interface Resumo {
   pedidos: PedidoResumo[];
@@ -29,6 +30,9 @@ export function FornecedorDetalhePage() {
   const resumo = useConsulta<Resumo>("resumo_fornecedor", { id });
   const [vinculoAberto, setVinculoAberto] = useState<FornecedorProduto | "novo" | null>(null);
   const [confirmarAtivo, setConfirmarAtivo] = useState(false);
+  const [texto, setTexto] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [erroLista, setErroLista] = useState<string | null>(null);
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
@@ -39,6 +43,48 @@ export function FornecedorDetalhePage() {
     .slice()
     .sort((a, b) => Number(b.ativo) - Number(a.ativo) || (produtos.get(a.produto_id)?.nome ?? "").localeCompare(produtos.get(b.produto_id)?.nome ?? ""));
   const wa = numeroWhatsapp(f.whatsapp);
+  // lista para texto/PDF: só o que o fornecedor ainda vende
+  const lista = vinculos
+    .filter((v) => v.ativo)
+    .map((v) => ({
+      nome: produtos.get(v.produto_id)?.nome ?? "",
+      embalagem: descreverEmbalagem(v.tipo_embalagem, v.unidades_por_embalagem),
+      preco: v.preco_atual,
+      unitario: v.preco_unitario,
+      atualizado: v.preco_atualizado_em,
+    }));
+
+  function gerarTexto() {
+    const out = [`*${f!.nome}* — produtos que vende`, `Lista de ${new Date().toLocaleDateString("pt-BR")}`, ""];
+    for (const l of lista) out.push(`• ${l.nome} (${l.embalagem}) — ${moeda(l.preco)} · ${moedaUnitaria(l.unitario)} por unidade`);
+    out.push("", `${lista.length} produto(s)`);
+    setCopiado(false);
+    setTexto(out.join("\n"));
+  }
+
+  async function gerarPdf() {
+    setErroLista(null);
+    const r: Relatorio = {
+      titulo: `Produtos ${f!.nome}`,
+      empresa: "Distribuidora DEU SEDE!",
+      subtitulo: "Produtos que o fornecedor vende",
+      periodo: `Preços de ${new Date().toLocaleDateString("pt-BR")}`,
+      filtros: [`Fornecedor: ${f!.nome}`, ...(f!.vendedor ? [`Vendedor: ${f!.vendedor}`] : [])],
+      resumo: [["Produtos", String(lista.length)]],
+      tabelas: [
+        {
+          titulo: "Produtos que vende",
+          colunas: [{ titulo: "Produto" }, { titulo: "Embalagem" }, { titulo: "Preço embalagem", formato: "moeda" }, { titulo: "Por unidade", formato: "moeda4" }, { titulo: "Atualizado", formato: "data" }],
+          linhas: lista.map((l) => [l.nome, l.embalagem, l.preco, l.unitario, l.atualizado]),
+        },
+      ],
+    };
+    try {
+      await exportarPdf(r);
+    } catch (e) {
+      setErroLista((e as Error).message);
+    }
+  }
 
   return (
     <>
@@ -105,12 +151,21 @@ export function FornecedorDetalhePage() {
           titulo="Produtos que vende"
           descricao="Preço atual por embalagem e por unidade. Notas de entrada deste fornecedor atualizam esta lista."
           acoes={
-            <Button size="sm" onClick={() => setVinculoAberto("novo")}>
-              <Plus className="size-4" /> Adicionar produto
-            </Button>
+            <>
+              <Button variant="contorno" size="sm" onClick={gerarTexto} disabled={!lista.length}>
+                <MessageSquareText className="size-4" /> Texto
+              </Button>
+              <Button variant="contorno" size="sm" onClick={() => void gerarPdf()} disabled={!lista.length}>
+                <FileText className="size-4" /> PDF
+              </Button>
+              <Button size="sm" onClick={() => setVinculoAberto("novo")}>
+                <Plus className="size-4" /> Adicionar produto
+              </Button>
+            </>
           }
           semPadding
         >
+          {erroLista && <Aviso tom="erro" className="mx-5 mb-4">{erroLista}</Aviso>}
           {vinculos.length === 0 ? (
             <p className="px-5 pb-4 text-sm text-texto-suave">Nenhum produto ligado a este fornecedor ainda.</p>
           ) : (
@@ -174,6 +229,24 @@ export function FornecedorDetalhePage() {
         </div>
       </div>
 
+      {texto !== null && (
+        <Dialogo aberto titulo={`Produtos de ${f.nome}`} aoFechar={() => setTexto(null)}>
+          <pre className="max-h-[55vh] overflow-auto rounded-xl bg-offwhite p-3 text-xs whitespace-pre-wrap text-texto">{texto}</pre>
+          <div className="mt-3 flex justify-end">
+            <Button
+              variant="contorno"
+              onClick={() =>
+                void navigator.clipboard
+                  ?.writeText(texto)
+                  .then(() => setCopiado(true))
+                  .catch(() => undefined)
+              }
+            >
+              <Copy className="size-4" /> {copiado ? "Copiado!" : "Copiar"}
+            </Button>
+          </div>
+        </Dialogo>
+      )}
       <VinculoDialog
         aberto={vinculoAberto !== null}
         aoFechar={() => setVinculoAberto(null)}
