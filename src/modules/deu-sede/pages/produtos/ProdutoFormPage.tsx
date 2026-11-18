@@ -314,7 +314,7 @@ function Formulario({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Código do produto" ajuda="Deixe em branco e o sistema dá o próximo número (0001, 0002…). Pode usar o código de barras.">
-              {(id) => <Input id={id} value={codigo} placeholder="Automático" onChange={(e) => setCodigo(e.target.value)} />}
+              {(id) => <Input id={id} data-sem-correcao value={codigo} placeholder="Automático" onChange={(e) => setCodigo(e.target.value)} />}
             </Campo>
             <div className="grid grid-cols-[1fr_6rem] gap-2">
               <Campo rotulo="Volume ou peso por unidade">

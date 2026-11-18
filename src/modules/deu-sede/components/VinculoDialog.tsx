@@ -228,7 +228,7 @@ function Formulario({
           {(id) => <Input id={id} inputMode="decimal" placeholder="0,00" value={preco} onChange={(e) => setPreco(e.target.value)} />}
         </Campo>
         <Campo rotulo="Código no fornecedor">
-          {(id) => <Input id={id} value={codigo} onChange={(e) => setCodigo(e.target.value)} />}
+          {(id) => <Input id={id} data-sem-correcao value={codigo} onChange={(e) => setCodigo(e.target.value)} />}
         </Campo>
         {editando && <Interruptor ligado={ativo} aoMudar={setAtivo} rotulo="Fornecedor ainda vende este produto" />}
         {editando && (

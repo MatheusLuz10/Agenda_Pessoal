@@ -396,6 +396,7 @@ export function ColarListaDialog({
           <label className="flex flex-col gap-1.5 font-medium text-verde">
             Lista de produtos
             <Textarea
+              data-sem-correcao
               maxLength={20000}
               rows={8}
               value={texto}

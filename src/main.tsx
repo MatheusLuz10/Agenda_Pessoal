@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { ligarCorrecaoAutomatica } from './lib/correcaoAutomatica'
 
 // Ponto de entrada da aplicação: monta o componente <App /> dentro da
 // <div id="root"> definida em index.html. StrictMode ativa verificações
@@ -13,6 +14,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined)
   })
 }
+
+// correção automática da escrita em todos os campos de texto
+ligarCorrecaoAutomatica()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
