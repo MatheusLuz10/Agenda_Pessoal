@@ -85,3 +85,84 @@
 @media (prefers-reduced-motion: reduce) {
   .brs-chama, .brs-brilho, .brs-faisca, .brs-fumaca { animation: none; }
 }
+
+/* ---------------------------------------------------------------------
+   CARDÁPIO IMPRESSO (folha A4) — só aparece na impressão.
+   A folha fica fora do #root; na impressão o app some e só ela sai.
+   --------------------------------------------------------------------- */
+.brs-impressao { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { background: #0b0b0c !important; }
+  body > #root { display: none !important; }
+  .brs-impressao { display: block; }
+}
+.brs-folha {
+  --f-vermelho: #d7261e;
+  --f-brasa: #ff6a13;
+  --f-chama: #ffb000;
+  --f-texto: #f5f1ea;
+  --f-suave: #b8b1a8;
+  --f-linha: #3a3a40;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 296mm;
+  overflow: hidden;
+  padding: 11mm 12mm 9mm;
+  display: flex;
+  flex-direction: column;
+  gap: 3.2mm;
+  background: radial-gradient(ellipse at top, #3a1208 0%, #120706 38%, #0b0b0c 70%);
+  color: var(--f-texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 9pt;
+  line-height: 1.25;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.brs-folha * { box-sizing: border-box; }
+.brs-folha-topo { display: flex; align-items: center; justify-content: center; gap: 6mm; text-align: center; }
+.brs-folha-chama { width: 11mm; height: 13mm; }
+.brs-folha-marca { margin: 0; font-size: 34pt; font-weight: 900; letter-spacing: 0.22em; color: var(--f-vermelho); line-height: 1; }
+.brs-folha-slogan { margin: 1.5mm 0 0; font-size: 9pt; letter-spacing: 0.3em; text-transform: uppercase; color: var(--f-suave); }
+.brs-folha-info { margin: 0; text-align: center; font-size: 8.5pt; color: var(--f-texto); border-top: 0.3mm solid var(--f-linha); border-bottom: 0.3mm solid var(--f-linha); padding: 1.6mm 0; }
+.brs-folha-titulo {
+  margin: 0 0 1.6mm; font-size: 12pt; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: var(--f-chama);
+  border-bottom: 0.5mm solid var(--f-vermelho); padding-bottom: 0.8mm;
+}
+.brs-folha-tabela { width: 100%; border-collapse: collapse; }
+.brs-folha-tabela th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--f-suave); text-align: right; padding: 0 0 1mm; font-weight: 700; }
+.brs-folha-tabela td { padding: 1.1mm 0; border-bottom: 0.2mm dashed var(--f-linha); text-align: right; font-weight: 800; color: var(--f-chama); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brs-folha-tabela td.brs-folha-nome { text-align: left; white-space: normal; padding-right: 3mm; }
+.brs-folha-nome { font-weight: 700; color: #fff; }
+.brs-folha-nome span, .brs-folha-nome small { font-weight: 400; color: var(--f-suave); font-size: 7.5pt; }
+.brs-folha-nome small { display: block; }
+.brs-folha-legenda { margin: 1.2mm 0 0; font-size: 7pt; color: var(--f-suave); }
+.brs-folha-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.brs-folha-lista { list-style: none; margin: 0; padding: 0; }
+.brs-folha-lista li { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; padding: 1mm 0; border-bottom: 0.2mm dashed var(--f-linha); }
+.brs-folha-lista b, .brs-folha-bebida b { color: var(--f-chama); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brs-folha-bebidas { column-count: 3; column-gap: 6mm; }
+.brs-folha-grupo { break-inside: avoid; margin-bottom: 1.6mm; }
+.brs-folha-grupo-nome { margin: 0 0 0.6mm; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--f-suave); }
+.brs-folha-bebida { margin: 0; display: flex; justify-content: space-between; gap: 2mm; padding: 0.35mm 0; }
+.brs-folha-esgotado { opacity: 0.45; text-decoration: line-through; }
+.brs-folha-rodape {
+  margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6mm;
+  border-top: 0.5mm solid var(--f-vermelho); padding-top: 3mm; font-size: 8.5pt; color: var(--f-suave);
+}
+.brs-folha-rodape p { margin: 0 0 1mm; }
+.brs-folha-rodape-titulo { font-size: 12pt; font-weight: 900; color: #fff !important; letter-spacing: 0.06em; }
+.brs-folha-recado { color: var(--f-chama) !important; font-weight: 700; }
+.brs-folha-qr { width: 30mm; height: 30mm; background: #fff; padding: 1.5mm; border-radius: 2mm; }
+/* 4 plaquinhas por folha */
+.brs-folha-plaquinhas { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0; padding: 0; }
+.brs-plaquinha {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2mm;
+  border: 0.3mm dashed #555; padding: 8mm;
+}
+.brs-plaquinha .brs-folha-marca { font-size: 24pt; }
+.brs-plaquinha-chama { width: 10mm; height: 12mm; }
+.brs-plaquinha-qr { width: 52mm; height: 52mm; background: #fff; padding: 2.5mm; border-radius: 3mm; margin-top: 2mm; }
+.brs-plaquinha-chamada { margin: 1mm 0 0; font-size: 12pt; font-weight: 800; color: #fff; }
+.brs-plaquinha-info { margin: 0; font-size: 9pt; color: var(--f-suave); }

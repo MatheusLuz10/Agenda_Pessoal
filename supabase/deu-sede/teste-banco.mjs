@@ -1767,5 +1767,33 @@ await rpcErr("outro login (não é o dono) não abre, nem com a senha certa", "c
 await as(SEM_PERFIL);
 await asSuper();
 
+console.log("\n49) BRASEIRO: cardápio do cliente pelo QR code (0045)");
+await as(null); // visitante sem login
+const pub49 = (await expectOk("visitante sem login abre o cardápio", "select public.braseiro_cardapio_cliente() as r"))?.rows[0].r;
+(pub49?.itens?.length ?? 0) > 0 && pub49.itens.every((i) => i.categoria !== "bebidas") ? pass("mostra os itens do Braseiro (sem as bebidas antigas)") : bad("itens públicos", pub49?.itens?.length);
+const chaves49 = JSON.stringify(pub49);
+!/custo|saldo|produto_estoque|updated_by|bebidas_ocultas/.test(chaves49) ? pass("não mostra custo, estoque nem dados internos") : bad("dado interno no cardápio público");
+await rpcErr("visitante não altera as informações", "braseiro_salvar_cardapio_info", { horario: "x" }, /permission denied|administrador/);
+await rpcErr("visitante não marca esgotado", "braseiro_definir_esgotado", { id: pub49?.itens?.[0]?.id, esgotado: true }, /permission denied|administrador/);
+await expectErr("visitante não lê a tabela direto", "select * from deusede.braseiro_cardapio_info", /permission denied/);
+await as(LEITOR);
+await rpcErr("leitor não altera as informações", "braseiro_salvar_cardapio_info", { horario: "x" }, /administrador/);
+await as(ADMIN);
+const beb49 = pub49?.bebidas?.[0];
+beb49 ? pass(`bebidas da DEU SEDE! no cardápio (${pub49.bebidas.length})`) : bad("sem bebidas no cardápio público");
+const cfg49 = await rpcOk("admin salva horário, endereço, WhatsApp e esconde uma bebida", "braseiro_salvar_cardapio_info", {
+  horario: "Qui a dom, 18h às 23h", endereco: "Rua Teste, 10 - Uruará", whatsapp: "93999990000", recado: "Aceitamos Pix", bebidas_ocultas: beb49 ? [beb49.id] : [] });
+cfg49?.horario === "Qui a dom, 18h às 23h" && cfg49?.bebidas_ocultas?.length === (beb49 ? 1 : 0) ? pass("informações guardadas") : bad("config", JSON.stringify(cfg49));
+const item49 = pub49?.itens?.[0];
+await rpcOk("marca um item como esgotado hoje", "braseiro_definir_esgotado", { id: item49?.id, esgotado: true });
+await as(null);
+const pub49b = (await expectOk("visitante abre de novo", "select public.braseiro_cardapio_cliente() as r"))?.rows[0].r;
+pub49b?.info?.whatsapp === "93999990000" && pub49b?.info?.recado === "Aceitamos Pix" ? pass("topo do cardápio com as informações novas") : bad("info pública", JSON.stringify(pub49b?.info));
+pub49b?.itens?.find((i) => i.id === item49?.id)?.esgotado === true ? pass("item aparece como esgotado") : bad("esgotado");
+!beb49 || !pub49b?.bebidas?.some((b) => b.id === beb49.id) ? pass("bebida escondida some do cardápio") : bad("bebida escondida aparece");
+await as(ADMIN);
+await rpcOk("volta o item e a bebida", "braseiro_definir_esgotado", { id: item49?.id, esgotado: false });
+await rpcOk("mostra a bebida de novo", "braseiro_salvar_cardapio_info", { bebidas_ocultas: [] });
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

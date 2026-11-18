@@ -5,6 +5,7 @@ import { IconeChama } from "@/modules/braseiro/ilustracoes";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
 import { BraseiroPdv, type VendaFeita } from "@/modules/braseiro/BraseiroPdv";
 import { BraseiroGerenciar } from "@/modules/braseiro/BraseiroGerenciar";
+import { BraseiroCardapio } from "@/modules/braseiro/BraseiroCardapio";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import "@/modules/braseiro/braseiro.css";
@@ -15,14 +16,16 @@ import "@/modules/braseiro/braseiro.css";
 // Gerenciar (senha do ADM): preparo do dia, receitas e preços, histórico,
 // cardápio e controle (migração 0032).
 
-type Aba = "pdv" | "gerenciar";
+type Aba = "pdv" | "gerenciar" | "cardapio";
 
 export function BraseiroPage() {
   const [aba, setAba] = useState<Aba>("pdv");
   const [aviso, setAviso] = useState<string | null>(null);
   const { dados: dadosCardapio, erro: erroCardapio } = useConsulta<ItemCardapio[]>("braseiro_cardapio");
   const cardapio = useMemo(() => (dadosCardapio ?? []).map((i) => ({ ...i, preco: Number(i.preco) })), [dadosCardapio]);
-  const { pedirSenha, liberada } = useSenha();
+  const { pedirSenha, liberada, operador } = useSenha();
+  // aba "Cardápio" (QR code e impressão): só o Matheus Luz
+  const ehMatheus = operador?.nome === "Matheus Luz";
 
   function aoVender(v: VendaFeita) {
     setAviso(v.numero !== null ? `Venda #${String(v.numero).padStart(3, "0")} registrada!` : "Venda guardada (sem internet: o número sai quando enviar).");
@@ -52,6 +55,7 @@ export function BraseiroPage() {
             [
               ["pdv", "PDV"],
               ["gerenciar", "Gerenciar"],
+              ...(ehMatheus ? ([["cardapio", "Cardápio"]] as [Aba, string][]) : []),
             ] as [Aba, string][]
           ).map(([v, rotulo]) => (
             <button
@@ -84,6 +88,13 @@ export function BraseiroPage() {
             <p className="py-8 text-center text-[var(--brs-suave)]">Carregando o PDV…</p>
           ) : (
             <BraseiroPdv cardapio={cardapio} aoVender={aoVender} />
+          ))}
+
+        {aba === "cardapio" &&
+          (ehMatheus ? (
+            <BraseiroCardapio itens={cardapio} />
+          ) : (
+            <p className="mx-auto max-w-md rounded-2xl border border-[var(--brs-linha)] px-6 py-10 text-center text-white">A aba Cardápio é só do Matheus Luz.</p>
           ))}
 
         {aba === "gerenciar" &&

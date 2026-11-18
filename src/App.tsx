@@ -13,6 +13,8 @@ import { telaSobDemanda } from "@/lib/telaSobDemanda";
 const InicioPage = telaSobDemanda(() => import("@/modules/promocoes/InicioPage"), "InicioPage");
 const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"), "PdvPage");
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
+// cardápio do BRASEIRO para o cliente (QR code): público, sem login
+const CardapioClientePage = telaSobDemanda(() => import("@/modules/braseiro/CardapioClientePage"), "CardapioClientePage");
 
 // Abas do app: Início (promoções do BRASEIRO e da DEU SEDE!), ADM - DEU
 // SEDE! (compras, estoque, financeiro...), PDV e BRASEIRO.
@@ -43,6 +45,7 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/cardapio" element={<CardapioClientePage />} />
 
             <Route element={<RequireAuth />}>
             {/* login "só pedidos de compra": fica preso em /deu-sede/pedidos */}
