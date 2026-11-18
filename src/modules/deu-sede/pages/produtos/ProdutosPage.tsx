@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import { ChevronDown, Coffee, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -18,6 +18,8 @@ import { totaisProdutos } from "@/modules/deu-sede/domain/totaisProdutos";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
+/** produto de venda ou de consumo interno (0046) */
+type FiltroTipo = "todos" | "venda" | "interno";
 /** Onde a margem de venda é aplicada: todos os ativos, uma categoria ou os marcados. */
 type EscopoMargem = "todos" | "categoria" | "selecionados";
 
@@ -64,6 +66,7 @@ export function ProdutosPage() {
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState<FiltroStatus>("ativos");
   const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<string[] | null>(null);
@@ -123,13 +126,14 @@ export function ProdutosPage() {
           contemBusca(busca, p.nome, p.marca, p.codigo) &&
           (!categoria || p.categoria_id === categoria) &&
           (status === "todos" || p.ativo === (status === "ativos")) &&
+          (filtroTipo === "todos" || !!p.consumo_interno === (filtroTipo === "interno")) &&
           (filtroEstoque === "todos" ||
             (filtroEstoque === "com" && saldo > 0) ||
             (filtroEstoque === "sem" && saldo <= 0) ||
             (filtroEstoque === "abaixo" && !!e?.abaixo_minimo))
         );
       }),
-    [todas, busca, categoria, status, filtroEstoque],
+    [todas, busca, categoria, status, filtroEstoque, filtroTipo],
   );
 
   // custo, venda e lucro do que está em estoque (dos produtos na lista)
@@ -143,14 +147,16 @@ export function ProdutosPage() {
           precoVenda: p.preco_venda,
           precoVendaEmbalagem: p.preco_venda_embalagem,
           unidadesPorEmbalagem: p.unidades_por_embalagem,
+          consumoInterno: !!p.consumo_interno,
         })),
       ),
     [lista],
   );
 
-  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos";
+  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroTipo !== "todos";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
+  const todosInternos = marcados.length > 0 && marcados.every(({ p }) => p.consumo_interno);
   const todosMarcados = lista.length > 0 && lista.every(({ p }) => selecionados.has(p.id));
 
   function limparFiltros() {
@@ -158,6 +164,7 @@ export function ProdutosPage() {
     setCategoria("");
     setStatus("ativos");
     setFiltroEstoque("todos");
+    setFiltroTipo("todos");
   }
 
   const alternar = (conjunto: Set<string>, id: string) => {
@@ -181,6 +188,23 @@ export function ProdutosPage() {
     setExcluindo(null);
   }
 
+  async function alternarConsumoInterno() {
+    setErroAcao(null);
+    const valor = !todosInternos;
+    try {
+      await executar("definir_consumo_interno", { ids: marcados.map(({ p }) => p.id), consumo_interno: valor });
+      setResultado({
+        tom: "sucesso",
+        texto: valor
+          ? `${marcados.length} ${marcados.length === 1 ? "produto marcado" : "produtos marcados"} como consumo interno (sem preço de venda; continuam no estoque).`
+          : `${marcados.length} ${marcados.length === 1 ? "produto voltou" : "produtos voltaram"} a ser de venda. Defina o preço de venda.`,
+      });
+      setSelecionados(new Set());
+    } catch (e) {
+      setErroAcao((e as Error).message);
+    }
+  }
+
   async function alternarAtivo() {
     setErroAcao(null);
     const ativo = !algumAtivo;
@@ -202,7 +226,7 @@ export function ProdutosPage() {
     escopoMargem === "selecionados"
       ? marcados
       : todas.filter((l) => l.p.ativo && (escopoMargem === "todos" || (!!categoriaMargem && l.p.categoria_id === categoriaMargem)))
-  ).filter((l) => !soSemPreco || semPrecoDeVenda(l.p));
+  ).filter((l) => !l.p.consumo_interno && (!soSemPreco || semPrecoDeVenda(l.p)));
   const alvoComCusto = alvoMargem.filter((l) => l.menorCusto !== null);
   const alvoSemCusto = alvoMargem.filter((l) => l.menorCusto === null);
   const alvoTrocaPreco = alvoComCusto.filter((l) => !semPrecoDeVenda(l.p)).length;
@@ -281,7 +305,7 @@ export function ProdutosPage() {
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
           {/* Filtros */}
-          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_auto] lg:px-8">
+          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-3 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_13rem_auto]">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="sm:col-span-2 lg:col-span-1" />
             <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
               <option value="">Todas as categorias</option>
@@ -301,6 +325,11 @@ export function ProdutosPage() {
               <option value="com">Com estoque</option>
               <option value="sem">Sem estoque</option>
               <option value="abaixo">Abaixo do mínimo</option>
+            </Select>
+            <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)} aria-label="Tipo">
+              <option value="todos">Venda e consumo interno</option>
+              <option value="venda">Só de venda</option>
+              <option value="interno">Só consumo interno</option>
             </Select>
             {filtrando && (
               <Button variant="fantasma" onClick={limparFiltros}>
@@ -333,6 +362,7 @@ export function ProdutosPage() {
             <p className="text-xs text-texto-suave">
               {totais.comEstoque} {totais.comEstoque === 1 ? "produto com estoque" : "produtos com estoque"}
               {filtrando && " (só os da lista, pelos filtros)"}.
+              {totais.interno > 0 && ` ${totais.interno} de consumo interno (custo de ${moeda(totais.custoInterno)} no total, fora da venda e do lucro).`}
               {totais.semVenda > 0 && ` ${totais.semVenda} sem preço de venda (custo de ${moeda(totais.custoSemVenda)} fora do lucro).`}
               {totais.semCusto > 0 && ` ${totais.semCusto} sem custo (venda de ${moeda(totais.vendaSemCusto)} fora do lucro).`}
             </p>
@@ -366,6 +396,9 @@ export function ProdutosPage() {
               )}
               <Button variant="contorno" size="sm" onClick={() => abrirMargem("selecionados")}>
                 <Tag className="size-4" /> Margem de venda
+              </Button>
+              <Button variant="contorno" size="sm" onClick={alternarConsumoInterno}>
+                <Coffee className="size-4" /> {todosInternos ? "Voltar a vender" : "Consumo interno"}
               </Button>
               <Button variant="contorno" size="sm" onClick={alternarAtivo}>
                 {algumAtivo ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {algumAtivo ? "Desativar" : "Reativar"}
@@ -465,6 +498,10 @@ export function ProdutosPage() {
                                   <span className="block font-semibold text-verde">
                                     {moeda(p.preco_venda)}
                                     <span className="text-xs font-normal text-texto-suave">/un</span>
+                                  </span>
+                                ) : p.consumo_interno ? (
+                                  <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-linha bg-offwhite px-2 text-xs font-semibold whitespace-nowrap text-texto-suave" title="Consumo interno: não é vendido">
+                                    <Coffee className="size-3.5 shrink-0" /> uso interno
                                   </span>
                                 ) : (
                                   <button

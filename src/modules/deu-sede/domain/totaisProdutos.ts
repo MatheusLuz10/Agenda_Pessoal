@@ -9,6 +9,8 @@ export interface EntradaTotal {
   precoVenda: number | null;
   precoVendaEmbalagem: number | null;
   unidadesPorEmbalagem: number;
+  /** consumo interno (0046): não é vendido — o custo entra no total, fora do lucro */
+  consumoInterno?: boolean;
 }
 
 export interface TotaisProdutos {
@@ -25,6 +27,9 @@ export interface TotaisProdutos {
   /** com estoque e sem custo: a venda entra no total, mas fica fora do lucro */
   semCusto: number;
   vendaSemCusto: number;
+  /** consumo interno com estoque (o custo entra no total, fora do lucro) */
+  interno: number;
+  custoInterno: number;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -37,7 +42,7 @@ export function vendaPorUnidade(e: Pick<EntradaTotal, "precoVenda" | "precoVenda
 }
 
 export function totaisProdutos(itens: EntradaTotal[]): TotaisProdutos {
-  const t = { custo: 0, venda: 0, lucro: 0, margem: null as number | null, comEstoque: 0, semVenda: 0, custoSemVenda: 0, semCusto: 0, vendaSemCusto: 0 };
+  const t = { custo: 0, venda: 0, lucro: 0, margem: null as number | null, comEstoque: 0, semVenda: 0, custoSemVenda: 0, semCusto: 0, vendaSemCusto: 0, interno: 0, custoInterno: 0 };
   let vendaComCusto = 0;
   for (const e of itens) {
     const saldo = Math.max(0, Number(e.saldo) || 0);
@@ -48,6 +53,11 @@ export function totaisProdutos(itens: EntradaTotal[]): TotaisProdutos {
     const custo = cu === null ? 0 : saldo * cu;
     const venda = vu === null ? 0 : saldo * vu;
     t.custo += custo;
+    if (e.consumoInterno) {
+      t.interno++;
+      t.custoInterno += custo;
+      continue;
+    }
     t.venda += venda;
     if (cu !== null && vu !== null) {
       t.lucro += venda - custo;
@@ -64,5 +74,5 @@ export function totaisProdutos(itens: EntradaTotal[]): TotaisProdutos {
     }
   }
   t.margem = vendaComCusto > 0 ? (t.lucro / vendaComCusto) * 100 : null;
-  return { ...t, custo: r2(t.custo), venda: r2(t.venda), lucro: r2(t.lucro), custoSemVenda: r2(t.custoSemVenda), vendaSemCusto: r2(t.vendaSemCusto) };
+  return { ...t, custo: r2(t.custo), venda: r2(t.venda), lucro: r2(t.lucro), custoSemVenda: r2(t.custoSemVenda), vendaSemCusto: r2(t.vendaSemCusto), custoInterno: r2(t.custoInterno) };
 }

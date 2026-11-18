@@ -1736,5 +1736,32 @@ const vinc2 = (await db.query(`select produto_id, preco_atual from deusede.forne
 vinc2.length === 2 && num(vinc2.find((v) => v.produto_id === pCom.id)?.preco_atual) === 50
   ? pass("notas já lançadas: os produtos voltam para o fornecedor (com o preço da nota mais recente)") : bad("conserto das notas antigas", JSON.stringify(vinc2));
 
+console.log("\n50) PRODUTO DE CONSUMO INTERNO (0046)");
+await as(ADMIN);
+const ci50 = await rpcOk("cadastra produto de consumo interno (mesmo mandando preço)", "salvar_produto", {
+  nome: "Copo descartável 200 ml", categoria_id: catBebida, tipo_embalagem: "pack", unidades_por_embalagem: 100, consumo_interno: true, preco_venda: 1, custo_referencia: 0.08 });
+ci50?.consumo_interno === true && ci50?.preco_venda === null ? pass("fica marcado e sem preço de venda") : bad("consumo interno", JSON.stringify(ci50));
+await rpcOk("entrada no estoque normal", "registrar_entrada_nota", { itens: [{ produto_id: ci50?.id, quantidade_embalagens: 2, preco_embalagem: 8 }] });
+const est50 = (await rpc("estoque", {})).find((e) => e.produto_id === ci50?.id);
+num(est50?.saldo_unidades) === 200 ? pass("continua no estoque (200 unidades)") : bad("estoque do consumo interno", JSON.stringify(est50));
+const normal50 = await rpcOk("produto normal com preço", "salvar_produto", { nome: "Produto normal 50", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 5, preco_venda_embalagem: 55 });
+const alt50 = await rpcOk("marca vários como consumo interno", "definir_consumo_interno", { ids: [normal50?.id, ci50?.id], consumo_interno: true });
+alt50?.alterados === 1 ? pass("só muda o que estava diferente") : bad("alterados", JSON.stringify(alt50));
+await asSuper();
+const n50 = await one("select consumo_interno, preco_venda, preco_venda_embalagem from deusede.produtos where id = $1", [normal50?.id]);
+n50.consumo_interno && n50.preco_venda === null && n50.preco_venda_embalagem === null ? pass("ao virar consumo interno, perde o preço de venda") : bad("preço não saiu", JSON.stringify(n50));
+await as(ADMIN);
+await rpcOk("tenta pôr preço num de consumo interno", "salvar_produto", { id: normal50?.id, nome: "Produto normal 50", categoria_id: catBebida, preco_venda: 9 });
+(await asSuper(), (await one("select preco_venda from deusede.produtos where id = $1", [normal50?.id])).preco_venda === null) ? pass("o banco não deixa consumo interno ter preço") : bad("ganhou preço");
+await as(ADMIN);
+const pdv50 = await rpcOk("lista do PDV", "pdv_produtos", {});
+!pdv50?.some((x) => x.produto_id === ci50?.id || x.produto_id === normal50?.id) ? pass("consumo interno não aparece no PDV") : bad("consumo interno no PDV");
+await rpcOk("volta a ser produto de venda", "definir_consumo_interno", { ids: [normal50?.id], consumo_interno: false });
+const v50 = await rpcOk("agora aceita preço", "salvar_produto", { id: normal50?.id, nome: "Produto normal 50", categoria_id: catBebida, preco_venda: 6 });
+num(v50?.preco_venda) === 6 && v50?.consumo_interno === false ? pass("produto de venda de novo, com preço") : bad("voltar", JSON.stringify(v50));
+await as(LEITOR);
+await rpcErr("leitor não marca consumo interno", "definir_consumo_interno", { ids: [normal50?.id] }, /permissão/);
+await as(ADMIN);
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

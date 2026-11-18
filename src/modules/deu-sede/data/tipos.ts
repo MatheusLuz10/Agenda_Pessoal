@@ -37,6 +37,8 @@ export interface Produto {
   preco_venda_embalagem: number | null;
   /** custo por unidade informado no cadastro (migração 0018) */
   custo_referencia?: number | null;
+  /** consumo interno (migração 0046): fica no estoque, sem preço de venda */
+  consumo_interno?: boolean;
   created_at: string;
   updated_at: string;
 }

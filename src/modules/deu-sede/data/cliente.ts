@@ -108,6 +108,7 @@ export type FuncaoRPC =
   | "braseiro_listar_vendas"
   | "braseiro_alterar_pagamento"
   | "braseiro_relatorio"
+  | "definir_consumo_interno"
   | "entrar_operador"
   | "listar_operadores"
   | "trocar_senha_operador"
@@ -131,6 +132,7 @@ export type FuncaoRPC =
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   relatorio_consumo_pessoal: "0043_consumo_pessoal.sql",
+  definir_consumo_interno: "0046_consumo_interno.sql",
   editar_itens_pedido: "0040_editar_itens_pedido.sql",
   renomear_pedido: "0041_nome_do_pedido.sql",
   cp_dados: "0037_comparar_precos.sql",
@@ -338,6 +340,7 @@ const ESCRITAS = new Set<string>([
   "registrar_atividade",
   // cardápio do BRASEIRO: grava só com internet (sem fila)
   "braseiro_salvar_item",
+  "definir_consumo_interno",
   "braseiro_excluir_item",
   "braseiro_salvar_insumo",
   "braseiro_registrar_compra",

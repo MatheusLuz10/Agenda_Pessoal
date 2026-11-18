@@ -33,4 +33,11 @@ describe("totais da tela Produtos", () => {
     expect(t.lucro).toBe(20);
     expect(t).toMatchObject({ semVenda: 1, custoSemVenda: 20, semCusto: 1, vendaSemCusto: 20 });
   });
+  it("consumo interno: custo no total, fora da venda e do lucro, sem contar como 'sem preço'", () => {
+    const t = totaisProdutos([
+      { ...base, saldo: 10, custoUnitario: 3, precoVenda: 5 },
+      { ...base, saldo: 100, custoUnitario: 0.1, precoVenda: null, consumoInterno: true },
+    ]);
+    expect(t).toMatchObject({ custo: 40, venda: 50, lucro: 20, semVenda: 0, interno: 1, custoInterno: 10 });
+  });
 });
