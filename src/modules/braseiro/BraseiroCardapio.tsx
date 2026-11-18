@@ -178,16 +178,16 @@ export function BraseiroCardapio({ itens }: { itens: ItemCardapio[] }) {
         {bebidas.length === 0 ? (
           <p className="text-sm text-[var(--brs-suave)]">Nenhum produto da DEU SEDE! com preço de venda.</p>
         ) : (
-          <ul className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {bebidas.map((b) => {
               const p = precoBebida({ id: b.produto_id, nome: b.nome, categoria: b.categoria_nome, preco: b.preco_venda, preco_embalagem: b.preco_venda_embalagem, tipo_embalagem: b.tipo_embalagem, unidades_por_embalagem: b.unidades_por_embalagem, esgotado: false });
               return (
-                <li key={b.produto_id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-[var(--brs-linha)] px-3 py-2 text-sm text-white">
-                    <input type="checkbox" className="size-4 accent-[var(--brs-vermelho)]" checked={!ocultas.has(b.produto_id)} disabled={ocupado} onChange={() => void alternarBebida(b.produto_id)} />
+                <li key={b.produto_id} className="min-w-0">
+                  <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-[var(--brs-linha)] px-3 py-2 text-sm text-white">
+                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--brs-vermelho)]" checked={!ocultas.has(b.produto_id)} disabled={ocupado} onChange={() => void alternarBebida(b.produto_id)} />
                     <span className="min-w-0 flex-1 truncate">{b.nome}</span>
-                    {Number(b.saldo_unidades) <= 0 && <span className="text-[11px] font-bold text-[var(--brs-vermelho)]">sem estoque</span>}
-                    <span className="font-semibold text-[var(--brs-chama)] tabular-nums">{moedaBR(p.valor)}</span>
+                    {Number(b.saldo_unidades) <= 0 && <span className="shrink-0 text-[11px] font-bold text-[var(--brs-vermelho)]">sem estoque</span>}
+                    <span className="shrink-0 font-semibold text-[var(--brs-chama)] tabular-nums">{moedaBR(p.valor)}</span>
                   </label>
                 </li>
               );
