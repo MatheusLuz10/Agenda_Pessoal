@@ -14,6 +14,7 @@ import type { Embalagem, ItemEstoque, Produto } from "@/modules/deu-sede/data/ti
 import { arredondar, contemBusca, descreverEmbalagem, descreverVolume, lerDecimal, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 import { EditarEmGrupo } from "./EditarEmGrupo";
+import { totaisProdutos } from "@/modules/deu-sede/domain/totaisProdutos";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
@@ -129,6 +130,22 @@ export function ProdutosPage() {
         );
       }),
     [todas, busca, categoria, status, filtroEstoque],
+  );
+
+  // custo, venda e lucro do que está em estoque (dos produtos na lista)
+  const totais = useMemo(
+    () =>
+      totaisProdutos(
+        lista.map(({ p, estoque: e, menorCusto }) => ({
+          saldo: Number(e?.saldo_unidades ?? 0),
+          // custo do que entrou (última entrada); sem ela, o custo da linha
+          custoUnitario: e?.ultimo_custo_unitario != null ? Number(e.ultimo_custo_unitario) : menorCusto,
+          precoVenda: p.preco_venda,
+          precoVendaEmbalagem: p.preco_venda_embalagem,
+          unidadesPorEmbalagem: p.unidades_por_embalagem,
+        })),
+      ),
+    [lista],
   );
 
   const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos";
@@ -291,6 +308,35 @@ export function ProdutosPage() {
               </Button>
             )}
           </div>
+
+          {/* Totais do estoque */}
+          <section aria-label="Totais do estoque" className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-2xl border border-linha bg-superficie p-3">
+                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Custo das mercadorias</p>
+                <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.custo)}</p>
+                <p className="text-xs text-texto-suave">o que está no estoque, pelo custo</p>
+              </div>
+              <div className="rounded-2xl border border-linha bg-superficie p-3">
+                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Total em venda</p>
+                <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.venda)}</p>
+                <p className="text-xs text-texto-suave">vendendo tudo pelo preço de venda</p>
+              </div>
+              <div className={cn("rounded-2xl border p-3", totais.lucro < 0 ? "border-perigo/50 bg-perigo/5" : "border-amarelo bg-offwhite")}>
+                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Lucro (sem despesas)</p>
+                <p className={cn("text-xl font-black tabular-nums", totais.lucro < 0 ? "text-perigo" : "text-verde")}>{moeda(totais.lucro)}</p>
+                <p className="text-xs text-texto-suave">
+                  venda − custo{totais.margem !== null && ` · ${numero(arredondar(totais.margem, 1))}% da venda`}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-texto-suave">
+              {totais.comEstoque} {totais.comEstoque === 1 ? "produto com estoque" : "produtos com estoque"}
+              {filtrando && " (só os da lista, pelos filtros)"}.
+              {totais.semVenda > 0 && ` ${totais.semVenda} sem preço de venda (custo de ${moeda(totais.custoSemVenda)} fora do lucro).`}
+              {totais.semCusto > 0 && ` ${totais.semCusto} sem custo (venda de ${moeda(totais.vendaSemCusto)} fora do lucro).`}
+            </p>
+          </section>
 
           {resultado && <Aviso tom={resultado.tom}>{resultado.texto}</Aviso>}
           {erroAcao && <Aviso tom="erro">{erroAcao}</Aviso>}
