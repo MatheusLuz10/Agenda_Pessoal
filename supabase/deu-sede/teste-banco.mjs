@@ -1736,5 +1736,36 @@ const vinc2 = (await db.query(`select produto_id, preco_atual from deusede.forne
 vinc2.length === 2 && num(vinc2.find((v) => v.produto_id === pCom.id)?.preco_atual) === 50
   ? pass("notas já lançadas: os produtos voltam para o fornecedor (com o preço da nota mais recente)") : bad("conserto das notas antigas", JSON.stringify(vinc2));
 
+console.log("\n48) CONTAS PESSOAIS do Matheus Luz (0044)");
+await as(ADMIN);
+// a senha do Matheus foi trocada para 4321 na seção 40
+const PIN_ML = "4321";
+const cpe0 = await rpc("cpe_dados", { pin: PIN_ML });
+cpe0?.ok === true && cpe0.categorias.length >= 10 ? pass("Matheus abre as contas pessoais (com categorias iniciais)") : bad("abrir contas pessoais", JSON.stringify(cpe0).slice(0, 200));
+(await rpc("cpe_dados", { pin: "5678" }))?.ok === false ? pass("com a senha do J. Heron, não abre") : bad("J. Heron abriu");
+(await rpc("cpe_dados", { pin: "3344" }))?.ok === false ? pass("com a senha da atendente, não abre") : bad("atendente abriu");
+const catLuz = cpe0.categorias.find((c) => c.nome === "Contas da casa");
+const novoL = await rpcOk("conta de luz R$ 180, repetir 3 meses", "cpe_salvar_lancamento", {
+  pin: PIN_ML, tipo: "saida", descricao: "Conta de luz", categoria_id: catLuz.id, valor: 180, vencimento: "2026-11-10", repetir_meses: 3 });
+novoL?.criados === 3 ? pass("criou 3 contas (nov, dez, jan)") : bad("repetição", JSON.stringify(novoL));
+await rpcOk("salário R$ 3000 recebido", "cpe_salvar_lancamento", { pin: PIN_ML, tipo: "entrada", descricao: "Retirada", valor: 3000, vencimento: "2026-11-05", pago: true });
+const cpeNov = await rpc("cpe_dados", { pin: PIN_ML, de: "2026-11-01", ate: "2026-11-30" });
+const luzNov = cpeNov.lancamentos.find((l) => l.descricao === "Conta de luz");
+cpeNov.lancamentos.length === 2 && luzNov?.parcela === 1 && luzNov.total_parcelas === 3 ? pass("novembro: luz (1/3) e a retirada") : bad("novembro", JSON.stringify(cpeNov.lancamentos));
+const pagoL = await rpcOk("marca a luz como paga (Pix)", "cpe_marcar_pago", { pin: PIN_ML, id: luzNov.id, pago: true, forma: "pix" });
+pagoL?.lancamento?.pago === true && pagoL.lancamento.forma === "pix" && pagoL.lancamento.pago_em ? pass("paga, com a data e a forma") : bad("marcar pago", JSON.stringify(pagoL));
+const cpeDez = await rpc("cpe_dados", { pin: PIN_ML, de: "2026-12-01", ate: "2026-12-31" });
+const luzDez = cpeDez.lancamentos.find((l) => l.descricao === "Conta de luz");
+const cpeExc = await rpcOk("apaga dezembro e os próximos", "cpe_excluir_lancamento", { pin: PIN_ML, id: luzDez.id, proximos: true });
+cpeExc?.excluidos === 2 ? pass("apagou dezembro e janeiro, novembro (pago) fica") : bad("apagar próximos", JSON.stringify(cpeExc));
+await rpcErr("valor zero é recusado", "cpe_salvar_lancamento", { pin: PIN_ML, tipo: "saida", descricao: "X", valor: 0, vencimento: "2026-11-10" }, /valor|descrição/);
+await asSuper();
+await as(ADMIN);
+await expectErr("ninguém lê a tabela direto pela internet", "select * from deusede.cpe_lancamentos", /permission denied/);
+await as(OUTRO_ANTIGO);
+await rpcErr("outro login (não é o dono) não abre, nem com a senha certa", "cpe_dados", { pin: PIN_ML }, /login do dono|acesso/);
+await as(SEM_PERFIL);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

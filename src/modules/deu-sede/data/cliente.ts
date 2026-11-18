@@ -126,10 +126,22 @@ export type FuncaoRPC =
   | "cp_salvar_produto"
   | "cp_lancar_precos"
   | "cp_excluir_preco"
-  | "relatorio_consumo_pessoal";
+  | "relatorio_consumo_pessoal"
+  | "cpe_dados"
+  | "cpe_salvar_lancamento"
+  | "cpe_marcar_pago"
+  | "cpe_excluir_lancamento"
+  | "cpe_salvar_categoria"
+  | "cpe_excluir_categoria";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
+  cpe_dados: "0044_contas_pessoais.sql",
+  cpe_salvar_lancamento: "0044_contas_pessoais.sql",
+  cpe_marcar_pago: "0044_contas_pessoais.sql",
+  cpe_excluir_lancamento: "0044_contas_pessoais.sql",
+  cpe_salvar_categoria: "0044_contas_pessoais.sql",
+  cpe_excluir_categoria: "0044_contas_pessoais.sql",
   relatorio_consumo_pessoal: "0043_consumo_pessoal.sql",
   editar_itens_pedido: "0040_editar_itens_pedido.sql",
   renomear_pedido: "0041_nome_do_pedido.sql",
@@ -321,6 +333,13 @@ function lerOperadoresOffline(): Record<string, unknown> {
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
+  // contas pessoais (0044): nunca ficam guardadas no aparelho (nem a leitura)
+  "cpe_dados",
+  "cpe_salvar_lancamento",
+  "cpe_marcar_pago",
+  "cpe_excluir_lancamento",
+  "cpe_salvar_categoria",
+  "cpe_excluir_categoria",
   // editar produtos de pedido (0040): mexe em Contas a pagar, só com internet
   "editar_itens_pedido",
   "renomear_pedido",

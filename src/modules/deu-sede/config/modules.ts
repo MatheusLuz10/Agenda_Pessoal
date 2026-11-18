@@ -1,6 +1,7 @@
 import {
   ChartColumn,
   LayoutDashboard,
+  PiggyBank,
   Scale,
   Megaphone,
   ScrollText,
@@ -48,5 +49,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
   { key: "registros", to: rota("registros"), label: "Registros", shortLabel: "Registros", icon: ScrollText, noCelular: false },
+  // particular do Matheus Luz (o menu só mostra para ele)
+  { key: "contas_pessoais", to: rota("contas-pessoais"), label: "Contas pessoais", shortLabel: "Pessoal", icon: PiggyBank, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },
 ];

@@ -188,7 +188,8 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
   // cada gravação vira um registro ("qualquer mudança fica guardada")
   useEffect(() => {
     aoGravar((fn: FuncaoRPC, payload, situacao) => {
-      if (NAO_REGISTRAR.has(fn)) return;
+      // contas pessoais do Matheus: particulares, não vão para os Registros
+      if (NAO_REGISTRAR.has(fn) || fn.startsWith("cpe_")) return;
       const av = avulsa.current && avulsa.current.ate > Date.now() ? avulsa.current.nome : undefined;
       avulsa.current = null;
       registrarAtividade(
