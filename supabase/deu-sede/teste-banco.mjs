@@ -1801,5 +1801,20 @@ const pub49c = (await expectOk("visitante abre de novo", "select public.braseiro
 pub49c?.bebidas?.length === 0 && (pub49c?.itens?.length ?? 0) > 0 ? pass("sem bebida marcada: nenhuma bebida, os espetinhos continuam") : bad("cardápio sem bebidas", JSON.stringify(pub49c?.bebidas?.length));
 await as(ADMIN);
 
+console.log("\n55) NOME ATUAL DO PRODUTO NAS ENTRADAS POR NOTA (0051)");
+await as(ADMIN);
+const p55 = await rpcOk("produto", "salvar_produto", { nome: "Nome antigo 55", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 6 });
+const n55 = await rpcOk("entrada por nota", "registrar_entrada_nota", { numero_nota: "5555", itens: [{ produto_id: p55.id, quantidade_embalagens: 1, preco_embalagem: 30 }] });
+await rpcOk("renomeia o produto", "salvar_produto", { id: p55.id, nome: "Nome novo 55", categoria_id: catBebida });
+const nid55 = n55?.id ?? n55?.nota?.id ?? n55?.nota_id;
+const det55 = await rpcOk("abre a entrada", "obter_entrada_nota", { id: nid55 });
+const it55 = det55?.itens?.find((i) => i.produto_id === p55.id);
+it55?.produto_nome === "Nome novo 55" && it55?.nome_na_entrada === "Nome antigo 55" ? pass("a nota mostra o nome novo (e guarda o antigo)") : bad("nome na nota", JSON.stringify([nid55, it55]));
+const est55 = (await rpc("estoque", {})).find((e) => e.produto_id === p55.id);
+est55?.produto_nome === "Nome novo 55" ? pass("saldo do estoque com o nome novo") : bad("estoque", est55?.produto_nome);
+const mov55 = (await rpc("movimentos_estoque", {})).find((m) => m.produto_id === p55.id);
+mov55?.produto_nome === "Nome novo 55" ? pass("movimentações com o nome novo") : bad("movimentos", mov55?.produto_nome);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
