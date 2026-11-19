@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
@@ -8,6 +7,7 @@ import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Campo, Input, Interruptor, Select, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { rota } from "@/modules/deu-sede/config/modules";
+import { SelectCategoria } from "@/modules/deu-sede/components/SelectCategoria";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
@@ -64,6 +64,8 @@ function Formulario({
   const [unidadeMedida, setUnidadeMedida] = useState<UnidadeMedida | "">(produto?.unidade_medida ?? "ml");
   const [observacoes, setObservacoes] = useState(produto?.observacoes ?? "");
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
+  // consumo interno (0046): fica no estoque, mas não é vendido (sem preço de venda)
+  const [consumoInterno, setConsumoInterno] = useState(produto?.consumo_interno ?? false);
   const [vendaUnidade, setVendaUnidade] = useState(paraCampo(produto?.preco_venda, 2));
   const [vendaEmbalagem, setVendaEmbalagem] = useState(paraCampo(produto?.preco_venda_embalagem, 2));
   // fornecedor do preço de custo: o preço de custo vira o preço dele (é o que
@@ -118,12 +120,10 @@ function Formulario({
     setCusto(texto);
     setMargem(margemDe(lerDecimal(vendaUnidade), custoUnDe(texto, unidades) ?? custoUnitario));
   }
-  const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
   // produto novo: quanto já tem (entra no estoque junto com o cadastro)
   const [estoqueInicial, setEstoqueInicial] = useState("");
   const [estoqueEm, setEstoqueEm] = useState<"embalagem" | "unidade">("unidade");
   const { enviando, erro, setErro, enviar } = useEnvio();
-  const envioCategoria = useEnvio();
   const envioFornecedor = useEnvio();
 
   // preço deste fornecedor para o produto: o da mesma embalagem; se ele só
@@ -165,8 +165,9 @@ function Formulario({
         ativo,
         // o banco grava o que vier: mandar sempre para não apagar
         estoque_minimo: produto?.estoque_minimo ?? null,
-        preco_venda: vendaUnNum === null ? null : arredondar(vendaUnNum),
-        preco_venda_embalagem: vendaEmbNum === null || unidadesNum <= 1 ? null : arredondar(vendaEmbNum),
+        consumo_interno: consumoInterno,
+        preco_venda: consumoInterno || vendaUnNum === null ? null : arredondar(vendaUnNum),
+        preco_venda_embalagem: consumoInterno || vendaEmbNum === null || unidadesNum <= 1 ? null : arredondar(vendaEmbNum),
         custo_referencia: custoNum === null ? null : arredondar(custoNum / unidadesNum, 4),
       });
       // o preço de custo vira o preço do fornecedor escolhido (novo ou já ligado)
@@ -220,16 +221,6 @@ function Formulario({
       return p;
     });
     if (salvo) navigate(rota("produtos", salvo.id), { replace: true });
-  }
-
-  async function criarCategoria() {
-    const nomeCat = (novaCategoria ?? "").trim();
-    if (!nomeCat) return envioCategoria.setErro("Informe o nome da categoria.");
-    const criada = await envioCategoria.enviar(() => executar<Categoria>("salvar_categoria", { nome: nomeCat }));
-    if (criada) {
-      setCategoriaId(criada.id);
-      setNovaCategoria(null);
-    }
   }
 
   async function criarFornecedor() {
@@ -291,27 +282,13 @@ function Formulario({
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Categoria" obrigatorio>
-              {(id) => (
-                <div className="flex gap-2">
-                  <Select id={id} value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
-                    <option value="">Escolha…</option>
-                    {categoriasVisiveis.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </Select>
-                  <Button variant="contorno" size="icone" aria-label="Nova categoria" title="Nova categoria" onClick={() => setNovaCategoria("")}>
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              )}
+              {(id) => <SelectCategoria id={id} valor={categoriaId} aoMudar={setCategoriaId} categorias={categoriasVisiveis} />}
             </Campo>
             <Campo rotulo="Marca">{(id) => <Input id={id} value={marca} onChange={(e) => setMarca(e.target.value)} />}</Campo>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Código do produto" ajuda="Deixe em branco e o sistema dá o próximo número (0001, 0002…). Pode usar o código de barras.">
-              {(id) => <Input id={id} value={codigo} placeholder="Automático" onChange={(e) => setCodigo(e.target.value)} />}
+              {(id) => <Input id={id} data-sem-correcao value={codigo} placeholder="Automático" onChange={(e) => setCodigo(e.target.value)} />}
             </Campo>
             <div className="grid grid-cols-[1fr_6rem] gap-2">
               <Campo rotulo="Volume ou peso por unidade">
@@ -384,10 +361,18 @@ function Formulario({
             </fieldset>
           <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
             <legend className="px-1 text-sm font-semibold">Preço de custo e de venda</legend>
+            <Interruptor ligado={consumoInterno} aoMudar={setConsumoInterno} rotulo="Consumo interno (não é vendido)" />
+            {consumoInterno && (
+              <p className="text-xs text-texto-suave">
+                Fica no estoque normalmente (entradas, saídas e custo), mas sem preço de venda: não aparece no PDV, no Braseiro nem no cardápio.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo rotulo={`Preço de custo (${rotuloEmb})`} ajuda={ajudaCusto}>
                 {(id) => <Input id={id} inputMode="decimal" placeholder="R$" value={custo} onChange={(e) => mudarCusto(e.target.value)} />}
               </Campo>
+              {!consumoInterno && (
+                <>
               <Campo rotulo="Margem sobre o custo (%)" ajuda={custoBase === null ? "Informe o custo para usar a margem." : "Calcula o preço da unidade."}>
                 {(id) => (
                   <Input id={id} inputMode="decimal" placeholder="Ex.: 30" value={margem} disabled={custoBase === null} onChange={(e) => mudarMargem(e.target.value)} />
@@ -411,6 +396,8 @@ function Formulario({
                     />
                   )}
                 </Campo>
+              )}
+                </>
               )}
             </div>
           </fieldset>
@@ -448,28 +435,6 @@ function Formulario({
         </form>
       </Card>
 
-      <Dialogo
-        aberto={novaCategoria !== null}
-        titulo="Nova categoria"
-        aoFechar={() => setNovaCategoria(null)}
-        rodape={
-          <>
-            <Button variant="contorno" onClick={() => setNovaCategoria(null)}>
-              Cancelar
-            </Button>
-            <Button data-principal onClick={criarCategoria} disabled={envioCategoria.enviando}>
-              Criar categoria
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <Campo rotulo="Nome da categoria" obrigatorio>
-            {(id) => <Input id={id} value={novaCategoria ?? ""} onChange={(e) => setNovaCategoria(e.target.value)} />}
-          </Campo>
-          {envioCategoria.erro && <Aviso tom="erro">{envioCategoria.erro}</Aviso>}
-        </div>
-      </Dialogo>
       <Dialogo
         aberto={criarFornecedorAberto}
         titulo="Criar fornecedor"

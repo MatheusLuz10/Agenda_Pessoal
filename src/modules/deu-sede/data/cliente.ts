@@ -117,6 +117,7 @@ export type FuncaoRPC =
   | "braseiro_cardapio_config"
   | "braseiro_salvar_cardapio_info"
   | "braseiro_definir_esgotado"
+  | "definir_consumo_interno"
   | "entrar_operador"
   | "listar_operadores"
   | "trocar_senha_operador"
@@ -160,6 +161,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_cardapio_config: "0045_braseiro_cardapio_cliente.sql",
   braseiro_salvar_cardapio_info: "0045_braseiro_cardapio_cliente.sql",
   braseiro_definir_esgotado: "0045_braseiro_cardapio_cliente.sql",
+  definir_consumo_interno: "0046_consumo_interno.sql",
   editar_itens_pedido: "0040_editar_itens_pedido.sql",
   renomear_pedido: "0041_nome_do_pedido.sql",
   cp_dados: "0037_comparar_precos.sql",
@@ -379,6 +381,7 @@ const ESCRITAS = new Set<string>([
   "documento_registrar",
   "documento_excluir",
   "devolver_pedido_correcao",
+  "definir_consumo_interno",
   "braseiro_excluir_item",
   "braseiro_salvar_cardapio_info",
   "braseiro_definir_esgotado",

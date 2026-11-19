@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import { ChevronDown, Coffee, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -18,6 +18,8 @@ import { totaisProdutos } from "@/modules/deu-sede/domain/totaisProdutos";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
+/** produto de venda ou de consumo interno (0046) */
+type FiltroTipo = "todos" | "venda" | "interno";
 /** Onde a margem de venda é aplicada: todos os ativos, uma categoria ou os marcados. */
 type EscopoMargem = "todos" | "categoria" | "selecionados";
 
@@ -47,6 +49,103 @@ interface LinhaProduto {
   fornecedores: number;
 }
 
+// Ordenar a lista: o que não tem o valor (sem custo, sem preço…) vai para o fim.
+type Ordem =
+  | "nome" | "nome_desc" | "codigo" | "categoria" | "embalagem"
+  | "estoque_maior" | "estoque_menor" | "custo_un_menor" | "custo_un_maior" | "custo_emb_menor" | "custo_emb_maior"
+  | "venda_un_menor" | "venda_un_maior" | "venda_emb_menor" | "venda_emb_maior" | "margem_maior" | "margem_menor" | "recentes";
+
+const ORDENS: { valor: Ordem; rotulo: string }[] = [
+  { valor: "nome", rotulo: "Nome (A → Z)" },
+  { valor: "nome_desc", rotulo: "Nome (Z → A)" },
+  { valor: "codigo", rotulo: "Código" },
+  { valor: "categoria", rotulo: "Categoria" },
+  { valor: "embalagem", rotulo: "Embalagem" },
+  { valor: "estoque_maior", rotulo: "Estoque (maior primeiro)" },
+  { valor: "estoque_menor", rotulo: "Estoque (menor primeiro)" },
+  { valor: "custo_un_menor", rotulo: "Custo da unidade (menor)" },
+  { valor: "custo_un_maior", rotulo: "Custo da unidade (maior)" },
+  { valor: "custo_emb_menor", rotulo: "Custo da embalagem (menor)" },
+  { valor: "custo_emb_maior", rotulo: "Custo da embalagem (maior)" },
+  { valor: "venda_un_menor", rotulo: "Venda da unidade (menor)" },
+  { valor: "venda_un_maior", rotulo: "Venda da unidade (maior)" },
+  { valor: "venda_emb_menor", rotulo: "Venda da embalagem (menor)" },
+  { valor: "venda_emb_maior", rotulo: "Venda da embalagem (maior)" },
+  { valor: "margem_maior", rotulo: "Margem (maior)" },
+  { valor: "margem_menor", rotulo: "Margem (menor)" },
+  { valor: "recentes", rotulo: "Cadastrados por último" },
+];
+const CHAVE_ORDEM = "deusede:produtos-ordem";
+
+function lerOrdem(): Ordem {
+  try {
+    const v = localStorage.getItem(CHAVE_ORDEM);
+    return ORDENS.some((o) => o.valor === v) ? (v as Ordem) : "nome";
+  } catch {
+    return "nome";
+  }
+}
+
+const porNome = (a: LinhaProduto, b: LinhaProduto) => a.p.nome.localeCompare(b.p.nome, "pt-BR");
+/** número com os vazios no fim (nos dois sentidos) */
+function porNumero(valor: (l: LinhaProduto) => number | null, maiorPrimeiro: boolean) {
+  return (a: LinhaProduto, b: LinhaProduto) => {
+    const va = valor(a);
+    const vb = valor(b);
+    if (va === null && vb === null) return porNome(a, b);
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return (maiorPrimeiro ? vb - va : va - vb) || porNome(a, b);
+  };
+}
+
+function comparador(ordem: Ordem): (a: LinhaProduto, b: LinhaProduto) => number {
+  const estoque = (l: LinhaProduto) => Number(l.estoque?.saldo_unidades ?? 0);
+  const vendaUn = (l: LinhaProduto) => (l.p.preco_venda === null ? null : Number(l.p.preco_venda));
+  const margem = (l: LinhaProduto) => margemAtual(l.p, l.menorCusto);
+  switch (ordem) {
+    case "nome_desc":
+      return (a, b) => porNome(b, a);
+    case "codigo":
+      return (a, b) => {
+        if (!a.p.codigo || !b.p.codigo) return a.p.codigo ? -1 : b.p.codigo ? 1 : porNome(a, b);
+        return a.p.codigo.localeCompare(b.p.codigo, "pt-BR", { numeric: true }) || porNome(a, b);
+      };
+    case "categoria":
+      return (a, b) => a.categoria.localeCompare(b.categoria, "pt-BR") || porNome(a, b);
+    case "embalagem":
+      return (a, b) => a.p.tipo_embalagem.localeCompare(b.p.tipo_embalagem, "pt-BR") || a.p.unidades_por_embalagem - b.p.unidades_por_embalagem || porNome(a, b);
+    case "estoque_maior":
+      return porNumero(estoque, true);
+    case "estoque_menor":
+      return porNumero(estoque, false);
+    case "custo_un_menor":
+      return porNumero((l) => l.menorCusto, false);
+    case "custo_un_maior":
+      return porNumero((l) => l.menorCusto, true);
+    case "custo_emb_menor":
+      return porNumero((l) => l.custoEmbalagem, false);
+    case "custo_emb_maior":
+      return porNumero((l) => l.custoEmbalagem, true);
+    case "venda_un_menor":
+      return porNumero(vendaUn, false);
+    case "venda_un_maior":
+      return porNumero(vendaUn, true);
+    case "venda_emb_menor":
+      return porNumero((l) => vendaEmbalagem(l.p), false);
+    case "venda_emb_maior":
+      return porNumero((l) => vendaEmbalagem(l.p), true);
+    case "margem_maior":
+      return porNumero(margem, true);
+    case "margem_menor":
+      return porNumero(margem, false);
+    case "recentes":
+      return (a, b) => (b.p.created_at ?? "").localeCompare(a.p.created_at ?? "") || porNome(a, b);
+    default:
+      return porNome;
+  }
+}
+
 // "CX", "FD", "PCT"… para o custo da embalagem na linha.
 function rotuloEmbalagemCurto(tipo: Embalagem): string {
   return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
@@ -64,6 +163,16 @@ export function ProdutosPage() {
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState<FiltroStatus>("ativos");
   const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
+  const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
+  function setOrdem(o: Ordem) {
+    setOrdemEstado(o);
+    try {
+      localStorage.setItem(CHAVE_ORDEM, o);
+    } catch {
+      /* sem armazenamento: vale só agora */
+    }
+  }
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<string[] | null>(null);
@@ -125,13 +234,15 @@ export function ProdutosPage() {
           contemBusca(busca, p.nome, p.marca, p.codigo) &&
           (!categoria || p.categoria_id === categoria) &&
           (status === "todos" || p.ativo === (status === "ativos")) &&
+          (filtroTipo === "todos" || !!p.consumo_interno === (filtroTipo === "interno")) &&
           (filtroEstoque === "todos" ||
             (filtroEstoque === "com" && saldo > 0) ||
             (filtroEstoque === "sem" && saldo <= 0) ||
             (filtroEstoque === "abaixo" && !!e?.abaixo_minimo))
         );
-      }),
-    [todas, busca, categoria, status, filtroEstoque],
+      })
+        .sort(comparador(ordem)),
+    [todas, busca, categoria, status, filtroEstoque, filtroTipo, ordem],
   );
 
   // custo, venda e lucro do que está em estoque (dos produtos na lista)
@@ -145,14 +256,16 @@ export function ProdutosPage() {
           precoVenda: p.preco_venda,
           precoVendaEmbalagem: p.preco_venda_embalagem,
           unidadesPorEmbalagem: p.unidades_por_embalagem,
+          consumoInterno: !!p.consumo_interno,
         })),
       ),
     [lista],
   );
 
-  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos";
+  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroTipo !== "todos";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
+  const todosInternos = marcados.length > 0 && marcados.every(({ p }) => p.consumo_interno);
   const todosMarcados = lista.length > 0 && lista.every(({ p }) => selecionados.has(p.id));
 
   function limparFiltros() {
@@ -160,6 +273,7 @@ export function ProdutosPage() {
     setCategoria("");
     setStatus("ativos");
     setFiltroEstoque("todos");
+    setFiltroTipo("todos");
   }
 
   const alternar = (conjunto: Set<string>, id: string) => {
@@ -196,6 +310,23 @@ export function ProdutosPage() {
     setExcluindo(null);
   }
 
+  async function alternarConsumoInterno() {
+    setErroAcao(null);
+    const valor = !todosInternos;
+    try {
+      await executar("definir_consumo_interno", { ids: marcados.map(({ p }) => p.id), consumo_interno: valor });
+      setResultado({
+        tom: "sucesso",
+        texto: valor
+          ? `${marcados.length} ${marcados.length === 1 ? "produto marcado" : "produtos marcados"} como consumo interno (sem preço de venda; continuam no estoque).`
+          : `${marcados.length} ${marcados.length === 1 ? "produto voltou" : "produtos voltaram"} a ser de venda. Defina o preço de venda.`,
+      });
+      setSelecionados(new Set());
+    } catch (e) {
+      setErroAcao((e as Error).message);
+    }
+  }
+
   async function alternarAtivo() {
     setErroAcao(null);
     const ativo = !algumAtivo;
@@ -217,7 +348,7 @@ export function ProdutosPage() {
     escopoMargem === "selecionados"
       ? marcados
       : todas.filter((l) => l.p.ativo && (escopoMargem === "todos" || (!!categoriaMargem && l.p.categoria_id === categoriaMargem)))
-  ).filter((l) => !soSemPreco || semPrecoDeVenda(l.p));
+  ).filter((l) => !l.p.consumo_interno && (!soSemPreco || semPrecoDeVenda(l.p)));
   const alvoComCusto = alvoMargem.filter((l) => l.menorCusto !== null);
   const alvoSemCusto = alvoMargem.filter((l) => l.menorCusto === null);
   const alvoTrocaPreco = alvoComCusto.filter((l) => !semPrecoDeVenda(l.p)).length;
@@ -296,7 +427,7 @@ export function ProdutosPage() {
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
           {/* Filtros */}
-          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_auto] lg:px-8">
+          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-3 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_11rem_9rem_11rem_12rem_14rem_auto]">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="sm:col-span-2 lg:col-span-1" />
             <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
               <option value="">Todas as categorias</option>
@@ -316,6 +447,18 @@ export function ProdutosPage() {
               <option value="com">Com estoque</option>
               <option value="sem">Sem estoque</option>
               <option value="abaixo">Abaixo do mínimo</option>
+            </Select>
+            <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)} aria-label="Tipo">
+              <option value="todos">Venda e consumo interno</option>
+              <option value="venda">Só de venda</option>
+              <option value="interno">Só consumo interno</option>
+            </Select>
+            <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
+              {ORDENS.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  Ordenar: {o.rotulo}
+                </option>
+              ))}
             </Select>
             {filtrando && (
               <Button variant="fantasma" onClick={limparFiltros}>
@@ -348,6 +491,7 @@ export function ProdutosPage() {
             <p className="text-xs text-texto-suave">
               {totais.comEstoque} {totais.comEstoque === 1 ? "produto com estoque" : "produtos com estoque"}
               {filtrando && " (só os da lista, pelos filtros)"}.
+              {totais.interno > 0 && ` ${totais.interno} de consumo interno (custo de ${moeda(totais.custoInterno)} no total, fora da venda e do lucro).`}
               {totais.semVenda > 0 && ` ${totais.semVenda} sem preço de venda (custo de ${moeda(totais.custoSemVenda)} fora do lucro).`}
               {totais.semCusto > 0 && ` ${totais.semCusto} sem custo (venda de ${moeda(totais.vendaSemCusto)} fora do lucro).`}
             </p>
@@ -381,6 +525,9 @@ export function ProdutosPage() {
               )}
               <Button variant="contorno" size="sm" onClick={() => abrirMargem("selecionados")}>
                 <Tag className="size-4" /> Margem de venda
+              </Button>
+              <Button variant="contorno" size="sm" onClick={alternarConsumoInterno}>
+                <Coffee className="size-4" /> {todosInternos ? "Voltar a vender" : "Consumo interno"}
               </Button>
               <Button variant="contorno" size="sm" onClick={alternarAtivo}>
                 {algumAtivo ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {algumAtivo ? "Desativar" : "Reativar"}
@@ -481,6 +628,10 @@ export function ProdutosPage() {
                                   <span className="block font-semibold text-verde">
                                     {moeda(p.preco_venda)}
                                     <span className="text-xs font-normal text-texto-suave">/un</span>
+                                  </span>
+                                ) : p.consumo_interno ? (
+                                  <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-linha bg-offwhite px-2 text-xs font-semibold whitespace-nowrap text-texto-suave" title="Consumo interno: não é vendido">
+                                    <Coffee className="size-3.5 shrink-0" /> uso interno
                                   </span>
                                 ) : (
                                   <button
