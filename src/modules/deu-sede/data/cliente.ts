@@ -110,6 +110,9 @@ export type FuncaoRPC =
   | "braseiro_alterar_pagamento"
   | "braseiro_relatorio"
   | "excluir_produtos_de_vez"
+  | "documentos_listar"
+  | "documento_registrar"
+  | "documento_excluir"
   | "braseiro_cardapio_config"
   | "braseiro_salvar_cardapio_info"
   | "braseiro_definir_esgotado"
@@ -149,6 +152,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
   excluir_produtos_de_vez: "0049_excluir_produto_de_vez.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
+  documentos_listar: "0048_documentos.sql",
+  documento_registrar: "0048_documentos.sql",
+  documento_excluir: "0048_documentos.sql",
   braseiro_cardapio_config: "0045_braseiro_cardapio_cliente.sql",
   braseiro_salvar_cardapio_info: "0045_braseiro_cardapio_cliente.sql",
   braseiro_definir_esgotado: "0045_braseiro_cardapio_cliente.sql",
@@ -368,6 +374,8 @@ const ESCRITAS = new Set<string>([
   // cardápio do BRASEIRO: grava só com internet (sem fila)
   "braseiro_salvar_item",
   "excluir_produtos_de_vez",
+  "documento_registrar",
+  "documento_excluir",
   "braseiro_excluir_item",
   "braseiro_salvar_cardapio_info",
   "braseiro_definir_esgotado",

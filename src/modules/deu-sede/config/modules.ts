@@ -1,6 +1,7 @@
 import {
   ChartColumn,
   CreditCard,
+  FolderOpen,
   LayoutDashboard,
   PiggyBank,
   Scale,
@@ -52,6 +53,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
   { key: "registros", to: rota("registros"), label: "Registros", shortLabel: "Registros", icon: ScrollText, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
+  { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },
   { key: "contas_pessoais", to: rota("contas-pessoais"), label: "Contas pessoais", shortLabel: "Pessoal", icon: PiggyBank, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },
 ];

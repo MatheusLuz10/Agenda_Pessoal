@@ -1868,5 +1868,24 @@ await rpcErr("perfil consulta não exclui", "excluir_produtos_de_vez", { ids: [b
 await asSuper();
 await db.exec("reset role; select set_config('deusede.excluindo_produto', 'off', false);");
 
+console.log("\n52) DOCUMENTOS (0048)");
+await as(ADMIN);
+const cam52 = "11111111-2222-3333-4444-555555555555/contrato.pdf";
+const doc52 = await rpcOk("admin registra um documento", "documento_registrar", { nome: "Contrato do ponto", arquivo_nome: "contrato.pdf", caminho: cam52, tipo: "application/pdf", tamanho: 12345, enviado_por: "Matheus Luz" });
+doc52?.nome === "Contrato do ponto" && !("usuario_id" in (doc52 ?? {})) ? pass("guardado com o nome") : bad("registrar", JSON.stringify(doc52));
+const lst52 = await rpcOk("lista os documentos", "documentos_listar", {});
+lst52?.some((d) => d.id === doc52?.id && d.enviado_por === "Matheus Luz") ? pass("aparece na lista, com quem enviou") : bad("lista");
+await rpcErr("sem nome não", "documento_registrar", { nome: " ", arquivo_nome: "a.pdf", caminho: "11111111-2222-3333-4444-555555555556/a.pdf" }, /nome do documento/);
+await rpcErr("arquivo de mais de 20 MB não", "documento_registrar", { nome: "Grande", arquivo_nome: "g.zip", caminho: "11111111-2222-3333-4444-555555555557/g.zip", tamanho: 30000000 }, /20 MB/);
+await rpcErr("caminho estranho não", "documento_registrar", { nome: "X", arquivo_nome: "x", caminho: "../outro/x" }, /inválido/);
+await as(LEITOR);
+await rpcErr("perfil consulta não vê documentos", "documentos_listar", {}, /só para administrador/);
+await rpcErr("perfil consulta não apaga", "documento_excluir", { id: doc52?.id }, /só para administrador/);
+await expectErr("ninguém lê a tabela direto", "select * from deusede.documentos", /permission denied/);
+await as(ADMIN);
+const exc52 = await rpcOk("admin apaga", "documento_excluir", { id: doc52?.id });
+exc52?.caminho === cam52 ? pass("devolve o caminho do arquivo para apagar") : bad("excluir", JSON.stringify(exc52));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
