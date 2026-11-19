@@ -24,7 +24,6 @@ const EntradaNotaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/es
 const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RelatoriosPage"), "RelatoriosPage");
 const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/CompararPrecosPage"), "CompararPrecosPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
-const RegistrosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RegistrosPage"), "RegistrosPage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
 // Rotas da seção DEU SEDE!. Entram no App.tsx dentro do
@@ -62,7 +61,8 @@ export const deuSedeRoutes = (
     {/* contas pessoais agora ficam dentro de Contas a pagar (só para o Matheus) */}
     <Route path="contas-pessoais" element={<Navigate to={`${rota("contas")}?parte=pessoais`} replace />} />
     <Route path="avisos" element={<AvisosAdmPage />} />
-    <Route path="registros" element={<RegistrosPage />} />
+    {/* Registros agora ficam dentro de Configurações */}
+    <Route path="registros" element={<Navigate to={`${rota("configuracoes")}?aba=registros`} replace />} />
     <Route path="configuracoes" element={<SettingsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Route>
