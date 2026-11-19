@@ -24,7 +24,6 @@ const EntradaNotaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/es
 const RiscoPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RiscoPage"), "RiscoPage");
 const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RelatoriosPage"), "RelatoriosPage");
 const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/CompararPrecosPage"), "CompararPrecosPage");
-const ContasPessoaisPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/ContasPessoaisPage"), "ContasPessoaisPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const RegistrosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RegistrosPage"), "RegistrosPage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
@@ -60,7 +59,8 @@ export const deuSedeRoutes = (
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="comparar-precos" element={<CompararPrecosPage />} />
-    <Route path="contas-pessoais" element={<ContasPessoaisPage />} />
+    {/* contas pessoais agora ficam dentro de Contas a pagar (só para o Matheus) */}
+    <Route path="contas-pessoais" element={<Navigate to={`${rota("contas")}?parte=pessoais`} replace />} />
     <Route path="avisos" element={<AvisosAdmPage />} />
     <Route path="registros" element={<RegistrosPage />} />
     <Route path="configuracoes" element={<SettingsPage />} />

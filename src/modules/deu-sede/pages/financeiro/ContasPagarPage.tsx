@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ContasPessoaisPage } from "@/modules/deu-sede/pages/ContasPessoaisPage";
+import { useSenha } from "@/modules/deu-sede/senha";
 import { ChevronDown, CircleCheck, Plus, Receipt, Undo2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -24,9 +26,36 @@ import { cn } from "@/lib/utils";
 
 type Aba = "pagar" | "pagas" | "todas";
 
+// Contas a pagar: "Da empresa" para todos; "Pessoais" (as contas pessoais da
+// 0044) só aparece no login do Matheus Luz.
+export function ContasPagarPage() {
+  const { operador, autorizador } = useSenha();
+  const ehMatheus = operador?.nome === "Matheus Luz" || autorizador?.nome === "Matheus Luz";
+  const [busca, setBusca] = useSearchParams();
+  const parte = ehMatheus && busca.get("parte") === "pessoais" ? "pessoais" : "empresa";
+  return (
+    <>
+      {ehMatheus && (
+        <div className="mb-4">
+          <Segmentado<"empresa" | "pessoais">
+            rotulo="Quais contas"
+            opcoes={[
+              { valor: "empresa", rotulo: "Contas da empresa" },
+              { valor: "pessoais", rotulo: "Contas pessoais" },
+            ]}
+            valor={parte}
+            aoMudar={(v) => setBusca(v === "pessoais" ? { parte: "pessoais" } : {}, { replace: true })}
+          />
+        </div>
+      )}
+      {parte === "pessoais" ? <ContasPessoaisPage /> : <ContasEmpresa />}
+    </>
+  );
+}
+
 // Contas a pagar (migração 0016): só para gerenciar as contas. Desde a 0050
 // pagar conta não mexe no saldo do caixa (o caixa é só o que entra pelo PDV).
-export function ContasPagarPage() {
+function ContasEmpresa() {
   const [aba, setAba] = useState<Aba>("pagar");
   const [buscaContas, setBuscaContas] = useState("");
   const status = aba === "pagar" ? "abertas" : aba === "pagas" ? "pagas" : "todas";
