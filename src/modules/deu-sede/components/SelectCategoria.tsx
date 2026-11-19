@@ -1,5 +1,4 @@
 import { useState, type KeyboardEvent } from "react";
-import { Plus } from "lucide-react";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Input, Select } from "@/modules/deu-sede/components/ui/input";
@@ -8,21 +7,21 @@ import type { Categoria } from "@/modules/deu-sede/data/tipos";
 
 const NOVA = "__nova__";
 
-// Escolher a categoria de um produto, com "+ Categoria" para criar uma nova
-// ali mesmo (sem sair do cadastro). A categoria criada já fica escolhida.
+// Escolher a categoria de um produto (uma só). Na própria lista tem
+// "+ Adicionar categoria": cria a categoria ali mesmo (sem sair do cadastro)
+// e ela fica sendo a categoria do produto.
 export function SelectCategoria({
   id,
   valor,
   aoMudar,
   categorias,
-  compacto,
 }: {
   id?: string;
   valor: string;
   aoMudar: (id: string) => void;
   /** categorias que aparecem (as ativas, mais a do produto se estiver inativa) */
   categorias: Pick<Categoria, "id" | "nome">[];
-  /** linha apertada (ex.: Colar lista): botão só com o "+" */
+  /** não usado mais (antes: botão só com o "+") */
   compacto?: boolean;
 }) {
   const [criando, setCriando] = useState(false);
@@ -73,34 +72,21 @@ export function SelectCategoria({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <Select id={id} value={valor} onChange={(e) => (e.target.value === NOVA ? abrir() : aoMudar(e.target.value))}>
-          <option value="">Escolha…</option>
-          {lista.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-            </option>
-          ))}
-          <option value={NOVA}>+ Nova categoria…</option>
-        </Select>
-        <Button
-          variant="contorno"
-          size={compacto ? "icone" : undefined}
-          className={compacto ? undefined : "shrink-0 px-3"}
-          aria-label={compacto ? "Nova categoria" : undefined}
-          title="Criar uma categoria nova"
-          onClick={abrir}
-        >
-          <Plus className="size-4" />
-          {!compacto && "Categoria"}
-        </Button>
-      </div>
+      <Select id={id} value={criando ? NOVA : valor} onChange={(e) => (e.target.value === NOVA ? abrir() : aoMudar(e.target.value))}>
+        <option value="">Escolha…</option>
+        <option value={NOVA}>+ Adicionar categoria</option>
+        {lista.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.nome}
+          </option>
+        ))}
+      </Select>
       {criando && (
         <div className="flex flex-col gap-2 rounded-xl border border-amarelo bg-offwhite p-2 sm:flex-row sm:items-center">
           <Input
             autoFocus
             aria-label="Nome da nova categoria"
-            placeholder="Nome da nova categoria (ex.: Gelo e carvão)"
+            placeholder="Nome da categoria nova (ex.: Cigarros, Gelo e carvão)"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             onKeyDown={tecla}
