@@ -3,7 +3,7 @@ import type { PedidoStatus } from "@/modules/deu-sede/domain/status";
 // Formato dos dados devolvidos pelas funções do esquema "deusede"
 // (mesmos nomes das colunas do banco).
 
-export type Embalagem = "caixa" | "fardo" | "pack" | "engradado" | "garrafao" | "unidade" | "outro";
+export type Embalagem = "caixa" | "fardo" | "pack" | "engradado" | "garrafao" | "carteira" | "unidade" | "outro";
 export type UnidadeMedida = "ml" | "l" | "g" | "kg" | "un";
 export type Papel = "admin" | "comprador" | "conferente" | "vendedor" | "consulta" | "pedidos";
 

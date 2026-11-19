@@ -2022,5 +2022,18 @@ await rpcOk("cancela a venda dividida", "cancelar_venda", { id: v57.id, motivo: 
 await asSuper();
 (await one("select count(*)::int n from deusede.estoque_movimentos")).n === movAntes57 + 2 ? pass("cancelar devolve só o produto ao estoque") : bad("cancelar estoque");
 
+console.log("\n58) CIGARRO: CARTEIRA C/ 20, VENDE FECHADA OU SOLTO (0054)");
+await as(ADMIN);
+const cig = await rpcOk("cadastra cigarro: carteira c/ 20, R$ 1,00 o solto e R$ 15,00 a carteira", "salvar_produto", {
+  nome: "Cigarro Teste", categoria_id: catBebida, tipo_embalagem: "carteira", unidades_por_embalagem: 20, preco_venda: 1, preco_venda_embalagem: 15 });
+cig?.tipo_embalagem === "carteira" ? pass("embalagem 'carteira' aceita") : bad("carteira", JSON.stringify(cig));
+await rpcOk("entram 2 carteiras (40 cigarros)", "registrar_movimento_estoque", { produto_id: cig.id, tipo: "entrada", quantidade: 40, custo: 0.6 });
+const vc1 = await rpcOk("vende 1 carteira fechada", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: cig.id, unidade_venda: "embalagem", quantidade: 1 }] });
+const vc2 = await rpcOk("vende 3 cigarros soltos", "registrar_venda", { forma_pagamento: "dinheiro", itens: [{ produto_id: cig.id, unidade_venda: "unidade", quantidade: 3 }] });
+num(vc1?.total) === 15 && num(vc2?.total) === 3 ? pass("carteira R$ 15,00; 3 soltos R$ 3,00") : bad("preços", JSON.stringify([vc1?.total, vc2?.total]));
+const sc = (await rpc("estoque", {})).find((e) => e.produto_id === cig.id);
+num(sc?.saldo_unidades) === 17 ? pass("sobram 17 cigarros (40 − 20 − 3)") : bad("saldo cigarro", sc?.saldo_unidades);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
