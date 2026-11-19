@@ -1801,5 +1801,41 @@ const pub49c = (await expectOk("visitante abre de novo", "select public.braseiro
 pub49c?.bebidas?.length === 0 && (pub49c?.itens?.length ?? 0) > 0 ? pass("sem bebida marcada: nenhuma bebida, os espetinhos continuam") : bad("cardápio sem bebidas", JSON.stringify(pub49c?.bebidas?.length));
 await as(ADMIN);
 
+console.log("\n53) EXCLUIR PRODUTO DE VEZ (0049)");
+await as(ADMIN);
+const f53 = await rpcOk("fornecedor", "salvar_fornecedor", { nome: "Fornecedor exclusão 53" });
+const p53 = await rpcOk("produto lançado por nota", "salvar_produto", { nome: "Produto para excluir 53", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 5 });
+await rpcOk("entrada por nota com fornecedor e preço", "registrar_entrada_nota", { fornecedor_id: f53.id, numero_nota: "5353", atualizar_precos: true, itens: [{ produto_id: p53.id, quantidade_embalagens: 2, preco_embalagem: 40 }] });
+await rpcOk("saída de 1", "registrar_movimento_estoque", { produto_id: p53.id, tipo: "saida", quantidade: 1, motivo: "Perda / avaria" });
+const des53 = await rpcOk("o 'Excluir' antigo só desativa (tem histórico)", "excluir_produtos", { ids: [p53.id] });
+des53?.inativados?.length === 1 ? pass("desativar continua funcionando") : bad("desativar", JSON.stringify(des53));
+const exc53 = await rpcOk("excluir de vez (produto vendido junto na lista)", "excluir_produtos_de_vez", { ids: [p53.id, brahma.id] });
+exc53?.excluidos?.includes("Produto para excluir 53") ? pass("o produto com nota, preço e saídas foi excluído de vez") : bad("excluir de vez", JSON.stringify(exc53));
+exc53?.bloqueados?.some((b) => b.nome === brahma.nome && /vendido/.test(b.motivo)) ? pass("produto já vendido no PDV fica bloqueado, com o motivo") : bad("bloqueio venda", JSON.stringify(exc53?.bloqueados));
+await asSuper();
+const sobra53 = await one(`select
+  (select count(*) from deusede.produtos where id = $1)::int p,
+  (select count(*) from deusede.estoque_movimentos where produto_id = $1)::int m,
+  (select count(*) from deusede.notas_entrada_itens where produto_id = $1)::int n,
+  (select count(*) from deusede.historico_precos where produto_id = $1)::int h,
+  (select count(*) from deusede.fornecedor_produtos where produto_id = $1)::int f`, [p53.id]);
+sobra53.p + sobra53.m + sobra53.n + sobra53.h + sobra53.f === 0 ? pass("não sobra nada do produto (estoque, nota, preços, fornecedor)") : bad("sobrou", JSON.stringify(sobra53));
+(await one("select count(*)::int n from deusede.produtos where id = $1", [brahma.id])).n === 1 ? pass("o vendido continua no cadastro") : bad("vendido sumiu");
+await as(ADMIN);
+await db.query("select set_config('deusede.excluindo_produto', 'on', false)");
+await asSuper();
+const antes53 = (await one("select count(*)::int n from deusede.estoque_movimentos where produto_id = $1", [brahma.id])).n;
+await as(ADMIN);
+await db.query("select set_config('deusede.excluindo_produto', 'on', false)");
+try { await db.query("delete from deusede.estoque_movimentos where produto_id = $1", [brahma.id]); } catch { /* bloqueado */ }
+await asSuper();
+(await one("select count(*)::int n from deusede.estoque_movimentos where produto_id = $1", [brahma.id])).n === antes53 && antes53 > 0
+  ? pass("histórico continua permanente para acesso direto (mesmo com o aviso ligado)") : bad("apagou histórico direto");
+await as(ADMIN);
+await as(LEITOR);
+await rpcErr("perfil consulta não exclui", "excluir_produtos_de_vez", { ids: [brahma.id] }, /permissão/);
+await asSuper();
+await db.exec("reset role; select set_config('deusede.excluindo_produto', 'off', false);");
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
