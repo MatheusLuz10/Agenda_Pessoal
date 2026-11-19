@@ -46,12 +46,12 @@ const CABECALHOS: [Coluna, RegExp][] = [
   ["descricao", /produto|descri|^item$|mercadoria|^nome/],
 ];
 
-const UNIDADES_TEXTO = /^(cx|caixa|caixas|fd|fardo|fardos|pct|pt|pacote|pacotes|pack|packs|un|und|unid|unidade|unidades|eng|engradado|gf|garrafao|garrafão|dz|duzia|dúzia|kg|l|lt)\.?$/i;
+const UNIDADES_TEXTO = /^(cx|caixa|caixas|fd|fardo|fardos|pct|pt|pacote|pacotes|pack|packs|un|und|unid|unidade|unidades|eng|engradado|gf|garrafao|garrafão|cart|carteira|carteiras|maco|maço|dz|duzia|dúzia|kg|l|lt)\.?$/i;
 
 /** Célula de embalagem com as unidades: "CX 12", "FD/6", "PCT C/15", "Caixa com 12", "UN", "DZ". */
 function ehEmbalagem(c: string): boolean {
   if (UNIDADES_TEXTO.test(c.trim())) return true;
-  return /^(cx|caixa|caixas|fd|fardo|fardos|pct|pt|pc|pacote|pack|pk|eng|engradado|gf|garrafao|dz|duzia)\.?\s*(c\s*\/|com|x|\/|de)?\s*\d{1,3}\s*(un|und|unid|unidades)?\.?$/.test(
+  return /^(cx|caixa|caixas|fd|fardo|fardos|pct|pt|pc|pacote|pack|pk|eng|engradado|gf|garrafao|cart|carteira|maco|dz|duzia)\.?\s*(c\s*\/|com|x|\/|de)?\s*\d{1,3}\s*(un|und|unid|unidades)?\.?$/.test(
     normalizarBusca(c).trim(),
   );
 }
@@ -72,6 +72,7 @@ export function embalagemDaUnidade(unidade: string | null): { tipo: Embalagem; u
   if (/^(pct|pt|pc|pacote|pack|pk)/.test(x)) return { tipo: "pack", unidades };
   if (/^(eng|engradado)/.test(x)) return { tipo: "engradado", unidades };
   if (/^(gf|garraf)/.test(x)) return { tipo: "garrafao", unidades };
+  if (/^(cart|maco)/.test(x)) return { tipo: "carteira", unidades: unidades ?? 20 };
   return { tipo: "caixa", unidades };
 }
 

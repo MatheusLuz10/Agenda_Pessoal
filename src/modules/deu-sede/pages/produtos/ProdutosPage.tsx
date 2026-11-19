@@ -49,7 +49,7 @@ interface LinhaProduto {
 
 // "CX", "FD", "PCT"… para o custo da embalagem na linha.
 function rotuloEmbalagemCurto(tipo: Embalagem): string {
-  return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
+  return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", carteira: "cart", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
 }
 
 // Produtos em lista enxuta (nome, código, estoque e custo), sem rolagem
