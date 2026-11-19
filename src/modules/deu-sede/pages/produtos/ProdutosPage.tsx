@@ -49,6 +49,103 @@ interface LinhaProduto {
   fornecedores: number;
 }
 
+// Ordenar a lista: o que não tem o valor (sem custo, sem preço…) vai para o fim.
+type Ordem =
+  | "nome" | "nome_desc" | "codigo" | "categoria" | "embalagem"
+  | "estoque_maior" | "estoque_menor" | "custo_un_menor" | "custo_un_maior" | "custo_emb_menor" | "custo_emb_maior"
+  | "venda_un_menor" | "venda_un_maior" | "venda_emb_menor" | "venda_emb_maior" | "margem_maior" | "margem_menor" | "recentes";
+
+const ORDENS: { valor: Ordem; rotulo: string }[] = [
+  { valor: "nome", rotulo: "Nome (A → Z)" },
+  { valor: "nome_desc", rotulo: "Nome (Z → A)" },
+  { valor: "codigo", rotulo: "Código" },
+  { valor: "categoria", rotulo: "Categoria" },
+  { valor: "embalagem", rotulo: "Embalagem" },
+  { valor: "estoque_maior", rotulo: "Estoque (maior primeiro)" },
+  { valor: "estoque_menor", rotulo: "Estoque (menor primeiro)" },
+  { valor: "custo_un_menor", rotulo: "Custo da unidade (menor)" },
+  { valor: "custo_un_maior", rotulo: "Custo da unidade (maior)" },
+  { valor: "custo_emb_menor", rotulo: "Custo da embalagem (menor)" },
+  { valor: "custo_emb_maior", rotulo: "Custo da embalagem (maior)" },
+  { valor: "venda_un_menor", rotulo: "Venda da unidade (menor)" },
+  { valor: "venda_un_maior", rotulo: "Venda da unidade (maior)" },
+  { valor: "venda_emb_menor", rotulo: "Venda da embalagem (menor)" },
+  { valor: "venda_emb_maior", rotulo: "Venda da embalagem (maior)" },
+  { valor: "margem_maior", rotulo: "Margem (maior)" },
+  { valor: "margem_menor", rotulo: "Margem (menor)" },
+  { valor: "recentes", rotulo: "Cadastrados por último" },
+];
+const CHAVE_ORDEM = "deusede:produtos-ordem";
+
+function lerOrdem(): Ordem {
+  try {
+    const v = localStorage.getItem(CHAVE_ORDEM);
+    return ORDENS.some((o) => o.valor === v) ? (v as Ordem) : "nome";
+  } catch {
+    return "nome";
+  }
+}
+
+const porNome = (a: LinhaProduto, b: LinhaProduto) => a.p.nome.localeCompare(b.p.nome, "pt-BR");
+/** número com os vazios no fim (nos dois sentidos) */
+function porNumero(valor: (l: LinhaProduto) => number | null, maiorPrimeiro: boolean) {
+  return (a: LinhaProduto, b: LinhaProduto) => {
+    const va = valor(a);
+    const vb = valor(b);
+    if (va === null && vb === null) return porNome(a, b);
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return (maiorPrimeiro ? vb - va : va - vb) || porNome(a, b);
+  };
+}
+
+function comparador(ordem: Ordem): (a: LinhaProduto, b: LinhaProduto) => number {
+  const estoque = (l: LinhaProduto) => Number(l.estoque?.saldo_unidades ?? 0);
+  const vendaUn = (l: LinhaProduto) => (l.p.preco_venda === null ? null : Number(l.p.preco_venda));
+  const margem = (l: LinhaProduto) => margemAtual(l.p, l.menorCusto);
+  switch (ordem) {
+    case "nome_desc":
+      return (a, b) => porNome(b, a);
+    case "codigo":
+      return (a, b) => {
+        if (!a.p.codigo || !b.p.codigo) return a.p.codigo ? -1 : b.p.codigo ? 1 : porNome(a, b);
+        return a.p.codigo.localeCompare(b.p.codigo, "pt-BR", { numeric: true }) || porNome(a, b);
+      };
+    case "categoria":
+      return (a, b) => a.categoria.localeCompare(b.categoria, "pt-BR") || porNome(a, b);
+    case "embalagem":
+      return (a, b) => a.p.tipo_embalagem.localeCompare(b.p.tipo_embalagem, "pt-BR") || a.p.unidades_por_embalagem - b.p.unidades_por_embalagem || porNome(a, b);
+    case "estoque_maior":
+      return porNumero(estoque, true);
+    case "estoque_menor":
+      return porNumero(estoque, false);
+    case "custo_un_menor":
+      return porNumero((l) => l.menorCusto, false);
+    case "custo_un_maior":
+      return porNumero((l) => l.menorCusto, true);
+    case "custo_emb_menor":
+      return porNumero((l) => l.custoEmbalagem, false);
+    case "custo_emb_maior":
+      return porNumero((l) => l.custoEmbalagem, true);
+    case "venda_un_menor":
+      return porNumero(vendaUn, false);
+    case "venda_un_maior":
+      return porNumero(vendaUn, true);
+    case "venda_emb_menor":
+      return porNumero((l) => vendaEmbalagem(l.p), false);
+    case "venda_emb_maior":
+      return porNumero((l) => vendaEmbalagem(l.p), true);
+    case "margem_maior":
+      return porNumero(margem, true);
+    case "margem_menor":
+      return porNumero(margem, false);
+    case "recentes":
+      return (a, b) => (b.p.created_at ?? "").localeCompare(a.p.created_at ?? "") || porNome(a, b);
+    default:
+      return porNome;
+  }
+}
+
 // "CX", "FD", "PCT"… para o custo da embalagem na linha.
 function rotuloEmbalagemCurto(tipo: Embalagem): string {
   return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
@@ -67,6 +164,15 @@ export function ProdutosPage() {
   const [status, setStatus] = useState<FiltroStatus>("ativos");
   const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
+  const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
+  function setOrdem(o: Ordem) {
+    setOrdemEstado(o);
+    try {
+      localStorage.setItem(CHAVE_ORDEM, o);
+    } catch {
+      /* sem armazenamento: vale só agora */
+    }
+  }
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<string[] | null>(null);
@@ -132,8 +238,9 @@ export function ProdutosPage() {
             (filtroEstoque === "sem" && saldo <= 0) ||
             (filtroEstoque === "abaixo" && !!e?.abaixo_minimo))
         );
-      }),
-    [todas, busca, categoria, status, filtroEstoque, filtroTipo],
+      })
+        .sort(comparador(ordem)),
+    [todas, busca, categoria, status, filtroEstoque, filtroTipo, ordem],
   );
 
   // custo, venda e lucro do que está em estoque (dos produtos na lista)
@@ -305,7 +412,7 @@ export function ProdutosPage() {
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
           {/* Filtros */}
-          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-3 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_12rem_10rem_12rem_13rem_auto]">
+          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-3 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_11rem_9rem_11rem_12rem_14rem_auto]">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="sm:col-span-2 lg:col-span-1" />
             <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
               <option value="">Todas as categorias</option>
@@ -330,6 +437,13 @@ export function ProdutosPage() {
               <option value="todos">Venda e consumo interno</option>
               <option value="venda">Só de venda</option>
               <option value="interno">Só consumo interno</option>
+            </Select>
+            <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
+              {ORDENS.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  Ordenar: {o.rotulo}
+                </option>
+              ))}
             </Select>
             {filtrando && (
               <Button variant="fantasma" onClick={limparFiltros}>
