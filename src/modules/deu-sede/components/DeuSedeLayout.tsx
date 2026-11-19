@@ -59,16 +59,10 @@ export function DeuSedeLayout() {
   // avisos entre administradores ainda não lidos por quem está com a senha de admin
   const { autorizador } = useSenha();
   const { dados: recados } = useConsulta<{ total: number }>("recados_nao_lidos", autorizador ? { nome: autorizador.nome } : null);
-  // "Contas pessoais" só aparece para o Matheus Luz
-  const { operador } = useSenha();
-  const ehMatheus = operador?.nome === "Matheus Luz" || autorizador?.nome === "Matheus Luz";
   // "Documentos" só aparece para administrador (Matheus Luz e J. Heron)
+  const { operador } = useSenha();
   const ehAdmin = operador?.papel === "admin" || !!autorizador;
-  const itens = (
-    soPedidos
-      ? MODULES.filter((m) => m.key === "pedidos")
-      : MODULES.filter((m) => (m.key !== "contas_pessoais" || ehMatheus) && (m.key !== "documentos" || ehAdmin))
-  ).map((m) => ({
+  const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES.filter((m) => m.key !== "documentos" || ehAdmin)).map((m) => ({
     ...m,
     alerta: m.key === "avisos" ? Number(recados?.total ?? 0) : (avisos[m.key as keyof typeof avisos] ?? 0),
   }));

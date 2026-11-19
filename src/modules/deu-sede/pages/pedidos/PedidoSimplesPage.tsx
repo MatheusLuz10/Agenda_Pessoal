@@ -63,7 +63,7 @@ export function PedidoSimplesPage() {
   const [confirmar, setConfirmar] = useState(false);
   const [verEscolhidos, setVerEscolhidos] = useState(false);
   const [feito, setFeito] = useState<{ pedido: PedidoDetalhe; conta: ContaPagar | null; erroConta: string | null } | null>(null);
-  // pagamento da compra: vai para Contas a pagar (à vista sai do caixa)
+  // pagamento da compra: vai para Contas a pagar (à vista já fica paga)
   const [pagamento, setPagamento] = useState(escolhaInicial);
   const soPedidos = useSoPedidos();
   const financeiro = useConsulta<PainelFinanceiro>("painel_financeiro", soPedidos === false ? {} : null);
@@ -578,14 +578,7 @@ function PedidoRealizado({
         <Aviso tom="info" className="mb-4">
           {conta.forma === "a_vista" ? (
             <>
-              Pago à vista: <strong>{moeda(conta.valor_total)}</strong> saiu do caixa
-              {conta.saldo_caixa !== undefined && conta.saldo_caixa !== null && (
-                <>
-                  {" "}
-                  (saldo <span className={conta.saldo_caixa < 0 ? "font-semibold text-perigo" : ""}>{moeda(conta.saldo_caixa)}</span>)
-                </>
-              )}
-              .
+              Pago à vista: <strong>{moeda(conta.valor_total)}</strong> lançado como pago em Contas a pagar.
             </>
           ) : (
             <>

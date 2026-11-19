@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
+import { RegistrosPage } from "@/modules/deu-sede/pages/RegistrosPage";
 import { Database, FlaskConical, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -23,7 +26,30 @@ const PAPEIS: Record<string, string> = {
   pedidos: "Só pedidos de compra",
 };
 
+// Configurações: "Geral" (empresa, categorias, acesso...) e "Registros"
+// (o que cada pessoa fez no app; antes era uma aba própria no menu).
 export function SettingsPage() {
+  const [busca, setBusca] = useSearchParams();
+  const parte = busca.get("aba") === "registros" ? "registros" : "geral";
+  return (
+    <>
+      <div className="mb-4">
+        <Segmentado<"geral" | "registros">
+          rotulo="Parte das configurações"
+          opcoes={[
+            { valor: "geral", rotulo: "Geral" },
+            { valor: "registros", rotulo: "Registros" },
+          ]}
+          valor={parte}
+          aoMudar={(v) => setBusca(v === "registros" ? { aba: "registros" } : {}, { replace: true })}
+        />
+      </div>
+      {parte === "registros" ? <RegistrosPage /> : <ConfiguracoesGerais />}
+    </>
+  );
+}
+
+function ConfiguracoesGerais() {
   const { mode, userLabel, signOut } = useSessaoDeuSede();
   const acesso = useConsulta<Acesso | null>("meu_acesso");
   const empresa = useConsulta<Empresa | null>("empresa");

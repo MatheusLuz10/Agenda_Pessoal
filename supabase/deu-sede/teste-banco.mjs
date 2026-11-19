@@ -1635,7 +1635,8 @@ const ev46 = ed1?.pedido?.eventos?.find((e) => e.acao === "itens_alterados");
 ev46 && /Entrou: 3 × Cerveja Teste/.test(ev46.detalhe) && /Refrigerante Teste 2 L: 2 → 1/.test(ev46.detalhe) && /R\$ 60,00 → R\$ 150,00/.test(ev46.detalhe)
   ? pass(`histórico: "${ev46.detalhe}"`) : bad("evento", ev46?.detalhe);
 await as(ADMIN);
-(await saldoCaixa()) === Math.round((caixa46 - 90) * 100) / 100 ? pass("caixa: só a diferença saiu") : bad("caixa", [caixa46, await saldoCaixa()]);
+// 0050: contas a pagar não mexem no saldo do caixa (só o PDV)
+(await saldoCaixa()) === caixa46 ? pass("caixa: pedido editado não mexe no saldo do caixa (0050)") : bad("caixa", [caixa46, await saldoCaixa()]);
 const contas46 = await one("select count(*) filter (where status = 'cancelada')::int canceladas, count(*) filter (where status = 'paga')::int pagas, max(valor_total) filter (where status = 'paga') valor from contas_pagar where pedido_id = $1", [ped46.id]);
 contas46.canceladas === 1 && contas46.pagas === 1 && num(contas46.valor) === 150 ? pass("conta antiga cancelada, nova paga com R$ 150,00") : bad("contas do pedido", JSON.stringify(contas46));
 await as(PEDIDOS);
@@ -1645,7 +1646,7 @@ const ed2 = await rpcOk("tira o refri do pedido", "editar_itens_pedido", { id: p
 ed2?.pedido?.itens?.length === 1 && num(ed2.total_depois) === 120 && /Saiu: 1 × Refrigerante/.test(ed2.pedido.eventos.at(-1).detalhe)
   ? pass("refri saiu; total R$ 120,00") : bad("tirar item", JSON.stringify([ed2?.pedido?.itens?.length, ed2?.total_depois]));
 await as(ADMIN);
-(await saldoCaixa()) === Math.round((caixa46 - 60) * 100) / 100 ? pass("tirou produto: R$ 30,00 voltou para o caixa") : bad("caixa após tirar", await saldoCaixa());
+(await saldoCaixa()) === caixa46 ? pass("tirou produto: saldo do caixa igual (0050)") : bad("caixa após tirar", await saldoCaixa());
 await as(PEDIDOS);
 const ed3 = await rpcOk("salvar sem mudar nada", "editar_itens_pedido", { id: ped46.id, itens: [{ id: itemCerv46.id, quantidade_embalagens: 3, preco_embalagem: 40 }] });
 ed3?.mudou === false ? pass("nada mudou: não registra nem mexe na conta") : bad("sem mudança", ed3?.mudou);
@@ -1926,6 +1927,35 @@ const canc56 = await rpcOk("e cancela pelo pedido de compra", "mudar_status_pedi
 (await rpc("obter_pedido", { id: ped56c.id })).status === "cancelado" ? pass("pedido devolvido pode ser cancelado") : bad("cancelar", JSON.stringify(canc56));
 await as(LEITOR);
 await rpcErr("perfil consulta não devolve", "devolver_pedido_correcao", { id: ped56.id, motivo: "Tentando devolver" }, /permissão|pedido/);
+
+console.log("\n54) SALDO DO CAIXA SÓ DO PDV; CONTAS A PAGAR FORA DO CAIXA (0050)");
+await as(ADMIN);
+const cx54 = async () => num((await rpc("contas_pagar", {})).saldo_caixa);
+await asSuper();
+const vendasPdv54 = num((await one("select coalesce(sum(valor), 0) n from deusede.caixa_movimentos where origem in ('venda', 'estorno_venda')")).n);
+const outros54 = (await one("select count(*)::int n from deusede.caixa_movimentos where origem not in ('venda', 'estorno_venda')")).n;
+await as(ADMIN);
+let s54 = await cx54();
+Math.abs(s54 - vendasPdv54) < 0.005 && outros54 > 0 ? pass(`saldo = só as vendas do PDV (R$ ${s54.toFixed(2)}); pagamentos, troco e retiradas antigos ficam fora`) : bad("saldo só PDV", JSON.stringify([s54, vendasPdv54, outros54]));
+const p54 = await rpcOk("produto para vender", "salvar_produto", { nome: "Produto caixa 54", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+await rpcOk("entrada de 5", "registrar_movimento_estoque", { produto_id: p54.id, tipo: "entrada", quantidade: 5, custo: 4 });
+const v54 = await rpcOk("venda no PDV de R$ 20,00", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p54.id, quantidade: 2 }] });
+(await cx54()) === Math.round((s54 + 20) * 100) / 100 ? pass("venda do PDV entra no caixa") : bad("venda no caixa", await cx54());
+s54 = await cx54();
+const c54 = await rpcOk("conta à vista R$ 300,00", "lancar_conta_pagar", { descricao: "Internet 54", valor_total: 300, forma: "a_vista" });
+c54?.status === "paga" && (await cx54()) === s54 ? pass("conta paga à vista não mexe no caixa") : bad("conta à vista no caixa", JSON.stringify([c54?.status, await cx54()]));
+const c54b = await rpcOk("conta em 2 parcelas", "lancar_conta_pagar", { descricao: "Freezer 54", valor_total: 200, forma: "parcelado", parcelas: 2, primeiro_vencimento: "2026-12-10" });
+const par54 = await rpcOk("paga a 1ª parcela", "pagar_parcela", { parcela_id: c54b.parcelas[0].id });
+par54?.parcelas?.[0]?.status === "paga" && (await cx54()) === s54 ? pass("parcela paga não mexe no caixa (a conta fica paga)") : bad("parcela no caixa", await cx54());
+await rpcOk("desfaz o pagamento", "estornar_parcela", { parcela_id: c54b.parcelas[0].id });
+await rpcOk("cancela a conta à vista", "cancelar_conta_pagar", { id: c54.id, motivo: "Teste 54" });
+(await cx54()) === s54 ? pass("desfazer pagamento e cancelar conta não mexem no caixa") : bad("estorno no caixa", await cx54());
+await rpcOk("retirada manual", "movimentar_caixa", { tipo: "saida", valor: 50, descricao: "Retirada 54" });
+(await cx54()) === s54 ? pass("movimento manual não entra no saldo do caixa") : bad("manual no caixa", await cx54());
+await rpcOk("cancela a venda", "cancelar_venda", { id: v54.id, motivo: "Teste 54" });
+(await cx54()) === Math.round((s54 - 20) * 100) / 100 ? pass("venda cancelada no PDV sai do caixa") : bad("cancelar venda", await cx54());
+const ext54 = await rpcOk("extrato do caixa", "caixa", {});
+(ext54?.movimentos ?? []).every((m) => m.origem === "vendas") && num(ext54.saldo) === (await cx54()) ? pass("extrato do caixa só com as vendas do PDV") : bad("extrato", JSON.stringify(ext54?.movimentos?.slice(0, 3)));
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, CircleCheck, Coins, Plus, Receipt, Undo2, X } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ContasPessoaisPage } from "@/modules/deu-sede/pages/ContasPessoaisPage";
+import { useSenha } from "@/modules/deu-sede/senha";
+import { ChevronDown, CircleCheck, Plus, Receipt, Undo2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -8,58 +10,70 @@ import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso
 import { Campo, Input, Select, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
-import { Secao } from "@/modules/deu-sede/components/ui/secao";
-import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
 import { EscolhaPagamentoCampos } from "@/modules/deu-sede/components/EscolhaPagamento";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
-import type { ContaPagar, ContasPagarResumo, ExtratoCaixa, ParcelaConta } from "@/modules/deu-sede/data/tipos";
+import type { ContaPagar, ContasPagarResumo, ParcelaConta } from "@/modules/deu-sede/data/tipos";
 import {
-  DESCRICAO_TROCO_INICIAL,
   erroEscolha,
   escolhaInicial,
   payloadEscolha,
-  primeiroDiaDoCaixa,
   situacaoVencimento,
-  trocoInicialLancado,
 } from "@/modules/deu-sede/domain/financeiro";
-import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { arredondar, dataBR, hojeISO, lerDecimal, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 
-type Aba = "pagar" | "pagas" | "todas" | "caixa";
+type Aba = "pagar" | "pagas" | "todas";
 
-// Contas a pagar e caixa (migração 0016). À vista sai do caixa na hora;
-// parcelado sai a cada parcela paga. Vendas do PDV entram no caixa.
+// Contas a pagar: "Da empresa" para todos; "Pessoais" (as contas pessoais da
+// 0044) só aparece no login do Matheus Luz.
 export function ContasPagarPage() {
+  const { operador, autorizador } = useSenha();
+  const ehMatheus = operador?.nome === "Matheus Luz" || autorizador?.nome === "Matheus Luz";
+  const [busca, setBusca] = useSearchParams();
+  const parte = ehMatheus && busca.get("parte") === "pessoais" ? "pessoais" : "empresa";
+  return (
+    <>
+      {ehMatheus && (
+        <div className="mb-4">
+          <Segmentado<"empresa" | "pessoais">
+            rotulo="Quais contas"
+            opcoes={[
+              { valor: "empresa", rotulo: "Contas da empresa" },
+              { valor: "pessoais", rotulo: "Contas pessoais" },
+            ]}
+            valor={parte}
+            aoMudar={(v) => setBusca(v === "pessoais" ? { parte: "pessoais" } : {}, { replace: true })}
+          />
+        </div>
+      )}
+      {parte === "pessoais" ? <ContasPessoaisPage /> : <ContasEmpresa />}
+    </>
+  );
+}
+
+// Contas a pagar (migração 0016): só para gerenciar as contas. Desde a 0050
+// pagar conta não mexe no saldo do caixa (o caixa é só o que entra pelo PDV).
+function ContasEmpresa() {
   const [aba, setAba] = useState<Aba>("pagar");
   const [buscaContas, setBuscaContas] = useState("");
   const status = aba === "pagar" ? "abertas" : aba === "pagas" ? "pagas" : "todas";
   const { dados, erro } = useConsulta<ContasPagarResumo>("contas_pagar", { status });
   const [nova, setNova] = useState(false);
-  const [movCaixa, setMovCaixa] = useState(false);
   const [pagando, setPagando] = useState<{ conta: ContaPagar; parcela: ParcelaConta } | null>(null);
   const [desfazendo, setDesfazendo] = useState<{ conta: ContaPagar; parcela: ParcelaConta } | null>(null);
   const [cancelando, setCancelando] = useState<ContaPagar | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const saldo = dados?.saldo_caixa ?? null;
-  // troco inicial: o caixa inteiro (desde o início) diz se já foi lançado e qual foi o 1º dia
-  const { dados: caixaTodo } = useConsulta<ExtratoCaixa>("caixa", { de: "2000-01-01", ate: hojeISO() });
-  const [lancarTroco, setLancarTroco] = useState(false);
-  const faltaTroco = !!caixaTodo && !trocoInicialLancado(caixaTodo.movimentos);
   const contasFiltradas = (dados?.contas ?? []).filter((c) => [c.descricao, c.fornecedor_nome, c.pedido_numero, c.observacoes, c.motivo_cancelamento].some((v) => String(v ?? "").toLocaleLowerCase("pt-BR").includes(buscaContas.trim().toLocaleLowerCase("pt-BR"))));
 
   return (
     <>
       <PageHeader
         title="Contas a pagar"
-        description="Compras e despesas. À vista sai do caixa na hora; parcelado sai a cada parcela paga. As vendas do PDV entram no caixa."
+        description="Compras e despesas da empresa, para controlar o que vence e o que já foi pago. Não mexe no saldo do caixa (o caixa é só o que entra pelo PDV)."
         actions={
           <>
-            <Button variant="contorno" onClick={() => setMovCaixa(true)}>
-              <ArrowLeftRight className="size-4" /> Movimentar caixa
-            </Button>
             <Button onClick={() => setNova(true)}>
               <Plus className="size-4" /> Nova conta
             </Button>
@@ -70,21 +84,7 @@ export function ContasPagarPage() {
       {!dados && !erro && <Carregando />}
       {dados && (
         <div className="grid gap-5">
-          {faltaTroco && (
-            <Aviso tom="atencao">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <p className="min-w-0 flex-1 basis-64">
-                  <strong>Comece o caixa com o troco.</strong> Informe o dinheiro que já havia quando a loja começou a usar o sistema
-                  {dados.saldo_caixa < 0 ? ": sem ele, o saldo do caixa fica negativo." : "."}
-                </p>
-                <Button size="sm" onClick={() => setLancarTroco(true)}>
-                  <Coins className="size-4" /> Lançar troco inicial
-                </Button>
-              </div>
-            </Aviso>
-          )}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Numero rotulo="Saldo do caixa" valor={moeda(dados.saldo_caixa)} destaque negativo={dados.saldo_caixa < 0} />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Numero rotulo="Em aberto" valor={moeda(dados.em_aberto)} detalhe={`${dados.qtd_em_aberto} ${dados.qtd_em_aberto === 1 ? "parcela" : "parcelas"}`} />
             <Numero
               rotulo="Vencidas"
@@ -104,15 +104,12 @@ export function ContasPagarPage() {
               { valor: "pagar", rotulo: "A pagar" },
               { valor: "pagas", rotulo: "Pagas" },
               { valor: "todas", rotulo: "Todas" },
-              { valor: "caixa", rotulo: "Extrato do caixa" },
             ]}
             valor={aba}
             aoMudar={setAba}
           />
 
-          {aba === "caixa" ? (
-            <ExtratoCaixaSecao />
-          ) : dados.contas.length === 0 ? (
+          {dados.contas.length === 0 ? (
             <Vazio icone={Receipt} titulo={aba === "pagar" ? "Nenhuma conta em aberto" : "Nenhuma conta"}>
               Toque em “Nova conta” para lançar uma despesa. Os pedidos de compra entram aqui ao serem realizados.
             </Vazio>
@@ -137,35 +134,15 @@ export function ContasPagarPage() {
 
       {nova && (
         <NovaContaDialogo
-          saldoCaixa={saldo}
+          saldoCaixa={null}
           aoFechar={() => setNova(false)}
           aoLancar={(c) => {
             setNova(false);
             setAviso(
               c.forma === "a_vista"
-                ? `Conta “${c.descricao}” paga à vista: ${moeda(c.valor_total)} saiu do caixa (saldo ${moeda(c.saldo_caixa ?? 0)}).`
+                ? `Conta “${c.descricao}” lançada como paga: ${moeda(c.valor_total)}.`
                 : `Conta “${c.descricao}” lançada em ${c.parcelas.length} ${c.parcelas.length === 1 ? "parcela" : "parcelas"}.`,
             );
-          }}
-        />
-      )}
-      {lancarTroco && caixaTodo && (
-        <TrocoInicialDialogo
-          saldo={saldo}
-          data={primeiroDiaDoCaixa(caixaTodo.movimentos)}
-          aoFechar={() => setLancarTroco(false)}
-          aoSalvar={(valor, novoSaldo) => {
-            setLancarTroco(false);
-            setAviso(`Troco inicial de ${moeda(valor)} lançado. Saldo do caixa: ${moeda(novoSaldo)}.`);
-          }}
-        />
-      )}
-      {movCaixa && (
-        <MovimentarCaixaDialogo
-          aoFechar={() => setMovCaixa(false)}
-          aoSalvar={(novoSaldo) => {
-            setMovCaixa(false);
-            setAviso(`Caixa atualizado: saldo ${moeda(novoSaldo)}.`);
           }}
         />
       )}
@@ -177,14 +154,7 @@ export function ContasPagarPage() {
             <p>
               <strong>{pagando.conta.descricao}</strong>
               {pagando.conta.parcelas.length > 1 && ` — parcela ${pagando.parcela.numero}/${pagando.conta.parcelas.length}`}:{" "}
-              <strong className="tabular-nums">{moeda(pagando.parcela.valor)}</strong> sai do caixa hoje
-              {saldo !== null && (
-                <>
-                  {" "}
-                  (saldo fica <span className={cn("font-semibold", saldo - pagando.parcela.valor < 0 && "text-perigo")}>{moeda(arredondar(saldo - pagando.parcela.valor))}</span>)
-                </>
-              )}
-              .
+              <strong className="tabular-nums">{moeda(pagando.parcela.valor)}</strong> fica como paga hoje.
             </p>
           )
         }
@@ -192,8 +162,8 @@ export function ContasPagarPage() {
         aoFechar={() => setPagando(null)}
         aoConfirmar={async () => {
           if (!pagando) return;
-          const r = await executar<ContaPagar>("pagar_parcela", { parcela_id: pagando.parcela.id });
-          setAviso(`Parcela paga: ${moeda(pagando.parcela.valor)} saiu do caixa (saldo ${moeda(r.saldo_caixa ?? 0)}).`);
+          await executar<ContaPagar>("pagar_parcela", { parcela_id: pagando.parcela.id });
+          setAviso(`Parcela paga: ${moeda(pagando.parcela.valor)}.`);
         }}
       />
       <Confirmar
@@ -202,7 +172,7 @@ export function ContasPagarPage() {
         mensagem={
           desfazendo && (
             <p>
-              A parcela de <strong>{desfazendo.conta.descricao}</strong> volta a ficar em aberto e {moeda(desfazendo.parcela.valor)} volta para o caixa.
+              A parcela de <strong>{desfazendo.conta.descricao}</strong> ({moeda(desfazendo.parcela.valor)}) volta a ficar em aberto.
             </p>
           )
         }
@@ -224,7 +194,6 @@ export function ContasPagarPage() {
           cancelando && (
             <p>
               <strong>{cancelando.descricao}</strong> sai das contas a pagar.
-              {cancelando.valor_pago > 0 && ` O que já foi pago (${moeda(cancelando.valor_pago)}) volta para o caixa.`}
             </p>
           )
         }
@@ -331,7 +300,7 @@ function CartaoConta({
                   </Button>
                 )}
                 {p.status === "paga" && c.status !== "cancelada" && (
-                  <Button size="sm" variant="fantasma" onClick={() => aoDesfazer(p)} title="Desfazer o pagamento (o valor volta para o caixa)">
+                  <Button size="sm" variant="fantasma" onClick={() => aoDesfazer(p)} title="Desfazer o pagamento (a parcela volta a ficar em aberto)">
                     <Undo2 className="size-4" /> Desfazer
                   </Button>
                 )}
@@ -423,192 +392,5 @@ function NovaContaDialogo({ saldoCaixa, aoFechar, aoLancar }: { saldoCaixa: numb
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
     </Dialogo>
-  );
-}
-
-function MovimentarCaixaDialogo({ aoFechar, aoSalvar }: { aoFechar: () => void; aoSalvar: (saldo: number) => void }) {
-  const [tipo, setTipo] = useState<"entrada" | "saida">("entrada");
-  const [valor, setValor] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [data, setData] = useState(hojeISO());
-  const { enviando, erro, setErro, enviar } = useEnvio();
-
-  async function salvar() {
-    const v = lerDecimal(valor);
-    if (v === null || Number.isNaN(v) || v <= 0) return setErro("Informe o valor.");
-    if (descricao.trim().length < 3) return setErro("Informe a descrição (ex.: saldo inicial, retirada).");
-    const r = await enviar(() => executar<{ saldo_caixa: number }>("movimentar_caixa", { tipo, valor: v, descricao: descricao.trim(), data }));
-    if (r) aoSalvar(r.saldo_caixa);
-  }
-
-  return (
-    <Dialogo
-      aberto
-      titulo="Movimentar caixa"
-      aoFechar={aoFechar}
-      rodape={
-        <>
-          <Button variant="contorno" onClick={aoFechar} disabled={enviando}>
-            Voltar
-          </Button>
-          <Button data-principal onClick={salvar} disabled={enviando}>
-            {enviando ? "Salvando…" : tipo === "entrada" ? "Lançar entrada" : "Lançar saída"}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-texto-suave">Para dinheiro que entra ou sai fora das vendas e das contas: saldo inicial, retirada, aporte, troco…</p>
-        <Segmentado<"entrada" | "saida">
-          rotulo="Tipo"
-          opcoes={[
-            { valor: "entrada", rotulo: "Entrada" },
-            { valor: "saida", rotulo: "Saída" },
-          ]}
-          valor={tipo}
-          aoMudar={setTipo}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Valor (R$)" obrigatorio>
-            {(id) => <Input id={id} inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />}
-          </Campo>
-          <Campo rotulo="Data">{(id) => <Input id={id} type="date" value={data} onChange={(e) => setData(e.target.value)} />}</Campo>
-        </div>
-        <Campo rotulo="Descrição" obrigatorio>
-          {(id) => <Input id={id} value={descricao} placeholder={tipo === "entrada" ? "Ex.: saldo inicial" : "Ex.: retirada do dono"} onChange={(e) => setDescricao(e.target.value)} />}
-        </Campo>
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
-      </div>
-    </Dialogo>
-  );
-}
-
-// Troco inicial: entra uma vez só, como o 1º lançamento do caixa.
-function TrocoInicialDialogo({ saldo, data, aoFechar, aoSalvar }: { saldo: number | null; data: string; aoFechar: () => void; aoSalvar: (valor: number, saldo: number) => void }) {
-  const [valor, setValor] = useState("");
-  const { enviando, erro, setErro, enviar } = useEnvio();
-  const lido = lerDecimal(valor);
-  const v = lido !== null && !Number.isNaN(lido) && lido > 0 ? arredondar(lido) : null;
-
-  async function salvar() {
-    if (v === null) return setErro("Informe o valor do troco.");
-    const r = await enviar(() => executar<{ saldo_caixa: number }>("movimentar_caixa", { tipo: "entrada", valor: v, descricao: DESCRICAO_TROCO_INICIAL, data }));
-    if (r) aoSalvar(v, r.saldo_caixa);
-  }
-
-  return (
-    <Dialogo
-      aberto
-      titulo="Troco inicial do caixa"
-      aoFechar={aoFechar}
-      rodape={
-        <>
-          <Button variant="contorno" onClick={aoFechar} disabled={enviando}>
-            Voltar
-          </Button>
-          <Button data-principal onClick={salvar} disabled={enviando}>
-            {enviando ? "Salvando…" : "Lançar troco"}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-texto-suave">
-          O dinheiro que já havia quando a loja começou a usar o sistema: o troco da gaveta e o que mais tiver guardado. Entra uma vez só, como o primeiro
-          lançamento do caixa ({dataBR(data)}).
-        </p>
-        <Campo rotulo="Valor do troco (R$)" obrigatorio>
-          {(id) => (
-            <Input
-              id={id}
-              inputMode="decimal"
-              placeholder="0,00"
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void salvar();
-                }
-              }}
-              autoFocus
-            />
-          )}
-        </Campo>
-        {v !== null && saldo !== null && (
-          <p className="text-sm">
-            Saldo do caixa: <span className="tabular-nums">{moeda(saldo)}</span> →{" "}
-            <strong className={cn("tabular-nums", saldo + v < 0 ? "text-perigo" : "text-verde")}>{moeda(arredondar(saldo + v))}</strong>
-          </p>
-        )}
-        <p className="text-xs text-texto-suave">Errou o valor? Depois é só corrigir em “Movimentar caixa”.</p>
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
-      </div>
-    </Dialogo>
-  );
-}
-
-const ROTULO_ORIGEM: Record<string, string> = {
-  vendas: "Vendas",
-  pagamento_conta: "Conta paga",
-  estorno_pagamento: "Estorno",
-  entrada_manual: "Entrada",
-  saida_manual: "Saída",
-};
-
-function ExtratoCaixaSecao() {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("mes"));
-  const { dados: ext, erro } = useConsulta<ExtratoCaixa>("caixa", { de: periodo.de, ate: periodo.ate });
-  return (
-    <Secao titulo="Extrato do caixa" descricao="Vendas do PDV somadas por dia; contas pagas e lançamentos avulsos um a um." semPadding>
-      <div className="px-4 pb-3 sm:px-5">
-        <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} comHoje />
-      </div>
-      {erro && <Aviso tom="erro">{erro}</Aviso>}
-      {!ext && !erro && <Carregando />}
-      {ext && (
-        <>
-          <dl className="grid grid-cols-2 gap-2 border-t border-linha px-4 py-3 text-sm sm:grid-cols-4 sm:px-5">
-            <div>
-              <dt className="text-xs text-texto-suave">Saldo antes do período</dt>
-              <dd className="font-semibold tabular-nums">{moeda(ext.saldo_anterior)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-texto-suave">Entradas</dt>
-              <dd className="font-semibold text-sucesso tabular-nums">{moeda(ext.entradas)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-texto-suave">Saídas</dt>
-              <dd className="font-semibold text-perigo tabular-nums">{moeda(ext.saidas)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-texto-suave">Saldo atual</dt>
-              <dd className={cn("font-bold tabular-nums", ext.saldo < 0 ? "text-perigo" : "text-verde")}>{moeda(ext.saldo)}</dd>
-            </div>
-          </dl>
-          {ext.movimentos.length === 0 ? (
-            <p className="border-t border-linha px-5 py-6 text-center text-sm text-texto-suave">Nenhum lançamento no período.</p>
-          ) : (
-            <ul className="divide-y divide-linha border-t border-linha" aria-label="Lançamentos do caixa">
-              {ext.movimentos.map((m, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-sm sm:px-5">
-                  <span className="w-20 shrink-0 text-texto-suave tabular-nums">{dataBR(m.data)}</span>
-                  <span className="min-w-0 flex-1 break-words text-verde">
-                    {m.descricao}
-                    {m.origem === "vendas" && m.quantidade > 1 && <span className="text-texto-suave"> ({m.quantidade})</span>}{" "}
-                    <span className="text-xs text-texto-suave">· {ROTULO_ORIGEM[m.origem] ?? m.origem}</span>
-                  </span>
-                  <span className={cn("w-28 text-right font-semibold tabular-nums", m.valor < 0 ? "text-perigo" : "text-sucesso")}>
-                    {m.valor > 0 ? "+ " : "− "}
-                    {moeda(Math.abs(m.valor))}
-                  </span>
-                  <span className={cn("w-28 text-right text-xs tabular-nums", m.saldo_apos < 0 ? "text-perigo" : "text-texto-suave")}>saldo {moeda(m.saldo_apos)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </Secao>
   );
 }
