@@ -20,6 +20,8 @@ function descrever(e: Evento): string {
       return "Produtos alterados";
     case "renomeado":
       return "Nome do pedido";
+    case "devolvido_correcao":
+      return "Devolvido para correção (voltou para Em elaboração)";
     default:
       return e.acao;
   }

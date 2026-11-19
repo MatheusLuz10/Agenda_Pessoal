@@ -1801,5 +1801,47 @@ const pub49c = (await expectOk("visitante abre de novo", "select public.braseiro
 pub49c?.bebidas?.length === 0 && (pub49c?.itens?.length ?? 0) > 0 ? pass("sem bebida marcada: nenhuma bebida, os espetinhos continuam") : bad("cardápio sem bebidas", JSON.stringify(pub49c?.bebidas?.length));
 await as(ADMIN);
 
+console.log("\n56) DEVOLVER PEDIDO PARA CORREÇÃO NO RECEBIMENTO (0052)");
+await as(ADMIN);
+const mkPed56 = async (lote) => (await rpc("gerar_pedidos", { lote_id: lote,
+  itens: [{ fornecedor_id: fa.id, produto_id: refri.id, tipo_embalagem: "fardo", unidades_por_embalagem: 6, quantidade_embalagens: 2, preco_embalagem: 30 }],
+  fornecedores: [{ fornecedor_id: fa.id }] })).pedidos[0];
+const enviar56 = async (id) => {
+  let st = (await rpc("obter_pedido", { id })).status;
+  if (st === "em_elaboracao") { await rpc("mudar_status_pedido", { id, status: "aprovado" }); st = "aprovado"; }
+  if (st === "aprovado") await rpc("mudar_status_pedido", { id, status: "enviado" });
+};
+const ped56 = await mkPed56("56565656-5656-5656-5656-565656565656");
+await enviar56(ped56.id);
+await rpcOk("conta à vista do pedido", "lancar_conta_pagar", { pedido_id: ped56.id, forma: "a_vista" });
+await rpcErr("sem dizer o que corrigir não", "devolver_pedido_correcao", { id: ped56.id, motivo: "x" }, /corrigido/);
+const dev56 = await rpcOk("devolve para correção", "devolver_pedido_correcao", { id: ped56.id, motivo: "Preço do refri veio diferente" });
+const det56 = await rpc("obter_pedido", { id: ped56.id });
+dev56?.status === "em_elaboracao" && det56.status === "em_elaboracao" ? pass("pedido volta para 'Em elaboração' (sai do recebimento)") : bad("status", det56.status);
+det56.eventos?.some((e) => e.acao === "devolvido_correcao" && /Preço do refri/.test(e.detalhe)) ? pass("fica no histórico, com o motivo") : bad("evento", JSON.stringify(det56.eventos?.at(-1)));
+await asSuper();
+const ct56 = await one("select count(*) filter (where status = 'cancelada')::int canc, count(*) filter (where status <> 'cancelada')::int ativas from deusede.contas_pagar where pedido_id = $1", [ped56.id]);
+ct56.canc === 1 && ct56.ativas === 0 ? pass("a conta a pagar do pedido é cancelada") : bad("conta", JSON.stringify(ct56));
+await as(ADMIN);
+await enviar56(ped56.id);
+await rpcOk("corrigido e reenviado: entra de novo em contas a pagar", "lancar_conta_pagar", { pedido_id: ped56.id, forma: "a_vista" });
+const ped56b = await mkPed56("56565656-5656-5656-5656-565656565657");
+await enviar56(ped56b.id);
+const it56b = (await rpc("obter_pedido", { id: ped56b.id })).itens[0];
+await rpcOk("recebe parte do pedido", "registrar_recebimento", { pedido_id: ped56b.id, chave_idempotencia: "56565656-0000-0000-0000-000000000001",
+  itens: [{ pedido_item_id: it56b.id, quantidade_recebida: 1, quantidade_danificada: 0 }] });
+await rpcErr("com recebimento lançado não devolve", "devolver_pedido_correcao", { id: ped56b.id, motivo: "Tentando devolver" }, /recebimento|recebido/);
+const ped56c = await mkPed56("56565656-5656-5656-5656-565656565658");
+await enviar56(ped56c.id);
+await db.query("select set_config('deusede.devolvendo_pedido', 'on', false)");
+await rpcErr("o caminho normal não volta para elaboração (nem ligando o aviso)", "mudar_status_pedido", { id: ped56c.id, status: "em_elaboracao" }, /não permitida/);
+await db.query("select set_config('deusede.devolvendo_pedido', 'off', false)");
+await rpcOk("devolve outro", "devolver_pedido_correcao", { id: ped56c.id, motivo: "Fornecedor errado" });
+const canc56 = await rpcOk("e cancela pelo pedido de compra", "mudar_status_pedido", { id: ped56c.id, status: "cancelado", motivo: "Não vamos mais comprar" });
+(await rpc("obter_pedido", { id: ped56c.id })).status === "cancelado" ? pass("pedido devolvido pode ser cancelado") : bad("cancelar", JSON.stringify(canc56));
+await as(LEITOR);
+await rpcErr("perfil consulta não devolve", "devolver_pedido_correcao", { id: ped56.id, motivo: "Tentando devolver" }, /permissão|pedido/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
