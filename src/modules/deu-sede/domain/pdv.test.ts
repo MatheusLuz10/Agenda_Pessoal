@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { precoTabela, subtotalItem, totaisCarrinho, type ItemCarrinho } from "./pdv";
+import { contaPartes, itemOutro, precoTabela, subtotalItem, totaisCarrinho, type ItemCarrinho } from "./pdv";
 
 const brahma: ProdutoPdv = {
   produto_id: "b",
@@ -43,5 +43,19 @@ describe("PDV", () => {
     expect(subtotalItem(item({ quantidade: 2, preco_manual: 4 }))).toBe(8);
     const t = totaisCarrinho([item({ produto: { ...brahma, preco_venda: null } })], 0, "pix", null);
     expect(t.semPreco).toHaveLength(1);
+  });
+});
+
+describe("item 'Outro' e pagamento dividido (0053)", () => {
+  it("o 'Outro' entra no total e nunca falta estoque", () => {
+    const o = itemOutro("Taxa de entrega", 6, 1, 3);
+    const t = totaisCarrinho([o], 0, "pix", null);
+    expect(t.total).toBe(6);
+    expect(t.semSaldo).toEqual([]);
+    expect(o.avulso?.custo).toBe(3);
+  });
+  it("conta o que falta e a parte em dinheiro", () => {
+    expect(contaPartes(10, [{ forma: "dinheiro", valor: 4 }, { forma: "pix", valor: 3 }, { forma: "debito", valor: 3 }])).toEqual({ soma: 10, falta: 0, dinheiro: 4 });
+    expect(contaPartes(10, [{ forma: "pix", valor: 3 }, { forma: "debito", valor: null }]).falta).toBe(7);
   });
 });

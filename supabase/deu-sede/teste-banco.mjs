@@ -1801,5 +1801,33 @@ const pub49c = (await expectOk("visitante abre de novo", "select public.braseiro
 pub49c?.bebidas?.length === 0 && (pub49c?.itens?.length ?? 0) > 0 ? pass("sem bebida marcada: nenhuma bebida, os espetinhos continuam") : bad("cardápio sem bebidas", JSON.stringify(pub49c?.bebidas?.length));
 await as(ADMIN);
 
+console.log("\n57) PDV: ITEM 'OUTRO' E PAGAMENTO DIVIDIDO (0053)");
+await as(ADMIN);
+const p57 = await rpcOk("produto com estoque", "salvar_produto", { nome: "Produto PDV 57", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 4 });
+await rpcOk("entrada de 10", "registrar_movimento_estoque", { produto_id: p57.id, tipo: "entrada", quantidade: 10, custo: 2 });
+await asSuper();
+const movAntes57 = (await one("select count(*)::int n from deusede.estoque_movimentos")).n;
+await as(ADMIN);
+const v57 = await rpcOk("venda: 1 produto (R$ 4) + 'Outro' (gelo avulso R$ 6, custo 3) = R$ 10, dividido 4 dinheiro + 3 PIX + 3 débito", "registrar_venda", {
+  itens: [{ produto_id: p57.id, quantidade: 1 }, { descricao: "Gelo avulso", quantidade: 1, preco_unitario: 6, custo_unitario: 3 }],
+  pagamentos: [{ forma: "dinheiro", valor: 4 }, { forma: "pix", valor: 3 }, { forma: "debito", valor: 3 }], valor_recebido: 5 });
+num(v57?.total) === 10 && v57?.forma_pagamento === "misto" && v57?.pagamentos?.length === 3 ? pass("total R$ 10, forma 'misto' com as 3 partes") : bad("venda dividida", JSON.stringify([v57?.total, v57?.forma_pagamento, v57?.pagamentos]));
+num(v57?.troco) === 1 ? pass("troco sobre a parte em dinheiro (recebeu 5 de 4 = R$ 1)") : bad("troco", v57?.troco);
+const outro57 = v57?.itens?.find((i) => i.produto_nome === "Gelo avulso");
+outro57 && outro57.produto_id === null ? pass("item 'Outro' na venda, sem produto cadastrado") : bad("item outro", JSON.stringify(outro57));
+num(v57?.custo_total) === 5 ? pass("custo da venda: 2 do produto + 3 do 'Outro'") : bad("custo", v57?.custo_total);
+await asSuper();
+(await one("select count(*)::int n from deusede.estoque_movimentos")).n === movAntes57 + 1 ? pass("só o produto cadastrado baixou o estoque") : bad("estoque");
+await as(ADMIN);
+await rpcErr("partes que não somam o total", "registrar_venda", { itens: [{ produto_id: p57.id, quantidade: 1 }], pagamentos: [{ forma: "pix", valor: 1 }, { forma: "debito", valor: 1 }] }, /somam/);
+await rpcErr("'Outro' sem descrição", "registrar_venda", { itens: [{ quantidade: 1, preco_unitario: 5 }], forma_pagamento: "pix" }, /Outro/);
+const v57b = await rpcOk("só um 'Outro', pago no PIX (sem dividir)", "registrar_venda", { itens: [{ descricao: "Taxa de entrega", quantidade: 1, preco_unitario: 5 }], forma_pagamento: "pix" });
+v57b?.forma_pagamento === "pix" && v57b?.pagamentos === null ? pass("venda normal continua igual") : bad("venda simples", JSON.stringify([v57b?.forma_pagamento, v57b?.pagamentos]));
+const res57 = await rpc("resumo_vendas", {});
+num(res57.por_forma?.dinheiro) >= 4 && num(res57.por_forma?.debito) >= 3 && !("misto" in (res57.por_forma ?? {})) ? pass("resumo por forma soma cada parte (sem 'misto')") : bad("resumo", JSON.stringify(res57.por_forma));
+await rpcOk("cancela a venda dividida", "cancelar_venda", { id: v57.id, motivo: "Teste 57 cancelamento" });
+await asSuper();
+(await one("select count(*)::int n from deusede.estoque_movimentos")).n === movAntes57 + 2 ? pass("cancelar devolve só o produto ao estoque") : bad("cancelar estoque");
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
