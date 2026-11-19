@@ -375,6 +375,13 @@ export interface EntradaNota {
 
 export type FormaPagamento = "dinheiro" | "pix" | "debito" | "credito" | "outro";
 
+export interface AlteracaoPagamento {
+  em: string;
+  de: FormaPagamento;
+  para: FormaPagamento;
+  por: string;
+}
+
 export interface ProdutoPdv {
   produto_id: string;
   nome: string;
@@ -408,6 +415,7 @@ export interface Venda {
   numero_formatado: string;
   status: "concluida" | "cancelada";
   forma_pagamento: FormaPagamento;
+  alteracoes_pagamento?: AlteracaoPagamento[];
   cliente: string | null;
   subtotal: number;
   desconto: number;

@@ -151,6 +151,7 @@ const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
   braseiro_registrar_venda_pdv: "Venda do churrasquinho",
   cancelar_venda: "Cancelamento de venda",
+  alterar_pagamento_venda: "Pagamento de venda alterado",
   salvar_produto: "Cadastro de produto",
   definir_ativo: "Ativar/desativar",
   excluir_produtos: "Exclusão de produtos",

@@ -55,6 +55,7 @@ export type FuncaoRPC =
   | "pdv_produtos"
   | "registrar_venda"
   | "cancelar_venda"
+  | "alterar_pagamento_venda"
   | "obter_venda"
   | "listar_vendas"
   | "resumo_vendas"
@@ -159,6 +160,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cp_lancar_precos: "0037_comparar_precos.sql",
   cp_excluir_preco: "0037_comparar_precos.sql",
   registrar_venda: "0024_corrigir_baixa_vendas_estoque.sql",
+  alterar_pagamento_venda: "0046_alterar_pagamento_venda.sql",
   listar_vendas: "0009_pdv.sql",
   resumo_vendas: "0009_pdv.sql",
   excluir_produtos: "0013_excluir_produtos.sql",

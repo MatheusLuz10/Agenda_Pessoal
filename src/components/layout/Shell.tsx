@@ -22,6 +22,7 @@ export interface ItemMenu {
   noCelular?: boolean;
   /** destaque só na página exata (padrão: só para o item inicial da marca) */
   end?: boolean;
+  activePaths?: string[];
   /** quantos avisos a aba tem: mostra a bolinha vermelha */
   alerta?: number;
 }
@@ -33,6 +34,10 @@ function Bolinha({ n, className }: { n?: number; className?: string }) {
       <span className="sr-only">({n} {n === 1 ? "aviso" : "avisos"})</span>
     </span>
   );
+}
+
+function itemEstaAtivo(pathname: string, item: ItemMenu, ativoPeloLink: boolean): boolean {
+  return ativoPeloLink || Boolean(item.activePaths?.some((path) => pathname === path || pathname.startsWith(`${path}/`)));
 }
 
 interface Marca {
@@ -192,7 +197,7 @@ export function Shell({
                 className={({ isActive }) =>
                   cn(
                     "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
-                    isActive ? "bg-amarelo text-verde" : "text-creme/85 hover:bg-verde-600 hover:text-creme",
+                    itemEstaAtivo(pathname, m, isActive) ? "bg-amarelo text-verde" : "text-creme/85 hover:bg-verde-600 hover:text-creme",
                   )
                 }
               >
@@ -276,7 +281,7 @@ export function Shell({
                   className={({ isActive }) =>
                     cn(
                       "flex h-16 flex-col items-center justify-center gap-1 px-1 text-center text-[11px] leading-tight font-medium",
-                      isActive ? "text-verde" : "text-texto-suave",
+                      itemEstaAtivo(pathname, m, isActive) ? "text-verde" : "text-texto-suave",
                     )
                   }
                 >
@@ -341,7 +346,7 @@ export function Shell({
                       className={({ isActive }) =>
                         cn(
                           "flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 text-center text-xs font-medium",
-                          isActive ? "border-amarelo bg-amarelo/15 text-verde" : "border-linha text-verde",
+                          itemEstaAtivo(pathname, m, isActive) ? "border-amarelo bg-amarelo/15 text-verde" : "border-linha text-verde",
                         )
                       }
                     >

@@ -1,5 +1,6 @@
 import { Navigate, Route } from "react-router-dom";
 import { DeuSedeLayout } from "@/modules/deu-sede/components/DeuSedeLayout";
+import { ComprasLayout } from "@/modules/deu-sede/components/ComprasLayout";
 import { DEU_SEDE_BASE, rota } from "@/modules/deu-sede/config/modules";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
 
@@ -46,13 +47,15 @@ export const deuSedeRoutes = (
     {/* Cotações e Comparação de preços saíram do app (migração 0020): links antigos vão para o Montar pedido */}
     <Route path="cotacoes/*" element={<Navigate to={rota("pedidos", "montar")} replace />} />
     <Route path="comparacao" element={<Navigate to={rota("pedidos", "montar")} replace />} />
-    <Route path="pedidos" element={<PedidosPage />} />
-    <Route path="pedidos/montar" element={<PedidoSimplesPage />} />
-    <Route path="pedidos/montar-comparacao" element={<Navigate to={rota("pedidos", "montar")} replace />} />
-    <Route path="pedidos/:id" element={<PedidoDetalhePage />} />
-    <Route path="pedidos/:id/editar" element={<PedidoEditarPage />} />
-    <Route path="recebimentos" element={<RecebimentosPage />} />
-    <Route path="recebimentos/novo/:pedidoId" element={<RegistrarRecebimentoPage />} />
+    <Route element={<ComprasLayout />}>
+      <Route path="pedidos" element={<PedidosPage />} />
+      <Route path="pedidos/montar" element={<PedidoSimplesPage />} />
+      <Route path="pedidos/montar-comparacao" element={<Navigate to={rota("pedidos", "montar")} replace />} />
+      <Route path="pedidos/:id" element={<PedidoDetalhePage />} />
+      <Route path="pedidos/:id/editar" element={<PedidoEditarPage />} />
+      <Route path="recebimentos" element={<RecebimentosPage />} />
+      <Route path="recebimentos/novo/:pedidoId" element={<RegistrarRecebimentoPage />} />
+    </Route>
     <Route path="pdv" element={<Navigate to="/pdv" replace />} />
     <Route path="estoque" element={<EstoquePage />} />
     <Route path="estoque/entrada" element={<EntradaNotaPage />} />

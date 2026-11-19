@@ -141,7 +141,7 @@ const Contexto = createContext<ContextoSenha | null>(null);
 const NAO_REGISTRAR = new Set<string>(["registrar_atividade", "salvar_rascunho", "apagar_rascunho", "trocar_senha_operador", "salvar_seguranca"]);
 
 function areaDaGravacao(fn: string) {
-  if (fn === "registrar_venda" || fn === "cancelar_venda") return "pdv";
+  if (fn === "registrar_venda" || fn === "cancelar_venda" || fn === "alterar_pagamento_venda") return "pdv";
   if (fn.startsWith("braseiro_")) return "braseiro";
   return "alteracoes";
 }

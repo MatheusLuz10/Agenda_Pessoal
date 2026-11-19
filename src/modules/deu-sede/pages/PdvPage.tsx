@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, Plus, Printer, ScanBarcode, ShoppingCart, Trash2 } from "lucide-react";
+import { ArrowLeft, Minus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Trash2 } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -497,7 +497,7 @@ function Vender() {
         />
       )}
       {editandoDesconto && <DescontoItem item={editandoDesconto} aoFechar={() => setEditandoDesconto(null)} aoSalvar={(valor, tipo) => { mudar(editandoDesconto.chave, { desconto: valor, desconto_tipo: tipo }); setEditandoDesconto(null); }} />}
-      {comprovante && <Comprovante venda={comprovante} aoFechar={() => setComprovante(null)} />}
+      {comprovante && <Comprovante venda={comprovante} aoAtualizar={setComprovante} aoFechar={() => setComprovante(null)} />}
       {pixGrande && (
         <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
           <div className="flex flex-col items-center gap-3 text-center">
@@ -628,7 +628,30 @@ function imprimir(v: Venda) {
   janela.print();
 }
 
-function Comprovante({ venda, aoFechar }: { venda: Venda; aoFechar: () => void }) {
+function Comprovante({ venda, aoAtualizar, aoFechar }: { venda: Venda; aoAtualizar: (venda: Venda) => void; aoFechar: () => void }) {
+  const { confirmarComSenha } = useSenha();
+  const [editandoPagamento, setEditandoPagamento] = useState(false);
+  const [formaNova, setFormaNova] = useState<FormaPagamento>(venda.forma_pagamento);
+  const [salvandoPagamento, setSalvandoPagamento] = useState(false);
+  const [erroPagamento, setErroPagamento] = useState<string | null>(null);
+  const aguardandoEnvio = venda.observacoes?.includes("Venda feita sem internet") ?? false;
+
+  async function salvarPagamento() {
+    if (formaNova === venda.forma_pagamento || salvandoPagamento) return;
+    setSalvandoPagamento(true);
+    setErroPagamento(null);
+    try {
+      if (!(await confirmarComSenha(`Alterar a forma de pagamento da venda ${venda.numero_formatado}`))) return;
+      const atualizada = await executar<Venda>("alterar_pagamento_venda", { id: venda.id, forma_pagamento: formaNova });
+      aoAtualizar(atualizada);
+      setEditandoPagamento(false);
+    } catch (e) {
+      setErroPagamento((e as Error).message);
+    } finally {
+      setSalvandoPagamento(false);
+    }
+  }
+
   return (
     <Dialogo
       aberto
@@ -646,6 +669,58 @@ function Comprovante({ venda, aoFechar }: { venda: Venda; aoFechar: () => void }
       }
     >
       <pre className="rounded-xl bg-offwhite/60 p-3 font-mono text-xs whitespace-pre-wrap text-verde">{textoComprovante(venda)}</pre>
+      <section className="mt-3 rounded-xl border border-linha p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-texto-suave">Forma de pagamento</p>
+            <p className="font-semibold text-verde">{ROTULO_FORMA[venda.forma_pagamento]}</p>
+          </div>
+          {venda.status === "concluida" && !aguardandoEnvio && !editandoPagamento && (
+            <Button
+              size="sm"
+              variant="contorno"
+              onClick={() => {
+                setFormaNova(venda.forma_pagamento);
+                setErroPagamento(null);
+                setEditandoPagamento(true);
+              }}
+            >
+              <Pencil className="size-4" /> Editar pagamento
+            </Button>
+          )}
+        </div>
+        {aguardandoEnvio && <p className="mt-2 text-xs text-texto-suave">Aguarde a venda sincronizar para editar o pagamento.</p>}
+        {editandoPagamento && (
+          <div className="mt-3 grid gap-3 border-t border-linha pt-3">
+            <Campo rotulo="Nova forma de pagamento">
+              {(id) => (
+                <Select id={id} value={formaNova} onChange={(e) => setFormaNova(e.target.value as FormaPagamento)}>
+                  {FORMAS_PAGAMENTO.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
+                </Select>
+              )}
+            </Campo>
+            {erroPagamento && <Aviso tom="erro">{erroPagamento}</Aviso>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="contorno" disabled={salvandoPagamento} onClick={() => setEditandoPagamento(false)}>Voltar</Button>
+              <Button data-principal disabled={salvandoPagamento || formaNova === venda.forma_pagamento} onClick={() => void salvarPagamento()}>
+                {salvandoPagamento ? "Salvando…" : "Salvar pagamento"}
+              </Button>
+            </div>
+          </div>
+        )}
+        {(venda.alteracoes_pagamento?.length ?? 0) > 0 && (
+          <div className="mt-3 border-t border-linha pt-3">
+            <p className="mb-1 text-xs font-semibold text-texto-suave">Alterações anteriores</p>
+            <ul className="grid gap-1 text-xs text-texto-suave">
+              {venda.alteracoes_pagamento!.map((a, i) => (
+                <li key={`${a.em}-${i}`}>
+                  {dataHoraBR(a.em)}: {ROTULO_FORMA[a.de]} → {ROTULO_FORMA[a.para]}{a.por && ` (${a.por})`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
     </Dialogo>
   );
 }
@@ -779,7 +854,7 @@ function Vendas() {
           await executar("cancelar_venda", { id: cancelar!.id, motivo });
         }}
       />
-      {ver && <Comprovante venda={ver} aoFechar={() => setVer(null)} />}
+      {ver && <Comprovante venda={ver} aoAtualizar={setVer} aoFechar={() => setVer(null)} />}
     </div>
   );
 }
