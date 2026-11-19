@@ -49,9 +49,12 @@ function Formulario({ pedido }: { pedido: PedidoDetalhe }) {
   const [data, setData] = useState(hojeISO());
   const [nota, setNota] = useState("");
   const [observacoes, setObservacoes] = useState("");
-  const [entradas, setEntradas] = useState<Record<string, Entrada>>(() =>
-    Object.fromEntries(pedido.itens.map((i) => [i.id, { recebida: "", danificada: "", preco: "", obs: "" }])),
-  );
+  // já vem preenchido com o que falta chegar e o preço do pedido (dá para mudar)
+  const preenchido = () =>
+    Object.fromEntries(
+      pedido.itens.map((i) => [i.id, { recebida: paraCampo(Number(i.quantidade_pendente)), danificada: "", preco: paraCampo(i.preco_embalagem, 2), obs: "" }]),
+    ) as Record<string, Entrada>;
+  const [entradas, setEntradas] = useState<Record<string, Entrada>>(preenchido);
   const [concluir, setConcluir] = useState(false);
   const [justificativa, setJustificativa] = useState("");
   const [atualizarPrecos, setAtualizarPrecos] = useState(true);
@@ -145,18 +148,14 @@ function Formulario({ pedido }: { pedido: PedidoDetalhe }) {
 
         <Secao
           titulo="Conferência dos produtos"
-          descricao="Quantidades na embalagem do pedido. Preencha o preço só se a nota veio diferente do pedido."
+          descricao="Já vem preenchido com o pedido (o que falta chegar e o preço). Confira com a nota e mude o que veio diferente."
           acoes={
             <Button
               size="sm"
               variant="secundario"
-              onClick={() =>
-                setEntradas((x) =>
-                  Object.fromEntries(pedido.itens.map((i) => [i.id, { ...x[i.id], recebida: paraCampo(Number(i.quantidade_pendente)) }])),
-                )
-              }
+              onClick={() => setEntradas(preenchido())}
             >
-              <CheckCheck className="size-4" /> Tudo chegou conforme o pedido
+              <CheckCheck className="size-4" /> Voltar ao que está no pedido
             </Button>
           }
         >
