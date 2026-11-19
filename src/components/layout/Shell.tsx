@@ -20,6 +20,8 @@ export interface ItemMenu {
   icon: LucideIcon;
   /** aparece direto na barra inferior do celular */
   noCelular?: boolean;
+  /** posição na barra inferior do celular (menor primeiro; sem número, a ordem do menu) */
+  ordemCelular?: number;
   /** destaque só na página exata (padrão: só para o item inicial da marca) */
   end?: boolean;
   /** quantos avisos a aba tem: mostra a bolinha vermelha */
@@ -136,7 +138,13 @@ export function Shell({
   const maisAberto = maisAbertoEm === pathname;
   const setMaisAberto = (aberto: boolean) => setMaisAbertoEm(aberto ? pathname : null);
 
-  const naBarra = itens.length <= 5 ? itens : itens.filter((i) => i.noCelular).slice(0, 4);
+  const naBarra =
+    itens.length <= 5
+      ? itens
+      : itens
+          .filter((i) => i.noCelular)
+          .sort((a, b) => (a.ordemCelular ?? 99) - (b.ordemCelular ?? 99))
+          .slice(0, 4);
   const temMais = naBarra.length < itens.length || !!extrasMenuMais;
   // avisos das abas que só aparecem no "Mais"
   const alertaMais = itens.filter((i) => !naBarra.includes(i)).reduce((s, i) => s + (i.alerta ?? 0), 0);
