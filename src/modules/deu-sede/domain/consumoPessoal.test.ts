@@ -6,6 +6,14 @@ const item = (o: Partial<ItemConsumo>): ItemConsumo => ({
   custo_unitario: 8, preco_venda_unitario: 15, motivo: "Consumo pessoal — Matheus Luz", ...o,
 });
 
+describe("motivo escrito à mão", () => {
+  it("acha o nome no texto", () => {
+    expect(quemDoMotivo("consumo pessoall do Matheus")).toEqual(["Matheus Luz"]);
+    expect(quemDoMotivo("uso pessoal heron e matheus")).toEqual(["Matheus Luz", "J. Heron"]);
+    expect(quemDoMotivo("Uso próprio")).toEqual([]);
+  });
+});
+
 describe("consumo pessoal", () => {
   it("lê quem consumiu do motivo", () => {
     expect(quemDoMotivo("Consumo pessoal — Matheus Luz")).toEqual(["Matheus Luz"]);

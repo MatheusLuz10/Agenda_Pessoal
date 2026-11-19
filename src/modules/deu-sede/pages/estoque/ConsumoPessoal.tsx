@@ -25,7 +25,14 @@ export function ConsumoPessoal() {
   const [origem, setOrigem] = useState("");
   const [texto, setTexto] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const { dados, erro: erroConsulta } = useConsulta<{ itens: ItemConsumo[] }>("relatorio_consumo_pessoal", { de: periodo.de, ate: periodo.ate });
+  // antes da opção "Consumo pessoal" existir, usava-se "Consumo interno"
+  const [incluirInterno, setIncluirInterno] = useState(false);
+  const { dados, erro: erroConsulta } = useConsulta<{ itens: ItemConsumo[]; antes?: number; mais_antigo?: string | null }>("relatorio_consumo_pessoal", {
+    de: periodo.de,
+    ate: periodo.ate,
+    incluir_interno: incluirInterno,
+  });
+  const antes = dados?.antes ?? 0;
 
   const todas = useMemo(() => montarConsumo(dados?.itens ?? []), [dados]);
   const pessoas = useMemo(() => [...new Set(todas.flatMap((l) => (l.quem.length ? l.quem : ["Não informado"])))].sort(), [todas]);
@@ -124,6 +131,20 @@ export function ConsumoPessoal() {
           </Button>
         </div>
       </div>
+      <label className="flex items-center gap-2 text-sm text-texto">
+        <input type="checkbox" className="size-4 accent-verde" checked={incluirInterno} onChange={(e) => setIncluirInterno(e.target.checked)} />
+        Incluir também as saídas lançadas como “Consumo interno” (antes da opção “Consumo pessoal” existir)
+      </label>
+      {antes > 0 && dados?.mais_antigo && (
+        <Aviso tom="atencao">
+          <span className="flex flex-wrap items-center gap-2">
+            Há {antes} {antes === 1 ? "lançamento" : "lançamentos"} de consumo pessoal antes de {dataBR(periodo.de)}.
+            <Button variant="contorno" size="sm" onClick={() => setPeriodo({ atalho: "personalizado", de: dados.mais_antigo!.slice(0, 10), ate: periodo.ate })}>
+              Ver desde {dataBR(dados.mais_antigo)}
+            </Button>
+          </span>
+        </Aviso>
+      )}
       {(erro || erroConsulta) && <Aviso tom="erro">{erro || erroConsulta}</Aviso>}
       {!dados && !erroConsulta && <Carregando />}
       {dados && !linhas.length && (

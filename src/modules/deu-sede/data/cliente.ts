@@ -145,7 +145,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_excluir_lancamento: "0044_contas_pessoais.sql",
   cpe_salvar_categoria: "0044_contas_pessoais.sql",
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
-  relatorio_consumo_pessoal: "0043_consumo_pessoal.sql",
+  relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   braseiro_cardapio_config: "0045_braseiro_cardapio_cliente.sql",
   braseiro_salvar_cardapio_info: "0045_braseiro_cardapio_cliente.sql",
   braseiro_definir_esgotado: "0045_braseiro_cardapio_cliente.sql",
