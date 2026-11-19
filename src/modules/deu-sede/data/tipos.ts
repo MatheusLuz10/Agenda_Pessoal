@@ -375,7 +375,12 @@ export interface EntradaNota {
 
 // ----------------------------------------------------------------- PDV
 
-export type FormaPagamento = "dinheiro" | "pix" | "debito" | "credito" | "outro";
+export type FormaPagamento = "dinheiro" | "pix" | "debito" | "credito" | "outro" | "misto";
+/** uma parte do pagamento dividido (0053) */
+export interface PartePagamento {
+  forma: Exclude<FormaPagamento, "misto">;
+  valor: number;
+}
 
 export interface AlteracaoPagamento {
   em: string;
@@ -400,7 +405,8 @@ export interface ProdutoPdv {
 
 export interface VendaItem {
   id: string;
-  produto_id: string;
+  /** vazio no item "Outro" (sem cadastro, 0053) */
+  produto_id: string | null;
   produto_nome: string;
   unidade_venda: "unidade" | "embalagem";
   unidades_por_item: number;
@@ -418,6 +424,8 @@ export interface Venda {
   status: "concluida" | "cancelada";
   forma_pagamento: FormaPagamento;
   alteracoes_pagamento?: AlteracaoPagamento[];
+  /** partes do pagamento dividido (0053) */
+  pagamentos?: PartePagamento[] | null;
   cliente: string | null;
   subtotal: number;
   desconto: number;

@@ -4,13 +4,18 @@ import { arredondar } from "@/modules/deu-sede/domain/formatos";
 // Carrinho do PDV (cálculo na tela; o banco recalcula e confere tudo ao
 // finalizar a venda).
 
-export const FORMAS_PAGAMENTO: { valor: FormaPagamento; rotulo: string }[] = [
+export const FORMAS_PAGAMENTO: { valor: Exclude<FormaPagamento, "misto">; rotulo: string }[] = [
   { valor: "dinheiro", rotulo: "Dinheiro" },
   { valor: "pix", rotulo: "PIX" },
   { valor: "debito", rotulo: "Débito" },
   { valor: "credito", rotulo: "Crédito" },
   { valor: "outro", rotulo: "Outro" },
 ];
+/** Rótulo de qualquer forma, inclusive o pagamento dividido ("misto"). */
+export const ROTULO_FORMA: Record<FormaPagamento, string> = {
+  ...(Object.fromEntries(FORMAS_PAGAMENTO.map((f) => [f.valor, f.rotulo])) as Record<Exclude<FormaPagamento, "misto">, string>),
+  misto: "Dividido",
+};
 
 export interface ItemCarrinho {
   chave: string;
@@ -21,6 +26,42 @@ export interface ItemCarrinho {
   preco_manual: number | null;
   desconto?: number;
   desconto_tipo?: "valor" | "porcentagem";
+  /** item "Outro" (sem cadastro, não mexe no estoque): custo opcional por unidade */
+  avulso?: { custo: number | null };
+}
+
+/** Item "Outro": vira um "produto" só do carrinho (sem estoque, preço digitado). */
+export function itemOutro(descricao: string, preco: number, quantidade: number, custo: number | null): ItemCarrinho {
+  const chave = crypto.randomUUID();
+  return {
+    chave,
+    produto: {
+      produto_id: `outro:${chave}`,
+      nome: descricao,
+      codigo: null,
+      marca: null,
+      categoria_id: "",
+      categoria_nome: "Outro",
+      tipo_embalagem: "unidade",
+      unidades_por_embalagem: 1,
+      preco_venda: preco,
+      preco_venda_embalagem: null,
+      saldo_unidades: Number.POSITIVE_INFINITY,
+    },
+    unidade_venda: "unidade",
+    quantidade,
+    preco_manual: null,
+    desconto: 0,
+    desconto_tipo: "valor",
+    avulso: { custo },
+  };
+}
+
+/** Pagamento dividido: quanto falta (positivo) ou sobra (negativo) e a parte em dinheiro. */
+export function contaPartes(total: number, partes: { forma: string; valor: number | null }[]) {
+  const soma = arredondar(partes.reduce((s, p) => s + (p.valor ?? 0), 0));
+  const dinheiro = arredondar(partes.filter((p) => p.forma === "dinheiro").reduce((s, p) => s + (p.valor ?? 0), 0));
+  return { soma, falta: arredondar(total - soma), dinheiro };
 }
 
 /** Preço de tabela do item (unidade ou embalagem fechada). */
@@ -79,6 +120,6 @@ export function totaisCarrinho(itens: ItemCarrinho[], desconto: number, forma: F
     total,
     troco: forma === "dinheiro" && recebido !== null && recebido >= total ? arredondar(recebido - total) : null,
     semPreco: itens.filter((i) => precoItem(i) === null),
-    semSaldo: [...porProduto.values()].filter((x) => x.pedido > Number(x.produto.saldo_unidades) + 1e-9),
+    semSaldo: [...porProduto.values()].filter((x) => !x.produto.produto_id.startsWith("outro:") && x.pedido > Number(x.produto.saldo_unidades) + 1e-9),
   };
 }
