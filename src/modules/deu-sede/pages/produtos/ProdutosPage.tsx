@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Coffee, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import { ChevronDown, Coffee, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -164,6 +164,7 @@ export function ProdutosPage() {
   const [status, setStatus] = useState<FiltroStatus>("ativos");
   const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
   function setOrdem(o: Ordem) {
     setOrdemEstado(o);
@@ -262,6 +263,8 @@ export function ProdutosPage() {
     [lista],
   );
 
+  // quantos filtros (fora a busca) estão mudados: aparece no botão "Filtros"
+  const qtdFiltros = [categoria !== "", status !== "ativos", filtroEstoque !== "todos", filtroTipo !== "todos"].filter(Boolean).length;
   const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroTipo !== "todos";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
@@ -426,46 +429,55 @@ export function ProdutosPage() {
 
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
-          {/* Filtros */}
-          <div className="sticky top-0 z-20 -mx-4 grid gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:grid-cols-2 sm:px-6 lg:-mx-8 lg:grid-cols-3 lg:px-8 2xl:grid-cols-[minmax(0,1fr)_11rem_9rem_11rem_12rem_14rem_auto]">
-            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="sm:col-span-2 lg:col-span-1" />
-            <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
-              <option value="">Todas as categorias</option>
-              {dados.categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </Select>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as FiltroStatus)} aria-label="Situação">
-              <option value="ativos">Ativos</option>
-              <option value="inativos">Inativos</option>
-              <option value="todos">Ativos e inativos</option>
-            </Select>
-            <Select value={filtroEstoque} onChange={(e) => setFiltroEstoque(e.target.value as FiltroEstoque)} aria-label="Estoque">
-              <option value="todos">Qualquer estoque</option>
-              <option value="com">Com estoque</option>
-              <option value="sem">Sem estoque</option>
-              <option value="abaixo">Abaixo do mínimo</option>
-            </Select>
-            <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)} aria-label="Tipo">
-              <option value="todos">Venda e consumo interno</option>
-              <option value="venda">Só de venda</option>
-              <option value="interno">Só consumo interno</option>
-            </Select>
-            <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
-              {ORDENS.map((o) => (
-                <option key={o.valor} value={o.valor}>
-                  Ordenar: {o.rotulo}
-                </option>
-              ))}
-            </Select>
+          {/* Busca fixa no topo (compacta); os filtros abrem e fecham */}
+          <div className="sticky top-0 z-20 -mx-4 flex items-center gap-2 bg-fundo/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="min-w-0 flex-1" />
+            <Button variant={filtrosAbertos ? "secundario" : "contorno"} aria-label={qtdFiltros ? `Filtros (${qtdFiltros})` : "Filtros"} aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos((v) => !v)}>
+              <SlidersHorizontal className="size-4" />
+              <span className="hidden sm:inline">Filtros</span>
+              {qtdFiltros > 0 && <span className="rounded-full bg-amarelo px-1.5 text-xs font-bold text-verde">{qtdFiltros}</span>}
+            </Button>
             {filtrando && (
-              <Button variant="fantasma" onClick={limparFiltros}>
-                <X className="size-4" /> Limpar filtros
+              <Button variant="fantasma" onClick={limparFiltros} aria-label="Limpar filtros" title="Limpar filtros">
+                <X className="size-4" /> <span className="hidden sm:inline">Limpar</span>
               </Button>
             )}
           </div>
+          {filtrosAbertos && (
+            <div className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filtros dos produtos" role="group">
+              <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
+                <option value="">Todas as categorias</option>
+                {dados.categorias.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </Select>
+              <Select value={status} onChange={(e) => setStatus(e.target.value as FiltroStatus)} aria-label="Situação">
+                <option value="ativos">Ativos</option>
+                <option value="inativos">Inativos</option>
+                <option value="todos">Ativos e inativos</option>
+              </Select>
+              <Select value={filtroEstoque} onChange={(e) => setFiltroEstoque(e.target.value as FiltroEstoque)} aria-label="Estoque">
+                <option value="todos">Qualquer estoque</option>
+                <option value="com">Com estoque</option>
+                <option value="sem">Sem estoque</option>
+                <option value="abaixo">Abaixo do mínimo</option>
+              </Select>
+              <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)} aria-label="Tipo">
+                <option value="todos">Venda e consumo interno</option>
+                <option value="venda">Só de venda</option>
+                <option value="interno">Só consumo interno</option>
+              </Select>
+              <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
+                {ORDENS.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    Ordenar: {o.rotulo}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
 
           {/* Totais do estoque */}
           <section aria-label="Totais do estoque" className="grid gap-2">
