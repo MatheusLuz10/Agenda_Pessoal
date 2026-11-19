@@ -114,9 +114,8 @@ function Vender() {
   const valorDesconto = lerDecimal(desconto) ?? 0;
   const t = totaisCarrinho(carrinho, descontoTipo === "porcentagem" ? (carrinho.reduce((s, i) => s + subtotalItem(i), 0) * Math.min(100, valorDesconto)) / 100 : valorDesconto, forma, lerDecimal(recebido));
   const cp = contaPartes(t.total, partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) })));
-  const recebidoNum = lerDecimal(recebido);
-  // troco: no dividido é sobre a parte em dinheiro
-  const troco = dividir ? (cp.dinheiro > 0 && recebidoNum !== null && recebidoNum >= cp.dinheiro ? Math.round((recebidoNum - cp.dinheiro) * 100) / 100 : null) : t.troco;
+  // no pagamento dividido o dinheiro já vai na parte dele (sem "valor recebido" nem troco)
+  const troco = dividir ? null : t.troco;
   function ligarDividir() {
     setDividir(true);
     setPartes([
@@ -169,7 +168,6 @@ function Vender() {
       const valores = partes.map((x) => lerDecimal(x.valor));
       if (partes.length < 2 || valores.some((v) => v === null || Number.isNaN(v) || v <= 0)) return setErro("Pagamento dividido: informe o valor de cada parte (ou tire a parte vazia).");
       if (Math.abs(cp.falta) > 0.005) return setErro(cp.falta > 0 ? `Falta ${moeda(cp.falta)} nas partes do pagamento.` : `As partes passam do total em ${moeda(-cp.falta)}.`);
-      if (cp.dinheiro > 0 && rec !== null && rec < cp.dinheiro) return setErro("Valor recebido em dinheiro menor que a parte em dinheiro.");
     } else if (forma === "dinheiro" && rec !== null && rec < t.total) return setErro("Valor recebido menor que o total.");
     const pagamentos = dividir ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 })) : null;
     setFinalizando(true);
@@ -179,7 +177,7 @@ function Vender() {
         chave_idempotencia: chave,
         forma_pagamento: dividir ? "misto" : forma,
         pagamentos: pagamentos ?? undefined,
-        valor_recebido: dividir ? (cp.dinheiro > 0 ? rec : null) : forma === "dinheiro" ? rec : null,
+        valor_recebido: !dividir && forma === "dinheiro" ? rec : null,
         desconto: t.desconto,
         cliente,
         // só para a lista de pendências do modo offline (o banco ignora)
@@ -224,7 +222,7 @@ function Vender() {
       subtotal: t.subtotal,
       desconto: t.desconto,
       total: t.total,
-      valor_recebido: pagamentos ? (cp.dinheiro > 0 ? lerDecimal(recebido) : null) : forma === "dinheiro" ? lerDecimal(recebido) : null,
+      valor_recebido: !pagamentos && forma === "dinheiro" ? lerDecimal(recebido) : null,
       troco,
       observacoes: "Venda feita sem internet: será enviada quando a conexão voltar.",
       motivo_cancelamento: null,
@@ -521,8 +519,8 @@ function Vender() {
                     </div>
                   </div>
                 )}
-                {((!dividir && forma === "dinheiro") || (dividir && cp.dinheiro > 0)) && (
-                  <Campo rotulo={dividir ? "Recebido em dinheiro (R$)" : "Valor recebido (R$)"} ajuda={troco !== null ? `Troco: ${moeda(troco)}` : undefined}>
+                {!dividir && forma === "dinheiro" && (
+                  <Campo rotulo="Valor recebido (R$)" ajuda={troco !== null ? `Troco: ${moeda(troco)}` : undefined}>
                     {(id) => <Input id={id} inputMode="decimal" value={recebido} onChange={(e) => setRecebido(e.target.value)} />}
                   </Campo>
                 )}
