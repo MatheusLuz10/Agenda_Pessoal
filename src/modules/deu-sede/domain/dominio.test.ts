@@ -13,7 +13,7 @@ import {
   normalizarWhatsapp,
   somarDias,
 } from "./formatos";
-import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "./whatsapp";
+import { linkWhatsapp, listaPedido, mensagemPedido, numeroWhatsapp } from "./whatsapp";
 
 describe("formatos", () => {
   it("lê números digitados em pt-BR", () => {
@@ -113,5 +113,18 @@ describe("WhatsApp", () => {
     expect(so).toContain("*Solicitação de orçamento PED-00020*");
     expect(so).not.toContain("Total");
     expect(so).toContain("Por favor, envie o orçamento.");
+  });
+
+  it("só a lista: quantidade e nome, com ou sem valor e embalagem", () => {
+    const item = (nome: string, preco: number) => ({
+      produto_nome: nome, quantidade_embalagens: 2, tipo_embalagem: "caixa", unidades_por_embalagem: 12,
+      preco_embalagem: preco, desconto_valor: 0, subtotal: preco * 2,
+    });
+    const p = { itens: [item("Stella 600", 100), item("Corona 330", 0)], valor_total: 200 } as unknown as PedidoDetalhe;
+    expect(listaPedido(p, { embalagem: false, valor: false, total: false })).toBe("2 — Stella 600\n2 — Corona 330");
+    const com = listaPedido(p, { embalagem: true, valor: true, total: true }).replace(/\u00a0/g, " ");
+    expect(com).toContain("2 × Caixa c/ 12 — Stella 600 (R$ 100,00 cada = R$ 200,00)");
+    expect(com).toContain("Corona 330 (a orçar)");
+    expect(com.replace(/\s/g, " ")).toContain("*Total: R$ 200,00*");
   });
 });

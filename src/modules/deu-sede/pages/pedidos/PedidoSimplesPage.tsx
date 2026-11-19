@@ -17,7 +17,9 @@ import { erroEscolha, escolhaInicial, payloadEscolha } from "@/modules/deu-sede/
 import { EscolhaPagamentoCampos } from "@/modules/deu-sede/components/EscolhaPagamento";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { registrarAtividade } from "@/modules/deu-sede/data/atividades";
-import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
+import { linkWhatsapp, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
+import { montarMensagem, usePreferenciaMensagem } from "@/modules/deu-sede/components/usarMensagemPedido";
+import { OpcoesMensagemPedido } from "@/modules/deu-sede/components/OpcoesMensagemPedido";
 import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
 import { cn } from "@/lib/utils";
 import { Contador } from "./Contador";
@@ -541,7 +543,8 @@ function PedidoRealizado({
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [perguntar, setPerguntar] = useState(false);
-  const mensagem = mensagemPedido(pedido);
+  const { pref, mudar: mudarMensagem } = usePreferenciaMensagem();
+  const mensagem = montarMensagem(pedido, pref);
   const numero = numeroWhatsapp(pedido.fornecedor?.whatsapp ?? pedido.fornecedor_whatsapp);
   const link = numero ? linkWhatsapp(numero, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
 
@@ -599,6 +602,7 @@ function PedidoRealizado({
         </Aviso>
       )}
       <Secao titulo="Lista para o WhatsApp">
+        <OpcoesMensagemPedido pref={pref} mudar={mudarMensagem} />
         <pre className="max-h-80 overflow-auto rounded-xl bg-offwhite/60 p-3 text-sm whitespace-pre-wrap text-verde">{mensagem}</pre>
         <div className="mt-3 flex flex-wrap gap-2">
           <a

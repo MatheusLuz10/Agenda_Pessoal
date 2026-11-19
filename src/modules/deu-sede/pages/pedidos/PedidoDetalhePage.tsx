@@ -26,7 +26,9 @@ import {
   type PedidoStatus,
 } from "@/modules/deu-sede/domain/status";
 import { dataBR, dataHoraBR, descreverEmbalagem, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
-import { linkWhatsapp, mensagemPedido, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
+import { linkWhatsapp, numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
+import { montarMensagem, usePreferenciaMensagem } from "@/modules/deu-sede/components/usarMensagemPedido";
+import { OpcoesMensagemPedido } from "@/modules/deu-sede/components/OpcoesMensagemPedido";
 import { gerarPdfPedido } from "@/modules/deu-sede/pedidoPdf";
 import { registrarAtividade } from "@/modules/deu-sede/data/atividades";
 import { useSoPedidos } from "@/modules/deu-sede/soPedidos";
@@ -56,11 +58,12 @@ export function PedidoDetalhePage() {
   const edicaoRecebida = (useLocation().state as { edicao?: EdicaoPedido } | null)?.edicao ?? null;
   const [edicao, setEdicao] = useState(edicaoRecebida);
 
+  const { pref: prefMensagem, mudar: mudarMensagem } = usePreferenciaMensagem();
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (p === undefined || (carregando && !p)) return <Carregando />;
   if (!p) return <Aviso tom="erro">Pedido não encontrado.</Aviso>;
 
-  const mensagem = mensagemPedido(p);
+  const mensagem = montarMensagem(p, prefMensagem);
   const numeroWa = numeroWhatsapp(p.fornecedor?.whatsapp ?? p.fornecedor_whatsapp);
   const podeEnviar = p.status === "aprovado";
   const reenviar = ["enviado", "confirmado", "em_transporte"].includes(p.status);
@@ -249,6 +252,7 @@ export function PedidoDetalhePage() {
               </>
             }
           >
+            <OpcoesMensagemPedido pref={prefMensagem} mudar={mudarMensagem} />
             <pre className="max-h-72 overflow-auto rounded-xl bg-offwhite/60 p-3 text-sm whitespace-pre-wrap text-verde">{mensagem}</pre>
           </Secao>
 
