@@ -149,7 +149,7 @@ export function Planilha<T>({
                     <button
                       type="button"
                       onClick={() => alternar(c)}
-                      className={cn("inline-flex min-h-8 items-center gap-1 uppercase hover:text-verde", c.num && "flex-row-reverse", ativa && "text-verde")}
+                      className={cn("inline-flex min-h-8 items-center gap-1 uppercase hover:text-texto", c.num && "flex-row-reverse", ativa && "text-verde")}
                     >
                       {c.rotulo}
                       <Icone className={cn("size-3.5 shrink-0", !ativa && "opacity-40")} aria-hidden />

@@ -28,7 +28,7 @@ export function CampoBusca({
         <button
           type="button"
           onClick={() => aoMudar("")}
-          className="absolute top-1/2 right-1 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-texto-suave hover:text-verde"
+          className="absolute top-1/2 right-1 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-texto-suave hover:text-texto"
           aria-label="Limpar busca"
         >
           <X className="size-4" />
@@ -61,7 +61,7 @@ export function Segmentado<T extends string>({
           onClick={() => aoMudar(o.valor)}
           className={cn(
             "h-9 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors",
-            valor === o.valor ? "bg-superficie text-verde shadow-sm" : "text-texto-suave hover:text-verde",
+            valor === o.valor ? "bg-superficie text-verde shadow-sm" : "text-texto-suave hover:text-texto",
           )}
         >
           {o.rotulo}

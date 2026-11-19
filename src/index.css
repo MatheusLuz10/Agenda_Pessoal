@@ -200,7 +200,3 @@
 .dark .bg-white {
   background-color: var(--superficie);
 }
-
-.dark .text-black {
-  color: var(--texto);
-}

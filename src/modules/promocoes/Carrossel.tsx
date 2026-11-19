@@ -76,7 +76,7 @@ export function Carrossel({ slides, intervalo = 5000 }: { slides: Slide[]; inter
               type="button"
               aria-label="Promoção anterior"
               onClick={() => ir(atual - 1)}
-              className="mr-1 flex size-8 items-center justify-center rounded-full text-verde/70 hover:bg-verde/10 hover:text-verde"
+              className="mr-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto"
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -87,14 +87,14 @@ export function Carrossel({ slides, intervalo = 5000 }: { slides: Slide[]; inter
                 aria-label={`Ver promoção ${i + 1}: ${s.rotulo}`}
                 aria-current={i === atual}
                 onClick={() => ir(i)}
-                className={cn("h-2.5 rounded-full transition-all", i === atual ? "w-7 bg-verde" : "w-2.5 bg-verde/25 hover:bg-verde/50")}
+                className={cn("h-2.5 rounded-full transition-all", i === atual ? "w-7 bg-amarelo" : "w-2.5 bg-linha hover:bg-texto-suave/70")}
               />
             ))}
             <button
               type="button"
               aria-label="Próxima promoção"
               onClick={() => ir(atual + 1)}
-              className="ml-1 flex size-8 items-center justify-center rounded-full text-verde/70 hover:bg-verde/10 hover:text-verde"
+              className="ml-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto"
             >
               <ChevronRight className="size-5" />
             </button>
@@ -102,7 +102,7 @@ export function Carrossel({ slides, intervalo = 5000 }: { slides: Slide[]; inter
               type="button"
               onClick={() => setPausado((p) => !p)}
               aria-label={pausado ? "Continuar passando as promoções" : "Pausar as promoções"}
-              className="ml-1 flex size-8 items-center justify-center rounded-full text-verde/70 hover:bg-verde/10 hover:text-verde"
+              className="ml-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto"
             >
               {pausado ? <Play className="size-4" /> : <Pause className="size-4" />}
             </button>

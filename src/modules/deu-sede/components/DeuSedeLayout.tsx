@@ -77,6 +77,7 @@ export function DeuSedeLayout() {
       <Shell
         marca={{ titulo: "DEU SEDE!", to: soPedidos ? INICIO_PEDIDOS : DEU_SEDE_BASE }}
         itens={itens}
+        personalizarOrdem={!soPedidos}
         rotuloMenu="Menu DEU SEDE!"
         aviso={
           <>

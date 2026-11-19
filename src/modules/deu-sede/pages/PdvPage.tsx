@@ -57,7 +57,7 @@ export function PdvPage() {
               onClick={() => setAba(valor)}
               className={cn(
                 "h-9 rounded-lg px-4 text-sm font-semibold transition-colors",
-                aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-verde",
+                aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-texto",
               )}
             >
               {rotulo}
@@ -246,7 +246,7 @@ function Vender() {
                 onClick={() => setCategoria(id)}
                 className={cn(
                   "h-10 whitespace-nowrap rounded-lg px-3 text-left text-sm font-medium transition-colors lg:w-full",
-                  categoria === id ? "bg-amarelo/60 text-verde" : "text-texto-suave hover:bg-offwhite hover:text-verde",
+                  categoria === id ? "bg-amarelo/60 text-verde" : "text-texto-suave hover:bg-offwhite hover:text-texto",
                 )}
               >
                 {nome}

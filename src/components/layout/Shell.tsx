@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Menu, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Menu, RotateCcw, X, type LucideIcon } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +99,7 @@ export function Shell({
   acaoCabecalho,
   pessoa,
   extrasMenuMais,
+  personalizarOrdem = false,
   aviso,
   telaCheia = false,
   children,
@@ -114,6 +115,8 @@ export function Shell({
   pessoa?: ReactNode;
   /** itens extras no fim do menu "Mais" (celular) */
   extrasMenuMais?: ReactNode;
+  /** Permite reorganizar e salvar a ordem do menu neste aparelho. */
+  personalizarOrdem?: boolean;
   /** faixa de aviso logo abaixo do cabeçalho */
   aviso?: ReactNode;
   /** oculta a navegação global e usa toda a janela para fluxos imersivos */
@@ -133,14 +136,43 @@ export function Shell({
   // Guarda em qual tela o menu "Mais" foi aberto: ao trocar de tela
   // (inclusive pelo botão voltar) ele fecha sozinho.
   const [maisAbertoEm, setMaisAbertoEm] = useState<string | null>(null);
+  const storageKey = `menu-ordem:${rotuloMenu}`;
+  const [ordem, setOrdem] = useState<string[]>(() => {
+    try {
+      const salva = localStorage.getItem(storageKey);
+      const valor: unknown = salva ? JSON.parse(salva) : [];
+      return Array.isArray(valor) && valor.every((item) => typeof item === "string") ? valor : [];
+    } catch { return []; }
+  });
+  const [editandoOrdem, setEditandoOrdem] = useState(false);
   const maisAberto = maisAbertoEm === pathname;
   const setMaisAberto = (aberto: boolean) => setMaisAbertoEm(aberto ? pathname : null);
 
-  const naBarra = itens.length <= 5 ? itens : itens.filter((i) => i.noCelular).slice(0, 4);
-  const temMais = naBarra.length < itens.length || !!extrasMenuMais;
+  const itensOrdenados = [...itens].sort((a, b) => {
+    const ia = ordem.indexOf(a.key), ib = ordem.indexOf(b.key);
+    if (ia < 0 && ib < 0) return itens.indexOf(a) - itens.indexOf(b);
+    if (ia < 0) return 1;
+    if (ib < 0) return -1;
+    return ia - ib;
+  });
+  const naBarra = itensOrdenados.length <= 5 ? itensOrdenados : itensOrdenados.filter((i) => i.noCelular).slice(0, 3);
+  const temMais = naBarra.length < itensOrdenados.length || !!extrasMenuMais;
   // avisos das abas que só aparecem no "Mais"
   const alertaMais = itens.filter((i) => !naBarra.includes(i)).reduce((s, i) => s + (i.alerta ?? 0), 0);
   const colunas = naBarra.length + (temMais ? 1 : 0);
+  const moverItem = (indice: number, delta: number) => {
+    const proximo = [...itensOrdenados];
+    const destino = indice + delta;
+    if (destino < 0 || destino >= proximo.length) return;
+    [proximo[indice], proximo[destino]] = [proximo[destino], proximo[indice]];
+    const chaves = proximo.map((item) => item.key);
+    setOrdem(chaves);
+    try { localStorage.setItem(storageKey, JSON.stringify(chaves)); } catch { /* armazenamento indisponível */ }
+  };
+  const restaurarOrdem = () => {
+    setOrdem([]);
+    try { localStorage.removeItem(storageKey); } catch { /* armazenamento indisponível */ }
+  };
 
   return (
     <div className={cn("min-h-dvh bg-fundo text-texto lg:pl-64", telaCheia && "h-dvh overflow-hidden lg:pl-0")}>
@@ -214,7 +246,7 @@ export function Shell({
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-2 [&_button]:border-linha [&_button]:text-verde">
+          <div className="flex items-center gap-2 [&_button]:border-linha [&_button]:text-texto">
             {pessoa}
             <ThemeToggle variante="pagina" />
           </div>
@@ -285,7 +317,7 @@ export function Shell({
       {maisAberto && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu completo">
           <button type="button" className="absolute inset-0 bg-verde/50" aria-label="Fechar menu" onClick={() => setMaisAberto(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-superficie px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-superficie px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-base font-semibold text-verde">Menu</p>
               <button
@@ -298,7 +330,7 @@ export function Shell({
               </button>
             </div>
             <ul className="grid grid-cols-3 gap-2">
-              {itens.map((m) => {
+              {itensOrdenados.map((m) => {
                 const Icon = m.icon;
                 return (
                   <li key={m.key}>
@@ -323,6 +355,34 @@ export function Shell({
                 );
               })}
             </ul>
+            {personalizarOrdem && (
+              <div className="mt-3 border-t border-linha pt-3">
+                {!editandoOrdem ? (
+                  <button type="button" onClick={() => setEditandoOrdem(true)} className="w-full rounded-xl border border-linha px-3 py-2.5 text-sm font-medium text-verde">
+                    Personalizar ordem das abas
+                  </button>
+                ) : (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-sm font-semibold text-verde">Ordem das abas</p>
+                      <button type="button" onClick={restaurarOrdem} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-texto-suave"><RotateCcw className="size-3.5" /> Padrão</button>
+                    </div>
+                    <ol className="max-h-52 space-y-1 overflow-y-auto">
+                      {itensOrdenados.map((item, indice) => (
+                        <li key={item.key} className="flex items-center justify-between rounded-lg bg-offwhite px-3 py-1.5 text-sm text-verde">
+                          <span>{item.label}</span>
+                          <span className="flex gap-1">
+                            <button type="button" disabled={indice === 0} onClick={() => moverItem(indice, -1)} aria-label={`Mover ${item.label} para cima`} className="flex size-8 items-center justify-center rounded-md disabled:opacity-30"><ArrowUp className="size-4" /></button>
+                            <button type="button" disabled={indice === itensOrdenados.length - 1} onClick={() => moverItem(indice, 1)} aria-label={`Mover ${item.label} para baixo`} className="flex size-8 items-center justify-center rounded-md disabled:opacity-30"><ArrowDown className="size-4" /></button>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                    <button type="button" onClick={() => setEditandoOrdem(false)} className="mt-2 w-full rounded-xl bg-verde px-3 py-2.5 text-sm font-semibold text-creme">Concluir</button>
+                  </div>
+                )}
+              </div>
+            )}
             {extrasMenuMais && <div className="mt-3 flex flex-col gap-2">{extrasMenuMais}</div>}
           </div>
         </div>

@@ -1,5 +1,6 @@
 import {
   ChartColumn,
+  CreditCard,
   LayoutDashboard,
   PiggyBank,
   Scale,
@@ -37,13 +38,14 @@ export interface ModuleInfo {
 }
 
 export const MODULES: ModuleInfo[] = [
+  { key: "produtos", to: rota("produtos"), label: "Produtos", shortLabel: "Produtos", icon: Package, noCelular: true },
+  { key: "estoque", to: rota("estoque"), label: "Estoque", shortLabel: "Estoque", icon: Warehouse, noCelular: true },
+  { key: "pdv", to: "/pdv", label: "PDV", shortLabel: "PDV", icon: CreditCard, noCelular: true },
   { key: "painel", to: DEU_SEDE_BASE, label: "Painel inicial", shortLabel: "Painel", icon: LayoutDashboard, noCelular: false },
   { key: "pedidos", to: rota("pedidos"), label: "Pedidos de compra", shortLabel: "Pedidos", icon: ShoppingCart, noCelular: true },
   { key: "contas", to: rota("contas"), label: "Contas a pagar", shortLabel: "Contas", icon: Wallet, noCelular: false },
   { key: "recebimentos", to: rota("recebimentos"), label: "Recebimentos", shortLabel: "Receber", icon: PackageCheck, noCelular: true },
-  { key: "estoque", to: rota("estoque"), label: "Estoque", shortLabel: "Estoque", icon: Warehouse, noCelular: true },
   { key: "risco", to: rota("risco"), label: "Sistema de risco", shortLabel: "Risco", icon: ShieldAlert, noCelular: false },
-  { key: "produtos", to: rota("produtos"), label: "Produtos", shortLabel: "Produtos", icon: Package, noCelular: false },
   { key: "fornecedores", to: rota("fornecedores"), label: "Fornecedores", shortLabel: "Fornec.", icon: Store, noCelular: false },
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false },

@@ -449,7 +449,7 @@ function Quadro({ eu }: { eu: Operador }) {
                   </td>
                   <td className="px-4 py-2">
                     <div className="flex gap-1">
-                      <button type="button" aria-label={`Editar ${i.assunto}`} onClick={() => setEditando(i)} className="flex size-8 items-center justify-center rounded-lg text-texto-suave hover:text-verde">
+                      <button type="button" aria-label={`Editar ${i.assunto}`} onClick={() => setEditando(i)} className="flex size-8 items-center justify-center rounded-lg text-texto-suave hover:text-texto">
                         <Pencil className="size-4" />
                       </button>
                       <button type="button" aria-label={`Tirar ${i.assunto}`} onClick={() => void excluir(i)} className="flex size-8 items-center justify-center rounded-lg text-texto-suave hover:text-perigo">
