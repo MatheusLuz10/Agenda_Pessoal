@@ -57,6 +57,8 @@ export function PedidoSimplesPage() {
   const [rascunho, setRascunho] = useState<Rascunho>(lerRascunho);
   const [busca, setBusca] = useState("");
   const [soMarcados, setSoMarcados] = useState(false);
+  // com fornecedor escolhido, a lista mostra só os produtos dele (dá para ver todos)
+  const [todosProdutos, setTodosProdutos] = useState(false);
   const [lote, setLote] = useState(() => crypto.randomUUID());
   const [confirmar, setConfirmar] = useState(false);
   const [verEscolhidos, setVerEscolhidos] = useState(false);
@@ -170,7 +172,11 @@ export function PedidoSimplesPage() {
     const total = m && preco !== null && qtd !== null && !Number.isNaN(preco) && !Number.isNaN(qtd) ? arredondar(preco * qtd) : null;
     return { p, b, m, preco, qtd, total };
   });
-  const visiveis = linhas.filter((l) => (!soMarcados || l.m) && contemBusca(busca, l.p.nome, l.p.codigo, l.p.marca));
+  const doFornecedor = new Set((vinculosPorFornecedor.get(fornecedorId) ?? []).filter((v) => v.ativo).map((v) => v.produto_id));
+  const filtraFornecedor = !!fornecedorId && doFornecedor.size > 0 && !todosProdutos;
+  const visiveis = linhas.filter(
+    (l) => (!soMarcados || l.m) && (!filtraFornecedor || doFornecedor.has(l.p.id) || !!l.m) && contemBusca(busca, l.p.nome, l.p.codigo, l.p.marca),
+  );
   const escolhidas = linhas.filter((l) => l.m);
   const todosVisiveisMarcados = visiveis.length > 0 && visiveis.every((l) => l.m);
   const totalGeral = arredondar(escolhidas.reduce((s, l) => s + (l.total ?? 0), 0));
@@ -318,8 +324,23 @@ export function PedidoSimplesPage() {
                   <input type="checkbox" className="size-5 accent-verde" checked={soMarcados} onChange={(e) => setSoMarcados(e.target.checked)} />
                   Só os marcados ({escolhidas.length})
                 </label>
+                {!!fornecedorId && doFornecedor.size > 0 && (
+                  <label className="flex h-11 items-center gap-2 text-sm font-medium text-verde">
+                    <input type="checkbox" className="size-5 accent-verde" checked={todosProdutos} onChange={(e) => setTodosProdutos(e.target.checked)} />
+                    Mostrar todos os produtos
+                  </label>
+                )}
                 </div>
               </div>
+              {fornecedor && (
+                <p className="mb-2 text-sm text-texto-suave">
+                  {filtraFornecedor
+                    ? `Mostrando os ${doFornecedor.size} produtos de ${fornecedor.nome}.`
+                    : doFornecedor.size === 0
+                      ? `${fornecedor.nome} ainda não tem produtos ligados (em Fornecedores → Produtos que vende): mostrando todos.`
+                      : "Mostrando todos os produtos."}
+                </p>
+              )}
               <div className="overflow-hidden rounded-xl border border-linha">
                 <div className="hidden grid-cols-[auto_minmax(0,1fr)_7.5rem_9rem_7rem] gap-x-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave uppercase sm:grid">
                   <span className="w-5" />
