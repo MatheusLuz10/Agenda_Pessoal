@@ -59,7 +59,7 @@ export function RecebimentosPage() {
                       {Number(p.quantidade_pendente) > 0 && ` · ${numero(p.quantidade_pendente)} emb. pendentes`}
                     </span>
                   </Link>
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
                     <StatusPedido status={p.status} />
                     {p.status !== "parcialmente_recebido" && (
                       <Button size="sm" variant="contorno" onClick={() => setDevolvendo(p)} title="Pedido veio errado: volta para corrigir (ou cancelar) em Pedidos de compra">
