@@ -62,7 +62,13 @@ export function DeuSedeLayout() {
   // "Contas pessoais" só aparece para o Matheus Luz
   const { operador } = useSenha();
   const ehMatheus = operador?.nome === "Matheus Luz" || autorizador?.nome === "Matheus Luz";
-  const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES.filter((m) => m.key !== "contas_pessoais" || ehMatheus)).map((m) => ({
+  // "Documentos" só aparece para administrador (Matheus Luz e J. Heron)
+  const ehAdmin = operador?.papel === "admin" || !!autorizador;
+  const itens = (
+    soPedidos
+      ? MODULES.filter((m) => m.key === "pedidos")
+      : MODULES.filter((m) => (m.key !== "contas_pessoais" || ehMatheus) && (m.key !== "documentos" || ehAdmin))
+  ).map((m) => ({
     ...m,
     alerta: m.key === "avisos" ? Number(recados?.total ?? 0) : (avisos[m.key as keyof typeof avisos] ?? 0),
   }));
