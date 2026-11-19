@@ -2,26 +2,24 @@ import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import type { FormaConta } from "@/modules/deu-sede/data/tipos";
 import { dividirParcelas, erroEscolha, type EscolhaPagamento } from "@/modules/deu-sede/domain/financeiro";
-import { arredondar, dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
+import { dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
 
-// À vista (sai do caixa hoje) ou parcelado (nº de parcelas e 1º vencimento),
+// À vista (fica paga hoje) ou parcelado (nº de parcelas e 1º vencimento),
 // com a prévia do que vai acontecer. Usado na conta avulsa e no pedido.
 export function EscolhaPagamentoCampos({
   valor,
   aoMudar,
   total,
-  saldoCaixa,
 }: {
   valor: EscolhaPagamento;
   aoMudar: (e: EscolhaPagamento) => void;
   total: number;
-  /** saldo atual do caixa, para avisar se vai ficar negativo (opcional) */
+  /** não é mais usado: conta a pagar não mexe no caixa (0050) */
   saldoCaixa?: number | null;
 }) {
   const n = Number(valor.parcelas);
   const parcelas = valor.forma === "parcelado" && Number.isInteger(n) && n >= 1 ? dividirParcelas(total, n) : [];
   const erro = erroEscolha(valor, total);
-  const saldoDepois = saldoCaixa === null || saldoCaixa === undefined ? null : arredondar(saldoCaixa - total);
 
   return (
     <div className="flex flex-col gap-3">
@@ -36,14 +34,7 @@ export function EscolhaPagamentoCampos({
       />
       {valor.forma === "a_vista" ? (
         <p className="text-sm text-texto">
-          Sai do caixa hoje: <strong className="tabular-nums">{moeda(total)}</strong>.
-          {saldoDepois !== null && (
-            <span className={saldoDepois < 0 ? "font-semibold text-perigo" : "text-texto-suave"}>
-              {" "}
-              Saldo do caixa depois: {moeda(saldoDepois)}
-              {saldoDepois < 0 && " (fica negativo)"}.
-            </span>
-          )}
+          Fica como pago hoje em Contas a pagar: <strong className="tabular-nums">{moeda(total)}</strong>.
         </p>
       ) : (
         <>
@@ -63,7 +54,7 @@ export function EscolhaPagamentoCampos({
                 {parcelas.length} × <strong className="tabular-nums">{moeda(parcelas[0])}</strong>
                 {parcelas.length > 1 && parcelas[parcelas.length - 1] !== parcelas[0] && ` (a última ${moeda(parcelas[parcelas.length - 1])})`}, a 1ª em{" "}
                 {dataBR(valor.primeiro)}
-                {parcelas.length > 1 && " e as outras todo mês"}. Cada parcela sai do caixa quando for paga.
+                {parcelas.length > 1 && " e as outras todo mês"}. Cada parcela é marcada como paga em Contas a pagar.
               </p>
             )
           )}

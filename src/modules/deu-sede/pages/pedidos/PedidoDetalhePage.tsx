@@ -371,8 +371,7 @@ function AvisoEdicao({ edicao, reenviar, aoReenviar, aoFechar }: { edicao: Edica
           )}
           {c?.como === "repago_a_vista" && dif !== 0 && (
             <p>
-              Pago à vista: {dif > 0 ? `mais ${moeda(dif)} saiu do caixa` : `${moeda(-dif)} voltou para o caixa`}
-              {c.saldo_caixa !== undefined && c.saldo_caixa !== null && ` (saldo ${moeda(c.saldo_caixa)})`}.
+              Pago à vista: a conta foi refeita com o valor novo ({dif > 0 ? `mais ${moeda(dif)}` : `menos ${moeda(-dif)}`}).
             </p>
           )}
           {c?.como === "parcelas_refeitas" && <p>Contas a pagar: {c.parcelas === 1 ? "a conta foi atualizada" : `as ${c.parcelas} parcelas foram refeitas`} com o valor novo.</p>}

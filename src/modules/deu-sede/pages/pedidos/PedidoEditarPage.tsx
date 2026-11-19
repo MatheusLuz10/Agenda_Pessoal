@@ -357,7 +357,7 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
             </p>
             {aOrcar > 0 && <p className="text-sm">{aOrcar === 1 ? "1 produto continua" : `${aOrcar} produtos continuam`} sem valor (solicitação de orçamento).</p>}
             <p className="text-sm text-texto-suave">
-              Se o pedido está em Contas a pagar, a conta acompanha o novo total (pago à vista: a diferença sai ou volta para o caixa).
+              Se o pedido está em Contas a pagar, a conta acompanha o novo total (pago à vista: a conta é refeita com o valor novo).
               {jaEnviado && " Depois, mande a lista nova ao fornecedor."}
             </p>
           </div>
