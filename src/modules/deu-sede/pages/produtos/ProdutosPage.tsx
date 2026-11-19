@@ -67,6 +67,8 @@ export function ProdutosPage() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<string[] | null>(null);
+  // ao excluir: só desativar (guarda o histórico) ou apagar de vez do banco (0049)
+  const [modoExclusao, setModoExclusao] = useState<"desativar" | "apagar">("desativar");
   const [resultado, setResultado] = useState<{ tom: "sucesso" | "atencao"; texto: string } | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   // produto do "sem preço" tocado: abre o preço de venda rápido
@@ -169,6 +171,19 @@ export function ProdutosPage() {
 
   async function confirmarExclusao() {
     if (!excluindo) return;
+    if (modoExclusao === "apagar") {
+      const r = await executar<{ excluidos: string[]; bloqueados: { nome: string; motivo: string }[] }>("excluir_produtos_de_vez", { ids: excluindo });
+      const partes: string[] = [];
+      if (r.excluidos.length) partes.push(`${r.excluidos.length} ${r.excluidos.length === 1 ? "produto excluído de vez" : "produtos excluídos de vez"} do banco de dados.`);
+      if (r.bloqueados.length)
+        partes.push(
+          `${r.bloqueados.length === 1 ? "Não foi excluído" : "Não foram excluídos"} (dá para desativar): ${r.bloqueados.map((b) => `${b.nome} (${b.motivo})`).join("; ")}.`,
+        );
+      setResultado({ tom: r.bloqueados.length ? "atencao" : "sucesso", texto: partes.join(" ") || "Nada a excluir." });
+      setSelecionados(new Set());
+      setExcluindo(null);
+      return;
+    }
     const r = await executar<{ excluidos: string[]; inativados: string[] }>("excluir_produtos", { ids: excluindo });
     const partes: string[] = [];
     if (r.excluidos.length) partes.push(`${r.excluidos.length} ${r.excluidos.length === 1 ? "produto excluído" : "produtos excluídos"}.`);
@@ -375,6 +390,7 @@ export function ProdutosPage() {
                 size="sm"
                 onClick={() => {
                   setResultado(null);
+                  setModoExclusao("desativar");
                   setExcluindo([...selecionados]);
                 }}
               >
@@ -539,6 +555,7 @@ export function ProdutosPage() {
                               className="text-perigo"
                               onClick={() => {
                                 setResultado(null);
+                                setModoExclusao("desativar");
                                 setExcluindo([p.id]);
                               }}
                             >
@@ -645,7 +662,7 @@ export function ProdutosPage() {
         perigo
         titulo={excluindo && excluindo.length > 1 ? `Excluir ${excluindo.length} produtos?` : "Excluir produto?"}
         mensagem={
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {excluindo && excluindo.length <= 5 && (
               <ul className="list-disc pl-5 font-medium text-verde">
                 {excluindo.map((id) => (
@@ -653,13 +670,32 @@ export function ProdutosPage() {
                 ))}
               </ul>
             )}
-            <p>
-              Produto que já tem histórico (compras, estoque, vendas ou preço registrado) não pode ser apagado para não perder o passado: ele será
-              <strong> desativado</strong> e sai das listas. Os outros são excluídos de vez.
-            </p>
+            <p className="font-medium text-verde">O que você quer fazer?</p>
+            <div role="radiogroup" aria-label="Como excluir" className="flex flex-col gap-2">
+              {(
+                [
+                  ["desativar", "Desativar", "Sai das listas, do PDV e das buscas, mas o histórico fica guardado (compras, estoque, vendas e preços). Dá para reativar depois. Produto sem histórico nenhum é apagado."],
+                  ["apagar", "Excluir de vez do banco de dados", "Apaga o produto e tudo o que é só dele: entradas e saídas de estoque, itens das notas, preços e o vínculo com fornecedores. Não dá para desfazer. Produto já vendido no PDV ou que está em pedido de compra não pode ser apagado (pode desativar)."],
+                ] as const
+              ).map(([valor, rotulo, texto]) => (
+                <label
+                  key={valor}
+                  className={cn(
+                    "flex cursor-pointer gap-3 rounded-xl border p-3",
+                    modoExclusao === valor ? (valor === "apagar" ? "border-perigo bg-perigo/5" : "border-amarelo bg-offwhite") : "border-linha",
+                  )}
+                >
+                  <input type="radio" name="modo-exclusao" className="mt-1 size-4 accent-verde" checked={modoExclusao === valor} onChange={() => setModoExclusao(valor)} />
+                  <span>
+                    <span className={cn("block font-semibold", valor === "apagar" ? "text-perigo" : "text-verde")}>{rotulo}</span>
+                    <span className="block text-sm text-texto-suave">{texto}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
         }
-        textoConfirmar="Excluir"
+        textoConfirmar={modoExclusao === "apagar" ? "Excluir de vez" : "Desativar"}
         aoFechar={() => setExcluindo(null)}
         aoConfirmar={confirmarExclusao}
       />
