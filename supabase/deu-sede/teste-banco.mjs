@@ -1814,6 +1814,22 @@ const est55 = (await rpc("estoque", {})).find((e) => e.produto_id === p55.id);
 est55?.produto_nome === "Nome novo 55" ? pass("saldo do estoque com o nome novo") : bad("estoque", est55?.produto_nome);
 const mov55 = (await rpc("movimentos_estoque", {})).find((m) => m.produto_id === p55.id);
 mov55?.produto_nome === "Nome novo 55" ? pass("movimentações com o nome novo") : bad("movimentos", mov55?.produto_nome);
+
+console.log("\n51) CONSUMO PESSOAL acha os lançamentos antigos (0047)");
+await as(ADMIN);
+await rpcOk("saída antiga: motivo digitado em 'Outro'", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "consumo pessoall do Matheus" });
+await rpcOk("saída antiga: 'uso próprio'", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Uso próprio" });
+await rpcOk("saída 'Consumo interno'", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Consumo interno" });
+await rpcOk("saída de 3 meses atrás", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Consumo pessoal — J. Heron", data: new Date(Date.now() - 95 * 864e5).toISOString().slice(0, 10) });
+const r51 = await rpc("relatorio_consumo_pessoal", {});
+const g51 = r51.itens.filter((x) => x.produto === "Gelo consumo teste");
+g51.length === 4 ? pass("acha 'consumo pessoall' e 'uso próprio' digitados à mão (4 no mês)") : bad("antigos", JSON.stringify(g51.map((x) => x.motivo)));
+!g51.some((x) => x.motivo === "Consumo interno") ? pass("'Consumo interno' fica de fora se não pedir") : bad("interno entrou");
+const r51b = await rpc("relatorio_consumo_pessoal", { incluir_interno: true });
+r51b.itens.filter((x) => x.produto === "Gelo consumo teste").length === 5 ? pass("com a opção, entra o 'Consumo interno'") : bad("incluir interno");
+r51.antes >= 1 && r51.mais_antigo ? pass(`avisa o que ficou antes do período (${r51.antes}, desde ${r51.mais_antigo})`) : bad("antes", JSON.stringify({ antes: r51.antes, mais_antigo: r51.mais_antigo }));
+const r51c = await rpc("relatorio_consumo_pessoal", { de: r51.mais_antigo });
+r51c.itens.filter((x) => x.produto === "Gelo consumo teste").length === 5 && r51c.antes === 0 ? pass("vendo desde o mais antigo, aparece tudo") : bad("desde o mais antigo", r51c.antes);
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

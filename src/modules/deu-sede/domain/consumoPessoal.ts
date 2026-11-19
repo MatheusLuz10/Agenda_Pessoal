@@ -26,7 +26,11 @@ const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 /** "Consumo pessoal — Matheus Luz e J. Heron · obs" -> ["Matheus Luz", "J. Heron"] */
 export function quemDoMotivo(motivo: string | null): string[] {
   const m = (motivo ?? "").match(/Consumo pessoal\s*[—-]\s*([^·]+)/i);
-  if (!m) return [];
+  if (!m) {
+    // motivo escrito à mão (lançamentos antigos): procura o nome no texto
+    const t = (motivo ?? "").toLowerCase();
+    return [/matheus/.test(t) && "Matheus Luz", /heron/.test(t) && "J. Heron"].filter(Boolean) as string[];
+  }
   return m[1]
     .split(/\s+e\s+/)
     .map((x) => x.trim())
