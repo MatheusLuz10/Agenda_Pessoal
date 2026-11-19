@@ -58,3 +58,24 @@ export function mensagemPedido(p: PedidoDetalhe): string {
   linhas.push(soOrcamento ? "Por favor, envie o orçamento. Obrigado!" : "Por favor, confirme o recebimento deste pedido. Obrigado!");
   return linhas.join("\n");
 }
+
+/** O que vai na lista simples do pedido (o usuário escolhe). */
+export interface OpcoesLista {
+  embalagem: boolean;
+  valor: boolean;
+  total: boolean;
+}
+
+/**
+ * Só a lista do pedido: quantidade e nome (e, se marcado, embalagem, valor
+ * do fornecedor e o total), sem cabeçalho nem condições.
+ */
+export function listaPedido(p: PedidoDetalhe, o: OpcoesLista): string {
+  const linhas = p.itens.map((i) => {
+    const partes = [`${numero(i.quantidade_embalagens)}${o.embalagem ? ` × ${descreverEmbalagem(i.tipo_embalagem, i.unidades_por_embalagem)}` : ""} — ${i.produto_nome}`];
+    if (o.valor) partes.push(itemAOrcar(i) ? "(a orçar)" : `(${moeda(i.preco_embalagem)} cada = ${moeda(i.subtotal)})`);
+    return partes.join(" ");
+  });
+  if (o.total && o.valor) linhas.push("", `*Total: ${moeda(p.valor_total)}*`);
+  return linhas.join("\n");
+}
