@@ -2157,8 +2157,27 @@ ex65?.excluidos?.length === 1 && ex65?.bloqueados?.length === 1 && /recebimento/
 await asSuper();
 const r65 = await one("select (select count(*) from deusede.pedidos where id = $1)::int ped, (select count(*) from deusede.contas_pagar where pedido_id = $1)::int contas, (select count(*) from deusede.eventos where entidade = 'pedido' and entidade_id = $1)::int ev", [pA65.id]);
 r65.ped + r65.contas + r65.ev === 0 ? pass("sem sobra: pedido, conta e histórico apagados") : bad("sobras", JSON.stringify(r65));
+await as(ADMIN);
+const ex65b = await rpcOk("limpa a compra avulsa de uma nota (com conta a pagar)", "excluir_pedidos", { ids: [marcDig.compra_avulsa.pedido_id] });
+await asSuper();
+const r65b = await one("select (select count(*) from deusede.notas_entrada where id = $1)::int nota, (select count(*) from deusede.pedidos where nota_entrada_id = $1)::int ped", [notaDig.id]);
+ex65b?.excluidos?.length === 1 && r65b.nota === 1 && r65b.ped === 0 ? pass("compra avulsa e a conta dela apagadas; a nota continua") : bad("avulsa 65", JSON.stringify([ex65b, r65b]));
+await expectErr("conta a pagar não se apaga direto", "delete from deusede.contas_pagar where id = (select id from deusede.contas_pagar limit 1)", /não podem ser apagadas/);
+await expectErr("lançamento do caixa não se apaga direto", "delete from deusede.caixa_movimentos where id = (select id from deusede.caixa_movimentos limit 1)", /não podem ser alterados nem apagados/);
 await as(LEITOR);
 await rpcErr("perfil consulta não limpa pedidos", "excluir_pedidos", { ids: [pB65.id] }, /Só administrador/);
+await asSuper();
+
+console.log("\n66) BOLINHA DE PRODUTOS SEM O CONSUMO INTERNO (0061)");
+await as(ADMIN);
+const conta66 = async () => num((await rpc("avisos", {})).produtos);
+const antes66 = await conta66();
+const ci66 = await rpcOk("produto de consumo interno (sem preço)", "salvar_produto", { nome: "Copo descartável 66", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, consumo_interno: true });
+await rpcOk("com estoque", "registrar_movimento_estoque", { produto_id: ci66.id, tipo: "entrada", quantidade: 4, custo: 1 });
+(await conta66()) === antes66 ? pass("consumo interno com estoque não acende a bolinha de Produtos") : bad("consumo interno na bolinha", `${antes66} -> ${await conta66()}`);
+const sp66 = await rpcOk("produto de venda sem preço", "salvar_produto", { nome: "Produto sem preço 66", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1 });
+await rpcOk("com estoque", "registrar_movimento_estoque", { produto_id: sp66.id, tipo: "entrada", quantidade: 2, custo: 1 });
+(await conta66()) === antes66 + 1 ? pass("produto de venda com estoque e sem preço acende") : bad("produto sem preço na bolinha", `${antes66} -> ${await conta66()}`);
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

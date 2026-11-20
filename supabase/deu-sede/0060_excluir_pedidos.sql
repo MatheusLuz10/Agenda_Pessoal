@@ -18,7 +18,9 @@
 create or replace function deusede.contas_sem_exclusao()
 returns trigger language plpgsql as $$
 begin
-  if current_setting('deusede.excluindo_pedido', true) = txid_current()::text then
+  -- só dentro de excluir_pedidos (security definer), na mesma transação
+  if current_setting('deusede.excluindo_pedido', true) = txid_current()::text
+     and current_user not in ('anon', 'authenticated') then
     return old;
   end if;
   raise exception 'Contas a pagar não podem ser apagadas: cancele a conta (com motivo).';
@@ -28,7 +30,8 @@ create or replace function deusede.caixa_imutavel()
 returns trigger language plpgsql as $$
 begin
   if tg_op = 'DELETE' and (current_setting('deusede.excluindo_venda', true) = txid_current()::text
-                           or current_setting('deusede.excluindo_pedido', true) = txid_current()::text) then
+                           or current_setting('deusede.excluindo_pedido', true) = txid_current()::text)
+     and current_user not in ('anon', 'authenticated') then
     return old;
   end if;
   raise exception 'Lançamentos do caixa não podem ser alterados nem apagados. Faça um lançamento de correção.';

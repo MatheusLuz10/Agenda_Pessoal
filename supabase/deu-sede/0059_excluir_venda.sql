@@ -19,7 +19,9 @@
 create or replace function deusede.tg_vendas_sem_exclusao()
 returns trigger language plpgsql as $$
 begin
-  if current_setting('deusede.excluindo_venda', true) = txid_current()::text then
+  -- só dentro de excluir_venda (security definer), na mesma transação
+  if current_setting('deusede.excluindo_venda', true) = txid_current()::text
+     and current_user not in ('anon', 'authenticated') then
     return old;
   end if;
   raise exception 'Vendas não podem ser excluídas. Cancele com justificativa.';
@@ -28,7 +30,8 @@ end $$;
 create or replace function deusede.caixa_imutavel()
 returns trigger language plpgsql as $$
 begin
-  if tg_op = 'DELETE' and current_setting('deusede.excluindo_venda', true) = txid_current()::text then
+  if tg_op = 'DELETE' and current_setting('deusede.excluindo_venda', true) = txid_current()::text
+     and current_user not in ('anon', 'authenticated') then
     return old;
   end if;
   raise exception 'Lançamentos do caixa não podem ser alterados nem apagados. Faça um lançamento de correção.';
