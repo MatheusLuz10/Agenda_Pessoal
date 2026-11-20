@@ -883,8 +883,11 @@ function Vendas() {
   const filtro = { de: periodo.de, ate: periodo.ate };
   const resumo = useConsulta<ResumoVendas>("resumo_vendas", filtro);
   const lista = useConsulta<VendaResumo[]>("listar_vendas", filtro);
-  const { pedirSenha } = useSenha();
+  const { pedirSenha, confirmarComSenha } = useSenha();
   const [cancelar, setCancelar] = useState<VendaResumo | null>(null);
+  // excluir a venda de vez (0059): pede a senha de um administrador
+  const [excluir, setExcluir] = useState<VendaResumo | null>(null);
+  const [avisoVenda, setAvisoVenda] = useState<string | null>(null);
   const [ver, setVer] = useState<Venda | null>(null);
   const r = resumo.dados
     ? {
@@ -944,6 +947,7 @@ function Vendas() {
           </div>
         </>
       )}
+      {avisoVenda && <Aviso tom="sucesso">{avisoVenda}</Aviso>}
       <Secao titulo="Vendas do período" semPadding>
         {!lista.dados && !lista.erro && <Carregando />}
         {lista.dados && vendas.length === 0 && <p className="px-5 pb-4 text-sm text-texto-suave">Nenhuma venda no período.</p>}
@@ -985,6 +989,16 @@ function Vendas() {
                       Cancelar
                     </Button>
                   )}
+                  <Button
+                    size="sm"
+                    variant="fantasma"
+                    aria-label={`Excluir a venda ${v.numero_formatado}`}
+                    title="Excluir a venda de vez (pede a senha do administrador)"
+                    className="text-perigo"
+                    onClick={async () => (await confirmarComSenha(`Excluir a venda ${v.numero_formatado}`)) && setExcluir(v)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
                 </span>
               </li>
             ))}
@@ -1002,6 +1016,25 @@ function Vendas() {
         aoFechar={() => setCancelar(null)}
         aoConfirmar={async (motivo) => {
           await executar("cancelar_venda", { id: cancelar!.id, motivo });
+        }}
+      />
+      <Confirmar
+        aberto={excluir !== null}
+        titulo={`Excluir a venda ${excluir?.numero_formatado ?? ""}?`}
+        mensagem={
+          excluir && (
+            <p>
+              A venda ({moeda(excluir.total)}{excluir.status === "cancelada" ? ", cancelada" : ""}) é apagada de vez do banco de dados: os produtos voltam para o estoque e ela
+              sai do caixa e dos relatórios, como se nunca tivesse existido. Não dá para desfazer. Para guardar o registro, use “Cancelar”.
+            </p>
+          )
+        }
+        perigo
+        textoConfirmar="Excluir de vez"
+        aoFechar={() => setExcluir(null)}
+        aoConfirmar={async () => {
+          const r = await executar<{ numero_formatado: string }>("excluir_venda", { id: excluir!.id });
+          setAvisoVenda(`Venda ${r.numero_formatado} excluída.`);
         }}
       />
       {ver && <Comprovante venda={ver} aoAtualizar={setVer} aoFechar={() => setVer(null)} />}

@@ -2116,5 +2116,29 @@ await as(LEITOR);
 await rpcErr("perfil consulta não exclui nota", "excluir_entrada_nota", { id: id62 }, /permissão/);
 await asSuper();
 
+console.log("\n63) EXCLUIR VENDA DO PDV (0059)");
+await as(ADMIN);
+const p63 = await rpcOk("produto", "salvar_produto", { nome: "Produto venda 63", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+await rpcOk("entrada de 10", "registrar_movimento_estoque", { produto_id: p63.id, tipo: "entrada", quantidade: 10, custo: 5 });
+const caixa63 = num((await rpc("contas_pagar", {})).saldo_caixa);
+const v63 = await rpcOk("venda de 3 (R$ 30)", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p63.id, quantidade: 3 }] });
+const ex63 = await rpcOk("exclui a venda", "excluir_venda", { id: v63.id });
+ex63?.numero_formatado === v63.numero_formatado ? pass("venda excluída") : bad("excluir venda", JSON.stringify(ex63));
+num((await rpc("estoque", {})).find((e) => e.produto_id === p63.id)?.saldo_unidades) === 10 ? pass("o estoque volta para 10") : bad("estoque 63");
+num((await rpc("contas_pagar", {})).saldo_caixa) === caixa63 ? pass("o caixa volta ao que era") : bad("caixa 63");
+await asSuper();
+(await one("select count(*)::int n from deusede.vendas where id = $1", [v63.id])).n === 0 ? pass("a venda não existe mais no banco") : bad("venda ainda existe");
+await as(ADMIN);
+const v63b = await rpcOk("outra venda de 2", "registrar_venda", { forma_pagamento: "dinheiro", itens: [{ produto_id: p63.id, quantidade: 2 }] });
+await rpcOk("cancela", "cancelar_venda", { id: v63b.id, motivo: "Teste 63 cancelada" });
+await rpcOk("exclui a venda cancelada", "excluir_venda", { id: v63b.id });
+num((await rpc("estoque", {})).find((e) => e.produto_id === p63.id)?.saldo_unidades) === 10 && num((await rpc("contas_pagar", {})).saldo_caixa) === caixa63
+  ? pass("venda cancelada excluída: estoque e caixa continuam certos") : bad("cancelada 63");
+await asSuper();
+await expectErr("excluir direto continua proibido", "delete from deusede.vendas where id = '" + venda.id + "'", /não podem ser excluídas|permanentes|restrict|violates/);
+await as(LEITOR);
+await rpcErr("perfil consulta não exclui venda", "excluir_venda", { id: venda.id }, /Só administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
