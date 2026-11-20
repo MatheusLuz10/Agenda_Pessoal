@@ -109,6 +109,7 @@ export type FuncaoRPC =
   | "braseiro_listar_vendas"
   | "braseiro_alterar_pagamento"
   | "braseiro_relatorio"
+  | "juntar_produtos"
   | "excluir_produtos_de_vez"
   | "documentos_listar"
   | "documento_registrar"
@@ -153,6 +154,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_salvar_categoria: "0044_contas_pessoais.sql",
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
   excluir_produtos_de_vez: "0049_excluir_produto_de_vez.sql",
+  juntar_produtos: "0057_juntar_produtos.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0048_documentos.sql",
   documento_registrar: "0048_documentos.sql",
@@ -377,6 +379,7 @@ const ESCRITAS = new Set<string>([
   "registrar_atividade",
   // cardápio do BRASEIRO: grava só com internet (sem fila)
   "braseiro_salvar_item",
+  "juntar_produtos",
   "excluir_produtos_de_vez",
   "documento_registrar",
   "documento_excluir",
