@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CircleCheck, ClipboardCopy, FileDown, List, MessageCircle, ShoppingCart, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
@@ -56,7 +56,16 @@ function lerRascunho(): Rascunho {
 export function PedidoSimplesPage() {
   const { dados: cad, fornecedores, vinculosPorFornecedor, erro } = useCadastros();
   const estoque = useConsulta<ItemEstoque[]>("estoque");
-  const [rascunho, setRascunho] = useState<Rascunho>(lerRascunho);
+  // vindo de Produtos ("Fazer pedido"): já começa com o fornecedor e os produtos marcados
+  const [params, setParams] = useSearchParams();
+  const [rascunho, setRascunho] = useState<Rascunho>(() => {
+    const ids = (params.get("produtos") ?? "").split(",").filter(Boolean);
+    if (!ids.length) return lerRascunho();
+    return { fornecedorId: params.get("fornecedor") ?? "", marcados: Object.fromEntries(ids.map((id) => [id, { qtd: "1" }])), observacoes: "" };
+  });
+  useEffect(() => {
+    if (params.get("produtos")) setParams({}, { replace: true });
+  }, [params, setParams]);
   const [busca, setBusca] = useState("");
   const [soMarcados, setSoMarcados] = useState(false);
   // com fornecedor escolhido, a lista mostra só os produtos dele (dá para ver todos)
