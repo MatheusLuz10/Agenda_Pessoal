@@ -2110,6 +2110,8 @@ num((await rpc("estoque", {})).find((e) => e.produto_id === velho62.id)?.saldo_u
 await asSuper();
 const r62 = await one("select (select count(*) from deusede.notas_entrada where id = $1)::int n, (select count(*) from deusede.produtos where id = $2)::int p, (select count(*) from deusede.produtos where id = $3)::int v", [id62, novo62.id, velho62.id]);
 r62.n === 0 && r62.p === 0 && r62.v === 1 ? pass("no banco: sem a nota, sem o produto da nota, o antigo continua") : bad("banco", JSON.stringify(r62));
+await as(ADMIN);
+await rpcErr("nota com conta a pagar não se exclui (avisa já na prévia)", "excluir_entrada_nota", { id: notaDig.id, simular: true }, /conta a pagar CP-/);
 await as(LEITOR);
 await rpcErr("perfil consulta não exclui nota", "excluir_entrada_nota", { id: id62 }, /permissão/);
 await asSuper();

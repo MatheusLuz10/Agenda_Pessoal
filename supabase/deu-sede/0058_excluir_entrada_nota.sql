@@ -26,10 +26,20 @@ declare
   v_itens int; v_un numeric;
   v_res jsonb := '{}';
   v_negativos jsonb;
+  v_ped text; v_conta text;
 begin
   perform deusede.exigir_edicao();
   select * into v_nota from deusede.notas_entrada where id = deusede.uid(p, 'id') for update;
   if not found then raise exception 'Entrada não encontrada.'; end if;
+  -- compra avulsa com conta a pagar não sai (a conta aponta para ela): avisa já na prévia
+  select deusede.formatar_numero('PED', pe.numero), deusede.formatar_numero('CP', c.numero) into v_ped, v_conta
+    from deusede.pedidos pe join deusede.contas_pagar c on c.pedido_id = pe.id
+   where pe.nota_entrada_id = v_nota.id
+   limit 1;
+  if v_conta is not null then
+    raise exception 'A entrada % não pode ser excluída: a compra avulsa % dela tem a conta a pagar % ligada.',
+      deusede.formatar_numero('ENT', v_nota.numero), v_ped, v_conta;
+  end if;
 
   select count(*), coalesce(sum(i.quantidade_embalagens * i.unidades_por_embalagem), 0) into v_itens, v_un
     from deusede.notas_entrada_itens i where i.nota_id = v_nota.id;
