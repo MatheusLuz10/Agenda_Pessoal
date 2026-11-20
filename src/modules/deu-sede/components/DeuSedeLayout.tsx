@@ -8,7 +8,7 @@ import { useConsulta, useRecarregarAoVoltar } from "@/modules/deu-sede/data/clie
 import { AreaProtegida, PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import { INICIO_PEDIDOS, useSoPedidos } from "@/modules/deu-sede/soPedidos";
-import { useAvisos } from "@/modules/deu-sede/data/avisos";
+import { textoAviso, useAvisos } from "@/modules/deu-sede/data/avisos";
 import type { Acesso } from "@/modules/deu-sede/data/tipos";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 
@@ -65,6 +65,10 @@ export function DeuSedeLayout() {
   const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES.filter((m) => m.key !== "documentos" || ehAdmin)).map((m) => ({
     ...m,
     alerta: m.key === "avisos" ? Number(recados?.total ?? 0) : (avisos[m.key as keyof typeof avisos] ?? 0),
+    alertaTexto:
+      m.key === "avisos"
+        ? `${Number(recados?.total ?? 0)} ${Number(recados?.total ?? 0) === 1 ? "aviso novo" : "avisos novos"} entre administradores`
+        : textoAviso(m.key, Number(avisos[m.key as keyof typeof avisos] ?? 0)),
   }));
   const sair = mode === "supabase" && (
     <button type="button" onClick={() => signOut()} className="mt-1 flex h-10 items-center gap-2 text-creme/85 hover:text-creme">

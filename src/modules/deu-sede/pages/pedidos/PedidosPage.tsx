@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { Link } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
@@ -40,6 +41,7 @@ export function PedidosPage() {
           </LinkBotao>
         }
       />
+      <AvisoDaAba chave="pedidos" />
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_14rem_14rem]">
         <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Número, nome do pedido ou fornecedor" />
         <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">

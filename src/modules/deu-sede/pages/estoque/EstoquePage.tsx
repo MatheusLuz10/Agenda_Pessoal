@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, PackagePlus, Warehouse } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
@@ -144,6 +145,7 @@ function Saldo() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <AvisoDaAba chave="estoque" mostrando={filtro === "abaixo"} aoMostrar={() => setFiltro("abaixo")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
         <Tile rotulo="Produtos com estoque" valor={String(dados.filter((e) => Number(e.saldo_unidades) > 0).length)} />

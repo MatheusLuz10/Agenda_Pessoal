@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { Link, useSearchParams } from "react-router-dom";
 import { ContasPessoaisPage } from "@/modules/deu-sede/pages/ContasPessoaisPage";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -80,6 +81,7 @@ function ContasEmpresa() {
           </>
         }
       />
+      <AvisoDaAba chave="contas" />
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {!dados && !erro && <Carregando />}
       {dados && (

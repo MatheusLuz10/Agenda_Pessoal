@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { Link } from "react-router-dom";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
@@ -31,6 +32,7 @@ export function RecebimentosPage() {
         title="Recebimentos"
         description="Conferência do que chegou de cada pedido. Nesta versão é só conferência e histórico, sem controle de estoque."
       />
+      <AvisoDaAba chave="recebimentos" />
       <div className="grid gap-5">
         {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
         <Secao titulo="Aguardando entrega" descricao="Pedidos já enviados ao fornecedor." semPadding>
