@@ -15,10 +15,11 @@ import type { Embalagem, ItemEstoque, Produto } from "@/modules/deu-sede/data/ti
 import { arredondar, contemBusca, descreverEmbalagem, descreverVolume, lerDecimal, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 import { EditarEmGrupo } from "./EditarEmGrupo";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { totaisProdutos } from "@/modules/deu-sede/domain/totaisProdutos";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
-type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
+type FiltroEstoque = "todos" | "com" | "sem" | "abaixo" | "sem_preco";
 /** Abas: produtos de venda ou de consumo interno (0046). Marcar "Consumo
  *  interno" tira o produto da aba Produtos e o leva para a aba própria. */
 type Aba = "produtos" | "interno";
@@ -297,7 +298,9 @@ export function ProdutosPage() {
           (filtroEstoque === "todos" ||
             (filtroEstoque === "com" && saldo > 0) ||
             (filtroEstoque === "sem" && saldo <= 0) ||
-            (filtroEstoque === "abaixo" && !!e?.abaixo_minimo))
+            (filtroEstoque === "abaixo" && !!e?.abaixo_minimo) ||
+            // bolinha vermelha de Produtos: tem estoque e está sem preço de venda
+            (filtroEstoque === "sem_preco" && saldo > 0 && p.preco_venda === null && p.preco_venda_embalagem === null))
         );
       })
         .sort(comparador(ordem)),
@@ -487,6 +490,16 @@ export function ProdutosPage() {
           </>
         }
       />
+      {aba === "produtos" && (
+        <AvisoDaAba
+          chave="produtos"
+          mostrando={filtroEstoque === "sem_preco"}
+          aoMostrar={() => {
+            setFiltroEstoque("sem_preco");
+            setStatus("ativos");
+          }}
+        />
+      )}
 
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {!dados && !erro && <Carregando />}
@@ -555,6 +568,7 @@ export function ProdutosPage() {
                 <option value="com">Com estoque</option>
                 <option value="sem">Sem estoque</option>
                 <option value="abaixo">Abaixo do mínimo</option>
+                <option value="sem_preco">Com estoque e sem preço</option>
               </Select>
               <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
                 {ORDENS.map((o) => (

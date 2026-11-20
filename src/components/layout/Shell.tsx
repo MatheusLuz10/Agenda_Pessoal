@@ -25,13 +25,16 @@ export interface ItemMenu {
   activePaths?: string[];
   /** quantos avisos a aba tem: mostra a bolinha vermelha */
   alerta?: number;
+  /** o que a bolinha está avisando (aparece ao passar o mouse e para leitores de tela) */
+  alertaTexto?: string;
 }
 
-function Bolinha({ n, className }: { n?: number; className?: string }) {
+function Bolinha({ n, className, texto }: { n?: number; className?: string; texto?: string }) {
   if (!n) return null;
+  const t = texto ?? `${n} ${n === 1 ? "aviso" : "avisos"}`;
   return (
-    <span className={cn("size-2.5 shrink-0 rounded-full bg-red-500 ring-2 ring-red-500/25", className)} title={`${n} ${n === 1 ? "aviso" : "avisos"}`}>
-      <span className="sr-only">({n} {n === 1 ? "aviso" : "avisos"})</span>
+    <span className={cn("size-2.5 shrink-0 rounded-full bg-red-500 ring-2 ring-red-500/25", className)} title={t}>
+      <span className="sr-only">({t})</span>
     </span>
   );
 }
@@ -203,7 +206,7 @@ export function Shell({
               >
                 <Icon className="size-5 shrink-0" />
                 <span className="min-w-0 flex-1">{m.label}</span>
-                <Bolinha n={m.alerta} />
+                <Bolinha n={m.alerta} texto={m.alertaTexto} />
               </NavLink>
             );
           })}
@@ -289,7 +292,7 @@ export function Shell({
                     <>
                       <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-full", isActive && "bg-amarelo")}>
                         <Icon className="size-5" />
-                        <Bolinha n={m.alerta} className="absolute top-0 right-2" />
+                        <Bolinha n={m.alerta} texto={m.alertaTexto} className="absolute top-0 right-2" />
                       </span>
                       {m.shortLabel}
                     </>
@@ -352,7 +355,7 @@ export function Shell({
                     >
                       <span className="relative">
                         <Icon className="size-5" />
-                        <Bolinha n={m.alerta} className="absolute -top-1 -right-2" />
+                        <Bolinha n={m.alerta} texto={m.alertaTexto} className="absolute -top-1 -right-2" />
                       </span>
                       {m.label}
                     </NavLink>
