@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ChevronDown, Coffee, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronDown, Coffee, ShoppingCart, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -174,7 +174,8 @@ function rotuloEmbalagemCurto(tipo: Embalagem): string {
 // abre o preço de venda ali mesmo. (O "Colar lista" fica só na entrada de
 // estoque: Entrada por nota e Conferir entrega.)
 export function ProdutosPage() {
-  const { dados, erro, categorias, vinculosPorProduto } = useCadastros();
+  const { dados, erro, categorias, fornecedores, vinculosPorProduto } = useCadastros();
+  const navigate = useNavigate();
   const estoque = useConsulta<ItemEstoque[]>("estoque");
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -183,6 +184,8 @@ export function ProdutosPage() {
   const [params, setParams] = useSearchParams();
   const aba: Aba = params.get("aba") === ABA_INTERNO ? "interno" : "produtos";
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  // fornecedor: "" = todos, "sem" = sem fornecedor, ou o id (classificar por fornecedor)
+  const [filtroFornecedor, setFiltroFornecedor] = useState("");
   const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
   function setOrdem(o: Ordem) {
     setOrdemEstado(o);
@@ -270,6 +273,10 @@ export function ProdutosPage() {
           (!categoria || p.categoria_id === categoria) &&
           (status === "todos" || p.ativo === (status === "ativos")) &&
           !!p.consumo_interno === (aba === "interno") &&
+          (!filtroFornecedor ||
+            (filtroFornecedor === "sem"
+              ? !(vinculosPorProduto.get(p.id) ?? []).some((v) => v.ativo)
+              : (vinculosPorProduto.get(p.id) ?? []).some((v) => v.ativo && v.fornecedor_id === filtroFornecedor))) &&
           (filtroEstoque === "todos" ||
             (filtroEstoque === "com" && saldo > 0) ||
             (filtroEstoque === "sem" && saldo <= 0) ||
@@ -277,7 +284,7 @@ export function ProdutosPage() {
         );
       })
         .sort(comparador(ordem)),
-    [todas, busca, categoria, status, filtroEstoque, aba, ordem],
+    [todas, busca, categoria, status, filtroEstoque, aba, ordem, filtroFornecedor, vinculosPorProduto],
   );
 
   // custo, venda e lucro do que está em estoque (dos produtos na lista)
@@ -292,8 +299,8 @@ export function ProdutosPage() {
   }, [todas, status]);
 
   // quantos filtros (fora a busca) estão mudados: aparece no botão "Filtros"
-  const qtdFiltros = [categoria !== "", status !== "ativos", filtroEstoque !== "todos"].filter(Boolean).length;
-  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos";
+  const qtdFiltros = [categoria !== "", status !== "ativos", filtroEstoque !== "todos", filtroFornecedor !== ""].filter(Boolean).length;
+  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroFornecedor !== "";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
   const todosInternos = marcados.length > 0 && marcados.every(({ p }) => p.consumo_interno);
@@ -304,6 +311,21 @@ export function ProdutosPage() {
     setCategoria("");
     setStatus("ativos");
     setFiltroEstoque("todos");
+    setFiltroFornecedor("");
+  }
+
+  // Pedido de compra com os produtos marcados: leva o fornecedor do filtro
+  // ou, se todos os marcados têm um fornecedor em comum, esse.
+  function fazerPedido() {
+    let forn = filtroFornecedor && filtroFornecedor !== "sem" ? filtroFornecedor : "";
+    if (!forn) {
+      const listas = marcados.map(({ p }) => new Set((vinculosPorProduto.get(p.id) ?? []).filter((v) => v.ativo).map((v) => v.fornecedor_id)));
+      const comum = listas.length ? [...listas[0]].filter((f) => listas.every((l) => l.has(f))) : [];
+      forn = comum.length === 1 ? comum[0] : "";
+    }
+    const q = new URLSearchParams({ produtos: marcados.map(({ p }) => p.id).join(",") });
+    if (forn) q.set("fornecedor", forn);
+    navigate(`${rota("pedidos", "montar")}?${q.toString()}`);
   }
 
   const alternar = (conjunto: Set<string>, id: string) => {
@@ -485,7 +507,19 @@ export function ProdutosPage() {
             )}
           </div>
           {filtrosAbertos && (
-            <div className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filtros dos produtos" role="group">
+            <div className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filtros dos produtos" role="group">
+              <Select value={filtroFornecedor} onChange={(e) => setFiltroFornecedor(e.target.value)} aria-label="Fornecedor">
+                <option value="">Todos os fornecedores</option>
+                <option value="sem">Sem fornecedor</option>
+                {(dados?.fornecedores ?? [])
+                  .filter((f) => f.ativo)
+                  .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome}
+                    </option>
+                  ))}
+              </Select>
               <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
                 <option value="">Todas as categorias</option>
                 {dados.categorias.map((c) => (
@@ -591,6 +625,9 @@ export function ProdutosPage() {
                   <Tag className="size-4" /> Margem de venda
                 </Button>
               )}
+              <Button size="sm" onClick={fazerPedido} title="Abre o pedido de compra já com os produtos marcados">
+                <ShoppingCart className="size-4" /> Fazer pedido
+              </Button>
               <Button variant="contorno" size="sm" onClick={alternarConsumoInterno}>
                 <Coffee className="size-4" /> {todosInternos ? "Voltar a vender" : "Consumo interno"}
               </Button>
@@ -672,7 +709,18 @@ export function ProdutosPage() {
                           <span className="min-w-0 flex-1">
                             <span className={cn("block font-semibold break-words", p.ativo ? "text-verde" : "text-texto-suave")}>{p.nome}</span>
                             <span className="block text-xs text-texto-suave">
-                              {[p.codigo, descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem), !p.ativo && "Inativo"].filter(Boolean).join(" · ")}
+                              {[
+                                p.codigo,
+                                descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem),
+                                (vinculosPorProduto.get(p.id) ?? [])
+                                  .filter((v) => v.ativo)
+                                  .map((v) => fornecedores.get(v.fornecedor_id)?.nome)
+                                  .filter(Boolean)
+                                  .join(", "),
+                                !p.ativo && "Inativo",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                               <span className="sm:hidden"> · estoque {numero(saldo)} un</span>
                             </span>
                           </span>
