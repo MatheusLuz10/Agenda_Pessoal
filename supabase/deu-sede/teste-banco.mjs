@@ -2035,5 +2035,14 @@ const sc = (await rpc("estoque", {})).find((e) => e.produto_id === cig.id);
 num(sc?.saldo_unidades) === 17 ? pass("sobram 17 cigarros (40 − 20 − 3)") : bad("saldo cigarro", sc?.saldo_unidades);
 await asSuper();
 
+console.log("\n59) CONFERIR O QUE A NOTA LANÇOU NO ESTOQUE (0055)");
+await as(ADMIN);
+const p59 = await rpcOk("produto caixa c/ 12", "salvar_produto", { nome: "Produto nota 59", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12 });
+const n59 = await rpcOk("nota com 3 caixas", "registrar_entrada_nota", { numero_nota: "5959", itens: [{ produto_id: p59.id, quantidade_embalagens: 3, preco_embalagem: 24 }] });
+const d59 = await rpc("obter_entrada_nota", { id: n59.id ?? n59.nota?.id });
+const i59 = d59.itens.find((i) => i.produto_id === p59.id);
+num(i59?.no_estoque) === 36 && num(i59?.saldo_atual) === 36 ? pass("a nota mostra 36 un lançadas no estoque e o saldo de hoje (36)") : bad("conferência", JSON.stringify(i59));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

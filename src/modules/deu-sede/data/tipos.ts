@@ -354,6 +354,11 @@ export interface ItemEntradaNota {
   quantidade_embalagens: number;
   preco_embalagem: number | null;
   subtotal: number;
+  /** 0055: o que esta linha lançou de fato no estoque (unidades) e o saldo de hoje */
+  no_estoque?: number;
+  saldo_atual?: number | null;
+  codigo?: string | null;
+  produto_ativo?: boolean;
 }
 
 export interface EntradaNota {
