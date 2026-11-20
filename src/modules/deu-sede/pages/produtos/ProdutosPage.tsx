@@ -163,6 +163,21 @@ function paraTotal({ p, estoque: e, menorCusto }: LinhaProduto) {
   };
 }
 
+/** "+42%" (quanto a venda está acima do custo). */
+function textoMargem(m: number): string {
+  return `${m > 0 ? "+" : ""}${m.toLocaleString("pt-BR", { maximumFractionDigits: m >= 100 || m <= -100 ? 0 : 1 })}%`;
+}
+
+/** Margem na tabela: vermelho abaixo do custo, marrom até 15%, verde acima. */
+function Margem({ valor }: { valor: number | null }) {
+  if (valor === null) return <span className="text-texto-suave">—</span>;
+  return (
+    <span className={cn("font-semibold", valor < 0 ? "text-perigo" : valor < 15 ? "text-marrom" : "text-sucesso")} title="Venda acima do custo">
+      {textoMargem(valor)}
+    </span>
+  );
+}
+
 // "CX", "FD", "PCT"… para o custo da embalagem na linha.
 function rotuloEmbalagemCurto(tipo: Embalagem): string {
   return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", carteira: "cart", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
@@ -695,6 +710,11 @@ export function ProdutosPage() {
                 <span className="hidden w-20 text-right sm:block">Estoque</span>
                 <span className="hidden w-28 text-right sm:block">Custo</span>
                 <span className="w-24 text-right sm:w-28">Venda</span>
+                {aba !== "interno" && (
+                  <span className="hidden w-16 text-right sm:block" title="Quanto o preço de venda está acima do custo">
+                    Margem
+                  </span>
+                )}
                 <span className="w-5" />
               </div>
               <ul className="divide-y divide-linha">
@@ -784,11 +804,19 @@ export function ProdutosPage() {
                                     {moeda(vendaEmb)}/{rotuloEmbalagemCurto(p.tipo_embalagem)} {p.unidades_por_embalagem}
                                   </span>
                                 )}
-                                {/* no celular o custo fica embaixo da venda (sem coluna própria) */}
-                                <span className="block text-xs text-texto-suave sm:hidden">custo {moedaUnitaria(l.menorCusto)}</span>
+                                {/* no celular o custo e a margem ficam embaixo da venda (sem coluna própria) */}
+                                <span className="block text-xs text-texto-suave sm:hidden">
+                                  custo {moedaUnitaria(l.menorCusto)}
+                                  {margemAtual(p, l.menorCusto) !== null && <> · {textoMargem(margemAtual(p, l.menorCusto)!)}</>}
+                                </span>
                               </span>
                             );
                           })()}
+                          {aba !== "interno" && (
+                            <span className="hidden w-16 shrink-0 text-right tabular-nums sm:block">
+                              <Margem valor={margemAtual(p, l.menorCusto)} />
+                            </span>
+                          )}
                           <ChevronDown className={cn("size-5 shrink-0 text-texto-suave transition-transform", aberto && "rotate-180")} />
                         </span>
                       </div>
