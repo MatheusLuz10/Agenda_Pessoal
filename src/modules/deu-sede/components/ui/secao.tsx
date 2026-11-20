@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 import { cn } from "@/lib/utils";
@@ -69,8 +69,27 @@ export function Tabela({
   pesquisa?: string;
   recuo?: boolean;
 }) {
+  // celular (formato de app): cada linha vira um cartão; cada célula mostra
+  // o nome da coluna ao lado (data-label vem do cabeçalho)
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tab = ref.current?.querySelector("table");
+    if (!tab) return;
+    const marcar = () => {
+      const nomes = [...tab.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+      tab.querySelectorAll("tbody tr").forEach((tr) =>
+        [...tr.children].forEach((td, i) => {
+          if (nomes[i] && td.getAttribute("data-label") !== nomes[i]) td.setAttribute("data-label", nomes[i]);
+        }),
+      );
+    };
+    marcar();
+    const obs = new MutationObserver(marcar);
+    obs.observe(tab, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  });
   const tabela = (
-    <div className={cn("overflow-x-auto", className)}>
+    <div ref={ref} className={cn("tabela-app overflow-x-auto", className)}>
       <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-linha [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-texto-suave [&_th]:uppercase [&_td.num]:text-right [&_th.num]:text-right [&_td.num]:tabular-nums">
         {children}
       </table>
