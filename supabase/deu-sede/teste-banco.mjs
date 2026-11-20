@@ -2191,5 +2191,18 @@ const e66 = (await rpc("estoque", {})).find((e) => e.produto_id === cg66.id);
 num(e66?.saldo_unidades) === 377 && Math.abs(num(e66?.ultimo_custo_unitario) - 1) < 1e-9 ? pass("sobram 377 cigarros; custo R$ 1,00 por cigarro (R$ 200 ÷ 200)") : bad("depois das vendas", JSON.stringify(e66));
 await asSuper();
 
+console.log("\n67) ENTREGA: FRETE FORA DO CAIXA (0063)");
+await as(ADMIN);
+const p67 = await rpcOk("produto", "salvar_produto", { nome: "Produto entrega 67", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 20 });
+await rpcOk("entrada", "registrar_movimento_estoque", { produto_id: p67.id, tipo: "entrada", quantidade: 10, custo: 10 });
+const cx67 = num((await rpc("contas_pagar", {})).saldo_caixa);
+const v67 = await rpcOk("venda R$ 40 + frete R$ 7, dinheiro, recebeu R$ 50", "registrar_venda", { forma_pagamento: "dinheiro", valor_recebido: 50, taxa_entrega: 7, itens: [{ produto_id: p67.id, quantidade: 2 }] });
+num(v67?.total) === 40 && num(v67?.taxa_entrega) === 7 && num(v67?.troco) === 3 ? pass("total R$ 40 (sem frete), frete R$ 7 guardado, troco R$ 3") : bad("venda com frete", JSON.stringify([v67?.total, v67?.taxa_entrega, v67?.troco]));
+num((await rpc("contas_pagar", {})).saldo_caixa) === Math.round((cx67 + 40) * 100) / 100 ? pass("no caixa entram só os R$ 40 (o frete não)") : bad("caixa com frete");
+await rpcErr("recebido menor que produtos + frete", "registrar_venda", { forma_pagamento: "dinheiro", valor_recebido: 41, taxa_entrega: 7, itens: [{ produto_id: p67.id, quantidade: 2 }] }, /menor que o total/);
+const r67 = await rpcOk("relatório de entregas do dia", "relatorio_entregas", {});
+num(r67?.total_fretes) >= 7 && r67?.itens?.some((i) => i.numero_formatado === v67.numero_formatado) ? pass("relatório de entregas soma o frete") : bad("relatório entregas", JSON.stringify(r67));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

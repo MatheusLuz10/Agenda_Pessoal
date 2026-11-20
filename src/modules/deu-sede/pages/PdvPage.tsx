@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, X } from "lucide-react";
+import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -95,6 +95,9 @@ function Vender() {
   const [outroAberto, setOutroAberto] = useState(false);
   const [dividir, setDividir] = useState(false);
   const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>([]);
+  // Entrega (0063): o frete é cobrado do cliente, mas não entra no caixa
+  const [entrega, setEntrega] = useState(false);
+  const [frete, setFrete] = useState("");
   const carrinhoRef = useRef<HTMLDivElement>(null);
 
   const categorias = useMemo(() => [...new Map((produtos ?? []).map((p) => [p.categoria_id, p.categoria_nome])).entries()], [produtos]);
@@ -115,7 +118,11 @@ function Vender() {
   const t = totaisCarrinho(carrinho, descontoTipo === "porcentagem" ? (carrinho.reduce((s, i) => s + subtotalItem(i), 0) * Math.min(100, valorDesconto)) / 100 : valorDesconto, forma, lerDecimal(recebido));
   const cp = contaPartes(t.total, partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) })));
   // no pagamento dividido o dinheiro já vai na parte dele (sem "valor recebido" nem troco)
-  const troco = dividir ? null : t.troco;
+  const valorFrete = entrega ? Math.max(0, Math.round((lerDecimal(frete) ?? 0) * 100) / 100) : 0;
+  // o cliente paga produtos + frete (o troco considera os dois)
+  const aCobrar = Math.round((t.total + valorFrete) * 100) / 100;
+  const recebidoNum = lerDecimal(recebido);
+  const troco = dividir || forma !== "dinheiro" || recebidoNum === null || recebidoNum < aCobrar ? null : Math.round((recebidoNum - aCobrar) * 100) / 100;
   function ligarDividir() {
     setDividir(true);
     setPartes([
@@ -168,7 +175,8 @@ function Vender() {
       const valores = partes.map((x) => lerDecimal(x.valor));
       if (partes.length < 2 || valores.some((v) => v === null || Number.isNaN(v) || v <= 0)) return setErro("Pagamento dividido: informe o valor de cada parte (ou tire a parte vazia).");
       if (Math.abs(cp.falta) > 0.005) return setErro(cp.falta > 0 ? `Falta ${moeda(cp.falta)} nas partes do pagamento.` : `As partes passam do total em ${moeda(-cp.falta)}.`);
-    } else if (forma === "dinheiro" && rec !== null && rec < t.total) return setErro("Valor recebido menor que o total.");
+    } else if (forma === "dinheiro" && rec !== null && rec < aCobrar) return setErro(valorFrete > 0 ? "Valor recebido menor que o total com o frete." : "Valor recebido menor que o total.");
+    if (entrega && frete.trim() && (lerDecimal(frete) === null || Number.isNaN(lerDecimal(frete)) || (lerDecimal(frete) ?? 0) < 0)) return setErro("Taxa de entrega inválida.");
     const pagamentos = dividir ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 })) : null;
     setFinalizando(true);
     setErro(null);
@@ -179,6 +187,7 @@ function Vender() {
         pagamentos: pagamentos ?? undefined,
         valor_recebido: !dividir && forma === "dinheiro" ? rec : null,
         desconto: t.desconto,
+        taxa_entrega: valorFrete,
         cliente,
         // só para a lista de pendências do modo offline (o banco ignora)
         total_previsto: t.total,
@@ -202,6 +211,8 @@ function Vender() {
       setCliente("");
       setDividir(false);
       setPartes([]);
+      setEntrega(false);
+      setFrete("");
       setChave(crypto.randomUUID());
     } catch (e) {
       setErro((e as Error).message);
@@ -222,6 +233,7 @@ function Vender() {
       subtotal: t.subtotal,
       desconto: t.desconto,
       total: t.total,
+      taxa_entrega: valorFrete,
       valor_recebido: !pagamentos && forma === "dinheiro" ? lerDecimal(recebido) : null,
       troco,
       observacoes: "Venda feita sem internet: será enviada quando a conexão voltar.",
@@ -343,10 +355,31 @@ function Vender() {
         >
           <div className="flex items-baseline justify-between gap-3 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
-            <span className="text-sm text-texto-suave">
-              {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-texto-suave">
+                {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
+              </span>
+              <button
+                type="button"
+                aria-pressed={entrega}
+                onClick={() => setEntrega((e) => !e)}
+                className={cn(
+                  "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
+                  entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
+                )}
+              >
+                <Truck className="size-4" /> Entrega
+              </button>
+            </div>
           </div>
+          {entrega && (
+            <div className="flex flex-col gap-2 border-b border-linha bg-offwhite/60 px-4 py-3 sm:flex-row sm:items-end sm:px-6">
+              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
+                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
+              </Campo>
+              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
+            </div>
+          )}
 
           {carrinho.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-texto-suave">
@@ -462,7 +495,8 @@ function Vender() {
                 </div>
                 {dividir && (
                   <div className="flex flex-col gap-2 rounded-xl border border-linha p-3" aria-label="Partes do pagamento">
-                    <p className="text-sm font-semibold text-verde">Pagamento dividido</p>
+                    <p className="text-sm font-semibold text-verde">Pagamento dividido{valorFrete > 0 ? " (dos produtos)" : ""}</p>
+                    {valorFrete > 0 && <p className="text-xs text-texto-suave">As partes somam o total dos produtos. O frete ({moeda(valorFrete)}) é cobrado à parte e não entra no caixa.</p>}
                     {partes.map((x, n) => (
                       <div key={n} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2">
                         <Select aria-label={`Forma da parte ${n + 1}`} value={x.forma} onChange={(e) => mudarParte(n, { forma: e.target.value as PartePagamento["forma"] })}>
@@ -511,7 +545,7 @@ function Vender() {
                     <div className="flex min-w-0 flex-col gap-1 text-sm">
                       <p className="font-semibold text-verde">Pague com PIX</p>
                       <p className="text-texto">
-                        Leia o QR code e pague <strong className="tabular-nums">{moeda(t.total)}</strong>.
+                        Leia o QR code e pague <strong className="tabular-nums">{moeda(aCobrar)}</strong>{valorFrete > 0 ? " (com o frete)" : ""}.
                       </p>
                       <button type="button" className="self-start text-sm font-medium text-marrom underline" onClick={() => setPixGrande(true)}>
                         Mostrar grande
@@ -544,7 +578,13 @@ function Vender() {
                 <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{moeda(t.subtotal)}</dd></div>
                   {t.desconto > 0 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto)}</dd></div>}
-                  <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg" : "text-2xl sm:text-3xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  {valorFrete > 0 && (
+                    <>
+                      <div className="flex justify-between text-sm text-marrom"><dt>Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
+                      <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                    </>
+                  )}
                   {troco !== null && <div className="flex justify-between text-lg font-semibold text-sucesso"><dt>Troco</dt><dd className="tabular-nums">{moeda(troco)}</dd></div>}
                 </dl>
                 {t.semSaldo.length > 0 && (
@@ -552,7 +592,7 @@ function Vender() {
                 )}
                 {erro && <Aviso tom="erro">{erro}</Aviso>}
                 <Button size="lg" onClick={finalizar} disabled={finalizando || carrinho.length === 0}>
-                  {finalizando ? "Finalizando…" : `Finalizar venda · ${moeda(t.total)}`}
+                  {finalizando ? "Finalizando…" : `Finalizar venda · ${moeda(aCobrar)}`}
                 </Button>
               </div>
             </div>
@@ -568,7 +608,7 @@ function Vender() {
           className="fixed inset-x-4 bottom-4 z-20 flex h-12 items-center justify-between rounded-xl bg-verde px-4 font-semibold text-creme shadow-lg lg:hidden"
         >
           <span>Carrinho ({carrinho.length})</span>
-          <span className="tabular-nums">{moeda(t.total)}</span>
+          <span className="tabular-nums">{moeda(aCobrar)}</span>
         </button>
       )}
 
@@ -601,7 +641,7 @@ function Vender() {
               <img src="/pix-qrcode.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
             </span>
             <p className="text-base text-texto">Leia o QR code no app do banco e pague:</p>
-            <p className="text-3xl font-bold text-verde tabular-nums">{moeda(t.total)}</p>
+            <p className="text-3xl font-bold text-verde tabular-nums">{moeda(aCobrar)}</p>
           </div>
         </Dialogo>
       )}
@@ -749,7 +789,11 @@ function textoComprovante(v: Venda): string {
   l.push("--------------------------------");
   l.push(`Subtotal: ${moeda(v.subtotal)}`);
   if (Number(v.desconto) > 0) l.push(`Desconto: - ${moeda(v.desconto)}`);
-  l.push(`TOTAL: ${moeda(v.total)}`);
+  if (Number(v.taxa_entrega) > 0) {
+    l.push(`Total dos produtos: ${moeda(v.total)}`);
+    l.push(`Entrega (frete): ${moeda(v.taxa_entrega)}`);
+    l.push(`TOTAL A PAGAR: ${moeda(Number(v.total) + Number(v.taxa_entrega))}`);
+  } else l.push(`TOTAL: ${moeda(v.total)}`);
   l.push(`Pagamento: ${ROTULO_FORMA[v.forma_pagamento] ?? v.forma_pagamento}`);
   for (const x of v.pagamentos ?? []) l.push(`  ${ROTULO_FORMA[x.forma]}: ${moeda(x.valor)}`);
   if (v.valor_recebido !== null) l.push(`Recebido: ${moeda(v.valor_recebido)} · Troco: ${moeda(v.troco)}`);
@@ -875,6 +919,44 @@ function Comprovante({ venda, aoAtualizar, aoFechar }: { venda: Venda; aoAtualiz
   );
 }
 
+// "Caixa das entregas" (0063): os fretes do período, separados do caixa.
+interface RelatorioEntregas {
+  qtd: number;
+  total_fretes: number;
+  itens: { id: string; numero_formatado: string; created_at: string; cliente: string | null; taxa_entrega: number; total: number; status: "concluida" | "cancelada" }[];
+}
+
+function Entregas({ dados }: { dados: RelatorioEntregas }) {
+  const itens = Array.isArray(dados.itens) ? dados.itens : [];
+  return (
+    <Secao titulo="Entregas (fretes — fora do caixa)">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+        <span>
+          Fretes recebidos: <strong className="text-lg text-verde tabular-nums">{moeda(dados.total_fretes)}</strong>
+        </span>
+        <span className="text-texto-suave">{dados.qtd} {Number(dados.qtd) === 1 ? "entrega" : "entregas"}</span>
+      </div>
+      {itens.length === 0 ? (
+        <p className="mt-2 text-sm text-texto-suave">Nenhuma entrega no período.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col divide-y divide-linha text-sm">
+          {itens.map((e) => (
+            <li key={e.id} className={cn("flex flex-wrap justify-between gap-2 py-1.5", e.status === "cancelada" && "text-texto-suave line-through")}>
+              <span className="min-w-0">
+                {e.numero_formatado} · {dataHoraBR(e.created_at)}
+                {e.cliente ? ` · ${e.cliente}` : ""}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                frete <strong>{moeda(e.taxa_entrega)}</strong> · produtos {moeda(e.total)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Secao>
+  );
+}
+
 function Vendas() {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("hoje"));
   const [busca, setBusca] = useState("");
@@ -883,6 +965,7 @@ function Vendas() {
   const filtro = { de: periodo.de, ate: periodo.ate };
   const resumo = useConsulta<ResumoVendas>("resumo_vendas", filtro);
   const lista = useConsulta<VendaResumo[]>("listar_vendas", filtro);
+  const entregas = useConsulta<RelatorioEntregas>("relatorio_entregas", filtro);
   const { pedirSenha, confirmarComSenha } = useSenha();
   const [cancelar, setCancelar] = useState<VendaResumo | null>(null);
   // excluir a venda de vez (0059): pede a senha de um administrador
@@ -949,6 +1032,7 @@ function Vendas() {
           </div>
         </>
       )}
+      {entregas.dados && <Entregas dados={entregas.dados} />}
       {avisoVenda && <Aviso tom="sucesso">{avisoVenda}</Aviso>}
       <Secao titulo="Vendas do período" semPadding>
         {!lista.dados && !lista.erro && <Carregando />}
