@@ -109,10 +109,21 @@ export function NotaEntradaDialogo({ id, aoFechar }: { id: string | null; aoFech
                 const un = Number(i.unidades_por_embalagem);
                 return (
                   <li key={i.id} className="px-3 py-2">
-                    <p className="font-medium break-words text-verde">{i.produto_nome}</p>
+                    <p className="font-medium break-words text-verde">
+                      {i.produto_nome}
+                      {i.codigo && <span className="text-xs font-normal text-texto-suave"> · cód. {i.codigo}</span>}
+                      {i.produto_ativo === false && <span className="text-xs font-semibold text-marrom"> · produto desativado</span>}
+                    </p>
                     <p className="text-sm text-texto-suave">
                       {numero(q)} × {descreverEmbalagem(i.tipo_embalagem, un)} ·{" "}
-                      <strong className="text-verde">entrou {numero(q * un)} un</strong>
+                      {i.no_estoque === undefined ? (
+                        <strong className="text-verde">entrou {numero(q * un)} un</strong>
+                      ) : Number(i.no_estoque) > 0 ? (
+                        <strong className="text-verde">entrou {numero(i.no_estoque)} un no estoque</strong>
+                      ) : (
+                        <strong className="text-perigo">não entrou no estoque</strong>
+                      )}
+                      {i.saldo_atual !== undefined && i.saldo_atual !== null && <> · saldo hoje {numero(i.saldo_atual)} un</>}
                     </p>
                     <p className="text-sm text-texto-suave">
                       {i.preco_embalagem === null ? "sem preço" : `${moeda(i.preco_embalagem)} por embalagem`} ·{" "}
