@@ -406,6 +406,8 @@ export interface ProdutoPdv {
   preco_venda: number | null;
   preco_venda_embalagem: number | null;
   saldo_unidades: number;
+  /** combo (0064): saldo_unidades = quantos dá para montar */
+  combo?: boolean;
 }
 
 export interface VendaItem {

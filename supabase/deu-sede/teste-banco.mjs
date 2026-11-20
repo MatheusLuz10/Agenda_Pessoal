@@ -2204,5 +2204,38 @@ const r67 = await rpcOk("relatório de entregas do dia", "relatorio_entregas", {
 num(r67?.total_fretes) >= 7 && r67?.itens?.some((i) => i.numero_formatado === v67.numero_formatado) ? pass("relatório de entregas soma o frete") : bad("relatório entregas", JSON.stringify(r67));
 await asSuper();
 
+console.log("\n68) COMBOS E DESCONTO AUTOMÁTICO (0064)");
+await as(ADMIN);
+const w68 = await rpcOk("whisky", "salvar_produto", { nome: "Whisky Teste 68 1L", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 120 });
+const e68 = await rpcOk("energético", "salvar_produto", { nome: "Baly Teste 68 2L", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
+const g68 = await rpcOk("gelo", "salvar_produto", { nome: "Gelo Teste 68", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 5 });
+await rpcOk("entrada whisky", "registrar_movimento_estoque", { produto_id: w68.id, tipo: "entrada", quantidade: 2, custo: 50 });
+await rpcOk("entrada baly", "registrar_movimento_estoque", { produto_id: e68.id, tipo: "entrada", quantidade: 5, custo: 8 });
+await rpcOk("entrada gelo", "registrar_movimento_estoque", { produto_id: g68.id, tipo: "entrada", quantidade: 9, custo: 1 });
+const c68 = await rpcOk("salvar combo", "salvar_combo", { nome: "Combo Teste 68", grupo: "Whisky", linha: "Clássica", preco: 70, itens: [{ produto_id: w68.id, quantidade: 1 }, { produto_id: e68.id, quantidade: 1 }, { produto_id: g68.id, quantidade: 3 }] });
+num(c68?.custo) === 61 && num(c68?.contribuicao) === 9 && num(c68?.disponivel) === 2 ? pass("combo: custo R$ 61, contribuição R$ 9, dá para montar 2") : bad("combo", JSON.stringify(c68));
+const cat68 = await one(`select c.nome from produtos p join categorias c on c.id = p.categoria_id where p.id = '${c68.id}'`);
+cat68?.nome === "COMBO" ? pass("combo fica na categoria COMBO") : bad("categoria combo", JSON.stringify(cat68));
+const pdv68 = (await rpc("pdv_produtos", {})).find((x) => x.produto_id === c68.id);
+pdv68?.combo === true && num(pdv68?.saldo_unidades) === 2 ? pass("PDV mostra o combo com 2 disponíveis") : bad("pdv combo", JSON.stringify(pdv68));
+await rpcErr("combo dentro de combo", "salvar_combo", { nome: "Combo duplo", preco: 10, itens: [{ produto_id: c68.id, quantidade: 1 }] }, /outro combo/);
+const v68 = await rpcOk("vender 2 combos", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: c68.id, quantidade: 2 }] });
+num(v68?.total) === 140 && num(v68?.itens?.[0]?.custo_unitario) === 61 ? pass("venda do combo: R$ 140, custo R$ 61 cada") : bad("venda combo", JSON.stringify(v68?.itens));
+const saldo68 = async (id) => num((await one(`select coalesce(sum(quantidade_unidades),0) s from estoque_movimentos where produto_id = '${id}'`)).s);
+(await saldo68(w68.id)) === 0 && (await saldo68(e68.id)) === 3 && (await saldo68(g68.id)) === 3 && (await saldo68(c68.id)) === 0
+  ? pass("estoque saiu dos produtos de dentro (whisky 0, baly 3, gelo 3)") : bad("estoque combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id), await saldo68(c68.id)].join());
+await rpcErr("sem estoque para mais um combo", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: c68.id, quantidade: 1 }] }, /Estoque insuficiente de "Whisky Teste 68/);
+await rpcOk("cancelar venda do combo", "cancelar_venda", { id: v68.id, motivo: "teste de combo" });
+(await saldo68(w68.id)) === 2 && (await saldo68(e68.id)) === 5 && (await saldo68(g68.id)) === 9 && (await saldo68(c68.id)) === 0
+  ? pass("cancelar devolve os produtos de dentro") : bad("estorno combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id), await saldo68(c68.id)].join());
+const vn68 = await rpcOk("venda normal ainda funciona", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: e68.id, quantidade: 2 }] });
+await rpcOk("cancelar venda normal", "cancelar_venda", { id: vn68.id, motivo: "teste normal" });
+(await saldo68(e68.id)) === 5 ? pass("cancelar venda normal devolve o estoque") : bad("estorno normal");
+const d68 = await rpcOk("desconto automático", "salvar_desconto_automatico", { nome: "Acima de 100", condicao: "valor", minimo: 100, desconto: 10, desconto_tipo: "valor" });
+await rpcErr("desconto maior que o mínimo", "salvar_desconto_automatico", { condicao: "valor", minimo: 10, desconto: 20, desconto_tipo: "valor" }, /menor que o valor/);
+(await rpc("listar_descontos_automaticos", {})).some((x) => x.id === d68.id) ? pass("regra de desconto salva e listada") : bad("listar descontos");
+await rpcOk("apagar desconto", "excluir_desconto_automatico", { id: d68.id });
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

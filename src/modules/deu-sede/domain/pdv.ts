@@ -123,3 +123,34 @@ export function totaisCarrinho(itens: ItemCarrinho[], desconto: number, forma: F
     semSaldo: [...porProduto.values()].filter((x) => !x.produto.produto_id.startsWith("outro:") && x.pedido > Number(x.produto.saldo_unidades) + 1e-9),
   };
 }
+
+/** Regra de desconto automático (0064): acima de X (R$ ou itens), dar Y (R$ ou %). */
+export interface RegraDesconto {
+  id: string;
+  nome: string;
+  condicao: "valor" | "quantidade";
+  minimo: number;
+  desconto: number;
+  desconto_tipo: "valor" | "porcentagem";
+  ativo: boolean;
+}
+
+/** A melhor regra que a venda alcança (o maior desconto), ou null. */
+export function descontoAutomatico(regras: RegraDesconto[], subtotal: number, qtdItens: number): { regra: RegraDesconto; valor: number } | null {
+  let melhor: { regra: RegraDesconto; valor: number } | null = null;
+  for (const r of regras) {
+    if (!r.ativo) continue;
+    const alcancou = r.condicao === "valor" ? subtotal >= Number(r.minimo) - 1e-9 : qtdItens >= Number(r.minimo) - 1e-9;
+    if (!alcancou) continue;
+    const valor = arredondar(Math.min(subtotal, r.desconto_tipo === "porcentagem" ? (subtotal * Math.min(100, Number(r.desconto))) / 100 : Number(r.desconto)));
+    if (valor > 0 && (!melhor || valor > melhor.valor)) melhor = { regra: r, valor };
+  }
+  return melhor;
+}
+
+/** "acima de R$ 100: R$ 10 de desconto" / "a partir de 6 itens: 5% de desconto" */
+export function descreverRegra(r: Pick<RegraDesconto, "condicao" | "minimo" | "desconto" | "desconto_tipo">): string {
+  const cond = r.condicao === "valor" ? `Compra a partir de R$ ${Number(r.minimo).toFixed(2).replace(".", ",")}` : `A partir de ${Number(r.minimo)} itens`;
+  const desc = r.desconto_tipo === "porcentagem" ? `${Number(r.desconto).toString().replace(".", ",")}%` : `R$ ${Number(r.desconto).toFixed(2).replace(".", ",")}`;
+  return `${cond}: ${desc} de desconto`;
+}
