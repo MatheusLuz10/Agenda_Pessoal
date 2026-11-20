@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Coffee, ShoppingCart, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import { ChevronDown, Coffee, Merge, ShoppingCart, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -198,6 +198,8 @@ export function ProdutosPage() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<string[] | null>(null);
+  // 2 marcados: juntar o repetido no original (0057); guarda o id do que FICA
+  const [juntando, setJuntando] = useState<string | null>(null);
   // ao excluir: só desativar (guarda o histórico) ou apagar de vez do banco (0049)
   const [modoExclusao, setModoExclusao] = useState<"desativar" | "apagar">("desativar");
   const [resultado, setResultado] = useState<{ tom: "sucesso" | "atencao"; texto: string } | null>(null);
@@ -608,6 +610,21 @@ export function ProdutosPage() {
                   <Pencil className="size-4" /> Editar
                 </LinkBotao>
               )}
+              {marcados.length === 2 && (
+                <Button
+                  variant="contorno"
+                  size="sm"
+                  title="Os dois são o mesmo produto: junta tudo (estoque, notas, vendas, preços) num só"
+                  onClick={() => {
+                    setResultado(null);
+                    // sugere manter o que não veio da lista colada
+                    const doColar = (x: LinhaProduto) => /lista colada/i.test(x.p.observacoes ?? "");
+                    setJuntando((doColar(marcados[0]) && !doColar(marcados[1]) ? marcados[1] : marcados[0]).p.id);
+                  }}
+                >
+                  <Merge className="size-4" /> Juntar repetidos
+                </Button>
+              )}
               {marcados.length > 1 && (
                 <Button
                   variant="contorno"
@@ -967,6 +984,48 @@ export function ProdutosPage() {
         textoConfirmar={modoExclusao === "apagar" ? "Excluir de vez" : "Desativar"}
         aoFechar={() => setExcluindo(null)}
         aoConfirmar={confirmarExclusao}
+      />
+      <Confirmar
+        aberto={juntando !== null && marcados.length === 2}
+        titulo="Juntar produtos repetidos"
+        mensagem={
+          juntando && marcados.length === 2 && (
+            <div className="flex flex-col gap-3">
+              <p>Use quando os dois são o mesmo produto (ex.: a nota criou “CERV SKOL LT 350ML” e você já tinha “Cerveja Skol Lata 350 ml”).</p>
+              <p className="font-medium text-verde">Qual nome fica?</p>
+              <div role="radiogroup" aria-label="Qual produto fica" className="flex flex-col gap-2">
+                {marcados.map((l) => (
+                  <label key={l.p.id} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3", juntando === l.p.id ? "border-amarelo bg-offwhite" : "border-linha")}>
+                    <input type="radio" name="fica" className="mt-1 size-4 accent-verde" checked={juntando === l.p.id} onChange={() => setJuntando(l.p.id)} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold break-words text-verde">{l.p.nome}</span>
+                      <span className="block text-sm text-texto-suave">
+                        {[l.p.codigo, descreverEmbalagem(l.p.tipo_embalagem, l.p.unidades_por_embalagem), `estoque ${numero(Number(l.estoque?.saldo_unidades ?? 0))} un`].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-sm text-texto-suave">
+                O outro é apagado e tudo dele passa para o que fica: estoque, notas de entrada, vendas, pedidos e preços dos fornecedores. Não dá para desfazer.
+              </p>
+            </div>
+          )
+        }
+        textoConfirmar="Juntar"
+        aoFechar={() => setJuntando(null)}
+        aoConfirmar={async () => {
+          const fica = marcados.find((l) => l.p.id === juntando);
+          const sai = marcados.find((l) => l.p.id !== juntando);
+          if (!fica || !sai) return;
+          const r = await executar<{ movimentos: number; notas: number; vendas: number }>("juntar_produtos", { origem_id: sai.p.id, destino_id: fica.p.id });
+          setResultado({
+            tom: "sucesso",
+            texto: `“${sai.p.nome}” foi juntado em “${fica.p.nome}”: ${r.movimentos} ${r.movimentos === 1 ? "movimento" : "movimentos"} de estoque, ${r.notas} ${r.notas === 1 ? "item de nota" : "itens de nota"} e ${r.vendas} ${r.vendas === 1 ? "venda" : "vendas"} passaram para ele.`,
+          });
+          setSelecionados(new Set());
+          setJuntando(null);
+        }}
       />
     </>
   );

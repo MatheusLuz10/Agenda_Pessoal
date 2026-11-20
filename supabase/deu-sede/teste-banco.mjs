@@ -2044,5 +2044,34 @@ const i59 = d59.itens.find((i) => i.produto_id === p59.id);
 num(i59?.no_estoque) === 36 && num(i59?.saldo_atual) === 36 ? pass("a nota mostra 36 un lançadas no estoque e o saldo de hoje (36)") : bad("conferência", JSON.stringify(i59));
 await asSuper();
 
+console.log("\n61) JUNTAR PRODUTO REPETIDO NO ORIGINAL (0057)");
+await as(ADMIN);
+const orig61 = await rpcOk("produto original (sem estoque)", "salvar_produto", { nome: "Cerveja Skol Lata 350 ml 61", categoria_id: catBebida, tipo_embalagem: "pack", unidades_por_embalagem: 12, preco_venda: 4 });
+const rep61 = await rpcOk("repetido criado pela nota", "salvar_produto", { nome: "CERV SKOL LT 350ML 61", codigo: "7890000006161", categoria_id: catBebida, tipo_embalagem: "pack", unidades_por_embalagem: 12 });
+const f61 = await rpcOk("fornecedor", "salvar_fornecedor", { nome: "Fornecedor 61" });
+await rpcOk("nota 0007 entra no repetido (2 packs a R$ 36)", "registrar_entrada_nota", { fornecedor_id: f61.id, numero_nota: "0007", itens: [{ produto_id: rep61.id, quantidade_embalagens: 2, preco_embalagem: 36 }] });
+await rpcOk("vende 1 do repetido", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: rep61.id, quantidade: 1, preco_unitario: 4 }] });
+let s61 = (await rpc("estoque", {})).find((e) => e.produto_id === orig61.id);
+num(s61?.saldo_unidades) === 0 ? pass("antes: o original aparece sem estoque (a nota foi para o repetido)") : bad("antes", s61?.saldo_unidades);
+const j61 = await rpcOk("junta o repetido no original", "juntar_produtos", { origem_id: rep61.id, destino_id: orig61.id });
+j61?.movimentos === 2 && j61?.notas === 1 && j61?.vendas === 1 ? pass("levou 2 movimentos, 1 item de nota e 1 de venda") : bad("juntar", JSON.stringify(j61));
+s61 = (await rpc("estoque", {})).find((e) => e.produto_id === orig61.id);
+num(s61?.saldo_unidades) === 23 ? pass("depois: o original tem 23 un (24 da nota − 1 vendido)") : bad("saldo depois", s61?.saldo_unidades);
+await asSuper();
+const r61 = await one(`select (select count(*) from deusede.produtos where id = $1)::int existe,
+  (select codigo from deusede.produtos where id = $2) codigo,
+  (select preco_atual from deusede.fornecedor_produtos where produto_id = $2 and fornecedor_id = $3) preco`, [rep61.id, orig61.id, f61.id]);
+r61.existe === 0 && r61.codigo && num(r61.preco) === 36 ? pass("repetido apagado; original ficou com o próprio código e ganhou o preço do fornecedor") : bad("depois", JSON.stringify(r61));
+await as(ADMIN);
+await asSuper();
+await db.query("select set_config('deusede.juntando_produtos', '1', false)");
+await expectErr("histórico continua permanente fora da função (mesmo ligando o aviso)", "update deusede.estoque_movimentos set quantidade_unidades = 1 where produto_id = '" + orig61.id + "'", /permanentes/);
+await db.query("select set_config('deusede.juntando_produtos', '', false)");
+await as(ADMIN);
+await rpcErr("não junta o produto com ele mesmo", "juntar_produtos", { origem_id: orig61.id, destino_id: orig61.id }, /diferentes/);
+await as(LEITOR);
+await rpcErr("perfil consulta não junta", "juntar_produtos", { origem_id: orig61.id, destino_id: brahma.id }, /permissão/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
