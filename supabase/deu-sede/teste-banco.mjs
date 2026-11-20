@@ -2093,5 +2093,28 @@ await db.exec(readFileSync(new URL("0056_preco_fornecedor_das_notas.sql", dir), 
 num((await one("select preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1 and produto_id = $2", [f60, p60])).preco_atual) === 48
   ? pass("vínculo sem preço ganha o preço da última nota do fornecedor") : bad("preço da nota no vínculo");
 
+console.log("\n62) EXCLUIR ENTRADA POR NOTA E OS PRODUTOS CADASTRADOS POR ELA (0058)");
+await as(ADMIN);
+const velho62 = await rpcOk("produto que já existia", "salvar_produto", { nome: "Produto antigo 62", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 3 });
+await rpcOk("já tinha 5 no estoque", "registrar_movimento_estoque", { produto_id: velho62.id, tipo: "entrada", quantidade: 5, custo: 1 });
+const novo62 = await rpcOk("produto criado pela lista colada", "salvar_produto", { nome: "PRODUTO DA NOTA 62", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 6, observacoes: "Cadastrado pela lista colada." });
+const n62 = await rpcOk("a nota", "registrar_entrada_nota", { itens: [{ produto_id: velho62.id, quantidade_embalagens: 10 }, { produto_id: novo62.id, quantidade_embalagens: 2, preco_embalagem: 30 }] });
+const id62 = n62.id ?? n62.nota?.id;
+const sim62 = await rpcOk("simula a exclusão", "excluir_entrada_nota", { id: id62, apagar_produtos: true, simular: true });
+sim62?.produtos_criados?.length === 1 && sim62.produtos_criados[0].nome === "PRODUTO DA NOTA 62" && num(sim62.unidades) === 22
+  ? pass("mostra o que seria apagado: 22 un e 1 produto cadastrado pela nota (o antigo fica)") : bad("simulação", JSON.stringify(sim62));
+(await rpc("estoque", {})).find((e) => e.produto_id === velho62.id)?.saldo_unidades == 15 ? pass("simular não apaga nada") : bad("simular apagou");
+const ex62 = await rpcOk("exclui a nota e os produtos dela", "excluir_entrada_nota", { id: id62, apagar_produtos: true });
+ex62?.excluida && ex62?.produtos?.excluidos?.includes("PRODUTO DA NOTA 62") ? pass("nota excluída e o produto da nota apagado") : bad("excluir", JSON.stringify(ex62));
+num((await rpc("estoque", {})).find((e) => e.produto_id === velho62.id)?.saldo_unidades) === 5 ? pass("o produto antigo volta a ter só os 5 de antes") : bad("saldo antigo");
+await asSuper();
+const r62 = await one("select (select count(*) from deusede.notas_entrada where id = $1)::int n, (select count(*) from deusede.produtos where id = $2)::int p, (select count(*) from deusede.produtos where id = $3)::int v", [id62, novo62.id, velho62.id]);
+r62.n === 0 && r62.p === 0 && r62.v === 1 ? pass("no banco: sem a nota, sem o produto da nota, o antigo continua") : bad("banco", JSON.stringify(r62));
+await as(ADMIN);
+await rpcErr("nota com conta a pagar não se exclui (avisa já na prévia)", "excluir_entrada_nota", { id: notaDig.id, simular: true }, /conta a pagar CP-/);
+await as(LEITOR);
+await rpcErr("perfil consulta não exclui nota", "excluir_entrada_nota", { id: id62 }, /permissão/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

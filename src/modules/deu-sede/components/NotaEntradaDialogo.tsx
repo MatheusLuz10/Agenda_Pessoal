@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
+import { Trash2 } from "lucide-react";
 import { Interruptor } from "@/modules/deu-sede/components/ui/input";
-import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { useSenha } from "@/modules/deu-sede/senha";
 import type { Acesso, EntradaNota } from "@/modules/deu-sede/data/tipos";
 import { dataBR, dataHoraBR, descreverEmbalagem, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
@@ -56,10 +58,105 @@ function CompraAvulsa({ nota }: { nota: EntradaNota }) {
   );
 }
 
+interface PreviaExclusao {
+  numero_formatado: string;
+  itens: number;
+  unidades: number;
+  produtos_criados: { id: string; nome: string }[];
+  ficam_negativos: { nome: string; saldo_depois: number }[];
+}
+
+// Excluir a entrada (0058): tira do estoque o que ela colocou e, se marcado,
+// apaga os produtos cadastrados por ela. Mostra antes o que vai acontecer
+// e pede a senha de um administrador.
+function ExcluirEntrada({ nota, aoExcluir }: { nota: EntradaNota; aoExcluir: (texto: string) => void }) {
+  const { dados: acesso } = useConsulta<Acesso | null>("meu_acesso");
+  const { confirmarComSenha } = useSenha();
+  const pode = acesso?.papel === "admin" || acesso?.papel === "comprador";
+  const [previa, setPrevia] = useState<PreviaExclusao | null>(null);
+  const [apagarProdutos, setApagarProdutos] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  if (!pode) return null;
+
+  async function abrir() {
+    setErro(null);
+    try {
+      setPrevia(await chamar<PreviaExclusao>("excluir_entrada_nota", { id: nota.id, simular: true, apagar_produtos: true }));
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+  async function excluir() {
+    if (!previa || enviando) return;
+    if (!(await confirmarComSenha(`Excluir a entrada ${previa.numero_formatado}`))) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await executar<{ produtos?: { excluidos: string[]; bloqueados: { nome: string; motivo: string }[] } }>("excluir_entrada_nota", {
+        id: nota.id,
+        apagar_produtos: apagarProdutos && previa.produtos_criados.length > 0,
+      });
+      const partes = [`Entrada ${previa.numero_formatado} excluída: ${numero(previa.unidades)} un saíram do estoque.`];
+      if (r.produtos?.excluidos.length) partes.push(`Produtos apagados: ${r.produtos.excluidos.join(", ")}.`);
+      if (r.produtos?.bloqueados.length) partes.push(`Não apagados: ${r.produtos.bloqueados.map((b) => `${b.nome} (${b.motivo})`).join("; ")}.`);
+      aoExcluir(partes.join(" "));
+    } catch (e) {
+      setErro((e as Error).message);
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <section aria-label="Excluir esta entrada" className="flex flex-col gap-2 rounded-xl border border-perigo/40 p-3">
+      {!previa ? (
+        <Button variant="perigo" size="sm" className="self-start" onClick={() => void abrir()}>
+          <Trash2 className="size-4" /> Excluir esta entrada
+        </Button>
+      ) : (
+        <>
+          <p className="font-semibold text-perigo">Excluir a entrada {previa.numero_formatado} do banco de dados?</p>
+          <p className="text-sm text-texto">
+            Saem do estoque <strong>{numero(previa.unidades)} un</strong> ({previa.itens} {previa.itens === 1 ? "produto" : "produtos"} da nota). A nota é apagada. Não dá para desfazer.
+          </p>
+          {previa.produtos_criados.length > 0 ? (
+            <label className="flex cursor-pointer gap-2 text-sm text-texto">
+              <input type="checkbox" className="mt-0.5 size-4 accent-verde" checked={apagarProdutos} onChange={(e) => setApagarProdutos(e.target.checked)} />
+              <span>
+                Apagar também {previa.produtos_criados.length === 1 ? "o produto cadastrado" : `os ${previa.produtos_criados.length} produtos cadastrados`} por esta nota:{" "}
+                <strong className="text-verde">{previa.produtos_criados.map((x) => x.nome).join(", ")}</strong>
+              </span>
+            </label>
+          ) : (
+            <p className="text-sm text-texto-suave">Nenhum produto foi cadastrado por esta nota (todos já existiam e continuam).</p>
+          )}
+          {previa.ficam_negativos.length > 0 && (
+            <Aviso tom="atencao">
+              Já venderam parte do que esta nota trouxe; o estoque fica negativo em: {previa.ficam_negativos.map((x) => `${x.nome} (${numero(x.saldo_depois)} un)`).join(", ")}.
+            </Aviso>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="perigo" size="sm" disabled={enviando} onClick={() => void excluir()}>
+              <Trash2 className="size-4" /> {enviando ? "Excluindo…" : "Excluir de vez"}
+            </Button>
+            <Button variant="contorno" size="sm" onClick={() => setPrevia(null)}>
+              Cancelar
+            </Button>
+          </div>
+        </>
+      )}
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+    </section>
+  );
+}
+
 // Uma entrada por nota já gravada: o que entrou de cada produto, os preços
 // e a lista colada como veio (para conferir com a nota em papel).
-export function NotaEntradaDialogo({ id, aoFechar }: { id: string | null; aoFechar: () => void }) {
-  const { dados: nota, erro } = useConsulta<EntradaNota>("obter_entrada_nota", id ? { id } : null);
+export function NotaEntradaDialogo({ id, aoFechar, aoExcluir }: { id: string | null; aoFechar: () => void; aoExcluir?: (texto: string) => void }) {
+  // mensagem da exclusão, só para a nota que foi excluída
+  const [exclusao, setExclusao] = useState<{ id: string; texto: string } | null>(null);
+  const excluida = exclusao && exclusao.id === id ? exclusao.texto : null;
+  const { dados: nota, erro } = useConsulta<EntradaNota>("obter_entrada_nota", id && !excluida ? { id } : null);
   return (
     <Dialogo
       aberto={!!id}
@@ -71,7 +168,9 @@ export function NotaEntradaDialogo({ id, aoFechar }: { id: string | null; aoFech
         </Button>
       }
     >
-      {erro ? (
+      {excluida ? (
+        <Aviso tom="sucesso">{excluida}</Aviso>
+      ) : erro ? (
         <Aviso tom="erro">{erro}</Aviso>
       ) : !nota ? (
         <Carregando />
@@ -152,6 +251,14 @@ export function NotaEntradaDialogo({ id, aoFechar }: { id: string | null; aoFech
               </pre>
             </details>
           ) : null}
+
+          <ExcluirEntrada
+            nota={nota}
+            aoExcluir={(texto) => {
+              setExclusao({ id: nota.id, texto });
+              aoExcluir?.(texto);
+            }}
+          />
         </div>
       )}
     </Dialogo>
