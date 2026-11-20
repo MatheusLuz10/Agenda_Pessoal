@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
@@ -64,8 +64,10 @@ function Formulario({
   const [unidadeMedida, setUnidadeMedida] = useState<UnidadeMedida | "">(produto?.unidade_medida ?? "ml");
   const [observacoes, setObservacoes] = useState(produto?.observacoes ?? "");
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
-  // consumo interno (0046): fica no estoque, mas não é vendido (sem preço de venda)
-  const [consumoInterno, setConsumoInterno] = useState(produto?.consumo_interno ?? false);
+  // consumo interno (0046): fica no estoque, mas não é vendido (sem preço de venda).
+  // "Novo produto" na aba Consumo interno chega com ?consumo_interno=1.
+  const [params] = useSearchParams();
+  const [consumoInterno, setConsumoInterno] = useState(produto?.consumo_interno ?? params.get("consumo_interno") === "1");
   const [vendaUnidade, setVendaUnidade] = useState(paraCampo(produto?.preco_venda, 2));
   const [vendaEmbalagem, setVendaEmbalagem] = useState(paraCampo(produto?.preco_venda_embalagem, 2));
   // fornecedor do preço de custo: o preço de custo vira o preço dele (é o que

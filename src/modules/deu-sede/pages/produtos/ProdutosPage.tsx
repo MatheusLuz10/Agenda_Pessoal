@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ChevronDown, Coffee, SlidersHorizontal, EyeOff, Eye, Package, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
-import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
+import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input, Interruptor, Select } from "@/modules/deu-sede/components/ui/input";
 import { Confirmar } from "@/modules/deu-sede/components/ui/dialogo";
 import { PrecoVendaDialogo } from "@/modules/deu-sede/components/PrecoVendaDialogo";
@@ -18,8 +19,11 @@ import { totaisProdutos } from "@/modules/deu-sede/domain/totaisProdutos";
 
 type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo";
-/** produto de venda ou de consumo interno (0046) */
-type FiltroTipo = "todos" | "venda" | "interno";
+/** Abas: produtos de venda ou de consumo interno (0046). Marcar "Consumo
+ *  interno" tira o produto da aba Produtos e o leva para a aba própria. */
+type Aba = "produtos" | "interno";
+/** na URL: ?aba=consumo-interno */
+const ABA_INTERNO = "consumo-interno";
 /** Onde a margem de venda é aplicada: todos os ativos, uma categoria ou os marcados. */
 type EscopoMargem = "todos" | "categoria" | "selecionados";
 
@@ -146,6 +150,19 @@ function comparador(ordem: Ordem): (a: LinhaProduto, b: LinhaProduto) => number 
   }
 }
 
+/** Linha da lista → entrada dos totais (custo, venda e lucro do estoque). */
+function paraTotal({ p, estoque: e, menorCusto }: LinhaProduto) {
+  return {
+    saldo: Number(e?.saldo_unidades ?? 0),
+    // custo do que entrou (última entrada); sem ela, o custo da linha
+    custoUnitario: e?.ultimo_custo_unitario != null ? Number(e.ultimo_custo_unitario) : menorCusto,
+    precoVenda: p.preco_venda,
+    precoVendaEmbalagem: p.preco_venda_embalagem,
+    unidadesPorEmbalagem: p.unidades_por_embalagem,
+    consumoInterno: !!p.consumo_interno,
+  };
+}
+
 // "CX", "FD", "PCT"… para o custo da embalagem na linha.
 function rotuloEmbalagemCurto(tipo: Embalagem): string {
   return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", carteira: "cart", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
@@ -163,7 +180,8 @@ export function ProdutosPage() {
   const [categoria, setCategoria] = useState("");
   const [status, setStatus] = useState<FiltroStatus>("ativos");
   const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
-  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
+  const [params, setParams] = useSearchParams();
+  const aba: Aba = params.get("aba") === ABA_INTERNO ? "interno" : "produtos";
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
   function setOrdem(o: Ordem) {
@@ -190,6 +208,22 @@ export function ProdutosPage() {
   const [soSemPreco, setSoSemPreco] = useState(false);
   // 2 ou mais marcados: editar fornecedor, categoria, embalagem, marca e observação juntos
   const [editandoGrupo, setEditandoGrupo] = useState(false);
+
+  // trocar de aba limpa a seleção (os marcados da outra aba não aparecem)
+  function mudarAba(nova: Aba) {
+    if (nova === aba) return;
+    setSelecionados(new Set());
+    setAbertos(new Set());
+    setParams(
+      (atual) => {
+        const n = new URLSearchParams(atual);
+        if (nova === "interno") n.set("aba", ABA_INTERNO);
+        else n.delete("aba");
+        return n;
+      },
+      { replace: true },
+    );
+  }
 
   const estoquePorProduto = useMemo(() => new Map((estoque.dados ?? []).map((e) => [e.produto_id, e])), [estoque.dados]);
 
@@ -235,7 +269,7 @@ export function ProdutosPage() {
           contemBusca(busca, p.nome, p.marca, p.codigo) &&
           (!categoria || p.categoria_id === categoria) &&
           (status === "todos" || p.ativo === (status === "ativos")) &&
-          (filtroTipo === "todos" || !!p.consumo_interno === (filtroTipo === "interno")) &&
+          !!p.consumo_interno === (aba === "interno") &&
           (filtroEstoque === "todos" ||
             (filtroEstoque === "com" && saldo > 0) ||
             (filtroEstoque === "sem" && saldo <= 0) ||
@@ -243,29 +277,23 @@ export function ProdutosPage() {
         );
       })
         .sort(comparador(ordem)),
-    [todas, busca, categoria, status, filtroEstoque, filtroTipo, ordem],
+    [todas, busca, categoria, status, filtroEstoque, aba, ordem],
   );
 
   // custo, venda e lucro do que está em estoque (dos produtos na lista)
-  const totais = useMemo(
-    () =>
-      totaisProdutos(
-        lista.map(({ p, estoque: e, menorCusto }) => ({
-          saldo: Number(e?.saldo_unidades ?? 0),
-          // custo do que entrou (última entrada); sem ela, o custo da linha
-          custoUnitario: e?.ultimo_custo_unitario != null ? Number(e.ultimo_custo_unitario) : menorCusto,
-          precoVenda: p.preco_venda,
-          precoVendaEmbalagem: p.preco_venda_embalagem,
-          unidadesPorEmbalagem: p.unidades_por_embalagem,
-          consumoInterno: !!p.consumo_interno,
-        })),
-      ),
-    [lista],
-  );
+  const totais = useMemo(() => totaisProdutos(lista.map(paraTotal)), [lista]);
+
+  // quantos há em cada aba (na situação escolhida: ativos, inativos ou todos)
+  // e o custo do estoque de consumo interno (lembrado na aba Produtos)
+  const porAba = useMemo(() => {
+    const naSituacao = todas.filter(({ p }) => status === "todos" || p.ativo === (status === "ativos"));
+    const internos = naSituacao.filter(({ p }) => p.consumo_interno);
+    return { produtos: naSituacao.length - internos.length, interno: internos.length, custoInterno: totaisProdutos(internos.map(paraTotal)).custo };
+  }, [todas, status]);
 
   // quantos filtros (fora a busca) estão mudados: aparece no botão "Filtros"
-  const qtdFiltros = [categoria !== "", status !== "ativos", filtroEstoque !== "todos", filtroTipo !== "todos"].filter(Boolean).length;
-  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroTipo !== "todos";
+  const qtdFiltros = [categoria !== "", status !== "ativos", filtroEstoque !== "todos"].filter(Boolean).length;
+  const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
   const todosInternos = marcados.length > 0 && marcados.every(({ p }) => p.consumo_interno);
@@ -276,7 +304,6 @@ export function ProdutosPage() {
     setCategoria("");
     setStatus("ativos");
     setFiltroEstoque("todos");
-    setFiltroTipo("todos");
   }
 
   const alternar = (conjunto: Set<string>, id: string) => {
@@ -318,11 +345,12 @@ export function ProdutosPage() {
     const valor = !todosInternos;
     try {
       await executar("definir_consumo_interno", { ids: marcados.map(({ p }) => p.id), consumo_interno: valor });
+      const n = marcados.length;
       setResultado({
         tom: "sucesso",
         texto: valor
-          ? `${marcados.length} ${marcados.length === 1 ? "produto marcado" : "produtos marcados"} como consumo interno (sem preço de venda; continuam no estoque).`
-          : `${marcados.length} ${marcados.length === 1 ? "produto voltou" : "produtos voltaram"} a ser de venda. Defina o preço de venda.`,
+          ? `${n} ${n === 1 ? "produto foi" : "produtos foram"} para a aba Consumo interno (sem preço de venda; ${n === 1 ? "continua" : "continuam"} no estoque).`
+          : `${n} ${n === 1 ? "produto voltou" : "produtos voltaram"} para a aba Produtos. Defina o preço de venda.`,
       });
       setSelecionados(new Set());
     } catch (e) {
@@ -402,15 +430,19 @@ export function ProdutosPage() {
     <>
       <PageHeader
         title="Produtos"
-        description="Toque no produto para ver tudo. Em “sem preço”, toque para definir o preço de venda."
+        description={
+          aba === "interno"
+            ? "Produtos de consumo interno: ficam no estoque, mas não são vendidos (não aparecem no PDV)."
+            : "Toque no produto para ver tudo. Em “sem preço”, toque para definir o preço de venda."
+        }
         actions={
           <>
-            {!!dados?.produtos.length && (
+            {!!dados?.produtos.length && aba === "produtos" && (
               <Button variant="contorno" onClick={() => abrirMargem(selecionados.size ? "selecionados" : categoria ? "categoria" : "todos")}>
                 <Tag className="size-4" /> Margem de venda
               </Button>
             )}
-            <LinkBotao to={rota("produtos", "novo")}>
+            <LinkBotao to={aba === "interno" ? `${rota("produtos", "novo")}?consumo_interno=1` : rota("produtos", "novo")}>
               <Plus className="size-4" /> Novo produto
             </LinkBotao>
           </>
@@ -429,6 +461,15 @@ export function ProdutosPage() {
 
       {dados && dados.produtos.length > 0 && (
         <div className="grid gap-3">
+          <Segmentado<Aba>
+            rotulo="Aba"
+            valor={aba}
+            aoMudar={mudarAba}
+            opcoes={[
+              { valor: "produtos", rotulo: `Produtos (${porAba.produtos})` },
+              { valor: "interno", rotulo: `Consumo interno (${porAba.interno})` },
+            ]}
+          />
           {/* Busca fixa no topo (compacta); os filtros abrem e fecham */}
           <div className="sticky top-0 z-20 -mx-4 flex items-center gap-2 bg-fundo/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="min-w-0 flex-1" />
@@ -444,7 +485,7 @@ export function ProdutosPage() {
             )}
           </div>
           {filtrosAbertos && (
-            <div className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filtros dos produtos" role="group">
+            <div className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filtros dos produtos" role="group">
               <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria">
                 <option value="">Todas as categorias</option>
                 {dados.categorias.map((c) => (
@@ -464,11 +505,6 @@ export function ProdutosPage() {
                 <option value="sem">Sem estoque</option>
                 <option value="abaixo">Abaixo do mínimo</option>
               </Select>
-              <Select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as FiltroTipo)} aria-label="Tipo">
-                <option value="todos">Venda e consumo interno</option>
-                <option value="venda">Só de venda</option>
-                <option value="interno">Só consumo interno</option>
-              </Select>
               <Select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar por">
                 {ORDENS.map((o) => (
                   <option key={o.valor} value={o.valor}>
@@ -479,7 +515,20 @@ export function ProdutosPage() {
             </div>
           )}
 
-          {/* Totais do estoque */}
+          {/* Totais do estoque (na aba Consumo interno: só o custo) */}
+          {aba === "interno" ? (
+            <section aria-label="Total do consumo interno" className="grid gap-2">
+              <div className="rounded-2xl border border-linha bg-superficie p-3 sm:max-w-sm">
+                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Custo do consumo interno</p>
+                <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.custo)}</p>
+                <p className="text-xs text-texto-suave">o que está no estoque, pelo custo (não é vendido)</p>
+              </div>
+              <p className="text-xs text-texto-suave">
+                {totais.comEstoque} {totais.comEstoque === 1 ? "produto com estoque" : "produtos com estoque"}
+                {filtrando && " (só os da lista, pelos filtros)"}. Para voltar a vender, marque o produto e toque em “Voltar a vender”.
+              </p>
+            </section>
+          ) : (
           <section aria-label="Totais do estoque" className="grid gap-2">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className="rounded-2xl border border-linha bg-superficie p-3">
@@ -503,11 +552,13 @@ export function ProdutosPage() {
             <p className="text-xs text-texto-suave">
               {totais.comEstoque} {totais.comEstoque === 1 ? "produto com estoque" : "produtos com estoque"}
               {filtrando && " (só os da lista, pelos filtros)"}.
-              {totais.interno > 0 && ` ${totais.interno} de consumo interno (custo de ${moeda(totais.custoInterno)} no total, fora da venda e do lucro).`}
               {totais.semVenda > 0 && ` ${totais.semVenda} sem preço de venda (custo de ${moeda(totais.custoSemVenda)} fora do lucro).`}
               {totais.semCusto > 0 && ` ${totais.semCusto} sem custo (venda de ${moeda(totais.vendaSemCusto)} fora do lucro).`}
+              {porAba.interno > 0 &&
+                ` O consumo interno fica na aba própria (${porAba.interno} ${porAba.interno === 1 ? "produto" : "produtos"}${porAba.custoInterno > 0 ? `, custo de ${moeda(porAba.custoInterno)} no estoque` : ""}).`}
             </p>
           </section>
+          )}
 
           {resultado && <Aviso tom={resultado.tom}>{resultado.texto}</Aviso>}
           {erroAcao && <Aviso tom="erro">{erroAcao}</Aviso>}
@@ -535,9 +586,11 @@ export function ProdutosPage() {
                   <Pencil className="size-4" /> Editar juntos
                 </Button>
               )}
-              <Button variant="contorno" size="sm" onClick={() => abrirMargem("selecionados")}>
-                <Tag className="size-4" /> Margem de venda
-              </Button>
+              {aba === "produtos" && (
+                <Button variant="contorno" size="sm" onClick={() => abrirMargem("selecionados")}>
+                  <Tag className="size-4" /> Margem de venda
+                </Button>
+              )}
               <Button variant="contorno" size="sm" onClick={alternarConsumoInterno}>
                 <Coffee className="size-4" /> {todosInternos ? "Voltar a vender" : "Consumo interno"}
               </Button>
@@ -565,7 +618,12 @@ export function ProdutosPage() {
             </p>
           )}
 
-          {lista.length === 0 ? (
+          {lista.length === 0 && aba === "interno" && porAba.interno === 0 ? (
+            <Vazio icone={Coffee} titulo="Nenhum produto de consumo interno">
+              Na aba Produtos, marque os produtos e toque em “Consumo interno”, ou ligue “Consumo interno” no cadastro do produto. Eles saem da lista de venda e
+              aparecem aqui.
+            </Vazio>
+          ) : lista.length === 0 ? (
             <Vazio icone={Package} titulo="Nenhum produto encontrado">
               Mude a busca ou os filtros.
             </Vazio>
