@@ -132,11 +132,14 @@ function Saldo() {
         (e) =>
           contemBusca(busca, e.produto_nome, e.codigo) &&
           (!categoria || e.categoria_id === categoria) &&
-          (filtro === "todos" ? e.ativo || Number(e.saldo_unidades) !== 0 : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
+          // só o que está em Produtos (ativos): desativado/excluído não aparece no estoque
+          e.ativo &&
+          (filtro === "todos" ? true : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
       ),
     [dados, busca, categoria, filtro],
   );
-  const valor = (dados ?? []).reduce((s, e) => s + Number(e.valor_estimado), 0);
+  const ativos = (dados ?? []).filter((e) => e.ativo);
+  const valor = ativos.reduce((s, e) => s + Number(e.valor_estimado), 0);
   const abaixo = (dados ?? []).filter((e) => e.abaixo_minimo && e.ativo).length;
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
@@ -146,7 +149,7 @@ function Saldo() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
-        <Tile rotulo="Produtos com estoque" valor={String(dados.filter((e) => Number(e.saldo_unidades) > 0).length)} />
+        <Tile rotulo="Produtos com estoque" valor={String(ativos.filter((e) => Number(e.saldo_unidades) > 0).length)} />
         <button type="button" onClick={() => setFiltro("abaixo")} className="text-left">
           <Tile rotulo="Abaixo do mínimo" valor={String(abaixo)} alerta={abaixo > 0} />
         </button>
