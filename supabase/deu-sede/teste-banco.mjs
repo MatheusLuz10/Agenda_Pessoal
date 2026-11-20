@@ -2067,11 +2067,31 @@ await asSuper();
 await db.query("select set_config('deusede.juntando_produtos', '1', false)");
 await expectErr("histórico continua permanente fora da função (mesmo ligando o aviso)", "update deusede.estoque_movimentos set quantidade_unidades = 1 where produto_id = '" + orig61.id + "'", /permanentes/);
 await db.query("select set_config('deusede.juntando_produtos', '', false)");
+// pedido com os dois na mesma embalagem: avisa (em vez de erro de chave repetida)
 await as(ADMIN);
+const a61 =await rpcOk("outro repetido", "salvar_produto", { nome: "CERV SKOL LT 350ML 61b", categoria_id: catBebida, tipo_embalagem: "pack", unidades_por_embalagem: 12 });
+await asSuper();
+const ped61 = (await one("insert into deusede.pedidos (fornecedor_id, fornecedor_nome) values ($1, 'Fornecedor 61') returning id", [f61.id])).id;
+for (const [prod, nome] of [[orig61.id, "orig"], [a61.id, "rep"]])
+  await db.query("insert into deusede.pedido_itens (pedido_id, produto_id, produto_nome, tipo_embalagem, unidades_por_embalagem, quantidade_embalagens, preco_embalagem) values ($1, $2, $3, 'pack', 12, 1, 36)", [ped61, prod, nome]);
+await as(ADMIN);
+await rpcErr("pedido com os dois na mesma embalagem: avisa antes de juntar", "juntar_produtos", { origem_id: a61.id, destino_id: orig61.id }, /mesma embalagem/);
 await rpcErr("não junta o produto com ele mesmo", "juntar_produtos", { origem_id: orig61.id, destino_id: orig61.id }, /diferentes/);
 await as(LEITOR);
 await rpcErr("perfil consulta não junta", "juntar_produtos", { origem_id: orig61.id, destino_id: brahma.id }, /permissão/);
 await asSuper();
+
+console.log("\n60) PREÇO NO FORNECEDOR VINDO DAS NOTAS (0056)");
+await asSuper();
+const f60 = (await one("insert into deusede.fornecedores (nome) values ('Fornecedor 60') returning id")).id;
+const p60 = (await one("select id from deusede.produtos where ativo limit 1")).id;
+const u60 = (await one("select unidades_por_embalagem u from deusede.produtos where id = $1", [p60])).u;
+await db.query("insert into deusede.fornecedor_produtos (fornecedor_id, produto_id, tipo_embalagem, unidades_por_embalagem, preco_origem) values ($1, $2, 'caixa', $3, 'manual')", [f60, p60, u60]);
+const n60 = (await one("insert into deusede.notas_entrada (fornecedor_id, fornecedor_nome, numero_nota) values ($1, 'Fornecedor 60', '6060') returning id", [f60])).id;
+await db.query("insert into deusede.notas_entrada_itens (nota_id, produto_id, produto_nome, tipo_embalagem, unidades_por_embalagem, quantidade_embalagens, preco_embalagem) values ($1, $2, 'x', 'caixa', $3, 1, 48)", [n60, p60, u60]);
+await db.exec(readFileSync(new URL("0056_preco_fornecedor_das_notas.sql", dir), "utf8"));
+num((await one("select preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1 and produto_id = $2", [f60, p60])).preco_atual) === 48
+  ? pass("vínculo sem preço ganha o preço da última nota do fornecedor") : bad("preço da nota no vínculo");
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

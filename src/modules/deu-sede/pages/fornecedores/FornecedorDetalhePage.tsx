@@ -15,7 +15,7 @@ import { VinculoDialog } from "@/modules/deu-sede/components/VinculoDialog";
 import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros } from "@/modules/deu-sede/data/hooks";
-import type { FornecedorProduto, PedidoResumo } from "@/modules/deu-sede/data/tipos";
+import type { FornecedorProduto, ItemEstoque, PedidoResumo } from "@/modules/deu-sede/data/tipos";
 import { dataBR, descreverEmbalagem, formatarCnpj, formatarTelefone, moeda, moedaUnitaria } from "@/modules/deu-sede/domain/formatos";
 import { numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
@@ -33,6 +33,8 @@ export function FornecedorDetalhePage() {
   const { id = "" } = useParams();
   const { dados, erro, fornecedores, produtos, categorias, vinculosPorFornecedor } = useCadastros();
   const resumo = useConsulta<Resumo>("resumo_fornecedor", { id });
+  // sem preço do fornecedor: mostra o custo do produto (última entrada ou o do cadastro)
+  const estoque = useConsulta<ItemEstoque[]>("estoque");
   const [vinculoAberto, setVinculoAberto] = useState<FornecedorProduto | "novo" | null>(null);
   const [confirmarAtivo, setConfirmarAtivo] = useState(false);
   const [texto, setTexto] = useState<string | null>(null);
@@ -58,6 +60,12 @@ export function FornecedorDetalhePage() {
     .map((cid) => ({ id: cid, nome: categorias.get(cid)?.nome ?? "Sem categoria" }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const semPreco = (v: FornecedorProduto) => v.preco_atual === null || v.preco_atual === undefined;
+  const custoProduto = (v: FornecedorProduto): number | null => {
+    const e = (estoque.dados ?? []).find((x) => x.produto_id === v.produto_id);
+    const p = produtos.get(v.produto_id);
+    const un = e?.ultimo_custo_unitario ?? p?.custo_referencia ?? null;
+    return un === null || un === undefined ? null : Number(un);
+  };
   const filtrados = vinculos.filter((v) => {
     const p = produtos.get(v.produto_id);
     if (situacao === "vende" && !v.ativo) return false;
@@ -274,8 +282,20 @@ export function FornecedorDetalhePage() {
                       {!v.ativo && <span className="ml-2 text-xs">(não vende mais)</span>}
                     </td>
                     <td>{descreverEmbalagem(v.tipo_embalagem, v.unidades_por_embalagem)}</td>
-                    <td className="num">{moeda(v.preco_atual)}</td>
-                    <td className="num">{moedaUnitaria(v.preco_unitario)}</td>
+                    {semPreco(v) && custoProduto(v) !== null ? (
+                      <>
+                        <td className="num" title="Sem preço deste fornecedor: custo do produto (última entrada ou o do cadastro). Toque em Atualizar para gravar o preço do fornecedor.">
+                          <span className="text-texto-suave italic">{moeda(custoProduto(v)! * v.unidades_por_embalagem)}</span>
+                          <span className="block text-[11px] text-marrom">custo do produto</span>
+                        </td>
+                        <td className="num text-texto-suave italic">{moedaUnitaria(custoProduto(v))}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="num">{moeda(v.preco_atual)}</td>
+                        <td className="num">{moedaUnitaria(v.preco_unitario)}</td>
+                      </>
+                    )}
                     <td className="text-xs text-texto-suave">{v.preco_atualizado_em ? dataBR(v.preco_atualizado_em) : "—"}</td>
                     <td>
                       <Button size="sm" variant="fantasma" onClick={() => setVinculoAberto(v)}>

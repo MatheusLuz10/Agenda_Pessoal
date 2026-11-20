@@ -26,9 +26,11 @@ begin
      and current_user not in ('anon', 'authenticated') then
     return old;
   end if;
-  -- juntar produtos (0057): só troca o produto, dentro da mesma transação
+  -- juntar produtos (0057): só troca o produto, dentro da mesma transação e
+  -- só dentro da função (security definer), como na exclusão acima
   if tg_op = 'UPDATE'
-     and current_setting('deusede.juntando_produtos', true) = txid_current()::text then
+     and current_setting('deusede.juntando_produtos', true) = txid_current()::text
+     and current_user not in ('anon', 'authenticated') then
     return new;
   end if;
   raise exception 'Registros de % são permanentes e não podem ser alterados nem excluídos.', tg_table_name;
@@ -39,7 +41,7 @@ create or replace function deusede.juntar_produtos(p jsonb)
 returns jsonb language plpgsql security definer set search_path = deusede as $$
 declare
   v_or deusede.produtos; v_de deusede.produtos;
-  v_mov int; v_notas int; v_vendas int; v_ped int := 0; n int;
+  v_mov int; v_notas int; v_vendas int; v_ped int := 0; n int; v_conflito text;
   r record;
 begin
   perform deusede.exigir_edicao();
@@ -47,6 +49,17 @@ begin
   select * into v_de from deusede.produtos where id = deusede.uid(p, 'destino_id') for update;
   if v_or.id is null or v_de.id is null then raise exception 'Produto não encontrado.'; end if;
   if v_or.id = v_de.id then raise exception 'Escolha dois produtos diferentes.'; end if;
+  -- pedido com os dois na mesma embalagem viraria item repetido: avisa antes
+  select deusede.formatar_numero('PED', pe.numero) into v_conflito
+    from deusede.pedido_itens a
+    join deusede.pedido_itens b on b.pedido_id = a.pedido_id and b.tipo_embalagem = a.tipo_embalagem
+                               and b.unidades_por_embalagem = a.unidades_por_embalagem and b.produto_id = v_de.id
+    join deusede.pedidos pe on pe.id = a.pedido_id
+   where a.produto_id = v_or.id
+   limit 1;
+  if v_conflito is not null then
+    raise exception 'O pedido % tem os dois produtos na mesma embalagem. Tire um deles do pedido antes de juntar.', v_conflito;
+  end if;
 
   perform set_config('deusede.juntando_produtos', txid_current()::text, true);
 
