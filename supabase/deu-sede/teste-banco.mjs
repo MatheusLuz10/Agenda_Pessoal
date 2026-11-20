@@ -2116,5 +2116,27 @@ await as(LEITOR);
 await rpcErr("perfil consulta não exclui nota", "excluir_entrada_nota", { id: id62 }, /permissão/);
 await asSuper();
 
+console.log("\n65) LIMPAR PEDIDOS (0060)");
+await as(ADMIN);
+const mk65 = async (lote) => (await rpc("gerar_pedidos", { lote_id: lote,
+  itens: [{ fornecedor_id: fa.id, produto_id: refri.id, tipo_embalagem: "fardo", unidades_por_embalagem: 6, quantidade_embalagens: 2, preco_embalagem: 30 }],
+  fornecedores: [{ fornecedor_id: fa.id }] })).pedidos[0];
+const pA65 = await mk65("65656565-6565-6565-6565-656565656561");
+await rpcOk("pedido A com conta à vista", "lancar_conta_pagar", { pedido_id: pA65.id, forma: "a_vista" });
+const pB65 = await mk65("65656565-6565-6565-6565-656565656562");
+let st65 = (await rpc("obter_pedido", { id: pB65.id })).status;
+if (st65 === "em_elaboracao") await rpc("mudar_status_pedido", { id: pB65.id, status: "aprovado" });
+if ((await rpc("obter_pedido", { id: pB65.id })).status === "aprovado") await rpc("mudar_status_pedido", { id: pB65.id, status: "enviado" });
+const itB65 = (await rpc("obter_pedido", { id: pB65.id })).itens[0];
+await rpcOk("pedido B recebido em parte", "registrar_recebimento", { pedido_id: pB65.id, chave_idempotencia: "65656565-0000-0000-0000-000000000001", itens: [{ pedido_item_id: itB65.id, quantidade_recebida: 1, quantidade_danificada: 0 }] });
+const ex65 = await rpcOk("limpa os dois", "excluir_pedidos", { ids: [pA65.id, pB65.id] });
+ex65?.excluidos?.length === 1 && ex65?.bloqueados?.length === 1 && /recebimento/.test(ex65.bloqueados[0].motivo) ? pass("apaga o sem recebimento; o recebido fica, com o motivo") : bad("limpar", JSON.stringify(ex65));
+await asSuper();
+const r65 = await one("select (select count(*) from deusede.pedidos where id = $1)::int ped, (select count(*) from deusede.contas_pagar where pedido_id = $1)::int contas, (select count(*) from deusede.eventos where entidade = 'pedido' and entidade_id = $1)::int ev", [pA65.id]);
+r65.ped + r65.contas + r65.ev === 0 ? pass("sem sobra: pedido, conta e histórico apagados") : bad("sobras", JSON.stringify(r65));
+await as(LEITOR);
+await rpcErr("perfil consulta não limpa pedidos", "excluir_pedidos", { ids: [pB65.id] }, /Só administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
