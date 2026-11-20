@@ -3,6 +3,7 @@ import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
 import { Link } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
+import { LimparPedidos } from "./LimparPedidos";
 import { LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -36,9 +37,12 @@ export function PedidosPage() {
         title="Pedidos de compra"
         description="Pedidos enviados aos fornecedores e o andamento de cada entrega."
         actions={
-          <LinkBotao to={rota("pedidos", "montar")}>
-            <ShoppingCart className="size-4" /> Montar pedido
-          </LinkBotao>
+          <>
+            <LimparPedidos />
+            <LinkBotao to={rota("pedidos", "montar")}>
+              <ShoppingCart className="size-4" /> Montar pedido
+            </LinkBotao>
+          </>
         }
       />
       <AvisoDaAba chave="pedidos" />

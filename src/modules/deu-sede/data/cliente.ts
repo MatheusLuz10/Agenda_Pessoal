@@ -110,6 +110,7 @@ export type FuncaoRPC =
   | "braseiro_alterar_pagamento"
   | "braseiro_relatorio"
   | "excluir_venda"
+  | "excluir_pedidos"
   | "excluir_entrada_nota"
   | "juntar_produtos"
   | "excluir_produtos_de_vez"
@@ -159,6 +160,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   juntar_produtos: "0057_juntar_produtos.sql",
   excluir_entrada_nota: "0058_excluir_entrada_nota.sql",
   excluir_venda: "0059_excluir_venda.sql",
+  excluir_pedidos: "0060_excluir_pedidos.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0048_documentos.sql",
   documento_registrar: "0048_documentos.sql",
@@ -384,6 +386,7 @@ const ESCRITAS = new Set<string>([
   // cardápio do BRASEIRO: grava só com internet (sem fila)
   "braseiro_salvar_item",
   "excluir_venda",
+  "excluir_pedidos",
   "excluir_entrada_nota",
   "juntar_produtos",
   "excluir_produtos_de_vez",
