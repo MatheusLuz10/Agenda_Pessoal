@@ -2035,5 +2035,17 @@ const sc = (await rpc("estoque", {})).find((e) => e.produto_id === cig.id);
 num(sc?.saldo_unidades) === 17 ? pass("sobram 17 cigarros (40 − 20 − 3)") : bad("saldo cigarro", sc?.saldo_unidades);
 await asSuper();
 
+console.log("\n60) PREÇO NO FORNECEDOR VINDO DAS NOTAS (0056)");
+await asSuper();
+const f60 = (await one("insert into deusede.fornecedores (nome) values ('Fornecedor 60') returning id")).id;
+const p60 = (await one("select id from deusede.produtos where ativo limit 1")).id;
+const u60 = (await one("select unidades_por_embalagem u from deusede.produtos where id = $1", [p60])).u;
+await db.query("insert into deusede.fornecedor_produtos (fornecedor_id, produto_id, tipo_embalagem, unidades_por_embalagem, preco_origem) values ($1, $2, 'caixa', $3, 'manual')", [f60, p60, u60]);
+const n60 = (await one("insert into deusede.notas_entrada (fornecedor_id, fornecedor_nome, numero_nota) values ($1, 'Fornecedor 60', '6060') returning id", [f60])).id;
+await db.query("insert into deusede.notas_entrada_itens (nota_id, produto_id, produto_nome, tipo_embalagem, unidades_por_embalagem, quantidade_embalagens, preco_embalagem) values ($1, $2, 'x', 'caixa', $3, 1, 48)", [n60, p60, u60]);
+await db.exec(readFileSync(new URL("0056_preco_fornecedor_das_notas.sql", dir), "utf8"));
+num((await one("select preco_atual from deusede.fornecedor_produtos where fornecedor_id = $1 and produto_id = $2", [f60, p60])).preco_atual) === 48
+  ? pass("vínculo sem preço ganha o preço da última nota do fornecedor") : bad("preço da nota no vínculo");
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
