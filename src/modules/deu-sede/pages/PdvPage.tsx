@@ -903,7 +903,9 @@ function Vendas() {
   );
 
   return (
-    <div className="grid gap-4">
+    // minmax(0,1fr): a fileira de períodos rola por dentro e não alarga a
+    // tela (no celular a lixeira e o "Cancelar" das vendas ficavam fora)
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} comHoje />
       {(resumo.erro || lista.erro) && <Aviso tom="erro">{resumo.erro ?? lista.erro}</Aviso>}
       {r && (
