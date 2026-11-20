@@ -72,7 +72,9 @@ export function embalagemDaUnidade(unidade: string | null): { tipo: Embalagem; u
   if (/^(pct|pt|pc|pacote|pack|pk)/.test(x)) return { tipo: "pack", unidades };
   if (/^(eng|engradado)/.test(x)) return { tipo: "engradado", unidades };
   if (/^(gf|garraf)/.test(x)) return { tipo: "garrafao", unidades };
-  if (/^(cart|maco)/.test(x)) return { tipo: "carteira", unidades: unidades ?? 20 };
+  if (/^cart/.test(x)) return { tipo: "carteira", unidades: unidades ?? 20 };
+  // maço de cigarro: 10 carteiras de 20 = 200 cigarros ("MC 10" = 10 carteiras)
+  if (/^(maco|mc)/.test(x)) return { tipo: "maco", unidades: unidades === null ? 200 : unidades <= 20 ? unidades * 20 : unidades };
   return { tipo: "caixa", unidades };
 }
 

@@ -293,10 +293,10 @@ function Formulario({
                 <SelectCategoria
                   id={id}
                   valor={categoriaId}
-                  aoMudar={(c) => {
+                  aoMudar={(c, nomeCat) => {
                     setCategoriaId(c);
                     // cigarro: vende a carteira (c/ 20) ou o cigarro solto
-                    if (ehCigarro(categoriasVisiveis.find((x) => x.id === c)?.nome) && tipo !== "carteira") {
+                    if (ehCigarro(nomeCat ?? categoriasVisiveis.find((x) => x.id === c)?.nome) && tipo !== "carteira") {
                       setTipo("carteira");
                       setUnidades("20");
                     }
@@ -382,6 +382,12 @@ function Formulario({
             </fieldset>
           <fieldset className="flex flex-col gap-3 rounded-lg border border-linha p-3 sm:p-4">
             <legend className="px-1 text-sm font-semibold">Preço de custo e de venda</legend>
+            {cigarro && (
+              <p className="rounded-xl bg-offwhite px-3 py-2 text-sm text-texto">
+                Cigarro: o estoque fica em cigarros. No PDV vende a <strong>carteira (20)</strong> ou o <strong>cigarro solto</strong>. Na compra, na entrada
+                por nota escolha a embalagem <strong>Maço</strong> (10 carteiras = 200 cigarros).
+              </p>
+            )}
             <Interruptor ligado={consumoInterno} aoMudar={setConsumoInterno} rotulo="Consumo interno (não é vendido)" />
             {consumoInterno && (
               <p className="text-xs text-texto-suave">

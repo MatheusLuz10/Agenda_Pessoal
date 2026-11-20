@@ -8,6 +8,8 @@ export const EMBALAGENS: { valor: Embalagem; rotulo: string }[] = [
   { valor: "garrafao", rotulo: "Garrafão" },
   // cigarro: carteira c/ 20 (vende a carteira fechada ou o cigarro solto)
   { valor: "carteira", rotulo: "Carteira" },
+  // cigarro na compra: maço c/ 10 carteiras = 200 cigarros
+  { valor: "maco", rotulo: "Maço" },
   { valor: "unidade", rotulo: "Unidade" },
   { valor: "outro", rotulo: "Outro" },
 ];
@@ -199,6 +201,7 @@ const PLURAL: Record<Embalagem, string> = {
   engradado: "engradados",
   garrafao: "garrafões",
   carteira: "carteiras",
+  maco: "maços",
   unidade: "un",
   outro: "emb.",
 };

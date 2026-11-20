@@ -348,7 +348,16 @@ export function EntradaNotaPage() {
                     </Campo>
                     <Campo rotulo="Embalagem">
                       {(id) => (
-                        <Select id={id} value={l.tipo_embalagem} onChange={(e) => mudar(l.chave, { tipo_embalagem: e.target.value as Embalagem })}>
+                        <Select
+                          id={id}
+                          value={l.tipo_embalagem}
+                          onChange={(e) => {
+                            const t = e.target.value as Embalagem;
+                            // cigarro: maço = 10 carteiras de 20 = 200; carteira = 20
+                            const un = t === "maco" ? "200" : t === "carteira" ? "20" : undefined;
+                            mudar(l.chave, { tipo_embalagem: t, ...(un ? { unidades: un } : {}) });
+                          }}
+                        >
                           {EMBALAGENS.map((e) => (
                             <option key={e.valor} value={e.valor}>
                               {e.rotulo}

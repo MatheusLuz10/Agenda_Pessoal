@@ -2180,5 +2180,16 @@ await rpcOk("com estoque", "registrar_movimento_estoque", { produto_id: sp66.id,
 (await conta66()) === antes66 + 1 ? pass("produto de venda com estoque e sem preço acende") : bad("produto sem preço na bolinha", `${antes66} -> ${await conta66()}`);
 await asSuper();
 
+console.log("\n66) CIGARRO: COMPRA EM MAÇO (10 carteiras), VENDE CARTEIRA OU SOLTO (0062)");
+await as(ADMIN);
+const cg66 = await rpcOk("cigarro: carteira c/ 20, solto R$ 1,50, carteira R$ 25", "salvar_produto", { nome: "Cigarro Teste 66", categoria_id: catBebida, tipo_embalagem: "carteira", unidades_por_embalagem: 20, preco_venda: 1.5, preco_venda_embalagem: 25 });
+const n66 = await rpcOk("nota: 2 maços (200 cigarros cada) a R$ 200", "registrar_entrada_nota", { itens: [{ produto_id: cg66.id, tipo_embalagem: "maco", unidades_por_embalagem: 200, quantidade_embalagens: 2, preco_embalagem: 200 }] });
+num((await rpc("estoque", {})).find((e) => e.produto_id === cg66.id)?.saldo_unidades) === 400 ? pass("2 maços = 400 cigarros (20 carteiras) no estoque") : bad("maço no estoque");
+await rpcOk("vende 1 carteira", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: cg66.id, unidade_venda: "embalagem", quantidade: 1 }] });
+await rpcOk("vende 3 soltos", "registrar_venda", { forma_pagamento: "dinheiro", itens: [{ produto_id: cg66.id, unidade_venda: "unidade", quantidade: 3 }] });
+const e66 = (await rpc("estoque", {})).find((e) => e.produto_id === cg66.id);
+num(e66?.saldo_unidades) === 377 && Math.abs(num(e66?.ultimo_custo_unitario) - 1) < 1e-9 ? pass("sobram 377 cigarros; custo R$ 1,00 por cigarro (R$ 200 ÷ 200)") : bad("depois das vendas", JSON.stringify(e66));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

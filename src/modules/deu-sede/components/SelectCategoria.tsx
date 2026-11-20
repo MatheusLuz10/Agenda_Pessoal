@@ -18,7 +18,8 @@ export function SelectCategoria({
 }: {
   id?: string;
   valor: string;
-  aoMudar: (id: string) => void;
+  /** id da categoria (e o nome, útil quando acabou de ser criada) */
+  aoMudar: (id: string, nome?: string) => void;
   /** categorias que aparecem (as ativas, mais a do produto se estiver inativa) */
   categorias: Pick<Categoria, "id" | "nome">[];
   /** não usado mais (antes: botão só com o "+") */
@@ -42,7 +43,7 @@ export function SelectCategoria({
     if (!n) return setErro("Informe o nome da categoria.");
     const existente = lista.find((c) => c.nome.trim().toLowerCase() === n.toLowerCase());
     if (existente) {
-      aoMudar(existente.id);
+      aoMudar(existente.id, existente.nome);
       setCriando(false);
       return;
     }
@@ -51,7 +52,7 @@ export function SelectCategoria({
     try {
       const criada = await executar<Categoria>("salvar_categoria", { nome: n });
       setCriadas((cs) => [...cs, { id: criada.id, nome: criada.nome }]);
-      aoMudar(criada.id);
+      aoMudar(criada.id, criada.nome);
       setCriando(false);
     } catch (e) {
       setErro((e as Error).message);
@@ -72,7 +73,7 @@ export function SelectCategoria({
 
   return (
     <div className="flex flex-col gap-2">
-      <Select id={id} value={criando ? NOVA : valor} onChange={(e) => (e.target.value === NOVA ? abrir() : aoMudar(e.target.value))}>
+      <Select id={id} value={criando ? NOVA : valor} onChange={(e) => (e.target.value === NOVA ? abrir() : aoMudar(e.target.value, lista.find((c) => c.id === e.target.value)?.nome))}>
         <option value="">Escolha…</option>
         <option value={NOVA}>+ Adicionar categoria</option>
         {lista.map((c) => (
