@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useTituloDaTela } from "@/components/layout/tituloTela";
 import { ArrowDown, ArrowLeft, ArrowUp, Menu, RotateCcw, X, type LucideIcon } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,8 @@ export function Shell({
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  // celular: a barra de cima mostra o nome da tela (como um aplicativo)
+  const tituloTela = useTituloDaTela();
   // "Voltar" em todas as telas: volta para a página anterior do app; sem
   // página anterior (abriu direto), sobe para a aba ou para o início.
   const acima = destinoAcima(pathname, itens, marca.to);
@@ -217,7 +220,7 @@ export function Shell({
       </aside>}
 
       {/* ---------- Celular: cabeçalho ---------- */}
-      {!telaCheia && <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-verde px-4 lg:hidden">
+      {!telaCheia && <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-3 bg-verde px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex min-w-0 items-center gap-1">
           {podeVoltar && (
             <button
@@ -230,7 +233,11 @@ export function Shell({
               <ArrowLeft className="size-5" />
             </button>
           )}
-          <LogoMarca marca={marca} horizontal />
+          {tituloTela ? (
+            <h1 className="truncate text-lg font-bold text-creme">{tituloTela}</h1>
+          ) : (
+            <LogoMarca marca={marca} horizontal />
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {pessoa}
@@ -264,7 +271,7 @@ export function Shell({
       {!telaCheia && aviso}
 
       <main className={cn(
-        "mx-auto w-full max-w-6xl px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-3 lg:pb-10",
+        "mx-auto w-full max-w-6xl px-4 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-3 lg:pb-10",
         telaCheia && "h-dvh max-w-none overflow-hidden p-0",
       )}>{children}</main>
 

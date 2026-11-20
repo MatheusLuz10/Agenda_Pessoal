@@ -200,3 +200,85 @@
 .dark .bg-white {
   background-color: var(--superficie);
 }
+
+/* ---------------------------------------------------------------------
+   CELULAR EM FORMATO DE APLICATIVO (até 1023 px). Só aparência: nada de
+   cor, função ou dado muda. No computador continua tudo como site.
+   --------------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  html,
+  body {
+    overscroll-behavior-y: none; /* sem "puxar" a página inteira como site */
+  }
+  body {
+    touch-action: manipulation; /* sem zoom por toque duplo e sem atraso no toque */
+  }
+  button,
+  a,
+  [role="button"],
+  label {
+    -webkit-user-select: none;
+    user-select: none; /* tocar e segurar não seleciona o texto do botão */
+    -webkit-touch-callout: none;
+  }
+  /* o iPhone dá zoom em campo com letra menor que 16 px */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* Tabelas viram cartões no celular */
+@media (max-width: 639px) {
+  .tabela-app table {
+    min-width: 0 !important;
+  }
+  .tabela-app thead {
+    display: none;
+  }
+  .tabela-app tbody,
+  .tabela-app tr {
+    display: block;
+  }
+  .tabela-app tr {
+    margin: 0.5rem 0.75rem;
+    border: 1px solid var(--color-linha, var(--border));
+    border-radius: 1rem;
+    background: var(--color-superficie, var(--card));
+    padding: 0.35rem 0;
+  }
+  .tabela-app td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-top: 0 !important;
+    padding: 0.3rem 0.85rem !important;
+    text-align: right !important;
+  }
+  .tabela-app td:first-child {
+    text-align: left !important;
+    font-size: 1rem;
+  }
+  .tabela-app td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-texto-suave, currentColor);
+  }
+  .tabela-app td:first-child::before,
+  .tabela-app td[data-label=""]::before {
+    content: none;
+  }
+  .tabela-app td:empty {
+    display: none;
+  }
+  .tabela-app tfoot tr {
+    display: block;
+  }
+}
