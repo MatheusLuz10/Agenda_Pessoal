@@ -13,6 +13,9 @@ import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
 import { arredondar, descreverEmbalagem, EMBALAGENS, lerDecimal, moeda, moedaUnitaria, paraCampo, UNIDADES_MEDIDA } from "@/modules/deu-sede/domain/formatos";
 
+/** Categoria de cigarro: o produto vende a carteira e o cigarro solto. */
+const ehCigarro = (nome: string | null | undefined) => /cigarr/i.test(nome ?? "");
+
 export function ProdutoFormPage() {
   const { id } = useParams();
   const { dados, erro, produtos, vinculosPorProduto } = useCadastros();
@@ -251,7 +254,7 @@ function Formulario({
       : custoUnitario !== null
         ? `Custo do fornecedor: ${moedaUnitaria(custoUnitario)} por unidade.`
         : "Quanto você paga. Opcional.";
-  const ajudaVendaUnidade = "Preço que aparece no PDV.";
+
   // fornecedor: mostra o preço dele e o que muda ao salvar
   const nomeFornecedor = (fid: string) => fornecedores.find((f) => f.id === fid)?.nome ?? (fornecedorCriado?.id === fid ? fornecedorCriado.nome : "fornecedor inativo");
   const custoLido = lerDecimal(custo);
@@ -273,6 +276,8 @@ function Formulario({
 
   const voltar = produto ? rota("produtos", produto.id) : rota("produtos");
   const categoriasVisiveis = categorias.filter((c) => c.ativo || c.id === categoriaId);
+  const cigarro = ehCigarro(categoriasVisiveis.find((x) => x.id === categoriaId)?.nome) || tipo === "carteira";
+  const ajudaVendaUnidade = cigarro ? "Preço do cigarro solto (varejo) no PDV." : "Preço que aparece no PDV.";
 
   return (
     <>
@@ -284,7 +289,21 @@ function Formulario({
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Categoria" obrigatorio>
-              {(id) => <SelectCategoria id={id} valor={categoriaId} aoMudar={setCategoriaId} categorias={categoriasVisiveis} />}
+              {(id) => (
+                <SelectCategoria
+                  id={id}
+                  valor={categoriaId}
+                  aoMudar={(c) => {
+                    setCategoriaId(c);
+                    // cigarro: vende a carteira (c/ 20) ou o cigarro solto
+                    if (ehCigarro(categoriasVisiveis.find((x) => x.id === c)?.nome) && tipo !== "carteira") {
+                      setTipo("carteira");
+                      setUnidades("20");
+                    }
+                  }}
+                  categorias={categoriasVisiveis}
+                />
+              )}
             </Campo>
             <Campo rotulo="Marca">{(id) => <Input id={id} value={marca} onChange={(e) => setMarca(e.target.value)} />}</Campo>
           </div>
@@ -380,12 +399,12 @@ function Formulario({
                   <Input id={id} inputMode="decimal" placeholder="Ex.: 30" value={margem} disabled={custoBase === null} onChange={(e) => mudarMargem(e.target.value)} />
                 )}
               </Campo>
-              <Campo rotulo="Venda por unidade" ajuda={ajudaVendaUnidade}>
+              <Campo rotulo={cigarro ? "Venda do cigarro solto (unidade)" : "Venda por unidade"} ajuda={ajudaVendaUnidade}>
                 {(id) => <Input id={id} inputMode="decimal" placeholder="Ex.: 4,50" value={vendaUnidade} onChange={(e) => mudarVendaUnidade(e.target.value)} />}
               </Campo>
               {variasUnidades && (
                 <Campo
-                  rotulo={`Venda da embalagem fechada (${descreverEmbalagem(tipo, unidadesNum).toLowerCase()})`}
+                  rotulo={cigarro ? `Venda da carteira fechada (${descreverEmbalagem(tipo, unidadesNum).toLowerCase()})` : `Venda da embalagem fechada (${descreverEmbalagem(tipo, unidadesNum).toLowerCase()})`}
                   ajuda={sugestaoEmbalagem === null ? "Opcional." : `Em branco: ${moeda(sugestaoEmbalagem)} (unidade × ${unidadesNum}).`}
                 >
                   {(id) => (

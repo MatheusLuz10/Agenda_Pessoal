@@ -314,7 +314,7 @@ function Vender() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => adicionar(p, "unidade")} disabled={semSaldo}>
-                        <Plus className="size-3.5" /> 1 un {pu !== null ? `· ${moeda(pu)}` : ""}
+                        <Plus className="size-3.5" /> {p.tipo_embalagem === "carteira" ? "1 cigarro" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
                       </Button>
                       {p.unidades_por_embalagem > 1 && (
                         <Button size="sm" variant="contorno" onClick={() => adicionar(p, "embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
