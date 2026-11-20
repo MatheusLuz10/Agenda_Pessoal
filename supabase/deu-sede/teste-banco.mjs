@@ -2180,7 +2180,7 @@ await rpcOk("com estoque", "registrar_movimento_estoque", { produto_id: sp66.id,
 (await conta66()) === antes66 + 1 ? pass("produto de venda com estoque e sem preço acende") : bad("produto sem preço na bolinha", `${antes66} -> ${await conta66()}`);
 await asSuper();
 
-console.log("\n66) CIGARRO: COMPRA EM MAÇO (10 carteiras), VENDE CARTEIRA OU SOLTO (0062)");
+console.log("\n67) CIGARRO: COMPRA EM MAÇO (10 carteiras), VENDE CARTEIRA OU SOLTO (0062)");
 await as(ADMIN);
 const cg66 = await rpcOk("cigarro: carteira c/ 20, solto R$ 1,50, carteira R$ 25", "salvar_produto", { nome: "Cigarro Teste 66", categoria_id: catBebida, tipo_embalagem: "carteira", unidades_por_embalagem: 20, preco_venda: 1.5, preco_venda_embalagem: 25 });
 const n66 = await rpcOk("nota: 2 maços (200 cigarros cada) a R$ 200", "registrar_entrada_nota", { itens: [{ produto_id: cg66.id, tipo_embalagem: "maco", unidades_por_embalagem: 200, quantidade_embalagens: 2, preco_embalagem: 200 }] });
