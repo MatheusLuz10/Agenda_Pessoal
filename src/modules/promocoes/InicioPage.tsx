@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ScanBarcode, ShoppingCart } from "lucide-react";
 import { Carrossel, type Slide } from "@/modules/promocoes/Carrossel";
 import { IconeChama } from "@/modules/braseiro/ilustracoes";
+import { useSenha } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import "@/modules/braseiro/braseiro.css";
 
 // Página inicial do app: banners de promoção do BRASEIRO e da DEU SEDE!
@@ -154,22 +156,27 @@ function Banner({ p }: { p: Promocao }) {
 }
 
 export function InicioPage() {
-  const slides: Slide[] = PROMOCOES.map((p) => ({ id: p.id, rotulo: p.rotulo, conteudo: <Banner p={p} /> }));
+  // Braseiro: só para o Matheus Luz
+  const { operador } = useSenha();
+  const braseiro = veBraseiro(operador?.nome);
+  const slides: Slide[] = PROMOCOES.filter((p) => braseiro || p.marca !== "braseiro").map((p) => ({ id: p.id, rotulo: p.rotulo, conteudo: <Banner p={p} /> }));
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-verde sm:text-3xl">Promoções</h1>
-        <p className="mt-1 text-sm text-texto-suave">Braseiro e DEU SEDE! · promoções de exemplo</p>
+        <p className="mt-1 text-sm text-texto-suave">{braseiro ? "Braseiro e DEU SEDE!" : "DEU SEDE!"} · promoções de exemplo</p>
       </div>
       <Carrossel slides={slides} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Link to="/braseiro" className="flex items-center gap-3 rounded-2xl bg-[#0b0b0c] p-4 text-white transition-transform hover:-translate-y-0.5">
-          <IconeChama className="h-10 w-8 shrink-0" />
-          <span>
-            <span className="block font-black tracking-[0.2em] text-[#d7261e]">BRASEIRO</span>
-            <span className="text-sm text-[#b8b1a8]">Espetinhos na brasa</span>
-          </span>
-        </Link>
+      <div className={`grid grid-cols-1 gap-3 ${braseiro ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {braseiro && (
+          <Link to="/braseiro" className="flex items-center gap-3 rounded-2xl bg-[#0b0b0c] p-4 text-white transition-transform hover:-translate-y-0.5">
+            <IconeChama className="h-10 w-8 shrink-0" />
+            <span>
+              <span className="block font-black tracking-[0.2em] text-[#d7261e]">BRASEIRO</span>
+              <span className="text-sm text-[#b8b1a8]">Espetinhos na brasa</span>
+            </span>
+          </Link>
+        )}
         <Link to="/pdv" className="flex items-center gap-3 rounded-2xl border border-linha bg-superficie p-4 transition-transform hover:-translate-y-0.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amarelo text-verde">
             <ScanBarcode className="size-5" />

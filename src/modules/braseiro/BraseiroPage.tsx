@@ -8,6 +8,7 @@ import { BraseiroGerenciar } from "@/modules/braseiro/BraseiroGerenciar";
 import { BraseiroCardapio } from "@/modules/braseiro/BraseiroCardapio";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import "@/modules/braseiro/braseiro.css";
 
 // BRASEIRO — aba com visual próprio (preto e vermelho).
@@ -18,6 +19,17 @@ import "@/modules/braseiro/braseiro.css";
 
 type Aba = "pdv" | "gerenciar" | "cardapio";
 
+function BraseiroFechado() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-fundo p-6 text-center">
+      <p className="text-lg font-semibold text-verde">O BRASEIRO é só do Matheus Luz.</p>
+      <Link to="/" className="rounded-xl bg-amarelo px-4 py-2 font-semibold text-verde">
+        Voltar ao início
+      </Link>
+    </div>
+  );
+}
+
 export function BraseiroPage() {
   const [aba, setAba] = useState<Aba>("pdv");
   const [aviso, setAviso] = useState<string | null>(null);
@@ -26,6 +38,8 @@ export function BraseiroPage() {
   const { pedirSenha, liberada, operador } = useSenha();
   // aba "Cardápio" (QR code e impressão): só o Matheus Luz
   const ehMatheus = operador?.nome === "Matheus Luz";
+  // o BRASEIRO inteiro é só do Matheus Luz
+  if (!veBraseiro(operador?.nome)) return <BraseiroFechado />;
 
   function aoVender(v: VendaFeita) {
     setAviso(v.numero !== null ? `Venda #${String(v.numero).padStart(3, "0")} registrada!` : "Venda guardada (sem internet: o número sai quando enviar).");
