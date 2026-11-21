@@ -172,8 +172,11 @@ end $$;
 -- produto que é combo não vira combo de outro jeito; produto de dentro de combo não some
 -- PDV: combo mostra quantos dá para montar (o "estoque" dele)
 create or replace function deusede.pdv_produtos(p jsonb default '{}')
-returns jsonb language sql stable as $$
-  select coalesce(jsonb_agg(jsonb_build_object(
+returns jsonb language plpgsql stable as $$
+begin
+  -- (plpgsql: a 0068 muda a tabela de combos; rodar esta de novo não quebra)
+  return (
+select coalesce(jsonb_agg(jsonb_build_object(
       'produto_id', pr.id, 'nome', pr.nome, 'codigo', pr.codigo, 'marca', pr.marca,
       'categoria_id', pr.categoria_id, 'categoria_nome', e.categoria_nome,
       'tipo_embalagem', pr.tipo_embalagem, 'unidades_por_embalagem', pr.unidades_por_embalagem,
@@ -185,7 +188,8 @@ returns jsonb language sql stable as $$
   join deusede.vw_estoque e on e.produto_id = pr.id
   left join deusede.combos cb on cb.produto_id = pr.id
   where pr.ativo and not pr.consumo_interno
-$$;
+  );
+end $$;
 
 -- cancelar: devolve ao estoque exatamente o que a venda tirou (vale para combo)
 create or replace function deusede.cancelar_venda(p jsonb)

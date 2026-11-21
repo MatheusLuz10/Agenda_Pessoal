@@ -63,7 +63,7 @@ function nomeArquivo(r: Relatorio, ext: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   return `deu-sede-${base}-${hoje}.${ext}`;
 }
 
@@ -250,4 +250,37 @@ export async function exportarExcel(r: Relatorio) {
 
   const buffer = await wb.xlsx.writeBuffer();
   baixar(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nomeArquivo(r, "xlsx"));
+}
+
+const escapar = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Word (.doc): o Word abre e edita normalmente (tabelas com as cores da DEU SEDE!). */
+export function exportarWord(r: Relatorio) {
+  const direita = (f?: Formato) => f && f !== "texto" && f !== "data";
+  const celula = (v: string | number | null, f: Formato | undefined, tag = "td") =>
+    `<${tag} style="border:1px solid #E6DAC4;padding:4px 6px;${direita(f) ? "text-align:right;" : ""}">${escapar(formatar(v, f))}</${tag}>`;
+  const tabelas = r.tabelas
+    .map(
+      (t) => `<h3 style="color:#1E2A24;margin:16px 0 6px">${escapar(t.titulo)}</h3>
+<table style="border-collapse:collapse;width:100%;font-size:9pt">
+<thead><tr>${t.colunas.map((c) => `<th style="background:#1E2A24;color:#F2E8D5;padding:4px 6px;border:1px solid #1E2A24;${direita(c.formato) ? "text-align:right;" : "text-align:left;"}">${escapar(c.titulo)}</th>`).join("")}</tr></thead>
+<tbody>${t.linhas.map((l) => `<tr>${l.map((v, i) => celula(v, t.colunas[i]?.formato)).join("")}</tr>`).join("\n")}</tbody>
+${t.totais ? `<tfoot><tr style="background:#F2E8D5;font-weight:bold">${t.totais.map((v, i) => (v === null ? '<td style="border:1px solid #E6DAC4"></td>' : celula(v, t.colunas[i]?.formato))).join("")}</tr></tfoot>` : ""}
+</table>`,
+    )
+    .join("\n");
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${escapar(r.titulo)}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
+<style>@page { size: A4; margin: 1.5cm; } body { font-family: Calibri, Arial, sans-serif; color: #1E2A24; font-size: 10pt; }</style></head>
+<body>
+<p style="background:#1E2A24;color:#F2E8D5;padding:10px 12px;margin:0;font-size:16pt;font-weight:bold">${escapar(r.empresa || "DEU SEDE!")}</p>
+<p style="background:#E2A31A;height:3px;margin:0 0 10px;font-size:1pt">&nbsp;</p>
+<h2 style="margin:0 0 4px">${escapar(r.titulo)}</h2>
+<p style="margin:0">Período: ${escapar(r.periodo)}<br>Emitido em: ${escapar(dataHoraBR(new Date().toISOString()))}${r.filtros.length ? `<br>Filtros: ${escapar(r.filtros.join(" · "))}` : ""}</p>
+${r.observacao ? `<p style="color:#8B5A2B"><i>${escapar(r.observacao)}</i></p>` : ""}
+${r.resumo.length ? `<table style="border-collapse:collapse;margin-top:10px;font-size:10pt">${r.resumo.map(([k, v]) => `<tr><td style="padding:3px 10px 3px 0">${escapar(k)}</td><td style="padding:3px 0;font-weight:bold;text-align:right">${escapar(v)}</td></tr>`).join("")}</table>` : ""}
+${tabelas}
+</body></html>`;
+  baixar(new Blob(["﻿", html], { type: "application/msword" }), nomeArquivo(r, "doc"));
 }
