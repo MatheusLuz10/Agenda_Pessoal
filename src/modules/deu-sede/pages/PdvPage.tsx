@@ -202,6 +202,8 @@ function Vender() {
         itens: carrinho.map((i) =>
           i.avulso
             ? { descricao: i.produto.nome, quantidade: i.quantidade, preco_unitario: precoItem(i), custo_unitario: i.avulso.custo }
+            : i.produto.combo
+            ? { combo_id: i.produto.produto_id, quantidade: i.quantidade, preco_unitario: precoItem(i) }
             : { produto_id: i.produto.produto_id, unidade_venda: i.unidade_venda, quantidade: i.quantidade, preco_unitario: precoItem(i) },
         ),
       }).catch((e) => {
@@ -255,7 +257,7 @@ function Vender() {
         const porItem = i.unidade_venda === "embalagem" ? Number(i.produto.unidades_por_embalagem) || 1 : 1;
         return {
           id: `${chaveFila}-${n}`,
-          produto_id: i.avulso ? null : i.produto.produto_id,
+          produto_id: i.avulso || i.produto.combo ? null : i.produto.produto_id,
           produto_nome: i.produto.nome,
           unidade_venda: i.unidade_venda,
           unidades_por_item: porItem,

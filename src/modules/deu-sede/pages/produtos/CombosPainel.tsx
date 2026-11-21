@@ -60,9 +60,8 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
   const [importando, setImportando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const combos = useMemo(() => (Array.isArray(dados) ? dados : []), [dados]);
-  const idsCombos = useMemo(() => new Set(combos.map((c) => c.id)), [combos]);
   // produtos que podem entrar num combo: ativos e que não são combo
-  const componentes = useMemo(() => produtos.filter((p) => p.ativo && !idsCombos.has(p.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), [produtos, idsCombos]);
+  const componentes = useMemo(() => produtos.filter((p) => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), [produtos]);
   const custoDe = useMemo(() => {
     const m = new Map<string, number | null>();
     const porEstoque = new Map(estoque.map((e) => [e.produto_id, e.ultimo_custo_unitario]));
@@ -70,7 +69,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
     return m;
   }, [produtos, estoque]);
   // produtos parecidos no estoque (possível cadastro repetido)
-  const repetidos = useMemo(() => produtosRepetidos(produtos.filter((p) => p.ativo && !idsCombos.has(p.id))), [produtos, idsCombos]);
+  const repetidos = useMemo(() => produtosRepetidos(produtos.filter((p) => p.ativo)), [produtos]);
   const precoDe = useMemo(() => new Map(produtos.map((p) => [p.id, precoUnidade(p)])), [produtos]);
   const grupos = useMemo(() => {
     const g = new Map<string, Combo[]>();
@@ -122,8 +121,8 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
             setEditando(null);
             aoFecharNovo();
           }}
-          aoSalvar={(nome) => {
-            setAviso(`Combo “${nome}” salvo.`);
+          aoSalvar={(texto) => {
+            setAviso(texto);
             setEditando(null);
             aoFecharNovo();
           }}
@@ -288,7 +287,8 @@ function ComboDialogo({
   precoDe: Map<string, number | null>;
   repetidos: Map<string, string[]>;
   aoFechar: () => void;
-  aoSalvar: (nome: string) => void;
+  /** recebe a mensagem para mostrar */
+  aoSalvar: (texto: string) => void;
 }) {
   const [nome, setNome] = useState(combo?.nome ?? "Combo ");
   const [grupo, setGrupo] = useState(combo?.grupo || "Whisky");
@@ -333,6 +333,21 @@ function ComboDialogo({
   }
   const mudar = (n: number, c: Partial<Componente>) => setItens((xs) => xs.map((x, i) => (i === n ? { ...x, ...c } : x)));
 
+  const [confirmandoApagar, setConfirmandoApagar] = useState(false);
+  async function apagar() {
+    if (!combo) return;
+    if (!confirmandoApagar) return setConfirmandoApagar(true);
+    setSalvando(true);
+    setErro(null);
+    try {
+      const r = await executar<{ apagado: boolean; nome: string }>("excluir_combo", { id: combo.id });
+      aoSalvar(r.apagado ? `Combo “${r.nome}” apagado.` : `Combo “${r.nome}” já foi vendido: ficou desativado (sai do PDV e as vendas continuam no relatório).`);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
   async function salvar() {
     const validos = itens.filter((i) => i.produto_id);
     if (nome.trim().length < 2) return setErro("Informe o nome do combo.");
@@ -354,7 +369,7 @@ function ComboDialogo({
         ativo,
         itens: validos.map((i) => ({ produto_id: i.produto_id, quantidade: lerDecimal(i.quantidade) })),
       });
-      aoSalvar(nome.trim());
+      aoSalvar(`Combo “${nome.trim()}” salvo.`);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -369,6 +384,11 @@ function ComboDialogo({
       aoFechar={aoFechar}
       rodape={
         <>
+          {combo && (
+            <Button variant="fantasma" onClick={() => void apagar()} disabled={salvando} className="sm:mr-auto">
+              <Trash2 className="size-4" /> {confirmandoApagar ? "Toque de novo para apagar" : "Apagar combo"}
+            </Button>
+          )}
           <Button variant="contorno" onClick={aoFechar}>
             Cancelar
           </Button>

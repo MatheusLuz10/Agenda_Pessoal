@@ -275,16 +275,14 @@ export function ProdutosPage() {
     );
   }
 
-  const categoriasCombo = useMemo(() => new Set([...categorias.values()].filter((c) => ["combo", "combos"].includes(c.nome.trim().toLowerCase())).map((c) => c.id)), [categorias]);
-  const ehCombo = (categoriaId: string) => categoriasCombo.has(categoriaId);
-  const qtdCombos = (dados?.produtos ?? []).filter((p) => ehCombo(p.categoria_id) && (status === "todos" || p.ativo === (status === "ativos"))).length;
+  // combos (0067) não são produtos: só a contagem da aba
+  const combosLista = useConsulta<{ id: string; ativo: boolean }[]>("listar_combos");
+  const qtdCombos = (Array.isArray(combosLista.dados) ? combosLista.dados : []).filter((c) => status === "todos" || c.ativo === (status === "ativos")).length;
   const estoquePorProduto = useMemo(() => new Map((estoque.dados ?? []).map((e) => [e.produto_id, e])), [estoque.dados]);
 
   const todas: LinhaProduto[] = useMemo(
     () =>
       (dados?.produtos ?? [])
-        // os combos ficam na aba própria
-        .filter((p) => !categoriasCombo.has(p.categoria_id))
         .map((p) => {
           const precos = (vinculosPorProduto.get(p.id) ?? []).filter((v) => v.ativo && v.preco_unitario !== null);
           const e = estoquePorProduto.get(p.id);
@@ -313,7 +311,7 @@ export function ProdutosPage() {
           };
         })
         .sort((a, b) => a.p.nome.localeCompare(b.p.nome, "pt-BR")),
-    [dados, categorias, categoriasCombo, vinculosPorProduto, estoquePorProduto],
+    [dados, categorias, vinculosPorProduto, estoquePorProduto],
   );
 
   const lista = useMemo(
