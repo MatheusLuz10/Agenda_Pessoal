@@ -64,7 +64,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
     <div className="grid gap-4">
       {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
       <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm text-texto-suave">
+        <p className="min-w-[15rem] flex-1 text-sm text-texto-suave">
           Combo = bebida + energético + gelo, com preço próprio. No PDV, ao vender o combo, sai do estoque cada produto de dentro.
         </p>
         <Button variant="contorno" onClick={() => setImportando(true)}>
@@ -96,10 +96,10 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
                   <tr key={c.id} className={cn(!c.ativo && "opacity-50")}>
                     <td>{c.linha || "—"}</td>
                     <td className="min-w-[14rem]">
-                      <p className="font-semibold whitespace-normal text-verde">
+                      <p className="max-w-[16rem] font-semibold whitespace-normal text-verde">
                         {c.nome} {!c.ativo && <Badge>inativo</Badge>}
                       </p>
-                      <p className="text-xs whitespace-normal text-texto-suave">{c.itens.map((i) => `${numero(i.quantidade)} × ${i.nome}`).join(" · ")}</p>
+                      <p className="max-w-[16rem] text-xs whitespace-normal text-texto-suave">{c.itens.map((i) => `${numero(i.quantidade)} × ${i.nome}`).join(" · ")}</p>
                     </td>
                     <td className="num">
                       {moeda(c.custo)}

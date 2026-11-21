@@ -248,14 +248,18 @@
     background: var(--color-superficie, var(--card));
     padding: 0.35rem 0;
   }
+  /* nome da coluna à esquerda (flutuando) e o conteúdo à direita, empilhado:
+     célula com duas linhas (ex.: nome + itens do combo) não fica lado a lado */
   .tabela-app td {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
+    display: block;
     border-top: 0 !important;
     padding: 0.3rem 0.85rem !important;
     text-align: right !important;
+  }
+  .tabela-app td::after {
+    content: "";
+    display: table;
+    clear: both;
   }
   .tabela-app td:first-child {
     text-align: left !important;
@@ -263,7 +267,8 @@
   }
   .tabela-app td::before {
     content: attr(data-label);
-    flex-shrink: 0;
+    float: left;
+    margin: 0.15rem 0.75rem 0 0;
     text-align: left;
     font-size: 0.7rem;
     font-weight: 600;

@@ -2191,7 +2191,7 @@ const e66 = (await rpc("estoque", {})).find((e) => e.produto_id === cg66.id);
 num(e66?.saldo_unidades) === 377 && Math.abs(num(e66?.ultimo_custo_unitario) - 1) < 1e-9 ? pass("sobram 377 cigarros; custo R$ 1,00 por cigarro (R$ 200 ÷ 200)") : bad("depois das vendas", JSON.stringify(e66));
 await asSuper();
 
-console.log("\n67) ENTREGA: FRETE FORA DO CAIXA (0063)");
+console.log("\n68) ENTREGA: FRETE FORA DO CAIXA (0063)");
 await as(ADMIN);
 const p67 = await rpcOk("produto", "salvar_produto", { nome: "Produto entrega 67", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 20 });
 await rpcOk("entrada", "registrar_movimento_estoque", { produto_id: p67.id, tipo: "entrada", quantidade: 10, custo: 10 });
@@ -2204,7 +2204,7 @@ const r67 = await rpcOk("relatório de entregas do dia", "relatorio_entregas", {
 num(r67?.total_fretes) >= 7 && r67?.itens?.some((i) => i.numero_formatado === v67.numero_formatado) ? pass("relatório de entregas soma o frete") : bad("relatório entregas", JSON.stringify(r67));
 await asSuper();
 
-console.log("\n68) COMBOS E DESCONTO AUTOMÁTICO (0064)");
+console.log("\n69) COMBOS E DESCONTO AUTOMÁTICO (0064)");
 await as(ADMIN);
 const w68 = await rpcOk("whisky", "salvar_produto", { nome: "Whisky Teste 68 1L", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 120 });
 const e68 = await rpcOk("energético", "salvar_produto", { nome: "Baly Teste 68 2L", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
@@ -2235,6 +2235,20 @@ const d68 = await rpcOk("desconto automático", "salvar_desconto_automatico", { 
 await rpcErr("desconto maior que o mínimo", "salvar_desconto_automatico", { condicao: "valor", minimo: 10, desconto: 20, desconto_tipo: "valor" }, /menor que o valor/);
 (await rpc("listar_descontos_automaticos", {})).some((x) => x.id === d68.id) ? pass("regra de desconto salva e listada") : bad("listar descontos");
 await rpcOk("apagar desconto", "excluir_desconto_automatico", { id: d68.id });
+await asSuper();
+
+console.log("\n70) PRODUTO DE COMBO NO EXCLUIR DE VEZ / EXCLUIR VENDA DE COMBO (0065)");
+await as(ADMIN);
+const s70 = await rpcOk("produto solto para excluir", "salvar_produto", { nome: "Solto Teste 70", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 3 });
+const x70 = await rpcOk("excluir de vez: gelo do combo + produto solto (não dá erro)", "excluir_produtos_de_vez", { ids: [g68.id, s70.id] });
+(x70?.excluidos ?? []).includes("Solto Teste 70") && (x70?.bloqueados ?? []).some((b) => b.nome === "Gelo Teste 68" && /dentro do combo Combo Teste 68/.test(b.motivo))
+  ? pass("o solto sai; o gelo fica de fora com o motivo do combo") : bad("excluir de vez com combo", JSON.stringify(x70));
+(await one(`select count(*)::int n from produtos where id = '${g68.id}'`)).n === 1 ? pass("gelo continua cadastrado") : bad("gelo sumiu");
+const v70 = await rpcOk("vende 1 combo", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: c68.id, quantidade: 1 }] });
+(await saldo68(w68.id)) === 1 && (await saldo68(g68.id)) === 6 ? pass("saiu 1 whisky e 3 gelos") : bad("saida combo 70");
+await rpcOk("excluir a venda do combo (0059)", "excluir_venda", { id: v70.id });
+(await saldo68(w68.id)) === 2 && (await saldo68(e68.id)) === 5 && (await saldo68(g68.id)) === 9
+  ? pass("excluir a venda do combo devolve os produtos de dentro") : bad("excluir venda combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id)].join());
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
