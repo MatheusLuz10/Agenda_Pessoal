@@ -172,7 +172,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   relatorio_entregas: "0063_entrega_frete.sql",
   gestao_vendas: "0066_gestao_vendas.sql",
   excluir_combo: "0067_combo_nao_e_produto.sql",
-  listar_combos: "0067_combo_nao_e_produto.sql",
+  listar_combos: "0068_preco_combo_pelos_produtos.sql",
   salvar_combo: "0067_combo_nao_e_produto.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",

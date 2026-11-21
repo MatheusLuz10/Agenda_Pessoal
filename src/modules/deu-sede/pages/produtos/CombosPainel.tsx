@@ -35,6 +35,8 @@ export interface Combo {
   desconto_lucro?: number | null;
   desconto_combo?: number;
   preco_sugerido?: number | null;
+  /** 0068: com % do lucro o preço é calculado na hora pelos preços atuais dos produtos */
+  preco_automatico?: boolean;
   itens: {
     produto_id: string;
     nome: string;
@@ -191,7 +193,6 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
   const venda = Number(c.venda_separada ?? 0);
   const lucroSep = Number(c.lucro_separado ?? 0);
   const desconto = Number(c.desconto_combo ?? 0);
-  const sugeridoDifere = c.preco_sugerido !== null && c.preco_sugerido !== undefined && Math.abs(Number(c.preco_sugerido) - Number(c.preco)) > 0.009;
   return (
     <Card className={cn("min-w-0 overflow-hidden", !c.ativo && "opacity-60")}>
       <div className="flex flex-wrap items-start gap-2 border-b border-linha px-4 py-3">
@@ -267,11 +268,11 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
             {moeda(c.contribuicao)} {c.margem !== null && <span className="font-normal text-texto-suave">· margem {numero(c.margem, 2)}%</span>}
           </dd>
         </div>
-        {sugeridoDifere && (
-          <p className="text-xs text-marrom">
-            Com os custos e preços de hoje, {numero(c.desconto_lucro ?? 0, 2)}% do lucro daria {moeda(c.preco_sugerido ?? 0)}. Toque em Editar para atualizar.
-          </p>
-        )}
+        <p className="text-xs text-texto-suave">
+          {c.preco_automatico
+            ? "Preço automático: acompanha o preço de venda atual dos produtos (muda sozinho quando você muda o preço em Produtos)."
+            : "Preço digitado: não muda quando o preço dos produtos muda."}
+        </p>
       </dl>
     </Card>
   );
@@ -328,7 +329,8 @@ function ComboDialogo({
   const pct = pctLucro.trim() === "" ? null : lerDecimal(pctLucro);
   // com o desconto sobre o lucro, o preço sai da conta (ainda dá para mudar à mão)
   const precoPelaRegra = pct !== null && pct >= 0 ? Math.round((vendaSep - Math.max(lucroSep, 0) * Math.min(pct, 100) / 100) * 100) / 100 : null;
-  const p = lerDecimal(preco) ?? 0;
+  // com %: o preço é sempre o da regra (o banco recalcula na hora)
+  const p = precoPelaRegra ?? lerDecimal(preco) ?? 0;
   const escolhidos = itens.map((i) => i.produto_id).filter(Boolean);
   const duplicados = new Set(escolhidos.filter((id, n) => escolhidos.indexOf(id) !== n));
   function mudarPct(v: string) {
@@ -472,11 +474,19 @@ function ComboDialogo({
           </div>
         </dl>
         <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Desconto sobre o lucro (%)" ajuda="Quanto do lucro o cliente ganha por levar em combo. Vazio = preço à mão.">
+          <Campo rotulo="Desconto sobre o lucro (%)" ajuda="Com %: o preço do combo é automático e acompanha o preço dos produtos. Vazio: você digita o preço.">
             {(id) => <Input id={id} inputMode="decimal" value={pctLucro} onChange={(e) => mudarPct(e.target.value)} placeholder="Ex.: 50" />}
           </Campo>
-          <Campo rotulo="Preço do combo (R$)" obrigatorio ajuda={precoPelaRegra !== null && Math.abs(precoPelaRegra - p) > 0.009 ? `Pela regra: ${moeda(precoPelaRegra)}` : undefined}>
-            {(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}
+          <Campo rotulo="Preço do combo (R$)" obrigatorio ajuda={precoPelaRegra !== null ? "Automático (pelo %)" : undefined}>
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                value={precoPelaRegra !== null ? paraCampo(precoPelaRegra, 2) : preco}
+                disabled={precoPelaRegra !== null}
+                onChange={(e) => setPreco(e.target.value)}
+              />
+            )}
           </Campo>
         </div>
         <dl className="grid grid-cols-3 gap-2 rounded-xl bg-offwhite/60 p-3 text-sm">

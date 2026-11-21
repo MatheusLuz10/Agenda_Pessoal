@@ -2266,5 +2266,24 @@ g70?.itens?.some((i) => i.venda_id === v67.id && i.categoria && num(i.subtotal) 
 await rpcErr("período invertido", "gestao_vendas", { de: "2026-02-01", ate: "2026-01-01" }, /antes da inicial/);
 await asSuper();
 
+console.log("\n71) PREÇO DO COMBO PELOS PREÇOS ATUAIS DOS PRODUTOS (0068)");
+await as(ADMIN);
+const p71 = await rpcOk("produto 71", "salvar_produto", { nome: "Whisky 71", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 100 });
+await rpcOk("entrada 71", "registrar_movimento_estoque", { produto_id: p71.id, tipo: "entrada", quantidade: 5, custo: 60 });
+const c71 = await rpcOk("combo com 50% do lucro", "salvar_combo", { nome: "Combo 71", preco: 80, desconto_lucro: 50, itens: [{ produto_id: p71.id, quantidade: 1 }] });
+const c71b = await rpcOk("combo com preço digitado", "salvar_combo", { nome: "Combo 71 fixo", preco: 95, itens: [{ produto_id: p71.id, quantidade: 1 }] });
+num(c71?.preco) === 80 && c71?.preco_automatico === true ? pass("venda 100, custo 60, 50% do lucro: combo R$ 80") : bad("combo 71", JSON.stringify(c71));
+const v71a = await rpcOk("venda do combo antes", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c71.id, quantidade: 1 }] });
+await rpcOk("muda o preço do produto para 120", "salvar_produto", { ...p71, preco_venda: 120 });
+const l71 = (await rpc("listar_combos", {}));
+num(l71.find((c) => c.id === c71.id)?.preco) === 90 && num(l71.find((c) => c.id === c71b.id)?.preco) === 95
+  ? pass("combo com % acompanha (R$ 90); combo de preço digitado fica R$ 95") : bad("preço acompanha", JSON.stringify(l71.filter((c) => c.nome.startsWith("Combo 71"))));
+num((await rpc("pdv_produtos", {})).find((x) => x.produto_id === c71.id)?.preco_venda) === 90 ? pass("PDV mostra R$ 90") : bad("pdv preço combo");
+const v71b = await rpcOk("venda do combo depois", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c71.id, quantidade: 1 }] });
+num(v71b?.total) === 90 && num((await one(`select total from vendas where id = '${v71a.id}'`)).total) === 80
+  ? pass("venda nova sai por R$ 90; a venda antiga continua R$ 80") : bad("vendas combo 71");
+num((await one(`select preco_venda from produtos where id = '${p71.id}'`)).preco_venda) === 120 ? pass("preço do produto continua o último salvo (R$ 120)") : bad("produto mudou");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
