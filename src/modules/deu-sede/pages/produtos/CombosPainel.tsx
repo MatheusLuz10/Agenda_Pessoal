@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Pencil, Plus, Trash2, Wine } from "lucide-react";
+import { ClipboardCopy, ClipboardPaste, Download, Pencil, Plus, Trash2, Wine } from "lucide-react";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -11,6 +11,9 @@ import type { ItemEstoque, Produto } from "@/modules/deu-sede/data/tipos";
 import { CATALOGO_COMBOS, GRUPOS_COMBO, LINHAS_COMBO, acharProduto, palavras, type ComboCatalogo } from "@/modules/deu-sede/domain/catalogoCombos";
 import { lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { instrucaoParaIA, lerCombos } from "@/modules/deu-sede/domain/colarCombos";
+import { useSenha } from "@/modules/deu-sede/senha";
+import { Textarea } from "@/modules/deu-sede/components/ui/input";
 
 // COMBOS (0064): produto da categoria COMBO feito de outros produtos.
 // Mostra custo total, preço final, contribuição e margem, e quantos dá para
@@ -60,6 +63,9 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
   const { dados, erro } = useConsulta<Combo[]>("listar_combos");
   const [editando, setEditando] = useState<Combo | null>(null);
   const [importando, setImportando] = useState(false);
+  const [colando, setColando] = useState(false);
+  const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const { confirmarComSenha } = useSenha();
   const [aviso, setAviso] = useState<string | null>(null);
   const combos = useMemo(() => (Array.isArray(dados) ? dados : []), [dados]);
   // produtos que podem entrar num combo: ativos e que não são combo
@@ -89,10 +95,33 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
         <p className="min-w-0 flex-1 text-sm text-texto-suave">
           Combo = bebida + energético + gelo, com preço próprio. No PDV, ao vender o combo, sai do estoque cada produto de dentro.
         </p>
-        <Button variant="contorno" onClick={() => setImportando(true)}>
-          <Download className="size-4" /> Importar catálogo ({CATALOGO_COMBOS.length} combos)
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="contorno" onClick={() => setColando(true)}>
+            <ClipboardPaste className="size-4" /> Colar lista
+          </Button>
+          <Button variant="contorno" onClick={() => setImportando(true)}>
+            <Download className="size-4" /> Importar catálogo ({CATALOGO_COMBOS.length} combos)
+          </Button>
+          {combos.length > 0 && (
+            <Button
+              variant="fantasma"
+              onClick={async () => {
+                if (!(await confirmarComSenha(`Apagar TODOS os ${combos.length} combos (os produtos não mudam)`))) return;
+                try {
+                  const r = await executar<{ apagados: number }>("limpar_combos", {});
+                  setAviso(`${r.apagados} ${r.apagados === 1 ? "combo apagado" : "combos apagados"}. Os produtos e as vendas já feitas não mudaram.`);
+                } catch (e) {
+                  setAviso(null);
+                  setErroAcao((e as Error).message);
+                }
+              }}
+            >
+              <Trash2 className="size-4" /> Limpar combos
+            </Button>
+          )}
+        </div>
       </div>
+      {erroAcao && <Aviso tom="erro">{erroAcao}</Aviso>}
       {combos.length === 0 ? (
         <Vazio icone={Wine} titulo="Nenhum combo cadastrado">
           Toque em “Novo combo” ou em “Importar catálogo” para criar os combos de whisky, gin e vodka.
@@ -127,6 +156,20 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
             setAviso(texto);
             setEditando(null);
             aoFecharNovo();
+          }}
+        />
+      )}
+      {colando && (
+        <ColarCombosDialogo
+          componentes={componentes}
+          custoDe={custoDe}
+          precoDe={precoDe}
+          temCombos={combos.length > 0}
+          aoFechar={() => setColando(false)}
+          aoTerminar={(texto) => {
+            setColando(false);
+            setErroAcao(null);
+            setAviso(texto);
           }}
         />
       )}
@@ -626,6 +669,190 @@ function ImportarCatalogo({
             );
           })}
         </section>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
+  );
+}
+
+// Colar uma lista de combos (feita à mão ou por uma IA com a instrução).
+function ColarCombosDialogo({
+  componentes,
+  custoDe,
+  precoDe,
+  temCombos,
+  aoFechar,
+  aoTerminar,
+}: {
+  componentes: Produto[];
+  custoDe: Map<string, number | null>;
+  precoDe: Map<string, number | null>;
+  temCombos: boolean;
+  aoFechar: () => void;
+  aoTerminar: (texto: string) => void;
+}) {
+  const [texto, setTexto] = useState("");
+  // escolhas feitas à mão: "linha:índice" -> produto
+  const [escolhas, setEscolhas] = useState<Record<string, string>>({});
+  const [limparAntes, setLimparAntes] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [verInstrucao, setVerInstrucao] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [criando, setCriando] = useState(false);
+  const instrucao = useMemo(
+    () => instrucaoParaIA(componentes.map((p) => ({ nome: p.nome, venda: precoDe.get(p.id) ?? null, custo: custoDe.get(p.id) ?? null }))),
+    [componentes, precoDe, custoDe],
+  );
+  const lidos = useMemo(() => lerCombos(texto, componentes), [texto, componentes]);
+  const produtoDe = (linha: number, n: number, achado: string | null) => escolhas[`${linha}:${n}`] ?? achado ?? "";
+  const pronto = (c: (typeof lidos)[number]) => !c.erro && c.itens.every((it, n) => produtoDe(c.linha, n, it.produto_id));
+  const repetido = (c: (typeof lidos)[number]) => {
+    const ids = c.itens.map((it, n) => produtoDe(c.linha, n, it.produto_id)).filter(Boolean);
+    return new Set(ids).size !== ids.length;
+  };
+  const aCriar = lidos.filter((c) => pronto(c) && !repetido(c));
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(instrucao);
+      setCopiado(true);
+    } catch {
+      setVerInstrucao(true);
+    }
+  }
+
+  function precoDoCombo(c: (typeof lidos)[number]): number | null {
+    if (c.pct === null) return c.preco;
+    let venda = 0;
+    let custo = 0;
+    c.itens.forEach((it, n) => {
+      const id = produtoDe(c.linha, n, it.produto_id);
+      venda += it.quantidade * (precoDe.get(id) ?? 0);
+      custo += it.quantidade * (custoDe.get(id) ?? 0);
+    });
+    const p = Math.round((venda - Math.max(venda - custo, 0) * c.pct / 100) * 100) / 100;
+    return p > 0 ? p : c.preco;
+  }
+
+  async function criar() {
+    if (aCriar.length === 0) return setErro("Nenhum combo pronto para criar. Confira os avisos de cada linha.");
+    setCriando(true);
+    setErro(null);
+    let n = 0;
+    try {
+      if (limparAntes && temCombos) await executar("limpar_combos", {});
+      for (const c of aCriar) {
+        const preco = precoDoCombo(c);
+        if (!preco) throw new Error(`"${c.nome}": não deu para calcular o preço (produtos sem preço de venda). Informe o preço.`);
+        await executar("salvar_combo", {
+          nome: c.nome,
+          grupo: c.grupo,
+          linha: c.linhaCombo,
+          preco,
+          desconto_lucro: c.pct,
+          itens: c.itens.map((it, i) => ({ produto_id: produtoDe(c.linha, i, it.produto_id), quantidade: it.quantidade })),
+        });
+        n++;
+      }
+      aoTerminar(`${n} ${n === 1 ? "combo criado" : "combos criados"} pela lista colada${limparAntes && temCombos ? " (os combos antigos foram apagados)" : ""}.`);
+    } catch (e) {
+      setErro(`${n ? `${n} criados. ` : ""}${(e as Error).message}`);
+    } finally {
+      setCriando(false);
+    }
+  }
+
+  return (
+    <Dialogo
+      aberto
+      titulo="Colar lista de combos"
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="contorno" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button data-principal onClick={() => void criar()} disabled={criando || aCriar.length === 0}>
+            <Plus className="size-4" /> {criando ? "Criando…" : `Criar ${aCriar.length} ${aCriar.length === 1 ? "combo" : "combos"}`}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <section className="grid gap-2 rounded-xl border border-linha p-3">
+          <p className="text-sm font-semibold text-verde">1. Peça a lista para uma IA</p>
+          <p className="text-xs text-texto-suave">
+            Copie a instrução (já vai com os seus produtos e preços), cole no ChatGPT, Claude ou outra IA e escreva no fim os combos que você quer.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="contorno" onClick={() => void copiar()}>
+              <ClipboardCopy className="size-4" /> {copiado ? "Instrução copiada!" : "Copiar instrução para a IA"}
+            </Button>
+            <Button variant="fantasma" onClick={() => setVerInstrucao(!verInstrucao)}>
+              {verInstrucao ? "Esconder instrução" : "Ver instrução"}
+            </Button>
+          </div>
+          {verInstrucao && <Textarea readOnly rows={8} maxLength={200000} value={instrucao} aria-label="Instrução para a IA" className="font-mono text-xs" />}
+        </section>
+        <section className="grid gap-2">
+          <p className="text-sm font-semibold text-verde">2. Cole aqui a lista que a IA devolveu</p>
+          <p className="text-xs text-texto-suave">Uma linha por combo: Nome | Tipo | Linha | Preço | % do lucro | 1x Produto + 2x Produto…</p>
+          <Textarea rows={6} maxLength={50000} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Lista de combos" placeholder="Combo Whisky Red Label + 2 Monster | Whisky | Especial | 135,00 |  | 1x Whisky Red Label 1L + 2x Energético Monster 473ml + 3x Gelo" />
+        </section>
+        {lidos.length > 0 && (
+          <section className="grid gap-2">
+            <p className="text-sm font-semibold text-verde">
+              3. Confira ({aCriar.length} de {lidos.length} prontos)
+            </p>
+            <ul className="grid gap-2">
+              {lidos.map((c) => (
+                <li key={c.linha} className={cn("rounded-xl border p-3 text-sm", pronto(c) && !repetido(c) ? "border-linha" : "border-perigo/50 bg-perigo/5")}>
+                  <p className="font-semibold text-verde">
+                    {c.nome || `Linha ${c.linha}`}{" "}
+                    <span className="font-normal text-texto-suave">
+                      · {c.grupo || "—"} · {c.linhaCombo || "—"} · {c.pct !== null ? `preço automático (${numero(c.pct, 2)}% do lucro)` : c.preco !== null ? moeda(c.preco) : "sem preço"}
+                    </span>
+                  </p>
+                  {c.erro && <p className="text-xs font-medium text-perigo">Linha {c.linha}: {c.erro}</p>}
+                  {!c.erro && repetido(c) && <p className="text-xs font-medium text-perigo">O mesmo produto está duas vezes neste combo.</p>}
+                  <div className="mt-2 grid gap-1">
+                    {c.itens.map((it, n) => {
+                      const valor = produtoDe(c.linha, n, it.produto_id);
+                      return (
+                        <div key={n} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[3rem_12rem_minmax(0,1fr)]">
+                          <span className="tabular-nums">{numero(it.quantidade)} ×</span>
+                          <span className={cn("hidden truncate sm:block", !valor && "text-perigo")} title={it.texto}>
+                            {it.texto}
+                          </span>
+                          <Select
+                            aria-label={`Produto para ${it.texto}`}
+                            value={valor}
+                            onChange={(e) => setEscolhas((x) => ({ ...x, [`${c.linha}:${n}`]: e.target.value }))}
+                          >
+                            <option value="">Escolha… (não achei “{it.texto}”)</option>
+                            {componentes.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.nome}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {temCombos && (
+          <label className="flex items-start gap-2 text-sm text-verde">
+            <input type="checkbox" className="mt-1" checked={limparAntes} onChange={(e) => setLimparAntes(e.target.checked)} />
+            <span>
+              <strong>Apagar os combos atuais</strong> antes de criar estes (os produtos e as vendas já feitas não mudam)
+            </span>
+          </label>
+        )}
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
     </Dialogo>

@@ -2285,5 +2285,18 @@ num(v71b?.total) === 90 && num((await one(`select total from vendas where id = '
 num((await one(`select preco_venda from produtos where id = '${p71.id}'`)).preco_venda) === 120 ? pass("preço do produto continua o último salvo (R$ 120)") : bad("produto mudou");
 await asSuper();
 
+console.log("\n72) LIMPAR COMBOS (0069)");
+await as(LEITOR);
+await rpcErr("leitor não limpa combos", "limpar_combos", {}, /administrador/);
+await as(ADMIN);
+const antes72 = num((await one("select count(*) n from produtos")).n);
+const precos72 = (await one("select sum(coalesce(preco_venda,0)) s from produtos")).s;
+const r72 = await rpcOk("limpar combos", "limpar_combos", {});
+num(r72?.apagados) > 0 && (await rpc("listar_combos", {})).length === 0 ? pass("todos os combos apagados") : bad("limpar", JSON.stringify(r72));
+num((await one("select count(*) n from produtos")).n) === antes72 && (await one("select sum(coalesce(preco_venda,0)) s from produtos")).s === precos72 ? pass("produtos e preços iguais") : bad("produtos mudaram");
+num((await one(`select total from vendas where id = '${v71b.id}'`)).total) === 90 && (await one(`select produto_nome from venda_itens where venda_id = '${v71b.id}'`)).produto_nome === "Combo 71"
+  ? pass("venda de combo continua com o nome do combo") : bad("venda combo depois de limpar");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
