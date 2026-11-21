@@ -175,9 +175,14 @@ function produtosRepetidos(produtos: Produto[]): Map<string, string[]> {
   return r;
 }
 
-function AvisoItem({ semPreco, semCusto, iguais }: { semPreco: boolean; semCusto: boolean; iguais?: string[] }) {
+function AvisoItem({ semPreco, semCusto, iguais, custo, venda }: { semPreco: boolean; semCusto: boolean; iguais?: string[]; custo?: number | null; venda?: number | null }) {
   return (
     <>
+      {custo != null && venda != null && Number(custo) > Number(venda) && (
+        <span className="block text-xs text-perigo">
+          Custo ({moeda(custo)}) maior que a venda ({moeda(venda)}): confira a última nota (preço da caixa lançado como unidade?).
+        </span>
+      )}
       {semPreco && <Badge tone="perigo">sem preço de venda</Badge>}
       {semCusto && <Badge tone="marrom">sem custo</Badge>}
       {iguais?.length ? (
@@ -230,7 +235,7 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
               const descricao = (
                 <>
                   <span className="font-medium text-verde">{numero(i.quantidade)} ×</span> {i.nome}{" "}
-                  <AvisoItem semPreco={i.preco_unitario === null || i.preco_unitario === undefined} semCusto={i.custo_unitario === null} iguais={repetidos.get(i.produto_id)} />
+                  <AvisoItem semPreco={i.preco_unitario === null || i.preco_unitario === undefined} semCusto={i.custo_unitario === null} iguais={repetidos.get(i.produto_id)} custo={i.custo_unitario} venda={i.preco_unitario} />
                   {i.quantidade > 1 && (
                     <span className="block text-xs text-texto-suave">
                       un.: custo {i.custo_unitario === null ? "—" : moeda(i.custo_unitario)} · venda {i.preco_unitario == null ? "—" : moeda(i.preco_unitario)}
@@ -524,7 +529,7 @@ function ComboDialogo({
                   <span>Custo {linhas[n].cu === null ? "—" : moeda(linhas[n].custo)}</span>
                   <span>Venda {linhas[n].pu === null ? "—" : moeda(linhas[n].venda)}</span>
                   <span className={cn(linhas[n].venda - linhas[n].custo < 0 && "text-perigo")}>Lucro {moeda(linhas[n].venda - linhas[n].custo)}</span>
-                  <AvisoItem semPreco={linhas[n].pu === null} semCusto={linhas[n].cu === null} iguais={repetidos.get(it.produto_id)} />
+                  <AvisoItem semPreco={linhas[n].pu === null} semCusto={linhas[n].cu === null} iguais={repetidos.get(it.produto_id)} custo={linhas[n].cu} venda={linhas[n].pu} />
                   {duplicados.has(it.produto_id) && <Badge tone="perigo">escolhido duas vezes</Badge>}
                 </div>
               )}
