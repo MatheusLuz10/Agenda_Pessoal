@@ -2252,5 +2252,15 @@ const c69b = await rpcOk("combo com produto sem preço", "salvar_combo", { nome:
 c69b?.sem_preco === true && c69b?.sem_custo === true ? pass("combo avisa produto sem preço e sem custo") : bad("sem preço", JSON.stringify(c69b));
 await asSuper();
 
+console.log("\n70) GESTÃO DE VENDAS (0066)");
+await as(ADMIN);
+const g70 = await rpcOk("gestão de vendas do dia", "gestao_vendas", {});
+const v70 = g70?.vendas?.find((v) => v.numero_formatado === v67.numero_formatado);
+v70 && num(v70.taxa_entrega) === 7 && v70.pagamentos?.[0]?.forma === "dinheiro" && num(v70.pagamentos[0].valor) === 40 && Number.isInteger(v70.hora)
+  ? pass("venda vem com pagamento, frete e hora") : bad("gestão venda", JSON.stringify(v70));
+g70?.itens?.some((i) => i.venda_id === v67.id && i.categoria && num(i.subtotal) === 40) ? pass("itens vêm com categoria e valor") : bad("gestão itens");
+await rpcErr("período invertido", "gestao_vendas", { de: "2026-02-01", ate: "2026-01-01" }, /antes da inicial/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
