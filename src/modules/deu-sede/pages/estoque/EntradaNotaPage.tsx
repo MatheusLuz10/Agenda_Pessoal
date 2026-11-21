@@ -164,6 +164,14 @@ export function EntradaNotaPage() {
 
   function revisar() {
     if (usadas.length === 0) return setErro("Adicione ao menos um produto.");
+    const acima = usadas.filter((l) => custoAcimaDaVenda(l));
+    if (
+      acima.length &&
+      !window.confirm(
+        `Custo por unidade maior que o preço de venda em: ${acima.map((l) => nomeDe(l.produto_id)).join(", ")}.\n\nNormalmente é o preço da caixa lançado com "1 unidade por embalagem". Continuar mesmo assim?`,
+      )
+    )
+      return;
     if (semQuantidade.length) return setErro(avisoFaltando(semQuantidade, nomeDe));
     for (const l of usadas) {
       const nome = nomeDe(l.produto_id);
@@ -173,6 +181,18 @@ export function EntradaNotaPage() {
     }
     setErro(null);
     setConfirmar(true);
+  }
+
+  // custo de 1 unidade maior que a venda de 1 unidade: quase sempre o preço da
+  // caixa lançado como se fosse de uma unidade
+  function custoAcimaDaVenda(l: Linha): { custo: number; venda: number } | null {
+    const p = lerDecimal(l.preco);
+    const pr = produtos.get(l.produto_id);
+    if (!pr || p === null || !(p > 0)) return null;
+    const custo = p / (Number(l.unidades) || 1);
+    const venda =
+      pr.preco_venda != null ? Number(pr.preco_venda) : pr.preco_venda_embalagem != null ? Number(pr.preco_venda_embalagem) / (Number(pr.unidades_por_embalagem) || 1) : null;
+    return venda !== null && venda > 0 && custo > venda ? { custo, venda } : null;
   }
 
   function limpar() {
@@ -396,6 +416,7 @@ export function EntradaNotaPage() {
                     <p className="mt-2 text-sm text-texto-suave">
                       {descreverEmbalagem(l.tipo_embalagem, Number(l.unidades) || 1)} · entra{" "}
                       <strong className="text-verde">{(lerDecimal(l.quantidade) ?? 0) * (Number(l.unidades) || 1)} un</strong>
+                      {p !== null && p > 0 && <> · custo por unidade <strong className="text-verde">{moeda(p / (Number(l.unidades) || 1))}</strong></>}
                       {v?.preco_atual != null && (
                         <span className={precoMudou(p, v.preco_atual) ? " font-medium text-marrom" : ""}>
                           {" "}
@@ -403,6 +424,12 @@ export function EntradaNotaPage() {
                           {precoMudou(p, v.preco_atual) && " (mudou)"}
                         </span>
                       )}
+                    </p>
+                  )}
+                  {l.produto_id && custoAcimaDaVenda(l) && (
+                    <p className="mt-1 text-sm font-medium text-perigo">
+                      O custo por unidade ({moeda(custoAcimaDaVenda(l)!.custo)}) ficou maior que o preço de venda ({moeda(custoAcimaDaVenda(l)!.venda)}). Se{" "}
+                      {moeda(p ?? 0)} é o preço da caixa, confira a embalagem e as unidades por embalagem.
                     </p>
                   )}
                 </li>
