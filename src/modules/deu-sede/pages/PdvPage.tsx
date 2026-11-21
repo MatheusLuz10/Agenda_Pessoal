@@ -297,10 +297,11 @@ function Vender() {
   if (!produtos) return <Carregando />;
 
   return (
-    // Só a barra de pesquisa em cima (os produtos aparecem enquanto digita) e
-    // o PDV (carrinho e pagamento) fixo embaixo dela.
-    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden">
-      <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-3 sm:px-6">
+    // Esquerda: o que o cliente está comprando (carrinho, letra grande).
+    // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
+    // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
+    <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
+      <section aria-label="Pesquisar produto" className="relative z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
         <div
           className="flex gap-2"
           onKeyDown={(e) => {
@@ -369,13 +370,13 @@ function Vender() {
         )}
       </section>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* ---------- Carrinho: no meio, com letra grande para o cliente ---------- */}
+      <div className="contents">
+        {/* ---------- Carrinho: à esquerda, com letra grande para o cliente ---------- */}
         <div
           ref={carrinhoRef}
           role="region"
           aria-label="Carrinho"
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-superficie"
+          className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
@@ -392,32 +393,12 @@ function Vender() {
                   <X className="size-4" /> Cancelar venda
                 </Button>
               )}
-              <button
-                type="button"
-                aria-pressed={entrega}
-                onClick={() => setEntrega((e) => !e)}
-                className={cn(
-                  "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
-                  entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
-                )}
-              >
-                <Truck className="size-4" /> Entrega
-              </button>
             </div>
           </div>
-          {entrega && (
-            <div className="flex flex-col gap-2 border-b border-linha bg-offwhite/60 px-4 py-3 sm:flex-row sm:items-end sm:px-6">
-              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
-                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
-              </Campo>
-              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
-            </div>
-          )}
-
           {carrinho.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-texto-suave">
               <ShoppingCart className="size-10" aria-hidden />
-              <p className="text-base">Toque nos produtos da lista para adicionar.</p>
+              <p className="text-base">Pesquise o produto à direita para adicionar.</p>
             </div>
           ) : (
             <ul className="flex-1 divide-y divide-linha px-4 sm:px-6">
@@ -491,16 +472,41 @@ function Vender() {
             </ul>
           )}
 
-          {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
           {carrinho.length > 0 && (
-            <div className="sticky bottom-0 z-10 order-last flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
-              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
-              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            <div className="sticky bottom-0 mt-auto hidden items-baseline justify-between gap-3 border-t border-linha bg-offwhite px-6 py-4 lg:flex">
+              <span className="text-lg font-semibold text-verde">{valorFrete > 0 ? "Total a cobrar (com frete)" : "Total"}</span>
+              <span className="text-4xl font-black text-verde tabular-nums">{moeda(aCobrar)}</span>
             </div>
           )}
+        </div>
+      </div>
+
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:sticky lg:bottom-0">
-            <div className="grid gap-4 xl:grid-cols-2 xl:gap-6">
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <div className="grid gap-4">
+              {/* Entrega (frete fora do caixa) */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  aria-pressed={entrega}
+                  onClick={() => setEntrega((e) => !e)}
+                  className={cn(
+                    "flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
+                    entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
+                  )}
+                >
+                  <Truck className="size-4" /> {entrega ? "Entrega (ligada)" : "Entrega"}
+                </button>
+          {entrega && (
+            <div className="flex flex-col gap-2 rounded-xl bg-offwhite/60 p-3 sm:flex-row sm:items-end">
+              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
+                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
+              </Campo>
+              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
+            </div>
+          )}
+
+              </div>
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
                   {FORMAS_PAGAMENTO.map((f) => (
@@ -663,8 +669,13 @@ function Vender() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+          {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
+          {carrinho.length > 0 && (
+            <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
+              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
+              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            </div>
+          )}
 
       {editandoPreco && (
         <PrecoManual
