@@ -2251,5 +2251,20 @@ await rpcOk("excluir a venda do combo (0059)", "excluir_venda", { id: v70.id });
   ? pass("excluir a venda do combo devolve os produtos de dentro") : bad("excluir venda combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id)].join());
 await asSuper();
 
+console.log("\n71) COMBO: CUSTO, VENDA E LUCRO DE CADA PRODUTO (0066)");
+await as(ADMIN);
+// whisky R$ 120 (custo 50), baly R$ 15 (custo 8), gelo R$ 5 (custo 1)
+const c69 = await rpcOk("combo com desconto sobre o lucro", "salvar_combo", { nome: "Combo Teste 69", grupo: "Whisky", linha: "Especial", preco: 128.5, desconto_lucro: 50, itens: [{ produto_id: w68.id, quantidade: 1 }, { produto_id: e68.id, quantidade: 1 }, { produto_id: g68.id, quantidade: 3 }] });
+// venda separada 120 + 15 + 15 = 150; custo 61; lucro 89; 50% do lucro = 44,50 → 105,50
+num(c69?.venda_separada) === 150 && num(c69?.lucro_separado) === 89 && num(c69?.preco_sugerido) === 105.5 && num(c69?.desconto_lucro) === 50
+  ? pass("venda separada R$ 150, lucro R$ 89, com 50% de desconto no lucro: R$ 105,50") : bad("combo lucro", JSON.stringify(c69));
+const i69 = c69?.itens?.find((i) => i.produto_id === g68.id);
+num(i69?.custo_total) === 3 && num(i69?.venda_total) === 15 && num(i69?.lucro_total) === 12 ? pass("cada produto mostra custo, venda e lucro (gelo: 3 / 15 / 12)") : bad("item lucro", JSON.stringify(i69));
+await rpcErr("mesmo produto duas vezes", "salvar_combo", { nome: "Combo repetido", preco: 10, itens: [{ produto_id: g68.id, quantidade: 1 }, { produto_id: g68.id, quantidade: 2 }] }, /duas vezes/);
+const sp69 = await rpcOk("produto sem preço", "salvar_produto", { nome: "Sem preço 69", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1 });
+const c69b = await rpcOk("combo com produto sem preço", "salvar_combo", { nome: "Combo Teste 69b", preco: 20, itens: [{ produto_id: sp69.id, quantidade: 1 }] });
+c69b?.sem_preco === true && c69b?.sem_custo === true ? pass("combo avisa produto sem preço e sem custo") : bad("sem preço", JSON.stringify(c69b));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
