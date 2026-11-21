@@ -191,21 +191,45 @@ function rotuloEmbalagemCurto(tipo: Embalagem): string {
 // lateral: tocar no produto abre o resto das informações e as ações.
 // Caixas de marcar para desativar/excluir vários de uma vez. "sem preço"
 // abre o preço de venda ali mesmo. (O "Colar lista" fica só na entrada de
+// Guarda o valor enquanto o app está aberto (sessionStorage): sair para
+// editar um produto e voltar mantém os filtros. Sem armazenamento, vale só agora.
+function useGuardado<T>(nome: string, inicial: T): [T, (v: T) => void] {
+  const chave = `deusede.produtos.filtro.${nome}`;
+  const [valor, setValor] = useState<T>(() => {
+    try {
+      const salvo = sessionStorage.getItem(chave);
+      return salvo === null ? inicial : (JSON.parse(salvo) as T);
+    } catch {
+      return inicial;
+    }
+  });
+  function mudar(v: T) {
+    setValor(v);
+    try {
+      sessionStorage.setItem(chave, JSON.stringify(v));
+    } catch {
+      /* sem armazenamento */
+    }
+  }
+  return [valor, mudar];
+}
+
 // estoque: Entrada por nota e Conferir entrega.)
 export function ProdutosPage() {
   const { dados, erro, categorias, fornecedores, vinculosPorProduto } = useCadastros();
   const navigate = useNavigate();
   const estoque = useConsulta<ItemEstoque[]>("estoque");
-  const [busca, setBusca] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [status, setStatus] = useState<FiltroStatus>("ativos");
-  const [filtroEstoque, setFiltroEstoque] = useState<FiltroEstoque>("todos");
+  // filtros e pesquisa ficam guardados: ao voltar de uma alteração, continuam iguais
+  const [busca, setBusca] = useGuardado("busca", "");
+  const [categoria, setCategoria] = useGuardado("categoria", "");
+  const [status, setStatus] = useGuardado<FiltroStatus>("status", "ativos");
+  const [filtroEstoque, setFiltroEstoque] = useGuardado<FiltroEstoque>("estoque", "todos");
   const [params, setParams] = useSearchParams();
   const aba: Aba = params.get("aba") === ABA_INTERNO ? "interno" : params.get("aba") === ABA_COMBO ? "combo" : "produtos";
   const [novoCombo, setNovoCombo] = useState(false);
-  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useGuardado("abertos", false);
   // fornecedor: "" = todos, "sem" = sem fornecedor, ou o id (classificar por fornecedor)
-  const [filtroFornecedor, setFiltroFornecedor] = useState("");
+  const [filtroFornecedor, setFiltroFornecedor] = useGuardado("fornecedor", "");
   const [ordem, setOrdemEstado] = useState<Ordem>(lerOrdem);
   function setOrdem(o: Ordem) {
     setOrdemEstado(o);
@@ -554,7 +578,7 @@ export function ProdutosPage() {
           {/* Busca fixa no topo (compacta); os filtros abrem e fecham */}
           <div className="sticky top-0 z-20 -mx-4 flex items-center gap-2 bg-fundo/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar nome, marca ou código" className="min-w-0 flex-1" />
-            <Button variant={filtrosAbertos ? "secundario" : "contorno"} aria-label={qtdFiltros ? `Filtros (${qtdFiltros})` : "Filtros"} aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos((v) => !v)}>
+            <Button variant={filtrosAbertos ? "secundario" : "contorno"} aria-label={qtdFiltros ? `Filtros (${qtdFiltros})` : "Filtros"} aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
               <SlidersHorizontal className="size-4" />
               <span className="hidden sm:inline">Filtros</span>
               {qtdFiltros > 0 && <span className="rounded-full bg-amarelo px-1.5 text-xs font-bold text-verde">{qtdFiltros}</span>}
