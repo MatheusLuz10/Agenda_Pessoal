@@ -73,6 +73,9 @@ export function PdvPage() {
   );
 }
 
+/** Cigarro cadastrado em cigarros (carteira c/ 20): no PDV vende só a carteira fechada. */
+const soCarteira = (p: Pick<ProdutoPdv, "tipo_embalagem" | "unidades_por_embalagem" | "combo">) => !p.combo && p.tipo_embalagem === "carteira" && p.unidades_por_embalagem > 1;
+
 function Vender() {
   const { dados: produtos, erro: erroProdutos } = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const { pedirSenha, confirmarComSenha } = useSenha();
@@ -167,8 +170,10 @@ function Vender() {
   }
   const mudarParte = (n: number, c: Partial<{ forma: PartePagamento["forma"]; valor: string }>) => setPartes((ps) => ps.map((x, i) => (i === n ? { ...x, ...c } : x)));
 
-  function adicionar(p: ProdutoPdv, unidade: "unidade" | "embalagem") {
+  function adicionar(p: ProdutoPdv, unidadePedida: "unidade" | "embalagem") {
     setErro(null);
+    // cigarro: só a carteira fechada (não vende mais cigarro solto)
+    const unidade = soCarteira(p) ? "embalagem" : unidadePedida;
     setCarrinho((c) => {
       const i = c.find((x) => x.produto.produto_id === p.produto_id && x.unidade_venda === unidade && x.preco_manual === null);
       if (i) return c.map((x) => (x === i ? { ...x, quantidade: x.quantidade + 1 } : x));
@@ -319,7 +324,8 @@ function Vender() {
                 {filtrados.map((p) => {
                   const pu = precoTabela(p, "unidade");
                   const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
-                  const semSaldo = Number(p.saldo_unidades) <= 0;
+                  const carteira = soCarteira(p);
+                  const semSaldo = carteira ? Number(p.saldo_unidades) < p.unidades_por_embalagem : Number(p.saldo_unidades) <= 0;
                   const escolher = (u: "unidade" | "embalagem") => {
                     adicionar(p, u);
                     setBusca("");
@@ -334,10 +340,16 @@ function Vender() {
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                        <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
-                          <Plus className="size-3.5" /> {p.combo ? "1 combo" : p.tipo_embalagem === "carteira" ? "1 cigarro" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
-                        </Button>
-                        {p.unidades_por_embalagem > 1 && (
+                        {carteira ? (
+                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("embalagem")} disabled={semSaldo}>
+                            <Plus className="size-3.5" /> 1 carteira {pe !== null ? `· ${moeda(pe)}` : ""}
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
+                            <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
+                          </Button>
+                        )}
+                        {p.unidades_por_embalagem > 1 && !carteira && (
                           <Button size="sm" variant="contorno" onClick={() => escolher("embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
                             <Plus className="size-3.5" /> {descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
                           </Button>
@@ -432,7 +444,7 @@ function Vender() {
                           <Plus className="size-4" />
                         </button>
                       </div>
-                      {i.produto.unidades_por_embalagem > 1 && (
+                      {i.produto.unidades_por_embalagem > 1 && !soCarteira(i.produto) && (
                         <Select
                           aria-label="Vender por"
                           className="h-10 w-auto text-sm"
