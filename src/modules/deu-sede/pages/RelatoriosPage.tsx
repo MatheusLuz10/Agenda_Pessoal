@@ -15,6 +15,7 @@ import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useAtrasado, useCadastros } from "@/modules/deu-sede/data/hooks";
 import type { Empresa, PedidoResumo, ResumoVendas, VendaResumo } from "@/modules/deu-sede/data/tipos";
 import { exportarExcel, exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
+import { RelatorioCadastroProdutos } from "@/modules/deu-sede/pages/RelatorioCadastroProdutos";
 import { PEDIDO_STATUS, PEDIDO_STATUS_LABEL, type PedidoStatus } from "@/modules/deu-sede/domain/status";
 import { dataBR, mesCurto, moeda, moedaUnitaria, numero, percentual } from "@/modules/deu-sede/domain/formatos";
 
@@ -95,6 +96,9 @@ export function RelatoriosPage() {
   const { dados: cad, fornecedores, produtos, categorias } = useCadastros();
   const empresa = useConsulta<Empresa | null>("empresa");
   const [aba, setAba] = useState<Aba>("financeiro");
+  // Produtos: a tabela completa do cadastro (filtros e colunas na hora) ou as compras do período
+  const [modoProdutos, setModoProdutos] = useState<"cadastro" | "compras">("cadastro");
+  const cadastroCompleto = aba === "produtos" && modoProdutos === "cadastro";
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("mes"));
   const [fornecedorId, setFornecedorId] = useState("");
   const [produtoId, setProdutoId] = useState("");
@@ -114,7 +118,7 @@ export function RelatoriosPage() {
     status: status || undefined,
     numero: numeroAtrasado.trim() || undefined,
   };
-  const consulta = useConsulta<unknown>(FUNCAO[aba], filtros);
+  const consulta = useConsulta<unknown>(FUNCAO[aba], cadastroCompleto ? null : filtros);
   const resumoVendas = useConsulta<ResumoVendas>("resumo_vendas", aba === "vendas" ? { de: periodo.de, ate: periodo.ate } : null);
   const dados = consulta.dados;
 
@@ -271,9 +275,9 @@ export function RelatoriosPage() {
     <>
       <PageHeader
         title="Relatórios"
-        description="Compras realizadas (pedidos enviados ao fornecedor)."
+        description={cadastroCompleto ? "Tabela completa de produtos: escolha filtros e colunas e gere o relatório." : "Compras realizadas (pedidos enviados ao fornecedor)."}
         actions={
-          <>
+          !cadastroCompleto && <>
             <Button variant="contorno" onClick={() => exportar("pdf")} disabled={!dados || (aba === "vendas" && !resumoVendas.dados) || exportando !== null}>
               <FileText className="size-4" /> {exportando === "pdf" ? "Gerando…" : "PDF"}
             </Button>
@@ -297,8 +301,19 @@ export function RelatoriosPage() {
             { valor: "vendas", rotulo: "Vendas do PDV" },
           ]}
         />
-        <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} />
-        {aba !== "vendas" && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {aba === "produtos" && (
+          <Segmentado<"cadastro" | "compras">
+            rotulo="Relatório de produtos"
+            valor={modoProdutos}
+            aoMudar={setModoProdutos}
+            opcoes={[
+              { valor: "cadastro", rotulo: "Tabela completa de produtos" },
+              { valor: "compras", rotulo: "Compras no período" },
+            ]}
+          />
+        )}
+        {!cadastroCompleto && <FiltroPeriodo valor={periodo} aoMudar={setPeriodo} />}
+        {aba !== "vendas" && !cadastroCompleto && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <Select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} aria-label="Fornecedor">
             <option value="">Todos os fornecedores</option>
             {(cad?.fornecedores ?? []).map((f) => (
@@ -337,10 +352,11 @@ export function RelatoriosPage() {
 
       {erroExportar && <Aviso tom="erro" className="mb-4">{erroExportar}</Aviso>}
       {(consulta.erro || (aba === "vendas" && resumoVendas.erro)) && <Aviso tom="erro">{consulta.erro ?? resumoVendas.erro}</Aviso>}
-      {!dados && !consulta.erro && <Carregando />}
+      {cadastroCompleto && <RelatorioCadastroProdutos />}
+      {!cadastroCompleto && !dados && !consulta.erro && <Carregando />}
       {dados !== undefined && aba === "financeiro" && <VerFinanceiro f={dados as Financeiro} />}
       {dados !== undefined && aba === "fornecedores" && <VerFornecedores linhas={dados as LinhaFornecedor[]} />}
-      {dados !== undefined && aba === "produtos" && <VerProdutos linhas={dados as LinhaProduto[]} />}
+      {dados !== undefined && aba === "produtos" && !cadastroCompleto && <VerProdutos linhas={dados as LinhaProduto[]} />}
       {dados !== undefined && aba === "pedidos" && <VerPedidos r={dados as RelPedidos} />}
       {dados !== undefined && aba === "vendas" && resumoVendas.dados && <VerVendas vendas={dados as VendaResumo[]} resumo={resumoVendas.dados} />}
     </>
