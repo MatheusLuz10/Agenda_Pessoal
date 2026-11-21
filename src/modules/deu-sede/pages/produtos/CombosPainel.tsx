@@ -9,7 +9,8 @@ import { Card } from "@/modules/deu-sede/components/ui/card";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ItemEstoque, Produto } from "@/modules/deu-sede/data/tipos";
 import { CATALOGO_COMBOS, GRUPOS_COMBO, LINHAS_COMBO, acharProduto, palavras, type ComboCatalogo } from "@/modules/deu-sede/domain/catalogoCombos";
-import { lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import { cn } from "@/lib/utils";
 
 // COMBOS (0064/0068): receita com produtos do estoque e preço próprio (não é produto).
@@ -60,8 +61,13 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
   const [importando, setImportando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const combos = useMemo(() => (Array.isArray(dados) ? dados : []), [dados]);
-  // produtos que podem entrar num combo: ativos e que não são combo
-  const componentes = useMemo(() => produtos.filter((p) => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), [produtos]);
+  // produtos que podem entrar num combo: só do estoque ativo (ativo, de venda
+  // — sem consumo interno — e com saldo)
+  const saldoDe = useMemo(() => new Map(estoque.map((e) => [e.produto_id, Number(e.saldo_unidades) || 0])), [estoque]);
+  const componentes = useMemo(
+    () => produtos.filter((p) => p.ativo && !p.consumo_interno && (saldoDe.get(p.id) ?? 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    [produtos, saldoDe],
+  );
   const custoDe = useMemo(() => {
     const m = new Map<string, number | null>();
     const porEstoque = new Map(estoque.map((e) => [e.produto_id, e.ultimo_custo_unitario]));
@@ -114,6 +120,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
         <ComboDialogo
           combo={editando}
           componentes={componentes}
+          saldoDe={saldoDe}
           custoDe={custoDe}
           precoDe={precoDe}
           repetidos={repetidos}
@@ -293,6 +300,7 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
 function ComboDialogo({
   combo,
   componentes,
+  saldoDe,
   custoDe,
   precoDe,
   repetidos,
@@ -301,6 +309,7 @@ function ComboDialogo({
 }: {
   combo: Combo | null;
   componentes: Produto[];
+  saldoDe: Map<string, number>;
   custoDe: Map<string, number | null>;
   precoDe: Map<string, number | null>;
   repetidos: Map<string, string[]>;
@@ -316,7 +325,7 @@ function ComboDialogo({
   // desconto sobre o lucro (%): vazio = preço digitado à mão
   const [pctLucro, setPctLucro] = useState(combo?.desconto_lucro !== null && combo?.desconto_lucro !== undefined ? paraCampo(combo.desconto_lucro, 2) : "");
   const [itens, setItens] = useState<Componente[]>(
-    combo?.itens.map((i) => ({ produto_id: i.produto_id, quantidade: paraCampo(i.quantidade, 3) })) ?? [
+    combo?.itens.map((i) => ({ produto_id: i.produto_id, quantidade: paraCampo(i.quantidade) })) ?? [
       { produto_id: "", quantidade: "1" },
       { produto_id: "", quantidade: "1" },
       { produto_id: "", quantidade: "3" },
@@ -350,6 +359,23 @@ function ComboDialogo({
     if (v.trim() !== "" && x !== null && x >= 0) setPreco(paraCampo(Math.round((vendaSep - Math.max(lucroSep, 0) * Math.min(x, 100) / 100) * 100) / 100, 2));
   }
   const mudar = (n: number, c: Partial<Componente>) => setItens((xs) => xs.map((x, i) => (i === n ? { ...x, ...c } : x)));
+
+  // pesquisa no estoque ativo: tocar no produto põe no combo (se já está, soma 1)
+  const [busca, setBusca] = useState("");
+  const achados = useMemo(
+    () => (busca.trim() ? componentes.filter((c) => contemBusca(busca, c.nome, c.marca, c.codigo)).slice(0, 8) : []),
+    [busca, componentes],
+  );
+  function adicionar(id: string) {
+    setItens((xs) => {
+      const ja = xs.findIndex((x) => x.produto_id === id);
+      if (ja >= 0) return xs.map((x, i) => (i === ja ? { ...x, quantidade: paraCampo((lerDecimal(x.quantidade) ?? 0) + 1) } : x));
+      const vazia = xs.findIndex((x) => !x.produto_id);
+      if (vazia >= 0) return xs.map((x, i) => (i === vazia ? { ...x, produto_id: id } : x));
+      return [...xs, { produto_id: id, quantidade: "1" }];
+    });
+    setBusca("");
+  }
 
   const [confirmandoApagar, setConfirmandoApagar] = useState(false);
   async function apagar() {
@@ -442,6 +468,38 @@ function ComboDialogo({
         </div>
         <div className="grid gap-2 rounded-xl border border-linha p-3">
           <p className="text-sm font-semibold text-verde">Produtos de dentro do combo</p>
+          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto no estoque" />
+          {busca.trim() !== "" && (
+            <div className="grid gap-1 rounded-xl border border-linha bg-offwhite/40 p-1" role="group" aria-label="Produtos encontrados no estoque">
+              {achados.length === 0 ? (
+                <p className="px-2 py-2 text-sm text-texto-suave">Nenhum produto do estoque com esse nome.</p>
+              ) : (
+                achados.map((c) => {
+                  const ja = itens.find((x) => x.produto_id === c.id);
+                  const pu = precoDe.get(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => adicionar(c.id)}
+                      aria-label={ja ? `${c.nome}: mais 1 no combo` : `Pôr ${c.nome} no combo`}
+                      className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-amarelo/15 focus-visible:bg-amarelo/15 focus-visible:outline-none"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium break-words text-verde">{c.nome}</span>
+                        <span className="block text-xs text-texto-suave">
+                          estoque {numero(saldoDe.get(c.id) ?? 0)} un{pu !== null && pu !== undefined ? ` · venda ${moeda(pu)}` : ""}
+                        </span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amarelo/25 px-2.5 py-1 text-xs font-semibold text-marrom">
+                        <Plus className="size-3.5" /> {ja ? "1" : "Pôr"}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
           {itens.map((it, n) => (
             <div key={n} className="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] items-center gap-2">
               <Select aria-label={`Produto ${n + 1}`} value={it.produto_id} onChange={(e) => mudar(n, { produto_id: e.target.value })}>
