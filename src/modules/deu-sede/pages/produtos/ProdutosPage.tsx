@@ -187,10 +187,6 @@ function rotuloEmbalagemCurto(tipo: Embalagem): string {
   return ({ caixa: "cx", fardo: "fd", pack: "pct", engradado: "eng", garrafao: "gf", carteira: "cart", maco: "mç", unidade: "un" } as Record<string, string>)[tipo] ?? tipo;
 }
 
-// Produtos em lista enxuta (nome, código, estoque e custo), sem rolagem
-// lateral: tocar no produto abre o resto das informações e as ações.
-// Caixas de marcar para desativar/excluir vários de uma vez. "sem preço"
-// abre o preço de venda ali mesmo. (O "Colar lista" fica só na entrada de
 // Guarda o valor enquanto o app está aberto (sessionStorage): sair para
 // editar um produto e voltar mantém os filtros. Sem armazenamento, vale só agora.
 function useGuardado<T>(nome: string, inicial: T): [T, (v: T) => void] {
@@ -214,6 +210,10 @@ function useGuardado<T>(nome: string, inicial: T): [T, (v: T) => void] {
   return [valor, mudar];
 }
 
+// Produtos em lista enxuta (nome, código, estoque e custo), sem rolagem
+// lateral: tocar no produto abre o resto das informações e as ações.
+// Caixas de marcar para desativar/excluir vários de uma vez. "sem preço"
+// abre o preço de venda ali mesmo. (O "Colar lista" fica só na entrada de
 // estoque: Entrada por nota e Conferir entrega.)
 export function ProdutosPage() {
   const { dados, erro, categorias, fornecedores, vinculosPorProduto } = useCadastros();
