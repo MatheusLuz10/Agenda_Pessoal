@@ -109,6 +109,12 @@ export type FuncaoRPC =
   | "braseiro_listar_vendas"
   | "braseiro_alterar_pagamento"
   | "braseiro_relatorio"
+  | "relatorio_entregas"
+  | "listar_combos"
+  | "salvar_combo"
+  | "listar_descontos_automaticos"
+  | "salvar_desconto_automatico"
+  | "excluir_desconto_automatico"
   | "excluir_venda"
   | "excluir_pedidos"
   | "excluir_entrada_nota"
@@ -161,6 +167,12 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   excluir_entrada_nota: "0058_excluir_entrada_nota.sql",
   excluir_venda: "0059_excluir_venda.sql",
   excluir_pedidos: "0060_excluir_pedidos.sql",
+  relatorio_entregas: "0063_entrega_frete.sql",
+  listar_combos: "0064_combos_e_desconto_automatico.sql",
+  salvar_combo: "0064_combos_e_desconto_automatico.sql",
+  listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
+  salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
+  excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0048_documentos.sql",
   documento_registrar: "0048_documentos.sql",
@@ -385,6 +397,9 @@ const ESCRITAS = new Set<string>([
   "registrar_atividade",
   // cardápio do BRASEIRO: grava só com internet (sem fila)
   "braseiro_salvar_item",
+  "salvar_combo",
+  "salvar_desconto_automatico",
+  "excluir_desconto_automatico",
   "excluir_venda",
   "excluir_pedidos",
   "excluir_entrada_nota",

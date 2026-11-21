@@ -25,6 +25,9 @@ import { ConsumoPessoal } from "@/modules/deu-sede/pages/estoque/ConsumoPessoal"
 type Aba = "saldo" | "movimentos" | "entradas" | "registrar" | "consumo";
 type Filtro = "com_saldo" | "abaixo" | "todos";
 
+// ativo e não é combo (0064: combo não tem estoque próprio; sai dos produtos de dentro)
+const estocavel = (e: { ativo: boolean; categoria_nome?: string | null }) => e.ativo && !["combo", "combos"].includes((e.categoria_nome ?? "").trim().toLowerCase());
+
 export function EstoquePage() {
   const [aba, setAba] = useState<Aba>("saldo");
   return (
@@ -79,7 +82,7 @@ function RegistrarMovimentacao() {
       </div>
       <Select value={produtoId} onChange={(e) => setProdutoId(e.target.value)} aria-label="Produto">
         <option value="">Selecione um produto</option>
-        {dados.filter((e) => e.ativo).sort((a, b) => a.produto_nome.localeCompare(b.produto_nome, "pt-BR")).map((e) => (
+        {dados.filter(estocavel).sort((a, b) => a.produto_nome.localeCompare(b.produto_nome, "pt-BR")).map((e) => (
           <option key={e.produto_id} value={e.produto_id}>{e.produto_nome}</option>
         ))}
       </Select>
@@ -134,14 +137,14 @@ function Saldo() {
           contemBusca(busca, e.produto_nome, e.codigo) &&
           (!categoria || e.categoria_id === categoria) &&
           // só o que está em Produtos (ativos): desativado/excluído não aparece no estoque
-          e.ativo &&
+          estocavel(e) &&
           (filtro === "todos" ? true : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
       ),
     [dados, busca, categoria, filtro],
   );
-  const ativos = (dados ?? []).filter((e) => e.ativo);
+  const ativos = (dados ?? []).filter(estocavel);
   const valor = ativos.reduce((s, e) => s + Number(e.valor_estimado), 0);
-  const abaixo = (dados ?? []).filter((e) => e.abaixo_minimo && e.ativo).length;
+  const abaixo = (dados ?? []).filter((e) => e.abaixo_minimo && estocavel(e)).length;
 
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;

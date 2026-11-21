@@ -406,6 +406,8 @@ export interface ProdutoPdv {
   preco_venda: number | null;
   preco_venda_embalagem: number | null;
   saldo_unidades: number;
+  /** combo (0064): saldo_unidades = quantos dá para montar */
+  combo?: boolean;
 }
 
 export interface VendaItem {
@@ -435,6 +437,8 @@ export interface Venda {
   subtotal: number;
   desconto: number;
   total: number;
+  /** taxa de entrega (frete) — fora do total e do caixa (0063) */
+  taxa_entrega?: number;
   valor_recebido: number | null;
   troco: number | null;
   observacoes: string | null;
@@ -454,6 +458,7 @@ export interface VendaResumo {
   total: number;
   desconto: number;
   troco: number | null;
+  taxa_entrega?: number;
   created_at: string;
   data: string;
   motivo_cancelamento: string | null;

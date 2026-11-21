@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, X } from "lucide-react";
+import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
-import { Campo, Input, Select } from "@/modules/deu-sede/components/ui/input";
+import { Campo, Input, Interruptor, Select } from "@/modules/deu-sede/components/ui/input";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Secao } from "@/modules/deu-sede/components/ui/secao";
 import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
@@ -13,7 +13,7 @@ import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
-import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
+import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
@@ -95,6 +95,13 @@ function Vender() {
   const [outroAberto, setOutroAberto] = useState(false);
   const [dividir, setDividir] = useState(false);
   const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>([]);
+  // Entrega (0063): o frete é cobrado do cliente, mas não entra no caixa
+  const [entrega, setEntrega] = useState(false);
+  // desconto automático (0064): a melhor regra entra sozinha; dá para tirar nesta venda
+  const regras = useConsulta<RegraDesconto[]>("listar_descontos_automaticos", { so_ativos: true });
+  const [semAutomatico, setSemAutomatico] = useState(false);
+  const [regrasAbertas, setRegrasAbertas] = useState(false);
+  const [frete, setFrete] = useState("");
   const carrinhoRef = useRef<HTMLDivElement>(null);
 
   const categorias = useMemo(() => [...new Map((produtos ?? []).map((p) => [p.categoria_id, p.categoria_nome])).entries()], [produtos]);
@@ -112,10 +119,18 @@ function Vender() {
   );
   const filtrados = encontrados.slice(0, 100);
   const valorDesconto = lerDecimal(desconto) ?? 0;
-  const t = totaisCarrinho(carrinho, descontoTipo === "porcentagem" ? (carrinho.reduce((s, i) => s + subtotalItem(i), 0) * Math.min(100, valorDesconto)) / 100 : valorDesconto, forma, lerDecimal(recebido));
+  const subtotalItens = carrinho.reduce((s, i) => s + subtotalItem(i), 0);
+  const descontoManual = descontoTipo === "porcentagem" ? (subtotalItens * Math.min(100, valorDesconto)) / 100 : valorDesconto;
+  const auto = semAutomatico ? null : descontoAutomatico(Array.isArray(regras.dados) ? regras.dados : [], subtotalItens, carrinho.reduce((s, i) => s + i.quantidade, 0));
+  const t = totaisCarrinho(carrinho, descontoManual + (auto?.valor ?? 0), forma, lerDecimal(recebido));
+  const descontoAuto = auto ? Math.min(auto.valor, t.desconto) : 0;
   const cp = contaPartes(t.total, partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) })));
   // no pagamento dividido o dinheiro já vai na parte dele (sem "valor recebido" nem troco)
-  const troco = dividir ? null : t.troco;
+  const valorFrete = entrega ? Math.max(0, Math.round((lerDecimal(frete) ?? 0) * 100) / 100) : 0;
+  // o cliente paga produtos + frete (o troco considera os dois)
+  const aCobrar = Math.round((t.total + valorFrete) * 100) / 100;
+  const recebidoNum = lerDecimal(recebido);
+  const troco = dividir || forma !== "dinheiro" || recebidoNum === null || recebidoNum < aCobrar ? null : Math.round((recebidoNum - aCobrar) * 100) / 100;
   function ligarDividir() {
     setDividir(true);
     setPartes([
@@ -168,7 +183,8 @@ function Vender() {
       const valores = partes.map((x) => lerDecimal(x.valor));
       if (partes.length < 2 || valores.some((v) => v === null || Number.isNaN(v) || v <= 0)) return setErro("Pagamento dividido: informe o valor de cada parte (ou tire a parte vazia).");
       if (Math.abs(cp.falta) > 0.005) return setErro(cp.falta > 0 ? `Falta ${moeda(cp.falta)} nas partes do pagamento.` : `As partes passam do total em ${moeda(-cp.falta)}.`);
-    } else if (forma === "dinheiro" && rec !== null && rec < t.total) return setErro("Valor recebido menor que o total.");
+    } else if (forma === "dinheiro" && rec !== null && rec < aCobrar) return setErro(valorFrete > 0 ? "Valor recebido menor que o total com o frete." : "Valor recebido menor que o total.");
+    if (entrega && frete.trim() && (lerDecimal(frete) === null || Number.isNaN(lerDecimal(frete)) || (lerDecimal(frete) ?? 0) < 0)) return setErro("Taxa de entrega inválida.");
     const pagamentos = dividir ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 })) : null;
     setFinalizando(true);
     setErro(null);
@@ -179,6 +195,7 @@ function Vender() {
         pagamentos: pagamentos ?? undefined,
         valor_recebido: !dividir && forma === "dinheiro" ? rec : null,
         desconto: t.desconto,
+        taxa_entrega: valorFrete,
         cliente,
         // só para a lista de pendências do modo offline (o banco ignora)
         total_previsto: t.total,
@@ -202,6 +219,9 @@ function Vender() {
       setCliente("");
       setDividir(false);
       setPartes([]);
+      setEntrega(false);
+      setFrete("");
+      setSemAutomatico(false);
       setChave(crypto.randomUUID());
     } catch (e) {
       setErro((e as Error).message);
@@ -222,6 +242,7 @@ function Vender() {
       subtotal: t.subtotal,
       desconto: t.desconto,
       total: t.total,
+      taxa_entrega: valorFrete,
       valor_recebido: !pagamentos && forma === "dinheiro" ? lerDecimal(recebido) : null,
       troco,
       observacoes: "Venda feita sem internet: será enviada quando a conexão voltar.",
@@ -308,13 +329,13 @@ function Vender() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
                       <p className="text-xs text-texto-suave">
-                        Estoque: {descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}
+                        {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
                         {pu === null && <span className="font-medium text-marrom"> · sem preço</span>}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => adicionar(p, "unidade")} disabled={semSaldo}>
-                        <Plus className="size-3.5" /> {p.tipo_embalagem === "carteira" ? "1 cigarro" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
+                        <Plus className="size-3.5" /> {p.combo ? "1 combo" : p.tipo_embalagem === "carteira" ? "1 cigarro" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
                       </Button>
                       {p.unidades_por_embalagem > 1 && (
                         <Button size="sm" variant="contorno" onClick={() => adicionar(p, "embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
@@ -343,10 +364,31 @@ function Vender() {
         >
           <div className="flex items-baseline justify-between gap-3 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
-            <span className="text-sm text-texto-suave">
-              {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-texto-suave">
+                {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
+              </span>
+              <button
+                type="button"
+                aria-pressed={entrega}
+                onClick={() => setEntrega((e) => !e)}
+                className={cn(
+                  "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
+                  entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
+                )}
+              >
+                <Truck className="size-4" /> Entrega
+              </button>
+            </div>
           </div>
+          {entrega && (
+            <div className="flex flex-col gap-2 border-b border-linha bg-offwhite/60 px-4 py-3 sm:flex-row sm:items-end sm:px-6">
+              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
+                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
+              </Campo>
+              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
+            </div>
+          )}
 
           {carrinho.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-texto-suave">
@@ -361,6 +403,7 @@ function Vender() {
                   <li key={i.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                     <span className="min-w-[10rem] flex-1 text-lg leading-tight font-semibold break-words text-verde">
                       {i.produto.nome} {i.avulso && <Badge tone="marrom">Outro · sem estoque</Badge>}
+                      {i.produto.combo && <Badge tone="amarelo">Combo</Badge>}
                     </span>
                     <div className="flex items-center gap-2">
                       <div className="flex items-center rounded-lg border border-linha">
@@ -462,7 +505,8 @@ function Vender() {
                 </div>
                 {dividir && (
                   <div className="flex flex-col gap-2 rounded-xl border border-linha p-3" aria-label="Partes do pagamento">
-                    <p className="text-sm font-semibold text-verde">Pagamento dividido</p>
+                    <p className="text-sm font-semibold text-verde">Pagamento dividido{valorFrete > 0 ? " (dos produtos)" : ""}</p>
+                    {valorFrete > 0 && <p className="text-xs text-texto-suave">As partes somam o total dos produtos. O frete ({moeda(valorFrete)}) é cobrado à parte e não entra no caixa.</p>}
                     {partes.map((x, n) => (
                       <div key={n} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2">
                         <Select aria-label={`Forma da parte ${n + 1}`} value={x.forma} onChange={(e) => mudarParte(n, { forma: e.target.value as PartePagamento["forma"] })}>
@@ -511,7 +555,7 @@ function Vender() {
                     <div className="flex min-w-0 flex-col gap-1 text-sm">
                       <p className="font-semibold text-verde">Pague com PIX</p>
                       <p className="text-texto">
-                        Leia o QR code e pague <strong className="tabular-nums">{moeda(t.total)}</strong>.
+                        Leia o QR code e pague <strong className="tabular-nums">{moeda(aCobrar)}</strong>{valorFrete > 0 ? " (com o frete)" : ""}.
                       </p>
                       <button type="button" className="self-start text-sm font-medium text-marrom underline" onClick={() => setPixGrande(true)}>
                         Mostrar grande
@@ -539,12 +583,43 @@ function Vender() {
                     Dar desconto
                   </button>
                 )}
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-marrom underline"
+                    onClick={async () => (await pedirSenha("pdv_desconto")) && setRegrasAbertas(true)}
+                  >
+                    Desconto automático{Array.isArray(regras.dados) && regras.dados.length ? ` (${regras.dados.length})` : ""}
+                  </button>
+                  {semAutomatico && (
+                    <button type="button" className="text-sm font-medium text-marrom underline" onClick={() => setSemAutomatico(false)}>
+                      Voltar o desconto automático
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-col gap-3 xl:justify-end">
                 <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{moeda(t.subtotal)}</dd></div>
-                  {t.desconto > 0 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto)}</dd></div>}
-                  <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  {auto && descontoAuto > 0 && (
+                    <div className="flex justify-between gap-2 text-sucesso">
+                      <dt>
+                        Desconto automático <span className="text-xs text-texto-suave">({descreverRegra(auto.regra)})</span>{" "}
+                        <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => setSemAutomatico(true)}>
+                          tirar
+                        </button>
+                      </dt>
+                      <dd className="shrink-0 tabular-nums">− {moeda(descontoAuto)}</dd>
+                    </div>
+                  )}
+                  {t.desconto - descontoAuto > 0.005 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto - descontoAuto)}</dd></div>}
+                  <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg" : "text-2xl sm:text-3xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  {valorFrete > 0 && (
+                    <>
+                      <div className="flex justify-between text-sm text-marrom"><dt>Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
+                      <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                    </>
+                  )}
                   {troco !== null && <div className="flex justify-between text-lg font-semibold text-sucesso"><dt>Troco</dt><dd className="tabular-nums">{moeda(troco)}</dd></div>}
                 </dl>
                 {t.semSaldo.length > 0 && (
@@ -552,7 +627,7 @@ function Vender() {
                 )}
                 {erro && <Aviso tom="erro">{erro}</Aviso>}
                 <Button size="lg" onClick={finalizar} disabled={finalizando || carrinho.length === 0}>
-                  {finalizando ? "Finalizando…" : `Finalizar venda · ${moeda(t.total)}`}
+                  {finalizando ? "Finalizando…" : `Finalizar venda · ${moeda(aCobrar)}`}
                 </Button>
               </div>
             </div>
@@ -568,7 +643,7 @@ function Vender() {
           className="fixed inset-x-4 bottom-4 z-20 flex h-12 items-center justify-between rounded-xl bg-verde px-4 font-semibold text-creme shadow-lg lg:hidden"
         >
           <span>Carrinho ({carrinho.length})</span>
-          <span className="tabular-nums">{moeda(t.total)}</span>
+          <span className="tabular-nums">{moeda(aCobrar)}</span>
         </button>
       )}
 
@@ -594,6 +669,7 @@ function Vender() {
           }}
         />
       )}
+      {regrasAbertas && <RegrasDesconto aoFechar={() => setRegrasAbertas(false)} />}
       {pixGrande && (
         <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
           <div className="flex flex-col items-center gap-3 text-center">
@@ -601,11 +677,99 @@ function Vender() {
               <img src="/pix-qrcode.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
             </span>
             <p className="text-base text-texto">Leia o QR code no app do banco e pague:</p>
-            <p className="text-3xl font-bold text-verde tabular-nums">{moeda(t.total)}</p>
+            <p className="text-3xl font-bold text-verde tabular-nums">{moeda(aCobrar)}</p>
           </div>
         </Dialogo>
       )}
     </div>
+  );
+}
+
+// Regras do desconto automático (0064): "acima de X, dar Y de desconto".
+function RegrasDesconto({ aoFechar }: { aoFechar: () => void }) {
+  const { dados, erro } = useConsulta<RegraDesconto[]>("listar_descontos_automaticos");
+  const [condicao, setCondicao] = useState<RegraDesconto["condicao"]>("valor");
+  const [minimo, setMinimo] = useState("");
+  const [desconto, setDesconto] = useState("");
+  const [tipo, setTipo] = useState<RegraDesconto["desconto_tipo"]>("valor");
+  const [falha, setFalha] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const regras = Array.isArray(dados) ? dados : [];
+
+  async function acao(fn: () => Promise<unknown>) {
+    setSalvando(true);
+    setFalha(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setFalha((e as Error).message);
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }
+  async function adicionar() {
+    const m = lerDecimal(minimo);
+    const d = lerDecimal(desconto);
+    if (!m || m <= 0) return setFalha(condicao === "valor" ? "Informe o valor da compra (acima de quanto)." : "Informe a quantidade de itens.");
+    if (!d || d <= 0) return setFalha("Informe o desconto.");
+    if (await acao(() => executar("salvar_desconto_automatico", { condicao, minimo: m, desconto: d, desconto_tipo: tipo }))) {
+      setMinimo("");
+      setDesconto("");
+    }
+  }
+
+  return (
+    <Dialogo aberto titulo="Desconto automático" aoFechar={aoFechar} rodape={<Button data-principal onClick={aoFechar}>Pronto</Button>}>
+      <div className="grid gap-4">
+        <p className="text-sm text-texto-suave">Quando a venda passa do valor (ou da quantidade de itens), o desconto entra sozinho. Se mais de uma regra valer, fica a que dá mais desconto.</p>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+        {regras.length === 0 && dados && <p className="text-sm text-texto-suave">Nenhuma regra ainda.</p>}
+        <ul className="grid gap-2">
+          {regras.map((r) => (
+            <li key={r.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", !r.ativo && "opacity-60")}>
+              <span className="min-w-0 flex-1">{descreverRegra(r)}</span>
+              <Interruptor rotulo={r.ativo ? "Ligada" : "Desligada"} ligado={r.ativo} aoMudar={(v) => void acao(() => executar("salvar_desconto_automatico", { ...r, ativo: v }))} />
+              <button type="button" aria-label={`Apagar a regra ${descreverRegra(r)}`} className="flex size-10 items-center justify-center rounded-lg text-texto-suave hover:bg-offwhite" onClick={() => void acao(() => executar("excluir_desconto_automatico", { id: r.id }))}>
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-2 rounded-xl border border-linha p-3">
+          <p className="text-sm font-semibold text-verde">Nova regra</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo rotulo="Quando">
+              {(id) => (
+                <Select id={id} value={condicao} onChange={(e) => setCondicao(e.target.value as RegraDesconto["condicao"])}>
+                  <option value="valor">Compra acima de (R$)</option>
+                  <option value="quantidade">A partir de (itens)</option>
+                </Select>
+              )}
+            </Campo>
+            <Campo rotulo={condicao === "valor" ? "Valor da compra (R$)" : "Quantidade de itens"}>
+              {(id) => <Input id={id} inputMode="decimal" value={minimo} onChange={(e) => setMinimo(e.target.value)} placeholder={condicao === "valor" ? "Ex.: 100,00" : "Ex.: 6"} />}
+            </Campo>
+            <Campo rotulo="Tipo do desconto">
+              {(id) => (
+                <Select id={id} value={tipo} onChange={(e) => setTipo(e.target.value as RegraDesconto["desconto_tipo"])}>
+                  <option value="valor">Valor (R$)</option>
+                  <option value="porcentagem">Porcentagem (%)</option>
+                </Select>
+              )}
+            </Campo>
+            <Campo rotulo={tipo === "valor" ? "Desconto (R$)" : "Desconto (%)"}>
+              {(id) => <Input id={id} inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder={tipo === "valor" ? "Ex.: 10,00" : "Ex.: 5"} />}
+            </Campo>
+          </div>
+          <Button onClick={() => void adicionar()} disabled={salvando} className="justify-self-end">
+            <Plus className="size-4" /> Adicionar regra
+          </Button>
+        </div>
+        {falha && <Aviso tom="erro">{falha}</Aviso>}
+      </div>
+    </Dialogo>
   );
 }
 
@@ -749,7 +913,11 @@ function textoComprovante(v: Venda): string {
   l.push("--------------------------------");
   l.push(`Subtotal: ${moeda(v.subtotal)}`);
   if (Number(v.desconto) > 0) l.push(`Desconto: - ${moeda(v.desconto)}`);
-  l.push(`TOTAL: ${moeda(v.total)}`);
+  if (Number(v.taxa_entrega) > 0) {
+    l.push(`Total dos produtos: ${moeda(v.total)}`);
+    l.push(`Entrega (frete): ${moeda(v.taxa_entrega)}`);
+    l.push(`TOTAL A PAGAR: ${moeda(Number(v.total) + Number(v.taxa_entrega))}`);
+  } else l.push(`TOTAL: ${moeda(v.total)}`);
   l.push(`Pagamento: ${ROTULO_FORMA[v.forma_pagamento] ?? v.forma_pagamento}`);
   for (const x of v.pagamentos ?? []) l.push(`  ${ROTULO_FORMA[x.forma]}: ${moeda(x.valor)}`);
   if (v.valor_recebido !== null) l.push(`Recebido: ${moeda(v.valor_recebido)} · Troco: ${moeda(v.troco)}`);
@@ -875,6 +1043,44 @@ function Comprovante({ venda, aoAtualizar, aoFechar }: { venda: Venda; aoAtualiz
   );
 }
 
+// "Caixa das entregas" (0063): os fretes do período, separados do caixa.
+interface RelatorioEntregas {
+  qtd: number;
+  total_fretes: number;
+  itens: { id: string; numero_formatado: string; created_at: string; cliente: string | null; taxa_entrega: number; total: number; status: "concluida" | "cancelada" }[];
+}
+
+function Entregas({ dados }: { dados: RelatorioEntregas }) {
+  const itens = Array.isArray(dados.itens) ? dados.itens : [];
+  return (
+    <Secao titulo="Entregas (fretes — fora do caixa)">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+        <span>
+          Fretes recebidos: <strong className="text-lg text-verde tabular-nums">{moeda(dados.total_fretes)}</strong>
+        </span>
+        <span className="text-texto-suave">{dados.qtd} {Number(dados.qtd) === 1 ? "entrega" : "entregas"}</span>
+      </div>
+      {itens.length === 0 ? (
+        <p className="mt-2 text-sm text-texto-suave">Nenhuma entrega no período.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col divide-y divide-linha text-sm">
+          {itens.map((e) => (
+            <li key={e.id} className={cn("flex flex-wrap justify-between gap-2 py-1.5", e.status === "cancelada" && "text-texto-suave line-through")}>
+              <span className="min-w-0">
+                {e.numero_formatado} · {dataHoraBR(e.created_at)}
+                {e.cliente ? ` · ${e.cliente}` : ""}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                frete <strong>{moeda(e.taxa_entrega)}</strong> · produtos {moeda(e.total)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Secao>
+  );
+}
+
 function Vendas() {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("hoje"));
   const [busca, setBusca] = useState("");
@@ -883,6 +1089,7 @@ function Vendas() {
   const filtro = { de: periodo.de, ate: periodo.ate };
   const resumo = useConsulta<ResumoVendas>("resumo_vendas", filtro);
   const lista = useConsulta<VendaResumo[]>("listar_vendas", filtro);
+  const entregas = useConsulta<RelatorioEntregas>("relatorio_entregas", filtro);
   const { pedirSenha, confirmarComSenha } = useSenha();
   const [cancelar, setCancelar] = useState<VendaResumo | null>(null);
   // excluir a venda de vez (0059): pede a senha de um administrador
@@ -949,6 +1156,7 @@ function Vendas() {
           </div>
         </>
       )}
+      {entregas.dados && <Entregas dados={entregas.dados} />}
       {avisoVenda && <Aviso tom="sucesso">{avisoVenda}</Aviso>}
       <Secao titulo="Vendas do período" semPadding>
         {!lista.dados && !lista.erro && <Carregando />}
