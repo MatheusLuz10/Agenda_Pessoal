@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -15,6 +15,7 @@ import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
 import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
+import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -77,14 +78,21 @@ function Vender() {
   const { pedirSenha, confirmarComSenha } = useSenha();
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
-  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
-  const [desconto, setDesconto] = useState("");
-  const [descontoTipo, setDescontoTipo] = useState<"valor" | "porcentagem">("valor");
-  const [descontoLiberado, setDescontoLiberado] = useState(false);
-  const [forma, setForma] = useState<FormaPagamento>("dinheiro");
-  const [recebido, setRecebido] = useState("");
-  const [cliente, setCliente] = useState("");
-  const [chave, setChave] = useState(() => crypto.randomUUID());
+  // venda em andamento guardada no aparelho (volta ao abrir o PDV de novo)
+  const [salvo] = useState(lerVendaAberta);
+  const [carrinhoGuardado, setCarrinho] = useState<ItemCarrinho[]>(salvo?.carrinho ?? []);
+  const [desconto, setDesconto] = useState(salvo?.desconto ?? "");
+  const [descontoTipo, setDescontoTipo] = useState<"valor" | "porcentagem">(salvo?.descontoTipo ?? "valor");
+  const [descontoLiberado, setDescontoLiberado] = useState(salvo?.descontoLiberado ?? false);
+  const [forma, setForma] = useState<FormaPagamento>(salvo?.forma ?? "dinheiro");
+  const [recebido, setRecebido] = useState(salvo?.recebido ?? "");
+  const [cliente, setCliente] = useState(salvo?.cliente ?? "");
+  const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
+  // o carrinho guardado usa o preço e o estoque de agora (produto atualizado)
+  const carrinho = useMemo(() => {
+    const porId = new Map((produtos ?? []).map((p) => [p.produto_id, p]));
+    return carrinhoGuardado.map((i) => (i.avulso ? i : { ...i, produto: porId.get(i.produto.produto_id) ?? i.produto }));
+  }, [carrinhoGuardado, produtos]);
   const [finalizando, setFinalizando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [comprovante, setComprovante] = useState<Venda | null>(null);
@@ -93,16 +101,36 @@ function Vender() {
   const [pixGrande, setPixGrande] = useState(false);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
   const [outroAberto, setOutroAberto] = useState(false);
-  const [dividir, setDividir] = useState(false);
-  const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>([]);
+  const [dividir, setDividir] = useState(salvo?.dividir ?? false);
+  const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>(salvo?.partes ?? []);
   // Entrega (0063): o frete é cobrado do cliente, mas não entra no caixa
-  const [entrega, setEntrega] = useState(false);
+  const [entrega, setEntrega] = useState(salvo?.entrega ?? false);
   // desconto automático (0064): a melhor regra entra sozinha; dá para tirar nesta venda
   const regras = useConsulta<RegraDesconto[]>("listar_descontos_automaticos", { so_ativos: true });
-  const [semAutomatico, setSemAutomatico] = useState(false);
+  const [semAutomatico, setSemAutomatico] = useState(salvo?.semAutomatico ?? false);
   const [regrasAbertas, setRegrasAbertas] = useState(false);
-  const [frete, setFrete] = useState("");
+  const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
+  // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
+  function limparVenda() {
+    setCarrinho([]);
+    setDesconto("");
+    setDescontoTipo("valor");
+    setDescontoLiberado(false);
+    setRecebido("");
+    setCliente("");
+    setDividir(false);
+    setPartes([]);
+    setEntrega(false);
+    setFrete("");
+    setSemAutomatico(false);
+    setErro(null);
+    setChave(crypto.randomUUID());
+    apagarVendaAberta();
+  }
 
   const categorias = useMemo(() => [...new Map((produtos ?? []).map((p) => [p.categoria_id, p.categoria_nome])).entries()], [produtos]);
   // Lista de produtos: com estoque primeiro, depois os que têm preço (até 100).
@@ -213,18 +241,7 @@ function Vender() {
         throw e;
       });
       setComprovante(venda);
-      setCarrinho([]);
-      setDesconto("");
-      setDescontoTipo("valor");
-      setDescontoLiberado(false);
-      setRecebido("");
-      setCliente("");
-      setDividir(false);
-      setPartes([]);
-      setEntrega(false);
-      setFrete("");
-      setSemAutomatico(false);
-      setChave(crypto.randomUUID());
+      limparVenda();
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -370,6 +387,15 @@ function Vender() {
               <span className="text-sm text-texto-suave">
                 {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
               </span>
+              {carrinho.length > 0 && (
+                <Button
+                  variant="fantasma"
+                  size="sm"
+                  onClick={async () => (await confirmarComSenha("Cancelar a venda em andamento (o carrinho é esvaziado)")) && limparVenda()}
+                >
+                  <X className="size-4" /> Cancelar venda
+                </Button>
+              )}
               <button
                 type="button"
                 aria-pressed={entrega}
@@ -672,6 +698,7 @@ function Vender() {
         />
       )}
       {regrasAbertas && <RegrasDesconto aoFechar={() => setRegrasAbertas(false)} />}
+
       {pixGrande && (
         <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
           <div className="flex flex-col items-center gap-3 text-center">
