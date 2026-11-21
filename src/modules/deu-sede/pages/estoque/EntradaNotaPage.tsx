@@ -373,8 +373,11 @@ export function EntradaNotaPage() {
                           value={l.tipo_embalagem}
                           onChange={(e) => {
                             const t = e.target.value as Embalagem;
-                            // cigarro: maço = 10 carteiras de 20 = 200; carteira = 20
-                            const un = t === "maco" ? "200" : t === "carteira" ? "20" : undefined;
+                            // cigarro cadastrado em cigarros (carteira c/ 20): maço = 200, carteira = 20.
+                            // cigarro normal (unidade = carteira): maço = 10 carteiras, carteira = 1
+                            const cad = produtos.get(l.produto_id);
+                            const emCigarros = cad?.tipo_embalagem === "carteira" && Number(cad.unidades_por_embalagem) === 20;
+                            const un = t === "maco" ? (emCigarros ? "200" : "10") : t === "carteira" ? (emCigarros ? "20" : "1") : undefined;
                             mudar(l.chave, { tipo_embalagem: t, ...(un ? { unidades: un } : {}) });
                           }}
                         >

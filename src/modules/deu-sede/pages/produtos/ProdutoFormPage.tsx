@@ -13,8 +13,6 @@ import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
 import { arredondar, descreverEmbalagem, EMBALAGENS, lerDecimal, moeda, moedaUnitaria, paraCampo, UNIDADES_MEDIDA } from "@/modules/deu-sede/domain/formatos";
 
-/** Categoria de cigarro: o produto vende a carteira e o cigarro solto. */
-const ehCigarro = (nome: string | null | undefined) => /cigarr/i.test(nome ?? "");
 
 export function ProdutoFormPage() {
   const { id } = useParams();
@@ -276,8 +274,9 @@ function Formulario({
 
   const voltar = produto ? rota("produtos", produto.id) : rota("produtos");
   const categoriasVisiveis = categorias.filter((c) => c.ativo || c.id === categoriaId);
-  const cigarro = ehCigarro(categoriasVisiveis.find((x) => x.id === categoriaId)?.nome) || tipo === "carteira";
-  const ajudaVendaUnidade = cigarro ? "Preço do cigarro solto (varejo) no PDV." : "Preço que aparece no PDV.";
+  // cigarro cadastrado em cigarros (carteira c/ 20): o PDV vende só a carteira
+  const cigarro = tipo === "carteira" && unidadesNum === 20;
+  const ajudaVendaUnidade = cigarro ? "Não vende cigarro solto: serve só para calcular a carteira, se ela ficar em branco." : "Preço que aparece no PDV.";
 
   return (
     <>
@@ -293,14 +292,7 @@ function Formulario({
                 <SelectCategoria
                   id={id}
                   valor={categoriaId}
-                  aoMudar={(c, nomeCat) => {
-                    setCategoriaId(c);
-                    // cigarro: vende a carteira (c/ 20) ou o cigarro solto
-                    if (ehCigarro(nomeCat ?? categoriasVisiveis.find((x) => x.id === c)?.nome) && tipo !== "carteira") {
-                      setTipo("carteira");
-                      setUnidades("20");
-                    }
-                  }}
+                  aoMudar={(c) => setCategoriaId(c)}
                   categorias={categoriasVisiveis}
                 />
               )}
@@ -384,8 +376,8 @@ function Formulario({
             <legend className="px-1 text-sm font-semibold">Preço de custo e de venda</legend>
             {cigarro && (
               <p className="rounded-xl bg-offwhite px-3 py-2 text-sm text-texto">
-                Cigarro: o estoque fica em cigarros. No PDV vende a <strong>carteira (20)</strong> ou o <strong>cigarro solto</strong>. Na compra, na entrada
-                por nota escolha a embalagem <strong>Maço</strong> (10 carteiras = 200 cigarros).
+                Este cigarro está cadastrado em cigarros (carteira c/ 20). No PDV vende <strong>só a carteira fechada</strong>, pelo preço da carteira. Na
+                entrada por nota, o <strong>Maço</strong> conta 10 carteiras (200 cigarros).
               </p>
             )}
             <Interruptor ligado={consumoInterno} aoMudar={setConsumoInterno} rotulo="Consumo interno (não é vendido)" />
@@ -405,7 +397,7 @@ function Formulario({
                   <Input id={id} inputMode="decimal" placeholder="Ex.: 30" value={margem} disabled={custoBase === null} onChange={(e) => mudarMargem(e.target.value)} />
                 )}
               </Campo>
-              <Campo rotulo={cigarro ? "Venda do cigarro solto (unidade)" : "Venda por unidade"} ajuda={ajudaVendaUnidade}>
+              <Campo rotulo={cigarro ? "Venda de 1 cigarro (só para o cálculo)" : "Venda por unidade"} ajuda={ajudaVendaUnidade}>
                 {(id) => <Input id={id} inputMode="decimal" placeholder="Ex.: 4,50" value={vendaUnidade} onChange={(e) => mudarVendaUnidade(e.target.value)} />}
               </Campo>
               {variasUnidades && (

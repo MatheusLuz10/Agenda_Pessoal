@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
-import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
+import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input, Interruptor, Select } from "@/modules/deu-sede/components/ui/input";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
@@ -73,11 +73,14 @@ export function PdvPage() {
   );
 }
 
+/** Cigarro cadastrado em cigarros (carteira c/ 20): no PDV vende só a carteira fechada.
+ *  Só com 20: cigarro com "carteira c/ 10" é a unidade = 1 carteira (ex.: Dunhil a R$ 22), vende normal. */
+const soCarteira = (p: Pick<ProdutoPdv, "tipo_embalagem" | "unidades_por_embalagem" | "combo">) => !p.combo && p.tipo_embalagem === "carteira" && Number(p.unidades_por_embalagem) === 20;
+
 function Vender() {
   const { dados: produtos, erro: erroProdutos } = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const { pedirSenha, confirmarComSenha } = useSenha();
   const [busca, setBusca] = useState("");
-  const [categoria, setCategoria] = useState("");
   // venda em andamento guardada no aparelho (volta ao abrir o PDV de novo)
   const [salvo] = useState(lerVendaAberta);
   const [carrinhoGuardado, setCarrinho] = useState<ItemCarrinho[]>(salvo?.carrinho ?? []);
@@ -111,6 +114,7 @@ function Vender() {
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
+  const pagamentoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico });
   }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
@@ -132,20 +136,19 @@ function Vender() {
     apagarVendaAberta();
   }
 
-  const categorias = useMemo(() => [...new Map((produtos ?? []).map((p) => [p.categoria_id, p.categoria_nome])).entries()], [produtos]);
-  // Lista de produtos: com estoque primeiro, depois os que têm preço (até 100).
+  // Resultados da pesquisa: com estoque primeiro, depois os que têm preço (até 20).
   const encontrados = useMemo(
     () =>
       (produtos ?? [])
-        .filter((p) => contemBusca(busca, p.nome, p.codigo, p.marca) && (!categoria || p.categoria_id === categoria))
+        .filter((p) => busca.trim() !== "" && contemBusca(busca, p.nome, p.codigo, p.marca))
         .sort(
           (a, b) =>
             Number(Number(b.saldo_unidades) > 0) - Number(Number(a.saldo_unidades) > 0) ||
             Number(b.preco_venda !== null) - Number(a.preco_venda !== null),
         ),
-    [produtos, busca, categoria],
+    [produtos, busca],
   );
-  const filtrados = encontrados.slice(0, 100);
+  const filtrados = encontrados.slice(0, 20);
   const valorDesconto = lerDecimal(desconto) ?? 0;
   const subtotalItens = carrinho.reduce((s, i) => s + subtotalItem(i), 0);
   const descontoManual = descontoTipo === "porcentagem" ? (subtotalItens * Math.min(100, valorDesconto)) / 100 : valorDesconto;
@@ -168,8 +171,10 @@ function Vender() {
   }
   const mudarParte = (n: number, c: Partial<{ forma: PartePagamento["forma"]; valor: string }>) => setPartes((ps) => ps.map((x, i) => (i === n ? { ...x, ...c } : x)));
 
-  function adicionar(p: ProdutoPdv, unidade: "unidade" | "embalagem") {
+  function adicionar(p: ProdutoPdv, unidadePedida: "unidade" | "embalagem") {
     setErro(null);
+    // cigarro: só a carteira fechada (não vende mais cigarro solto)
+    const unidade = soCarteira(p) ? "embalagem" : unidadePedida;
     setCarrinho((c) => {
       const i = c.find((x) => x.produto.produto_id === p.produto_id && x.unidade_venda === unidade && x.preco_manual === null);
       if (i) return c.map((x) => (x === i ? { ...x, quantidade: x.quantidade + 1 } : x));
@@ -293,97 +298,89 @@ function Vender() {
   if (!produtos) return <Carregando />;
 
   return (
-    // Categorias à esquerda, carrinho no meio (grande, para o cliente
-    // acompanhar) e a lista simples de produtos à direita. No celular a ordem
-    // é categorias, produtos e carrinho (com atalho fixo embaixo).
-    <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[11rem_minmax(0,1fr)_22rem] lg:grid-rows-1 xl:grid-cols-[12rem_minmax(0,1fr)_26rem] 2xl:grid-cols-[13rem_minmax(0,1fr)_30rem]">
-      <nav className="min-w-0 border-b border-linha bg-superficie px-3 py-2 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-3 lg:py-5" aria-label="Categorias de produtos">
-        <p className="hidden px-3 pb-3 text-xs font-bold tracking-widest text-texto-suave uppercase lg:block">Categorias</p>
-        <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-          {[["", "Todas"], ...categorias].map(([id, nome]) => (
-            <li key={id || "todas"}>
-              <button
-                type="button"
-                aria-pressed={categoria === id}
-                onClick={() => setCategoria(id)}
-                className={cn(
-                  "h-10 whitespace-nowrap rounded-lg px-3 text-left text-sm font-medium transition-colors lg:w-full",
-                  categoria === id ? "bg-amarelo/60 text-verde" : "text-texto-suave hover:bg-offwhite hover:text-texto",
-                )}
-              >
-                {nome}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] overflow-y-auto lg:contents">
-        {/* ---------- Produtos: lista simples, à direita ---------- */}
-        <section
-          aria-label="Produtos"
-          className="flex min-w-0 flex-col gap-2 p-3 sm:p-4 lg:col-start-3 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-linha lg:bg-superficie"
+    // Só a barra de pesquisa em cima (os produtos aparecem enquanto digita) e
+    // o PDV (carrinho e pagamento) fixo embaixo dela.
+    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-3 sm:px-6">
+        <div
+          className="flex gap-2"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setBusca("");
+            else aoTeclarBusca(e);
+          }}
         >
-          <div className="sticky top-0 z-20 shrink-0 bg-superficie py-1" onKeyDown={aoTeclarBusca}>
-            <div className="flex gap-2">
-              <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Produto ou código (Enter adiciona)" className="min-w-0 flex-1" />
-              <Button variant="contorno" onClick={() => setOutroAberto(true)} title="Vender algo que não está cadastrado no estoque">
-                <PackagePlus className="size-4" /> Outro
-              </Button>
-            </div>
+          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código (Enter adiciona)" className="min-w-0 flex-1" />
+          <Button variant="contorno" onClick={() => setOutroAberto(true)} title="Vender algo que não está cadastrado no estoque">
+            <PackagePlus className="size-4" /> Outro
+          </Button>
+        </div>
+        {busca.trim() !== "" && (
+          <div className="absolute inset-x-3 top-full mt-1 max-h-[60vh] overflow-y-auto rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
+            {filtrados.length === 0 ? (
+              <p className="flex items-center gap-2 px-4 py-3 text-sm text-texto-suave">
+                <ScanBarcode className="size-4" /> Nenhum produto encontrado.
+              </p>
+            ) : (
+              <ul className="divide-y divide-linha" aria-label="Produtos encontrados">
+                {filtrados.map((p) => {
+                  const pu = precoTabela(p, "unidade");
+                  const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
+                  const carteira = soCarteira(p);
+                  const semSaldo = carteira ? Number(p.saldo_unidades) < p.unidades_por_embalagem : Number(p.saldo_unidades) <= 0;
+                  const escolher = (u: "unidade" | "embalagem") => {
+                    adicionar(p, u);
+                    setBusca("");
+                  };
+                  return (
+                    <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", semSaldo && "opacity-60")}>
+                      <div className="min-w-[10rem] flex-1">
+                        <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
+                        <p className="text-xs text-texto-suave">
+                          {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
+                          {pu === null && <span className="font-medium text-marrom"> · sem preço</span>}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                        {carteira ? (
+                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("embalagem")} disabled={semSaldo}>
+                            <Plus className="size-3.5" /> 1 carteira {pe !== null ? `· ${moeda(pe)}` : ""}
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
+                            <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
+                          </Button>
+                        )}
+                        {p.unidades_por_embalagem > 1 && !carteira && (
+                          <Button size="sm" variant="contorno" onClick={() => escolher("embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
+                            <Plus className="size-3.5" /> {descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {encontrados.length > filtrados.length && (
+              <p className="border-t border-linha px-4 py-2 text-xs text-texto-suave">
+                Mostrando {filtrados.length} de {encontrados.length}. Digite mais para achar.
+              </p>
+            )}
           </div>
-          {filtrados.length === 0 ? (
-            <Vazio icone={ScanBarcode} titulo="Nenhum produto encontrado" />
-          ) : (
-            // shrink-0: sem ele a lista (com overflow-hidden por causa da borda
-            // arredondada) encolhia até caber na coluna e cortava os produtos
-            // em vez de deixar a coluna rolar
-            <ul className="shrink-0 divide-y divide-linha overflow-hidden rounded-xl border border-linha bg-superficie">
-              {filtrados.map((p) => {
-                const pu = precoTabela(p, "unidade");
-                const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
-                const semSaldo = Number(p.saldo_unidades) <= 0;
-                return (
-                  <li key={p.produto_id} className={cn("flex items-center gap-2 px-3 py-2", semSaldo && "opacity-60")}>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
-                      <p className="text-xs text-texto-suave">
-                        {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
-                        {pu === null && <span className="font-medium text-marrom"> · sem preço</span>}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => adicionar(p, "unidade")} disabled={semSaldo}>
-                        <Plus className="size-3.5" /> {p.combo ? "1 combo" : p.tipo_embalagem === "carteira" ? "1 cigarro" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
-                      </Button>
-                      {p.unidades_por_embalagem > 1 && (
-                        <Button size="sm" variant="contorno" onClick={() => adicionar(p, "embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
-                          <Plus className="size-3.5" /> {descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {encontrados.length > filtrados.length && (
-            <p className="px-1 text-xs text-texto-suave">
-              Mostrando {filtrados.length} de {encontrados.length}. Use a busca para achar os outros.
-            </p>
-          )}
-        </section>
+        )}
+      </section>
 
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ---------- Carrinho: no meio, com letra grande para o cliente ---------- */}
         <div
           ref={carrinhoRef}
           role="region"
           aria-label="Carrinho"
-          className="flex min-w-0 flex-col border-t border-linha bg-superficie lg:col-start-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-t-0"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-superficie"
         >
-          <div className="flex items-baseline justify-between gap-3 border-b border-linha px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className="text-sm text-texto-suave">
                 {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
               </span>
@@ -421,7 +418,7 @@ function Vender() {
           {carrinho.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-texto-suave">
               <ShoppingCart className="size-10" aria-hidden />
-              <p className="text-base">Toque nos produtos da lista para adicionar.</p>
+              <p className="text-base">Pesquise o produto na barra acima para adicionar.</p>
             </div>
           ) : (
             <ul className="flex-1 divide-y divide-linha px-4 sm:px-6">
@@ -448,7 +445,7 @@ function Vender() {
                           <Plus className="size-4" />
                         </button>
                       </div>
-                      {i.produto.unidades_por_embalagem > 1 && (
+                      {i.produto.unidades_por_embalagem > 1 && !soCarteira(i.produto) && (
                         <Select
                           aria-label="Vender por"
                           className="h-10 w-auto text-sm"
@@ -495,8 +492,15 @@ function Vender() {
             </ul>
           )}
 
-          {/* Pagamento e total (no computador grande fica preso embaixo) */}
-          <div className="border-t border-linha bg-superficie px-4 pt-4 pb-20 sm:px-6 lg:pb-4 xl:sticky xl:bottom-0">
+          {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
+          {carrinho.length > 0 && (
+            <div className="sticky bottom-0 z-10 order-last flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
+              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
+              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            </div>
+          )}
+          {/* Pagamento e total (no computador fica preso embaixo) */}
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:sticky lg:bottom-0">
             <div className="grid gap-4 xl:grid-cols-2 xl:gap-6">
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
@@ -662,18 +666,6 @@ function Vender() {
           </div>
         </div>
       </div>
-
-      {/* Celular: atalho fixo para o carrinho */}
-      {carrinho.length > 0 && (
-        <button
-          type="button"
-          onClick={() => carrinhoRef.current?.scrollIntoView({ behavior: "smooth" })}
-          className="fixed inset-x-4 bottom-4 z-20 flex h-12 items-center justify-between rounded-xl bg-verde px-4 font-semibold text-creme shadow-lg lg:hidden"
-        >
-          <span>Carrinho ({carrinho.length})</span>
-          <span className="tabular-nums">{moeda(aCobrar)}</span>
-        </button>
-      )}
 
       {editandoPreco && (
         <PrecoManual

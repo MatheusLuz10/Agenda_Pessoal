@@ -2280,5 +2280,44 @@ g72?.itens?.some((i) => i.venda_id === v67.id && i.categoria && num(i.subtotal) 
 await rpcErr("período invertido", "gestao_vendas", { de: "2026-02-01", ate: "2026-01-01" }, /antes da inicial/);
 await asSuper();
 
+console.log("\n73) PREÇO DO COMBO PELOS PREÇOS ATUAIS DOS PRODUTOS (0069)");
+await as(ADMIN);
+const p73 = await rpcOk("produto 73", "salvar_produto", { nome: "Whisky 73", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 100 });
+await rpcOk("entrada 73", "registrar_movimento_estoque", { produto_id: p73.id, tipo: "entrada", quantidade: 5, custo: 60 });
+const c73 = await rpcOk("combo com 50% do lucro", "salvar_combo", { nome: "Combo 73", preco: 80, desconto_lucro: 50, itens: [{ produto_id: p73.id, quantidade: 1 }] });
+const c73b = await rpcOk("combo com preço digitado", "salvar_combo", { nome: "Combo 73 fixo", preco: 95, itens: [{ produto_id: p73.id, quantidade: 1 }] });
+num(c73?.preco) === 80 && c73?.preco_automatico === true ? pass("venda 100, custo 60, 50% do lucro: combo R$ 80") : bad("combo 73", JSON.stringify(c73));
+const v73a = await rpcOk("venda do combo antes", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c73.id, quantidade: 1 }] });
+await rpcOk("muda o preço do produto para 120", "salvar_produto", { ...p73, preco_venda: 120 });
+const l73 = (await rpc("listar_combos", {}));
+num(l73.find((c) => c.id === c73.id)?.preco) === 90 && num(l73.find((c) => c.id === c73b.id)?.preco) === 95
+  ? pass("combo com % acompanha (R$ 90); combo de preço digitado fica R$ 95") : bad("preço acompanha", JSON.stringify(l73.filter((c) => c.nome.startsWith("Combo 73"))));
+num((await rpc("pdv_produtos", {})).find((x) => x.produto_id === c73.id)?.preco_venda) === 90 ? pass("PDV mostra R$ 90") : bad("pdv preço combo");
+const v73b = await rpcOk("venda do combo depois", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c73.id, quantidade: 1 }] });
+num(v73b?.total) === 90 && num((await one(`select total from vendas where id = '${v73a.id}'`)).total) === 80
+  ? pass("venda nova sai por R$ 90; a venda antiga continua R$ 80") : bad("vendas combo 73");
+num((await one(`select preco_venda from produtos where id = '${p73.id}'`)).preco_venda) === 120 ? pass("preço do produto continua o último salvo (R$ 120)") : bad("produto mudou");
+// produto sem preço de venda dentro do combo com %: fica no preço salvo (não conta o produto como R$ 0)
+const c73c = await rpcOk("combo com % e produto sem preço", "salvar_combo", { nome: "Combo 73 sem preço", preco: 130, desconto_lucro: 50, itens: [{ produto_id: p73.id, quantidade: 1 }, { produto_id: sp69.id, quantidade: 1 }] });
+num(c73c?.preco) === 130 && num((await rpc("pdv_produtos", {})).find((x) => x.produto_id === c73c?.id)?.preco_venda) === 130
+  ? pass("com um produto sem preço, o combo fica no preço salvo (R$ 130, não R$ 90)") : bad("combo sem preço", JSON.stringify(c73c));
+await asSuper();
+
+console.log("\n74) LIMPAR COMBOS (0070)");
+await as(LEITOR);
+await rpcErr("leitor não limpa combos", "limpar_combos", {}, /administrador/);
+await as(ADMIN);
+const antes74 = num((await one("select count(*) n from produtos")).n);
+const precos74 = (await one("select sum(coalesce(preco_venda,0)) s from produtos")).s;
+const r74 = await rpcOk("limpar combos", "limpar_combos", {});
+num(r74?.apagados) > 0 && (await rpc("listar_combos", {})).length === 0 ? pass("todos os combos apagados") : bad("limpar", JSON.stringify(r74));
+num((await one("select count(*) n from produtos")).n) === antes74 && (await one("select sum(coalesce(preco_venda,0)) s from produtos")).s === precos74 ? pass("produtos e preços iguais") : bad("produtos mudaram");
+num((await one(`select total from vendas where id = '${v73b.id}'`)).total) === 90 && (await one(`select produto_nome from venda_itens where venda_id = '${v73b.id}'`)).produto_nome === "Combo 73"
+  ? pass("venda de combo continua com o nome do combo") : bad("venda combo depois de limpar");
+const g74 = await rpcOk("gestão depois de limpar", "gestao_vendas", {});
+g74?.itens?.find((i) => i.venda_id === v73b.id)?.categoria === "COMBO"
+  ? pass("na gestão a venda do combo apagado continua na categoria COMBO") : bad("categoria depois de limpar", JSON.stringify(g74?.itens?.find((i) => i.venda_id === v73b.id)));
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

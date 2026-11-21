@@ -112,6 +112,7 @@ export type FuncaoRPC =
   | "relatorio_entregas"
   | "gestao_vendas"
   | "excluir_combo"
+  | "limpar_combos"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -172,7 +173,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   relatorio_entregas: "0063_entrega_frete.sql",
   gestao_vendas: "0067_gestao_vendas.sql",
   excluir_combo: "0068_combo_nao_e_produto.sql",
-  listar_combos: "0068_combo_nao_e_produto.sql",
+  limpar_combos: "0070_limpar_combos.sql",
+  listar_combos: "0069_preco_combo_pelos_produtos.sql",
   salvar_combo: "0068_combo_nao_e_produto.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -403,6 +405,7 @@ const ESCRITAS = new Set<string>([
   "braseiro_salvar_item",
   "salvar_combo",
   "excluir_combo",
+  "limpar_combos",
   "salvar_desconto_automatico",
   "excluir_desconto_automatico",
   "excluir_venda",
