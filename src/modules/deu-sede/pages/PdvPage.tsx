@@ -16,6 +16,7 @@ import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, V
 import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
+import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, pctDaForma, valorTaxa, type ConfigTaxas } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,10 @@ function Vender() {
   const regras = useConsulta<RegraDesconto[]>("listar_descontos_automaticos", { so_ativos: true });
   const [semAutomatico, setSemAutomatico] = useState(salvo?.semAutomatico ?? false);
   const [regrasAbertas, setRegrasAbertas] = useState(false);
+  // taxa da maquininha (guardada no aparelho)
+  const [taxas, setTaxas] = useState<ConfigTaxas>(lerTaxas);
+  const [quemPagaTaxa, setQuemPagaTaxa] = useState<"cliente" | "loja">(() => lerTaxas().padrao);
+  const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
   const pagamentoRef = useRef<HTMLDivElement>(null);
@@ -120,6 +125,7 @@ function Vender() {
   }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
+    setQuemPagaTaxa(taxas.padrao);
     setCarrinho([]);
     setDesconto("");
     setDescontoTipo("valor");
@@ -159,7 +165,11 @@ function Vender() {
   // no pagamento dividido o dinheiro já vai na parte dele (sem "valor recebido" nem troco)
   const valorFrete = entrega ? Math.max(0, Math.round((lerDecimal(frete) ?? 0) * 100) / 100) : 0;
   // o cliente paga produtos + frete (o troco considera os dois)
-  const aCobrar = Math.round((t.total + valorFrete) * 100) / 100;
+  // taxa da maquininha (débito/crédito): o cliente paga a mais ou a loja absorve
+  const pctTaxa = pctDaForma(taxas, forma, dividir);
+  const taxa = valorTaxa(Math.round((t.total + valorFrete) * 100) / 100, pctTaxa);
+  const taxaDoCliente = quemPagaTaxa === "cliente" ? taxa : 0;
+  const aCobrar = Math.round((t.total + valorFrete + taxaDoCliente) * 100) / 100;
   const recebidoNum = lerDecimal(recebido);
   const troco = dividir || forma !== "dinheiro" || recebidoNum === null || recebidoNum < aCobrar ? null : Math.round((recebidoNum - aCobrar) * 100) / 100;
   function ligarDividir() {
@@ -238,6 +248,15 @@ function Vender() {
             : i.produto.combo
             ? { combo_id: i.produto.produto_id, quantidade: i.quantidade, preco_unitario: precoItem(i) }
             : { produto_id: i.produto.produto_id, unidade_venda: i.unidade_venda, quantidade: i.quantidade, preco_unitario: precoItem(i) },
+        ).concat(
+          // taxa da maquininha: cobrada do cliente (preço) ou paga pela loja (custo, R$ 0,00 na venda)
+          taxa > 0
+            ? [
+                quemPagaTaxa === "cliente"
+                  ? { descricao: `${DESCRICAO_TAXA} (${ROTULO_FORMA[forma]} ${numero(pctTaxa, 2)}%)`, quantidade: 1, preco_unitario: taxa, custo_unitario: 0 }
+                  : { descricao: `${DESCRICAO_TAXA} (${ROTULO_FORMA[forma]} ${numero(pctTaxa, 2)}%) paga pela loja`, quantidade: 1, preco_unitario: 0, custo_unitario: taxa },
+              ]
+            : [],
         ),
       }).catch((e) => {
         // sem internet: a venda ficou guardada no aparelho e será enviada
@@ -298,10 +317,11 @@ function Vender() {
   if (!produtos) return <Carregando />;
 
   return (
-    // Só a barra de pesquisa em cima (os produtos aparecem enquanto digita) e
-    // o PDV (carrinho e pagamento) fixo embaixo dela.
-    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden">
-      <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-3 sm:px-6">
+    // Esquerda: o que o cliente está comprando (carrinho, letra grande).
+    // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
+    // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
+    <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
+      <section aria-label="Pesquisar produto" className="relative z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
         <div
           className="flex gap-2"
           onKeyDown={(e) => {
@@ -370,13 +390,13 @@ function Vender() {
         )}
       </section>
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* ---------- Carrinho: no meio, com letra grande para o cliente ---------- */}
+      <div className="contents">
+        {/* ---------- Carrinho: à esquerda, com letra grande para o cliente ---------- */}
         <div
           ref={carrinhoRef}
           role="region"
           aria-label="Carrinho"
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-superficie"
+          className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto"
         >
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
@@ -393,32 +413,16 @@ function Vender() {
                   <X className="size-4" /> Cancelar venda
                 </Button>
               )}
-              <button
-                type="button"
-                aria-pressed={entrega}
-                onClick={() => setEntrega((e) => !e)}
-                className={cn(
-                  "flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
-                  entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
-                )}
-              >
-                <Truck className="size-4" /> Entrega
-              </button>
             </div>
           </div>
-          {entrega && (
-            <div className="flex flex-col gap-2 border-b border-linha bg-offwhite/60 px-4 py-3 sm:flex-row sm:items-end sm:px-6">
-              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
-                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
-              </Campo>
-              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
-            </div>
-          )}
-
           {carrinho.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center text-texto-suave">
               <ShoppingCart className="size-10" aria-hidden />
-              <p className="text-base">Pesquise o produto na barra acima para adicionar.</p>
+              {/* no celular a pesquisa fica em cima; no computador, à direita */}
+              <p className="text-base">
+                Pesquise o produto <span className="lg:hidden">na barra acima</span>
+                <span className="hidden lg:inline">à direita</span> para adicionar.
+              </p>
             </div>
           ) : (
             <ul className="flex-1 divide-y divide-linha px-4 sm:px-6">
@@ -492,16 +496,41 @@ function Vender() {
             </ul>
           )}
 
-          {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
           {carrinho.length > 0 && (
-            <div className="sticky bottom-0 z-10 order-last flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
-              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
-              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            <div className="sticky bottom-0 mt-auto hidden items-baseline justify-between gap-3 border-t border-linha bg-offwhite px-6 py-4 lg:flex">
+              <span className="text-lg font-semibold text-verde">{valorFrete > 0 ? "Total a cobrar (com frete)" : "Total"}</span>
+              <span className="text-4xl font-black text-verde tabular-nums">{moeda(aCobrar)}</span>
             </div>
           )}
+        </div>
+      </div>
+
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:sticky lg:bottom-0">
-            <div className="grid gap-4 xl:grid-cols-2 xl:gap-6">
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <div className="grid gap-4">
+              {/* Entrega (frete fora do caixa) */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  aria-pressed={entrega}
+                  onClick={() => setEntrega((e) => !e)}
+                  className={cn(
+                    "flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
+                    entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
+                  )}
+                >
+                  <Truck className="size-4" /> {entrega ? "Entrega (ligada)" : "Entrega"}
+                </button>
+          {entrega && (
+            <div className="flex flex-col gap-2 rounded-xl bg-offwhite/60 p-3 sm:flex-row sm:items-end">
+              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
+                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
+              </Campo>
+              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
+            </div>
+          )}
+
+              </div>
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
                   {FORMAS_PAGAMENTO.map((f) => (
@@ -579,6 +608,36 @@ function Vender() {
                   </div>
                 )}
                 {/* PIX: QR code da distribuidora para o cliente ler */}
+                {/* só com algo a cobrar (carrinho vazio não mostra "= R$ 0,00") */}
+                {taxa > 0 && (
+                  <div className="flex flex-col gap-2 rounded-xl border border-linha p-3" role="radiogroup" aria-label="Quem paga a taxa do cartão">
+                    <p className="text-sm font-semibold text-verde">
+                      Taxa da maquininha: {numero(pctTaxa, 2)}% = {moeda(taxa)}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          ["cliente", "Cobrar do cliente"],
+                          ["loja", "A loja paga"],
+                        ] as const
+                      ).map(([v, r]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={quemPagaTaxa === v}
+                          onClick={() => setQuemPagaTaxa(v)}
+                          className={cn("h-10 rounded-xl border text-sm font-medium", quemPagaTaxa === v ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-texto-suave">
+                      {quemPagaTaxa === "cliente" ? "A taxa entra a mais no total da venda." : "O cliente paga o preço normal; a taxa sai do ganho da venda."}
+                    </p>
+                  </div>
+                )}
                 {!dividir && forma === "pix" && (
                   <div className="flex items-center gap-3 rounded-xl border border-linha p-3">
                     <span className="shrink-0 rounded-lg bg-white p-1.5">
@@ -623,6 +682,9 @@ function Vender() {
                   >
                     Desconto automático{Array.isArray(regras.dados) && regras.dados.length ? ` (${regras.dados.length})` : ""}
                   </button>
+                  <button type="button" className="text-sm font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setTaxasAbertas(true)}>
+                    Taxa da maquininha{taxas.credito || taxas.debito ? ` (créd. ${numero(taxas.credito, 2)}% · déb. ${numero(taxas.debito, 2)}%)` : ""}
+                  </button>
                   {semAutomatico && (
                     <button type="button" className="text-sm font-medium text-marrom underline" onClick={() => setSemAutomatico(false)}>
                       Voltar o desconto automático
@@ -652,6 +714,15 @@ function Vender() {
                       <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
                     </>
                   )}
+                  {taxa > 0 && (
+                    <div className="flex justify-between text-sm text-marrom">
+                      <dt>{quemPagaTaxa === "cliente" ? `Taxa do cartão (${numero(pctTaxa, 2)}%)` : `Taxa do cartão paga pela loja (sai do ganho)`}</dt>
+                      <dd className="tabular-nums">{quemPagaTaxa === "cliente" ? `+ ${moeda(taxa)}` : moeda(taxa)}</dd>
+                    </div>
+                  )}
+                  {taxa > 0 && quemPagaTaxa === "cliente" && valorFrete === 0 && (
+                    <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                  )}
                   {troco !== null && <div className="flex justify-between text-lg font-semibold text-sucesso"><dt>Troco</dt><dd className="tabular-nums">{moeda(troco)}</dd></div>}
                 </dl>
                 {t.semSaldo.length > 0 && (
@@ -664,8 +735,13 @@ function Vender() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+          {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
+          {carrinho.length > 0 && (
+            <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
+              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
+              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            </div>
+          )}
 
       {editandoPreco && (
         <PrecoManual
@@ -690,6 +766,18 @@ function Vender() {
         />
       )}
       {regrasAbertas && <RegrasDesconto aoFechar={() => setRegrasAbertas(false)} />}
+      {taxasAbertas && (
+        <TaxasMaquininha
+          atual={taxas}
+          aoFechar={() => setTaxasAbertas(false)}
+          aoSalvar={(c) => {
+            guardarTaxas(c);
+            setTaxas(c);
+            setQuemPagaTaxa(c.padrao);
+            setTaxasAbertas(false);
+          }}
+        />
+      )}
 
       {pixGrande && (
         <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
@@ -703,6 +791,41 @@ function Vender() {
         </Dialogo>
       )}
     </div>
+  );
+}
+
+// Taxa da maquininha: % de débito e crédito e quem paga (guardado no aparelho).
+function TaxasMaquininha({ atual, aoFechar, aoSalvar }: { atual: ConfigTaxas; aoFechar: () => void; aoSalvar: (c: ConfigTaxas) => void }) {
+  const [debito, setDebito] = useState(paraCampo(atual.debito, 2));
+  const [credito, setCredito] = useState(paraCampo(atual.credito, 2));
+  const [padrao, setPadrao] = useState<ConfigTaxas["padrao"]>(atual.padrao);
+  const [erro, setErro] = useState<string | null>(null);
+  function salvar() {
+    const d = debito.trim() ? lerDecimal(debito) : 0;
+    const c = credito.trim() ? lerDecimal(credito) : 0;
+    if (d === null || c === null || Number.isNaN(d) || Number.isNaN(c) || d < 0 || c < 0 || d > 30 || c > 30) return setErro("Informe a % entre 0 e 30.");
+    aoSalvar({ debito: d, credito: c, padrao });
+  }
+  return (
+    <Dialogo aberto titulo="Taxa da maquininha" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={salvar}>Salvar</Button></>}>
+      <div className="grid gap-3">
+        <p className="text-sm text-texto-suave">Ao escolher Crédito ou Débito no PDV, a taxa é calculada sozinha. Deixe 0 para não ter taxa.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Crédito (%)">{(id) => <Input id={id} inputMode="decimal" value={credito} onChange={(e) => setCredito(e.target.value)} placeholder="Ex.: 3,5" />}</Campo>
+          <Campo rotulo="Débito (%)">{(id) => <Input id={id} inputMode="decimal" value={debito} onChange={(e) => setDebito(e.target.value)} placeholder="Ex.: 1,99" />}</Campo>
+        </div>
+        <Campo rotulo="Quem paga a taxa (já vem marcado; muda em cada venda)">
+          {(id) => (
+            <Select id={id} value={padrao} onChange={(e) => setPadrao(e.target.value as ConfigTaxas["padrao"])}>
+              <option value="cliente">Cobrar do cliente (o total sobe)</option>
+              <option value="loja">A loja paga (sai do ganho)</option>
+            </Select>
+          )}
+        </Campo>
+        <p className="text-xs text-texto-suave">Fica guardado neste aparelho. No pagamento dividido a taxa não entra sozinha.</p>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
   );
 }
 
@@ -926,7 +1049,8 @@ function textoComprovante(v: Venda): string {
   if (v.empresa?.inscricao_estadual) l.push(`IE ${v.empresa.inscricao_estadual}`);
   l.push(`Venda ${v.numero_formatado} · ${dataHoraBR(v.created_at)}`);
   l.push("--------------------------------");
-  for (const i of v.itens) {
+  // a taxa paga pela loja (R$ 0,00) não aparece para o cliente
+  for (const i of v.itens.filter((x) => !(x.produto_nome.startsWith(DESCRICAO_TAXA) && Number(x.subtotal) === 0))) {
     l.push(i.produto_nome);
     l.push(`  ${numero(i.quantidade)} ${i.unidade_venda === "unidade" ? "un" : `x${i.unidades_por_item}`} x ${moeda(i.preco_unitario)} = ${moeda(i.subtotal)}`);
     if (Number(i.desconto_item) > 0) l.push(`  Desconto no item: - ${moeda(i.desconto_item)}`);

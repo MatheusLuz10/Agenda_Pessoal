@@ -10,6 +10,8 @@ import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ListaRegistros, Registro } from "@/modules/deu-sede/data/tipos";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { contemBusca, dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
+import { useSenha } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import { cn } from "@/lib/utils";
 
 const PAPEL: Record<string, string> = {
@@ -53,9 +55,15 @@ export function RegistrosPage() {
     operador: pessoa || undefined,
   });
 
+  // o que é do BRASEIRO só aparece para o Matheus Luz
+  const { operador } = useSenha();
+  const braseiro = veBraseiro(operador?.nome);
   const lista = useMemo(
-    () => (dados?.registros ?? []).filter((r) => contemBusca(busca, r.descricao, r.usuario_nome, r.operador, r.autorizado_por, JSON.stringify(r.detalhes))),
-    [dados, busca],
+    () =>
+      (dados?.registros ?? []).filter(
+        (r) => (braseiro || r.area !== "braseiro") && contemBusca(busca, r.descricao, r.usuario_nome, r.operador, r.autorizado_por, JSON.stringify(r.detalhes)),
+      ),
+    [dados, busca, braseiro],
   );
   // separados por dia
   const dias = useMemo(() => {
@@ -93,7 +101,7 @@ export function RegistrosPage() {
             ))}
           </Select>
           <Select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Área">
-            {AREAS.map((a) => (
+            {AREAS.filter((a) => braseiro || a.valor !== "braseiro").map((a) => (
               <option key={a.valor} value={a.valor}>
                 {a.rotulo}
               </option>

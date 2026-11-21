@@ -7,7 +7,9 @@ import { BraseiroPdv, type VendaFeita } from "@/modules/braseiro/BraseiroPdv";
 import { BraseiroGerenciar } from "@/modules/braseiro/BraseiroGerenciar";
 import { BraseiroCardapio } from "@/modules/braseiro/BraseiroCardapio";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
+import { Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import "@/modules/braseiro/braseiro.css";
 
 // BRASEIRO — aba com visual próprio (preto e vermelho).
@@ -18,14 +20,36 @@ import "@/modules/braseiro/braseiro.css";
 
 type Aba = "pdv" | "gerenciar" | "cardapio";
 
+function BraseiroFechado({ pedirSenha }: { pedirSenha: () => void }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-fundo p-6 text-center">
+      <p className="text-lg font-semibold text-verde">O BRASEIRO é só do Matheus Luz.</p>
+      {/* administrador 10 min sem usar: o app volta para a atendente; a senha do Matheus abre de novo */}
+      <p className="max-w-sm text-sm text-texto-suave">Se você é o Matheus e ficou um tempo sem usar o app, digite a sua senha de novo.</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" onClick={pedirSenha} className="rounded-xl border border-linha bg-superficie px-4 py-2 font-semibold text-verde">
+          Digitar a senha
+        </button>
+        <Link to="/" className="rounded-xl bg-amarelo px-4 py-2 font-semibold text-verde">
+          Voltar ao início
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function BraseiroPage() {
   const [aba, setAba] = useState<Aba>("pdv");
   const [aviso, setAviso] = useState<string | null>(null);
   const { dados: dadosCardapio, erro: erroCardapio } = useConsulta<ItemCardapio[]>("braseiro_cardapio");
   const cardapio = useMemo(() => (dadosCardapio ?? []).map((i) => ({ ...i, preco: Number(i.preco) })), [dadosCardapio]);
-  const { pedirSenha, liberada, operador } = useSenha();
+  const { pedirSenha, liberada, operador, config, erroConfig } = useSenha();
   // aba "Cardápio" (QR code e impressão): só o Matheus Luz
   const ehMatheus = operador?.nome === "Matheus Luz";
+  // ainda sabendo quem está usando (ao abrir/recarregar): sem o aviso de "fechado" piscando
+  if (config === undefined && !erroConfig) return <Carregando />;
+  // o BRASEIRO inteiro é só do Matheus Luz
+  if (!veBraseiro(operador?.nome)) return <BraseiroFechado pedirSenha={() => void pedirSenha("braseiro")} />;
 
   function aoVender(v: VendaFeita) {
     setAviso(v.numero !== null ? `Venda #${String(v.numero).padStart(3, "0")} registrada!` : "Venda guardada (sem internet: o número sai quando enviar).");

@@ -7,7 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { totalAvisos, useAvisos } from "@/modules/deu-sede/data/avisos";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
-import { PessoaAtual } from "@/modules/deu-sede/senha";
+import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 
 // Esqueleto principal da Distribuidora DEU SEDE! (Shell). O botão "Voltar"
 // de todas as telas fica no Shell.
@@ -16,7 +17,9 @@ export function AppLayout() {
   const { signOut } = useAuth();
   // bolinha vermelha em "ADM - DEU SEDE!" quando alguma aba de lá tem aviso
   const avisosDeuSede = totalAvisos(useAvisos());
-  const itens = NAV_ITEMS.map((i) => (i.key === "deu-sede" ? { ...i, alerta: avisosDeuSede } : i));
+  // BRASEIRO: a aba do menu só aparece para o Matheus Luz
+  const { operador } = useSenha();
+  const itens = NAV_ITEMS.filter((i) => i.key !== "braseiro" || veBraseiro(operador?.nome)).map((i) => (i.key === "deu-sede" ? { ...i, alerta: avisosDeuSede } : i));
 
   return (
     <Shell

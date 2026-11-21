@@ -10,6 +10,7 @@ import { Campo, Input, Select, Textarea } from "@/modules/deu-sede/components/ui
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { contemBusca } from "@/modules/deu-sede/domain/formatos";
 import { useSenha, type Operador } from "@/modules/deu-sede/senha";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import { cn } from "@/lib/utils";
 
 // AVISOS ENTRE ADMINISTRADORES (migração 0036): mural em tabela (quem
@@ -113,6 +114,8 @@ function Mural({ eu }: { eu: Operador }) {
       (dados ?? [])
         // "Para mim": só os endereçados a mim; "Enviados por mim": os que eu escrevi
         .filter((r) => (filtro === "para_mim" ? r.para === eu.nome : filtro === "enviados" ? r.autor === eu.nome : true))
+        // recados do BRASEIRO: só o Matheus Luz vê
+        .filter((r) => veBraseiro(eu.nome) || r.categoria !== "braseiro")
         .filter((r) => contemBusca(busca, r.assunto, r.texto, r.autor, ROT_CAT[r.categoria], ...r.respostas.map((x) => x.texto))),
     [dados, filtro, busca, eu.nome],
   );
@@ -358,7 +361,7 @@ function NovoRecado({ eu, admins, aoFechar }: { eu: Operador; admins: Operador[]
           <Campo rotulo="Categoria">
             {(id) => (
               <Select id={id} value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>
-                {CATEGORIAS.map(([v, r]) => (
+                {CATEGORIAS.filter(([v]) => veBraseiro(eu.nome) || v !== "braseiro").map(([v, r]) => (
                   <option key={v} value={v}>
                     {r}
                   </option>
@@ -383,7 +386,7 @@ function Quadro({ eu }: { eu: Operador }) {
   const [editando, setEditando] = useState<Partial<Informacao> | null>(null);
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const lista = (dados ?? []).filter((i) => contemBusca(busca, i.assunto, i.informacao, ROT_CAT[i.categoria]));
+  const lista = (dados ?? []).filter((i) => (veBraseiro(eu.nome) || i.categoria !== "braseiro") && contemBusca(busca, i.assunto, i.informacao, ROT_CAT[i.categoria]));
 
   async function salvar() {
     if (!editando) return;
@@ -469,7 +472,7 @@ function Quadro({ eu }: { eu: Operador }) {
             <Campo rotulo="Categoria">
               {(id) => (
                 <Select id={id} value={editando.categoria ?? "geral"} onChange={(e) => setEditando({ ...editando, categoria: e.target.value })}>
-                  {CATEGORIAS.map(([v, r]) => (
+                  {CATEGORIAS.filter(([v]) => veBraseiro(eu.nome) || v !== "braseiro").map(([v, r]) => (
                     <option key={v} value={v}>
                       {r}
                     </option>
