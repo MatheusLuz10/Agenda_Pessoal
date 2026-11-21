@@ -50,19 +50,6 @@ const PROMOCOES: Promocao[] = [
     arte: <FotoPromocao src="/fotos/espeto-misto-grande.webp" alt="Espetinhos variados na tábua" />,
   },
   {
-    id: "cerveja-gelada",
-    marca: "deusede",
-    rotulo: "Cerveja gelada na DEU SEDE!",
-    titulo: (
-      <>
-        Cerveja <span className="text-[#f0b43c]">trincando</span>
-      </>
-    ),
-    texto: "Pack com 12 latas, direto do freezer",
-    preco: "a partir de R$ 39,90",
-    arte: <FotoPromocao src="/fotos/cerveja-grande.webp" alt="Caneca de cerveja gelada" />,
-  },
-  {
     id: "terca-espetinho",
     marca: "braseiro",
     rotulo: "Terça do Espetinho",
@@ -76,19 +63,6 @@ const PROMOCOES: Promocao[] = [
     observacao: "Toda terça-feira",
     link: { to: "/braseiro", rotulo: "Ver cardápio" },
     arte: <FotoPromocao src="/fotos/espeto-batata-grande.webp" alt="Espetinhos com batata frita e tomate" />,
-  },
-  {
-    id: "kit-churrasco",
-    marca: "deusede",
-    rotulo: "Kit Churrasco da DEU SEDE!",
-    titulo: (
-      <>
-        Kit <span className="text-[#f0b43c]">Churrasco</span>
-      </>
-    ),
-    texto: "Carvão 5 kg + pack de 12 latas + gelo",
-    preco: "R$ 79,90",
-    arte: <FotoPromocao src="/fotos/brasa-grande.webp" alt="Carne na grelha com fogo" />,
   },
   {
     id: "churrasquinho-gelada",
@@ -105,6 +79,24 @@ const PROMOCOES: Promocao[] = [
     arte: <FotoPromocao src="/fotos/combo-grande.webp" alt="Amigos brindando com cerveja e petiscos" />,
   },
 ];
+
+// ARTES PRONTAS DA DEU SEDE! (combos): a foto já traz o texto e o preço, então
+// o banner mostra só a imagem inteira. Arquivos em public/promocoes/.
+const ARTES_DEU_SEDE: { id: string; rotulo: string; src: string; alt: string }[] = [
+  { id: "combo-dreher", rotulo: "Combo Dreher", src: "/promocoes/combo-dreher.webp", alt: "Combo Dreher: 1 Dreher 900 ml + 1 Baly 2 L + 3 gelos de sabor" },
+  { id: "combo-busca-brisa", rotulo: "Combo Busca Brisa", src: "/promocoes/combo-busca-brisa.webp", alt: "Combo Busca Brisa: 1 Busca Brisa 1 L + 1 Baly Tadaly 2 L + gelo azul" },
+  { id: "vodka-classica", rotulo: "Combos Vodka linha clássica", src: "/promocoes/combos-vodka-classica.webp", alt: "Combos vodka linha clássica: Rustoff ou Eternity + Baly 2 L + 3 gelos de sabor" },
+  { id: "vodka-especial", rotulo: "Combos Vodka linha especial", src: "/promocoes/combos-vodka-especial.webp", alt: "Combos vodka linha especial: Smirnoff + Baly, Monster ou Red Bull + 3 gelos de sabor" },
+  { id: "vodka-absolut", rotulo: "Combos Vodka Absolut", src: "/promocoes/combos-vodka-absolut.webp", alt: "Combos vodka linha premium: Absolut + 2 Monster ou 3 Red Bull + 3 gelos de sabor" },
+];
+
+function ArteCompleta({ src, alt }: { src: string; alt: string }) {
+  return (
+    <div className="flex items-center justify-center bg-[#0b0b0c] bg-[radial-gradient(ellipse_at_50%_40%,rgba(240,180,60,0.22),transparent_65%)] p-3 sm:p-5">
+      <img src={src} alt={alt} className="max-h-[70vh] w-auto max-w-full rounded-2xl object-contain shadow-[0_12px_40px_rgba(0,0,0,0.5)] md:max-h-[560px]" loading="lazy" decoding="async" />
+    </div>
+  );
+}
 
 const TEMA: Record<Marca, { fundo: string; texto: string; suave: string; preco: string; botao: string }> = {
   braseiro: {
@@ -159,12 +151,15 @@ export function InicioPage() {
   // Braseiro: só para o Matheus Luz
   const { operador } = useSenha();
   const braseiro = veBraseiro(operador?.nome);
-  const slides: Slide[] = PROMOCOES.filter((p) => braseiro || p.marca !== "braseiro").map((p) => ({ id: p.id, rotulo: p.rotulo, conteudo: <Banner p={p} /> }));
+  const slides: Slide[] = [
+    ...ARTES_DEU_SEDE.map((a) => ({ id: a.id, rotulo: a.rotulo, conteudo: <ArteCompleta src={a.src} alt={a.alt} /> })),
+    ...PROMOCOES.filter((p) => braseiro || p.marca !== "braseiro").map((p) => ({ id: p.id, rotulo: p.rotulo, conteudo: <Banner p={p} /> })),
+  ];
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-verde sm:text-3xl">Promoções</h1>
-        <p className="mt-1 text-sm text-texto-suave">{braseiro ? "Braseiro e DEU SEDE!" : "DEU SEDE!"} · promoções de exemplo</p>
+        <p className="mt-1 text-sm text-texto-suave">{braseiro ? "DEU SEDE! e Braseiro" : "Combos da DEU SEDE!"}</p>
       </div>
       <Carrossel slides={slides} />
       <div className={`grid grid-cols-1 gap-3 ${braseiro ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
