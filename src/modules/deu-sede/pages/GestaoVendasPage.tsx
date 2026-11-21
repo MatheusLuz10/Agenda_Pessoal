@@ -19,7 +19,7 @@ import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo
 import { AreaProtegida, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 
-// GESTÃO DE VENDAS DO PDV (0066): filtros, ganho, quanto entrou em cada
+// GESTÃO DE VENDAS DO PDV (0067): filtros, ganho, quanto entrou em cada
 // forma de pagamento, resumos por dia/hora/produto/categoria/vendedor,
 // lista das vendas (ver, cancelar, excluir) e relatório em PDF, Word ou Excel.
 
@@ -236,8 +236,8 @@ function GestaoVendas() {
                 <Forma icone={<CreditCard className="size-4" />} rotulo="Cartão (déb. + créd.)" valor={r.cartao} total={r.faturamento} />
                 <Forma icone={<Receipt className="size-4" />} rotulo="Outro" valor={r.porForma.outro} total={r.faturamento} />
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-texto-suave">
-                <Truck className="size-3.5" /> Fretes de entrega: <strong className="text-verde">{moeda(r.fretes)}</strong> em {r.qtdEntregas}{" "}
+              <p className="mt-3 text-xs text-texto-suave">
+                <Truck className="mr-1 inline size-3.5 align-[-2px]" /> Fretes de entrega: <strong className="text-verde">{moeda(r.fretes)}</strong> em {r.qtdEntregas}{" "}
                 {r.qtdEntregas === 1 ? "entrega" : "entregas"} (fora do caixa e do total). Pagamento dividido entra em cada forma pelo valor de cada parte.
               </p>
               {r.semCusto > 0 && <p className="mt-1 text-xs text-marrom">{r.semCusto} item(ns) vendido(s) sem custo cadastrado: o ganho deles aparece maior do que é.</p>}
