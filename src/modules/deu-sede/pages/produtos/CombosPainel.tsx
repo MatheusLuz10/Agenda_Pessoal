@@ -5,10 +5,10 @@ import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input, Interruptor, Select } from "@/modules/deu-sede/components/ui/input";
-import { Secao, Tabela } from "@/modules/deu-sede/components/ui/secao";
+import { Card } from "@/modules/deu-sede/components/ui/card";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ItemEstoque, Produto } from "@/modules/deu-sede/data/tipos";
-import { CATALOGO_COMBOS, GRUPOS_COMBO, LINHAS_COMBO, acharProduto, type ComboCatalogo } from "@/modules/deu-sede/domain/catalogoCombos";
+import { CATALOGO_COMBOS, GRUPOS_COMBO, LINHAS_COMBO, acharProduto, palavras, type ComboCatalogo } from "@/modules/deu-sede/domain/catalogoCombos";
 import { lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,25 @@ export interface Combo {
   margem: number | null;
   disponivel: number;
   sem_custo: boolean | null;
-  itens: { produto_id: string; nome: string; quantidade: number; custo_unitario: number | null; saldo: number }[];
+  /** 0065: soma vendendo cada produto separado e o desconto sobre o lucro */
+  sem_preco?: boolean | null;
+  venda_separada?: number;
+  lucro_separado?: number;
+  desconto_lucro?: number | null;
+  desconto_combo?: number;
+  preco_sugerido?: number | null;
+  itens: {
+    produto_id: string;
+    nome: string;
+    quantidade: number;
+    ativo?: boolean;
+    custo_unitario: number | null;
+    preco_unitario?: number | null;
+    custo_total?: number;
+    venda_total?: number;
+    lucro_total?: number;
+    saldo: number;
+  }[];
 }
 
 interface Componente {
@@ -51,6 +69,9 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
     for (const p of produtos) m.set(p.id, porEstoque.get(p.id) ?? p.custo_referencia ?? null);
     return m;
   }, [produtos, estoque]);
+  // produtos parecidos no estoque (possível cadastro repetido)
+  const repetidos = useMemo(() => produtosRepetidos(produtos.filter((p) => p.ativo && !idsCombos.has(p.id))), [produtos, idsCombos]);
+  const precoDe = useMemo(() => new Map(produtos.map((p) => [p.id, precoUnidade(p)])), [produtos]);
   const grupos = useMemo(() => {
     const g = new Map<string, Combo[]>();
     for (const c of combos) g.set(c.grupo || "Outros", [...(g.get(c.grupo || "Outros") ?? []), c]);
@@ -77,48 +98,16 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
         </Vazio>
       ) : (
         grupos.map(([grupo, lista]) => (
-          <Secao key={grupo} titulo={`${grupo} (${lista.length} ${lista.length === 1 ? "combinação" : "combinações"})`} semPadding>
-            <Tabela semBusca>
-              <thead>
-                <tr>
-                  <th>Linha</th>
-                  <th>Combo</th>
-                  <th className="num">Custo total</th>
-                  <th className="num">Preço final</th>
-                  <th className="num">Contribuição</th>
-                  <th className="num">Margem</th>
-                  <th className="num">Dá para montar</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {lista.map((c) => (
-                  <tr key={c.id} className={cn(!c.ativo && "opacity-50")}>
-                    <td>{c.linha || "—"}</td>
-                    <td className="min-w-[14rem]">
-                      <p className="font-semibold whitespace-normal text-verde">
-                        {c.nome} {!c.ativo && <Badge>inativo</Badge>}
-                      </p>
-                      <p className="text-xs whitespace-normal text-texto-suave">{c.itens.map((i) => `${numero(i.quantidade)} × ${i.nome}`).join(" · ")}</p>
-                    </td>
-                    <td className="num">
-                      {moeda(c.custo)}
-                      {c.sem_custo && <span className="block text-xs text-marrom">falta custo de algum item</span>}
-                    </td>
-                    <td className="num font-semibold">{moeda(c.preco)}</td>
-                    <td className={cn("num", Number(c.contribuicao) < 0 && "text-perigo")}>{moeda(c.contribuicao)}</td>
-                    <td className={cn("num", Number(c.margem ?? 0) < 0 && "text-perigo")}>{c.margem === null ? "—" : `${numero(c.margem, 2)}%`}</td>
-                    <td className="num">{numero(c.disponivel)}</td>
-                    <td>
-                      <Button size="sm" variant="contorno" onClick={() => setEditando(c)} aria-label={`Editar ${c.nome}`}>
-                        <Pencil className="size-4" /> Editar
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Tabela>
-          </Secao>
+          <section key={grupo} className="grid gap-3" aria-label={grupo}>
+            <h2 className="text-lg font-semibold text-verde">
+              {grupo} <span className="text-sm font-normal text-texto-suave">({lista.length} {lista.length === 1 ? "combinação" : "combinações"})</span>
+            </h2>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {lista.map((c) => (
+                <CartaoCombo key={c.id} combo={c} repetidos={repetidos} aoEditar={() => setEditando(c)} />
+              ))}
+            </div>
+          </section>
         ))
       )}
 
@@ -127,6 +116,8 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
           combo={editando}
           componentes={componentes}
           custoDe={custoDe}
+          precoDe={precoDe}
+          repetidos={repetidos}
           aoFechar={() => {
             setEditando(null);
             aoFecharNovo();
@@ -142,6 +133,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
         <ImportarCatalogo
           componentes={componentes}
           existentes={new Set(combos.map((c) => c.nome.trim().toLowerCase()))}
+          repetidos={repetidos}
           aoFechar={() => setImportando(false)}
           aoTerminar={(n) => {
             setImportando(false);
@@ -153,16 +145,148 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
   );
 }
 
+/** preço de venda de 1 unidade (se só tem o da embalagem, divide) */
+function precoUnidade(p: Produto): number | null {
+  if (p.preco_venda !== null && p.preco_venda !== undefined) return Number(p.preco_venda);
+  if (p.preco_venda_embalagem !== null && p.preco_venda_embalagem !== undefined) return Number(p.preco_venda_embalagem) / (Number(p.unidades_por_embalagem) || 1);
+  return null;
+}
+
+const PALAVRAS_GENERICAS = new Set(["energetico", "energy", "drink", "bebida", "whisky", "vodka", "gin", "de", "do", "da", "em", "com", "garrafa", "lata", "un", "und", "unidade"]);
+
+/** produtos com o mesmo nome (sem acento, maiúsculas, tamanho escrito igual e sem palavras como "energético") */
+function produtosRepetidos(produtos: Produto[]): Map<string, string[]> {
+  const porChave = new Map<string, Produto[]>();
+  for (const p of produtos) {
+    const chave = palavras(p.nome)
+      .filter((w) => !PALAVRAS_GENERICAS.has(w))
+      .sort()
+      .join(" ");
+    if (chave) porChave.set(chave, [...(porChave.get(chave) ?? []), p]);
+  }
+  const r = new Map<string, string[]>();
+  for (const lista of porChave.values()) if (lista.length > 1) for (const p of lista) r.set(p.id, lista.filter((x) => x.id !== p.id).map((x) => x.nome));
+  return r;
+}
+
+function AvisoItem({ semPreco, semCusto, iguais }: { semPreco: boolean; semCusto: boolean; iguais?: string[] }) {
+  return (
+    <>
+      {semPreco && <Badge tone="perigo">sem preço de venda</Badge>}
+      {semCusto && <Badge tone="marrom">sem custo</Badge>}
+      {iguais?.length ? (
+        <span className="block text-xs text-perigo" title={iguais.join(", ")}>
+          Repetido no estoque: {iguais.join(", ")}. Junte em Produtos → marcar os dois → Juntar.
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetidos: Map<string, string[]>; aoEditar: () => void }) {
+  const venda = Number(c.venda_separada ?? 0);
+  const lucroSep = Number(c.lucro_separado ?? 0);
+  const desconto = Number(c.desconto_combo ?? 0);
+  const sugeridoDifere = c.preco_sugerido !== null && c.preco_sugerido !== undefined && Math.abs(Number(c.preco_sugerido) - Number(c.preco)) > 0.009;
+  return (
+    <Card className={cn("min-w-0 overflow-hidden", !c.ativo && "opacity-60")}>
+      <div className="flex flex-wrap items-start gap-2 border-b border-linha px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold break-words text-verde">
+            {c.nome} {!c.ativo && <Badge>inativo</Badge>}
+          </p>
+          <p className="text-xs text-texto-suave">
+            {c.linha || "Sem linha"} · dá para montar {numero(c.disponivel)}
+          </p>
+        </div>
+        <Button size="sm" variant="contorno" onClick={aoEditar} aria-label={`Editar ${c.nome}`}>
+          <Pencil className="size-4" /> Editar
+        </Button>
+      </div>
+      {(c.sem_preco || c.sem_custo) && (
+        <p className="border-b border-linha bg-perigo/5 px-4 py-2 text-xs font-medium text-perigo">
+          {c.sem_preco ? "Tem produto sem preço de venda. " : ""}
+          {c.sem_custo ? "Tem produto sem custo (conta como R$ 0,00)." : ""}
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-texto-suave">
+          <thead>
+            <tr className="text-left">
+              <th>Produto</th>
+              <th className="text-right">Custo</th>
+              <th className="text-right">Venda</th>
+              <th className="text-right">Lucro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.itens.map((i) => (
+              <tr key={i.produto_id} className="border-t border-linha align-top">
+                <td className="min-w-[10rem]">
+                  <span className="font-medium text-verde">{numero(i.quantidade)} ×</span> {i.nome}{" "}
+                  <AvisoItem semPreco={i.preco_unitario === null || i.preco_unitario === undefined} semCusto={i.custo_unitario === null} iguais={repetidos.get(i.produto_id)} />
+                  {i.quantidade > 1 && (
+                    <span className="block text-xs text-texto-suave">
+                      un.: custo {i.custo_unitario === null ? "—" : moeda(i.custo_unitario)} · venda {i.preco_unitario == null ? "—" : moeda(i.preco_unitario)}
+                    </span>
+                  )}
+                </td>
+                <td className="text-right tabular-nums">{i.custo_unitario === null ? "—" : moeda(i.custo_total ?? 0)}</td>
+                <td className="text-right tabular-nums">{i.preco_unitario == null ? "—" : moeda(i.venda_total ?? 0)}</td>
+                <td className={cn("text-right tabular-nums", Number(i.lucro_total) < 0 && "text-perigo")}>{moeda(i.lucro_total ?? 0)}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-linha bg-offwhite/60 font-semibold">
+              <td>Vendendo separado</td>
+              <td className="text-right tabular-nums">{moeda(c.custo)}</td>
+              <td className="text-right tabular-nums">{moeda(venda)}</td>
+              <td className="text-right tabular-nums">{moeda(lucroSep)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl className="grid gap-1 border-t border-linha px-4 py-3 text-sm">
+        <div className="flex justify-between gap-2">
+          <dt>
+            Desconto no combo
+            {c.desconto_lucro !== null && c.desconto_lucro !== undefined && <span className="text-texto-suave"> ({numero(c.desconto_lucro, 2)}% do lucro)</span>}
+          </dt>
+          <dd className="tabular-nums">{desconto > 0 ? `− ${moeda(desconto)}` : moeda(-desconto)}</dd>
+        </div>
+        <div className="flex justify-between gap-2 text-base font-bold text-verde">
+          <dt>Preço do combo</dt>
+          <dd className="tabular-nums">{moeda(c.preco)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt>Lucro do combo</dt>
+          <dd className={cn("font-semibold tabular-nums", Number(c.contribuicao) < 0 && "text-perigo")}>
+            {moeda(c.contribuicao)} {c.margem !== null && <span className="font-normal text-texto-suave">· margem {numero(c.margem, 2)}%</span>}
+          </dd>
+        </div>
+        {sugeridoDifere && (
+          <p className="text-xs text-marrom">
+            Com os custos e preços de hoje, {numero(c.desconto_lucro ?? 0, 2)}% do lucro daria {moeda(c.preco_sugerido ?? 0)}. Toque em Editar para atualizar.
+          </p>
+        )}
+      </dl>
+    </Card>
+  );
+}
+
 function ComboDialogo({
   combo,
   componentes,
   custoDe,
+  precoDe,
+  repetidos,
   aoFechar,
   aoSalvar,
 }: {
   combo: Combo | null;
   componentes: Produto[];
   custoDe: Map<string, number | null>;
+  precoDe: Map<string, number | null>;
+  repetidos: Map<string, string[]>;
   aoFechar: () => void;
   aoSalvar: (nome: string) => void;
 }) {
@@ -171,6 +295,8 @@ function ComboDialogo({
   const [linha, setLinha] = useState(combo?.linha || "Clássica");
   const [preco, setPreco] = useState(combo ? paraCampo(combo.preco, 2) : "");
   const [ativo, setAtivo] = useState(combo?.ativo ?? true);
+  // desconto sobre o lucro (%): vazio = preço digitado à mão
+  const [pctLucro, setPctLucro] = useState(combo?.desconto_lucro !== null && combo?.desconto_lucro !== undefined ? paraCampo(combo.desconto_lucro, 2) : "");
   const [itens, setItens] = useState<Componente[]>(
     combo?.itens.map((i) => ({ produto_id: i.produto_id, quantidade: paraCampo(i.quantidade, 3) })) ?? [
       { produto_id: "", quantidade: "1" },
@@ -185,8 +311,26 @@ function ComboDialogo({
     const extra = (combo?.itens ?? []).filter((i) => !componentes.some((p) => p.id === i.produto_id)).map((i) => ({ id: i.produto_id, nome: i.nome }));
     return [...componentes.map((p) => ({ id: p.id, nome: p.nome })), ...extra];
   }, [componentes, combo]);
-  const custo = itens.reduce((s, i) => s + (lerDecimal(i.quantidade) ?? 0) * (custoDe.get(i.produto_id) ?? combo?.itens.find((x) => x.produto_id === i.produto_id)?.custo_unitario ?? 0), 0);
+  const linhas = itens.map((i) => {
+    const q = lerDecimal(i.quantidade) ?? 0;
+    const cu = i.produto_id ? (custoDe.get(i.produto_id) ?? combo?.itens.find((x) => x.produto_id === i.produto_id)?.custo_unitario ?? null) : null;
+    const pu = i.produto_id ? (precoDe.get(i.produto_id) ?? combo?.itens.find((x) => x.produto_id === i.produto_id)?.preco_unitario ?? null) : null;
+    return { q, cu, pu, custo: q * (cu ?? 0), venda: q * (pu ?? 0) };
+  });
+  const custo = linhas.reduce((s, l) => s + l.custo, 0);
+  const vendaSep = linhas.reduce((s, l) => s + l.venda, 0);
+  const lucroSep = vendaSep - custo;
+  const pct = pctLucro.trim() === "" ? null : lerDecimal(pctLucro);
+  // com o desconto sobre o lucro, o preço sai da conta (ainda dá para mudar à mão)
+  const precoPelaRegra = pct !== null && pct >= 0 ? Math.round((vendaSep - Math.max(lucroSep, 0) * Math.min(pct, 100) / 100) * 100) / 100 : null;
   const p = lerDecimal(preco) ?? 0;
+  const escolhidos = itens.map((i) => i.produto_id).filter(Boolean);
+  const duplicados = new Set(escolhidos.filter((id, n) => escolhidos.indexOf(id) !== n));
+  function mudarPct(v: string) {
+    setPctLucro(v);
+    const x = lerDecimal(v);
+    if (v.trim() !== "" && x !== null && x >= 0) setPreco(paraCampo(Math.round((vendaSep - Math.max(lucroSep, 0) * Math.min(x, 100) / 100) * 100) / 100, 2));
+  }
   const mudar = (n: number, c: Partial<Componente>) => setItens((xs) => xs.map((x, i) => (i === n ? { ...x, ...c } : x)));
 
   async function salvar() {
@@ -195,6 +339,8 @@ function ComboDialogo({
     if (!(p > 0)) return setErro("Informe o preço final do combo.");
     if (validos.length === 0) return setErro("Escolha os produtos de dentro do combo.");
     if (validos.some((i) => !((lerDecimal(i.quantidade) ?? 0) > 0))) return setErro("Informe a quantidade de cada produto.");
+    if (duplicados.size) return setErro("O mesmo produto está em duas linhas: deixe uma só e aumente a quantidade.");
+    if (pct !== null && (pct < 0 || pct > 100)) return setErro("O desconto sobre o lucro vai de 0 a 100%.");
     setSalvando(true);
     setErro(null);
     try {
@@ -204,6 +350,7 @@ function ComboDialogo({
         grupo,
         linha,
         preco: p,
+        desconto_lucro: pct,
         ativo,
         itens: validos.map((i) => ({ produto_id: i.produto_id, quantidade: lerDecimal(i.quantidade) })),
       });
@@ -254,9 +401,6 @@ function ComboDialogo({
               </Select>
             )}
           </Campo>
-          <Campo rotulo="Preço final (R$)" obrigatorio>
-            {(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}
-          </Campo>
         </div>
         <div className="grid gap-2 rounded-xl border border-linha p-3">
           <p className="text-sm font-semibold text-verde">Produtos de dentro do combo</p>
@@ -279,19 +423,44 @@ function ComboDialogo({
               >
                 <Trash2 className="size-4" />
               </button>
+              {it.produto_id && (
+                <div className="col-span-3 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-xs text-texto-suave">
+                  <span>Custo {linhas[n].cu === null ? "—" : moeda(linhas[n].custo)}</span>
+                  <span>Venda {linhas[n].pu === null ? "—" : moeda(linhas[n].venda)}</span>
+                  <span className={cn(linhas[n].venda - linhas[n].custo < 0 && "text-perigo")}>Lucro {moeda(linhas[n].venda - linhas[n].custo)}</span>
+                  <AvisoItem semPreco={linhas[n].pu === null} semCusto={linhas[n].cu === null} iguais={repetidos.get(it.produto_id)} />
+                  {duplicados.has(it.produto_id) && <Badge tone="perigo">escolhido duas vezes</Badge>}
+                </div>
+              )}
             </div>
           ))}
           <button type="button" className="self-start text-sm font-medium text-marrom underline" onClick={() => setItens((xs) => [...xs, { produto_id: "", quantidade: "1" }])}>
             + Mais um produto
           </button>
         </div>
+        <dl className="grid gap-1 rounded-xl bg-offwhite/60 p-3 text-sm">
+          <div className="flex justify-between">
+            <dt>Vendendo separado</dt>
+            <dd className="tabular-nums">
+              custo {moeda(custo)} · venda {moeda(vendaSep)} · lucro <strong>{moeda(lucroSep)}</strong>
+            </dd>
+          </div>
+        </dl>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Desconto sobre o lucro (%)" ajuda="Quanto do lucro o cliente ganha por levar em combo. Vazio = preço à mão.">
+            {(id) => <Input id={id} inputMode="decimal" value={pctLucro} onChange={(e) => mudarPct(e.target.value)} placeholder="Ex.: 50" />}
+          </Campo>
+          <Campo rotulo="Preço do combo (R$)" obrigatorio ajuda={precoPelaRegra !== null && Math.abs(precoPelaRegra - p) > 0.009 ? `Pela regra: ${moeda(precoPelaRegra)}` : undefined}>
+            {(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}
+          </Campo>
+        </div>
         <dl className="grid grid-cols-3 gap-2 rounded-xl bg-offwhite/60 p-3 text-sm">
           <div>
-            <dt className="text-texto-suave">Custo total</dt>
-            <dd className="font-semibold tabular-nums">{moeda(custo)}</dd>
+            <dt className="text-texto-suave">Desconto no combo</dt>
+            <dd className="font-semibold tabular-nums">{moeda(vendaSep - p)}</dd>
           </div>
           <div>
-            <dt className="text-texto-suave">Contribuição</dt>
+            <dt className="text-texto-suave">Lucro do combo</dt>
             <dd className={cn("font-semibold tabular-nums", p - custo < 0 && "text-perigo")}>{moeda(p - custo)}</dd>
           </div>
           <div>
@@ -309,11 +478,13 @@ function ComboDialogo({
 function ImportarCatalogo({
   componentes,
   existentes,
+  repetidos,
   aoFechar,
   aoTerminar,
 }: {
   componentes: Produto[];
   existentes: Set<string>;
+  repetidos: Map<string, string[]>;
   aoFechar: () => void;
   aoTerminar: (n: number) => void;
 }) {
@@ -384,6 +555,11 @@ function ImportarCatalogo({
                   </option>
                 ))}
               </Select>
+              {escolha[t] && repetidos.get(escolha[t]) && (
+                <span className="col-span-2">
+                  <AvisoItem semPreco={false} semCusto={false} iguais={repetidos.get(escolha[t])} />
+                </span>
+              )}
             </div>
           ))}
         </section>
