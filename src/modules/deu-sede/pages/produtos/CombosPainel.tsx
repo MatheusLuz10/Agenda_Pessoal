@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Download, Pencil, Plus, Trash2, Wine } from "lucide-react";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -213,16 +213,16 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
         <table className="w-full text-sm [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-texto-suave">
           <thead>
             <tr className="text-left">
-              <th>Produto</th>
+              <th className="hidden sm:table-cell">Produto</th>
               <th className="text-right">Custo</th>
               <th className="text-right">Venda</th>
               <th className="text-right">Lucro</th>
             </tr>
           </thead>
           <tbody>
-            {c.itens.map((i) => (
-              <tr key={i.produto_id} className="border-t border-linha align-top">
-                <td className="min-w-[10rem]">
+            {c.itens.map((i) => {
+              const descricao = (
+                <>
                   <span className="font-medium text-verde">{numero(i.quantidade)} ×</span> {i.nome}{" "}
                   <AvisoItem semPreco={i.preco_unitario === null || i.preco_unitario === undefined} semCusto={i.custo_unitario === null} iguais={repetidos.get(i.produto_id)} />
                   {i.quantidade > 1 && (
@@ -230,14 +230,32 @@ function CartaoCombo({ combo: c, repetidos, aoEditar }: { combo: Combo; repetido
                       un.: custo {i.custo_unitario === null ? "—" : moeda(i.custo_unitario)} · venda {i.preco_unitario == null ? "—" : moeda(i.preco_unitario)}
                     </span>
                   )}
-                </td>
-                <td className="text-right tabular-nums">{i.custo_unitario === null ? "—" : moeda(i.custo_total ?? 0)}</td>
-                <td className="text-right tabular-nums">{i.preco_unitario == null ? "—" : moeda(i.venda_total ?? 0)}</td>
-                <td className={cn("text-right tabular-nums", Number(i.lucro_total) < 0 && "text-perigo")}>{moeda(i.lucro_total ?? 0)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-linha bg-offwhite/60 font-semibold">
-              <td>Vendendo separado</td>
+                </>
+              );
+              // no celular o nome vai numa linha e custo/venda/lucro embaixo (as 4 colunas não cabem)
+              return (
+                <Fragment key={i.produto_id}>
+                  <tr className="border-t border-linha sm:hidden">
+                    <td colSpan={3} className="!pb-0">
+                      {descricao}
+                    </td>
+                  </tr>
+                  <tr className="align-top sm:border-t sm:border-linha">
+                    <td className="hidden min-w-[10rem] sm:table-cell">{descricao}</td>
+                    <td className="text-right tabular-nums">{i.custo_unitario === null ? "—" : moeda(i.custo_total ?? 0)}</td>
+                    <td className="text-right tabular-nums">{i.preco_unitario == null ? "—" : moeda(i.venda_total ?? 0)}</td>
+                    <td className={cn("text-right tabular-nums", Number(i.lucro_total) < 0 && "text-perigo")}>{moeda(i.lucro_total ?? 0)}</td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+            <tr className="border-t border-linha bg-offwhite/60 font-semibold sm:hidden">
+              <td colSpan={3} className="!pb-0">
+                Vendendo separado
+              </td>
+            </tr>
+            <tr className="bg-offwhite/60 font-semibold sm:border-t sm:border-linha">
+              <td className="hidden sm:table-cell">Vendendo separado</td>
               <td className="text-right tabular-nums">{moeda(c.custo)}</td>
               <td className="text-right tabular-nums">{moeda(venda)}</td>
               <td className="text-right tabular-nums">{moeda(lucroSep)}</td>
