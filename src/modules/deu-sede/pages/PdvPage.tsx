@@ -110,6 +110,12 @@ function Vender() {
   const [entrega, setEntrega] = useState(salvo?.entrega ?? false);
   // desconto automático (0064): a melhor regra entra sozinha; dá para tirar nesta venda
   const regras = useConsulta<RegraDesconto[]>("listar_descontos_automaticos", { so_ativos: true });
+  // o que vai dentro de cada combo (para o estoque do aparelho descontar sem internet)
+  const combosLidos = useConsulta<{ id: string; itens: { produto_id: string; quantidade: number }[] }[]>("listar_combos");
+  const componentesDe = useMemo(
+    () => new Map((Array.isArray(combosLidos.dados) ? combosLidos.dados : []).map((c) => [c.id, c.itens.map((x) => ({ produto_id: x.produto_id, quantidade: Number(x.quantidade) }))])),
+    [combosLidos.dados],
+  );
   const [semAutomatico, setSemAutomatico] = useState(salvo?.semAutomatico ?? false);
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   // taxa da maquininha (guardada no aparelho)
@@ -245,7 +251,7 @@ function Vender() {
           i.avulso
             ? { descricao: i.produto.nome, quantidade: i.quantidade, preco_unitario: precoItem(i), custo_unitario: i.avulso.custo }
             : i.produto.combo
-            ? { combo_id: i.produto.produto_id, quantidade: i.quantidade, preco_unitario: precoItem(i) }
+            ? { combo_id: i.produto.produto_id, quantidade: i.quantidade, preco_unitario: precoItem(i), componentes: componentesDe.get(i.produto.produto_id) }
             : { produto_id: i.produto.produto_id, unidade_venda: i.unidade_venda, quantidade: i.quantidade, preco_unitario: precoItem(i) },
         ).concat(
           // taxa da maquininha: cobrada do cliente (preço) ou paga pela loja (custo, R$ 0,00 na venda)
@@ -281,9 +287,10 @@ function Vender() {
       forma_pagamento: pagamentos ? "misto" : forma,
       pagamentos,
       cliente: cliente || null,
-      subtotal: t.subtotal,
+      // a taxa do cartão cobrada do cliente entra no total (como na venda com internet)
+      subtotal: Math.round((t.subtotal + taxaDoCliente) * 100) / 100,
       desconto: t.desconto,
-      total: t.total,
+      total: Math.round((t.total + taxaDoCliente) * 100) / 100,
       taxa_entrega: valorFrete,
       valor_recebido: !pagamentos && forma === "dinheiro" ? lerDecimal(recebido) : null,
       troco,
@@ -308,7 +315,25 @@ function Vender() {
           desconto_item: 0,
           subtotal: subtotalItem(i),
         };
-      }),
+      }).concat(
+        taxaDoCliente > 0
+          ? [
+              {
+                id: `${chaveFila}-taxa`,
+                produto_id: null,
+                produto_nome: `${DESCRICAO_TAXA} (${ROTULO_FORMA[forma]} ${numero(pctTaxa, 2)}%)`,
+                unidade_venda: "unidade" as const,
+                unidades_por_item: 1,
+                quantidade: 1,
+                quantidade_unidades: 1,
+                preco_tabela: taxaDoCliente,
+                preco_unitario: taxaDoCliente,
+                desconto_item: 0,
+                subtotal: taxaDoCliente,
+              },
+            ]
+          : [],
+      ),
     };
   }
 
@@ -702,17 +727,17 @@ function Vender() {
                   )}
                   {t.desconto - descontoAuto > 0.005 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto - descontoAuto)}</dd></div>}
                   <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg" : "text-2xl sm:text-3xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
-                  {valorFrete > 0 && (
-                    <>
-                      <div className="flex justify-between text-sm text-marrom"><dt>Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
-                      <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
-                    </>
-                  )}
                   {taxa > 0 && (
                     <div className="flex justify-between text-sm text-marrom">
                       <dt>{quemPagaTaxa === "cliente" ? `Taxa do cartão (${numero(pctTaxa, 2)}%)` : `Taxa do cartão paga pela loja (sai do ganho)`}</dt>
                       <dd className="tabular-nums">{quemPagaTaxa === "cliente" ? `+ ${moeda(taxa)}` : moeda(taxa)}</dd>
                     </div>
+                  )}
+                  {valorFrete > 0 && (
+                    <>
+                      <div className="flex justify-between text-sm text-marrom"><dt>Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
+                      <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                    </>
                   )}
                   {taxa > 0 && quemPagaTaxa === "cliente" && valorFrete === 0 && (
                     <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>

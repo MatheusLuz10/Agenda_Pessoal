@@ -153,3 +153,13 @@ describe("textos e erros", () => {
     expect(ehErroDeRede(new Error("Estoque insuficiente"), 400)).toBe(false);
   });
 });
+
+import { unidadesPendentes as pendentesCombo } from "@/modules/deu-sede/data/offline";
+describe("venda de combo na fila", () => {
+  it("desconta os produtos de dentro do combo", () => {
+    const fila: ItemFila[] = [{ chave: "a", fn: "registrar_venda", rotulo: "Venda", feito_em: "", usuario: "", estado: "pendente", tentativas: 0, payload: { itens: [{ combo_id: "c", quantidade: 2, componentes: [{ produto_id: "w", quantidade: 1 }, { produto_id: "g", quantidade: 3 }] }, { produto_id: "w", quantidade: 1 }] } }];
+    const m = pendentesCombo(fila, () => 1);
+    expect(m.get("w")).toBe(3);
+    expect(m.get("g")).toBe(6);
+  });
+});

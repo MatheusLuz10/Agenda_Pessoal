@@ -16,9 +16,10 @@ function serviceWorker(): Plugin {
       const doBuild = Object.keys(bundle)
         .filter((f) => f !== "index.html" && !/pglite|initdb|\.wasm$|\.data$|\.map$/.test(f))
         .map((f) => "/" + f);
-      const publicos = fs
-        .readdirSync(path.resolve(__dirname, "public"))
-        .filter((f) => !/designerSolicitacao/.test(f))
+      // arquivos de public/ (inclusive os de dentro das pastas, como as fotos das promoções)
+      const publicos = (fs.readdirSync(path.resolve(__dirname, "public"), { recursive: true }) as string[])
+        .map((f) => f.split(path.sep).join("/"))
+        .filter((f) => !/designerSolicitacao/.test(f) && fs.statSync(path.resolve(__dirname, "public", f)).isFile())
         .map((f) => "/" + f);
       const arquivos = [...doBuild, ...publicos].sort();
       const versao = createHash("sha256").update(arquivos.join("|")).digest("hex").slice(0, 12);

@@ -11,7 +11,6 @@ import "@/modules/braseiro/braseiro.css";
 // passando sozinhos, e atalhos. (O Calendário saiu do app; os arquivos dele
 // continuam em src/pages e src/contexts, sem uso.)
 //
-// PROMOÇÕES DE EXEMPLO: textos e preços para trocar pelas promoções reais.
 // Para usar uma FOTO no lugar do desenho, ponha o arquivo em public/ e use
 // `arte: <FotoPromocao src="/minha-foto.jpg" alt="…" />`.
 
@@ -34,51 +33,9 @@ export function FotoPromocao({ src, alt }: { src: string; alt: string }) {
   return <img src={src} alt={alt} className="aspect-[4/3] h-full max-h-80 w-full rounded-2xl object-cover shadow-[0_12px_40px_rgba(0,0,0,0.45)]" loading="lazy" decoding="async" />;
 }
 
-const PROMOCOES: Promocao[] = [
-  {
-    id: "combo-galera",
-    marca: "braseiro",
-    rotulo: "Combo Galera do Braseiro",
-    titulo: (
-      <>
-        Combo <span className="text-[#d7261e]">Galera</span>
-      </>
-    ),
-    texto: "12 espetinhos + 2 acompanhamentos + 4 latas geladas",
-    preco: "R$ 129,00",
-    link: { to: "/braseiro", rotulo: "Ver no Braseiro" },
-    arte: <FotoPromocao src="/fotos/espeto-misto-grande.webp" alt="Espetinhos variados na tábua" />,
-  },
-  {
-    id: "terca-espetinho",
-    marca: "braseiro",
-    rotulo: "Terça do Espetinho",
-    titulo: (
-      <>
-        Terça do <span className="text-[#d7261e]">Espetinho</span>
-      </>
-    ),
-    texto: "Na compra de 2 espetinhos, o 3º sai pela metade do preço",
-    preco: "3º espeto 50% OFF",
-    observacao: "Toda terça-feira",
-    link: { to: "/braseiro", rotulo: "Ver cardápio" },
-    arte: <FotoPromocao src="/fotos/espeto-batata-grande.webp" alt="Espetinhos com batata frita e tomate" />,
-  },
-  {
-    id: "churrasquinho-gelada",
-    marca: "braseiro",
-    rotulo: "Churrasquinho com gelada",
-    titulo: (
-      <>
-        Churrasquinho <span className="text-[#ffb000]">+ gelada</span>
-      </>
-    ),
-    texto: "Espetinho de carne + cerveja lata",
-    preco: "R$ 13,00",
-    link: { to: "/braseiro", rotulo: "Pedir no Braseiro" },
-    arte: <FotoPromocao src="/fotos/combo-grande.webp" alt="Amigos brindando com cerveja e petiscos" />,
-  },
-];
+// Promoções com texto e foto separados (não há nenhuma agora: as de teste
+// saíram). Para criar uma, siga o modelo de Promocao acima.
+const PROMOCOES: Promocao[] = [];
 
 // ARTES PRONTAS DA DEU SEDE! (combos): a foto já traz o texto e o preço, então
 // o banner mostra só a imagem inteira. Arquivos em public/promocoes/.
@@ -159,7 +116,7 @@ export function InicioPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-verde sm:text-3xl">Promoções</h1>
-        <p className="mt-1 text-sm text-texto-suave">{braseiro ? "DEU SEDE! e Braseiro" : "Combos da DEU SEDE!"}</p>
+        <p className="mt-1 text-sm text-texto-suave">Combos da DEU SEDE!</p>
       </div>
       <Carrossel slides={slides} />
       <div className={`grid grid-cols-1 gap-3 ${braseiro ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>

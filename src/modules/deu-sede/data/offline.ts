@@ -44,6 +44,9 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["listar_entradas_nota", {}],
   ["movimentos_estoque", { limite: 200 }],
   ["braseiro_cardapio", {}],
+  // PDV: regras do desconto automático (0064) e combos (o que vai dentro) valem também sem internet
+  ["listar_descontos_automaticos", { so_ativos: true }],
+  ["listar_combos", {}],
 ];
 
 export interface ItemFila {
@@ -343,6 +346,8 @@ interface ItemVendaFila {
   produto_id: string;
   unidade_venda?: "unidade" | "embalagem";
   quantidade: number;
+  /** combo (0067): os produtos de dentro (só para descontar o estoque no aparelho; o banco ignora) */
+  componentes?: { produto_id: string; quantidade: number }[];
 }
 
 /** Unidades vendidas por produto nas vendas ainda pendentes. */
@@ -356,6 +361,12 @@ export function unidadesPendentes(fila: ItemFila[], porEmbalagem: (produtoId: st
     const doCombo = item.fn === "braseiro_registrar_venda_pdv" ? (p?.itens ?? []).flatMap((x) => x?.bebidas ?? []) : [];
     const itens = [...((item.fn === "registrar_venda" ? p?.itens : p?.bebidas) ?? []), ...doCombo] as ItemVendaFila[];
     for (const it of itens) {
+      // combo: sai o estoque de cada produto de dentro
+      if (Array.isArray(it.componentes) && it.componentes.length) {
+        for (const c of it.componentes) m.set(c.produto_id, (m.get(c.produto_id) ?? 0) + Number(it.quantidade) * Number(c.quantidade));
+        continue;
+      }
+      if (!it.produto_id) continue;
       const un = Number(it.quantidade) * (it.unidade_venda === "embalagem" ? porEmbalagem(it.produto_id) : 1);
       m.set(it.produto_id, (m.get(it.produto_id) ?? 0) + un);
     }
