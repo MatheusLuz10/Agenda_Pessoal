@@ -17,7 +17,7 @@ export function AppLayout() {
   const { signOut } = useAuth();
   // bolinha vermelha em "ADM - DEU SEDE!" quando alguma aba de lá tem aviso
   const avisosDeuSede = totalAvisos(useAvisos());
-  // BRASEIRO: a aba do menu só aparece para o Matheus Luz
+  // BRASEIRO no menu: só para o Matheus Luz
   const { operador } = useSenha();
   const itens = NAV_ITEMS.filter((i) => i.key !== "braseiro" || veBraseiro(operador?.nome)).map((i) => (i.key === "deu-sede" ? { ...i, alerta: avisosDeuSede } : i));
 

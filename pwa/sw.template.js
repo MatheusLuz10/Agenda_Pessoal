@@ -39,14 +39,17 @@ self.addEventListener("fetch", (evento) => {
           if (r.ok) caches.open(CACHE).then((c) => c.put("/", r.clone()));
           return r;
         })
-        .catch(() => caches.match("/", { cacheName: CACHE }).then((r) => r || caches.match("/"))),
+        .catch(() => caches.match("/", { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match("/", { ignoreVary: true }))),
     );
     return;
   }
 
   // arquivos do app (com nome que muda a cada versão): do aparelho primeiro
+  // ignoreVary: o servidor manda "Vary" (ex.: Origin), e um arquivo guardado
+  // na instalação não bateria com o pedido de um módulo — sem internet a
+  // tela ficava em branco. Os arquivos têm a versão no nome: pode ignorar.
   evento.respondWith(
-    caches.match(req).then(
+    caches.match(req, { ignoreVary: true }).then(
       (guardado) =>
         guardado ||
         fetch(req).then((r) => {
