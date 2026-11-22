@@ -1,6 +1,6 @@
 // LISTA DE COMPRAS DO BRASEIRO (lista de produtos para pedido).
-// Os itens ficam aqui no código; o que foi marcado fica guardado no aparelho
-// (não usa o banco de dados).
+// Os itens ficam aqui no código; o que foi selecionado fica guardado no
+// aparelho (não usa o banco de dados). "Realizar pedido" gera o texto.
 
 export interface ItemCompra {
   id: string;
@@ -116,15 +116,8 @@ export const LISTA_COMPRAS: GrupoCompra[] = [
   },
 ];
 
-/** Texto da lista (para copiar ou mandar no WhatsApp), com [x] no que já foi marcado. */
-export function textoDaLista(marcados: Set<string>, soFaltando: boolean): string {
-  const linhas: string[] = ["LISTA DE COMPRAS — BRASEIRO", ""];
-  for (const g of LISTA_COMPRAS) {
-    const itens = g.itens.filter((i) => !soFaltando || !marcados.has(i.id));
-    if (!itens.length) continue;
-    linhas.push(g.titulo);
-    for (const i of itens) linhas.push(`${soFaltando ? "[ ]" : marcados.has(i.id) ? "[x]" : "[ ]"} ${i.nome} — ${i.quantidade}`);
-    linhas.push("");
-  }
-  return linhas.join("\n").trim();
+/** Texto do pedido (para o WhatsApp): só os itens selecionados, quantidade e produto. */
+export function textoPedido(selecionados: Set<string>): string {
+  const linhas = LISTA_COMPRAS.flatMap((g) => g.itens.filter((i) => selecionados.has(i.id)).map((i) => `• ${i.quantidade} — ${i.nome}`));
+  return ["*Pedido — Braseiro*", "", ...linhas].join("\n");
 }

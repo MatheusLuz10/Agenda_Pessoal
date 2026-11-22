@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LISTA_COMPRAS, textoDaLista } from "@/modules/braseiro/listaCompras";
+import { LISTA_COMPRAS, textoPedido } from "@/modules/braseiro/listaCompras";
 
 describe("lista de compras do Braseiro", () => {
   it("tem os 8 grupos e 51 itens, sem id repetido", () => {
@@ -8,10 +8,7 @@ describe("lista de compras do Braseiro", () => {
     expect(ids).toHaveLength(51);
     expect(new Set(ids).size).toBe(51);
   });
-  it("texto do que falta deixa de fora o que foi marcado", () => {
-    const t = textoDaLista(new Set(["carnes-1", "vinagrete-1"]), true);
-    expect(t).not.toContain("Acém");
-    expect(t).not.toContain("6. Vinagrete");
-    expect(t).toContain("[ ] Gordura da ponta do peito — 1 kg");
+  it("pedido só com os selecionados: quantidade e produto", () => {
+    expect(textoPedido(new Set(["carnes-1", "vinagrete-1"]))).toBe("*Pedido — Braseiro*\n\n• 5 kg — Acém ou miolo da panela\n• 2 kg — Tomate");
   });
 });
