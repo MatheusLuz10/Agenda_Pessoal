@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ClipboardCopy, MessageCircle, RotateCcw } from "lucide-react";
-import { LISTA_COMPRAS, textoDaLista } from "@/modules/braseiro/itensListaCompras";
+import { Check, ClipboardCopy, MessageCircle, RotateCcw, Send, X } from "lucide-react";
+import { LISTA_COMPRAS, textoPedido } from "@/modules/braseiro/itensListaCompras";
 
-// Aba "Lista de compras" do Braseiro: marcar o que já foi comprado/pedido.
-// O que foi marcado fica guardado neste aparelho (não usa o banco).
+// Aba "Lista de compras" do Braseiro: selecionar o que vai pedir e tocar em
+// "Realizar pedido" — sai um texto simples (quantidade e produto) para o
+// WhatsApp. A seleção fica guardada neste aparelho (não usa o banco).
 
 const CHAVE = "braseiro.lista-compras.marcados";
 
-function lerMarcados(): Set<string> {
+function lerSelecionados(): Set<string> {
   try {
     const t = localStorage.getItem(CHAVE);
     return new Set(t ? (JSON.parse(t) as string[]) : []);
@@ -17,28 +18,29 @@ function lerMarcados(): Set<string> {
 }
 
 export function ListaCompras() {
-  const [marcados, setMarcados] = useState<Set<string>>(lerMarcados);
-  const [soFaltando, setSoFaltando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(lerSelecionados);
+  const [soSelecionados, setSoSelecionados] = useState(false);
+  const [pedido, setPedido] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
   const total = useMemo(() => LISTA_COMPRAS.reduce((s, g) => s + g.itens.length, 0), []);
 
   useEffect(() => {
     try {
-      localStorage.setItem(CHAVE, JSON.stringify([...marcados]));
+      localStorage.setItem(CHAVE, JSON.stringify([...sel]));
     } catch {
       /* sem armazenamento: vale só enquanto a tela está aberta */
     }
-  }, [marcados]);
+  }, [sel]);
 
   const alternar = (id: string) =>
-    setMarcados((m) => {
+    setSel((m) => {
       const n = new Set(m);
       if (n.has(id)) n.delete(id);
       else n.add(id);
       return n;
     });
   const marcarGrupo = (ids: string[], marcar: boolean) =>
-    setMarcados((m) => {
+    setSel((m) => {
       const n = new Set(m);
       for (const id of ids) {
         if (marcar) n.add(id);
@@ -48,72 +50,52 @@ export function ListaCompras() {
     });
 
   async function copiar() {
-    const texto = textoDaLista(marcados, true);
+    if (!pedido) return;
     try {
-      await navigator.clipboard.writeText(texto);
-      setAviso("Lista do que falta copiada.");
+      await navigator.clipboard.writeText(pedido);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
     } catch {
-      setAviso("Não deu para copiar neste aparelho.");
+      /* sem permissão: o texto continua na tela para copiar à mão */
     }
-    setTimeout(() => setAviso(null), 3000);
   }
 
-  const faltam = total - marcados.size;
-  const pct = Math.round((marcados.size / total) * 100);
+  const botaoContorno = "flex h-10 items-center gap-2 rounded-lg border border-[var(--brs-linha)] px-3 text-sm font-semibold text-white hover:border-[var(--brs-brasa)]";
 
   return (
-    <section className="mx-auto max-w-4xl">
+    <section className="mx-auto max-w-4xl pb-20">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-white">Lista de compras</h2>
-          <p className="text-sm text-[var(--brs-suave)]">Toque no item para marcar. Fica guardado neste aparelho.</p>
+          <p className="text-sm text-[var(--brs-suave)]">Toque nos itens que vai pedir e depois em “Realizar pedido”.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void copiar()} className="flex h-10 items-center gap-2 rounded-lg border border-[var(--brs-linha)] px-3 text-sm font-semibold text-white hover:border-[var(--brs-brasa)]">
-            <ClipboardCopy className="size-4" /> Copiar o que falta
-          </button>
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(textoDaLista(marcados, true))}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-10 items-center gap-2 rounded-lg border border-[var(--brs-linha)] px-3 text-sm font-semibold text-white hover:border-[var(--brs-brasa)]"
-          >
-            <MessageCircle className="size-4" /> WhatsApp
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              if (marcados.size && window.confirm("Desmarcar todos os itens da lista?")) setMarcados(new Set());
-            }}
-            className="flex h-10 items-center gap-2 rounded-lg border border-[var(--brs-linha)] px-3 text-sm font-semibold text-[var(--brs-suave)] hover:text-white"
-          >
-            <RotateCcw className="size-4" /> Desmarcar tudo
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (sel.size && window.confirm("Limpar a seleção?")) setSel(new Set());
+          }}
+          className="flex h-10 items-center gap-2 rounded-lg border border-[var(--brs-linha)] px-3 text-sm font-semibold text-[var(--brs-suave)] hover:text-white"
+        >
+          <RotateCcw className="size-4" /> Limpar seleção
+        </button>
       </div>
 
-      <div className="mb-4 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-semibold text-white">
-            {marcados.size} de {total} marcados {faltam > 0 ? `· faltam ${faltam}` : "· lista completa!"}
-          </span>
-          <label className="flex items-center gap-2 text-[var(--brs-suave)]">
-            <input type="checkbox" checked={soFaltando} onChange={(e) => setSoFaltando(e.target.checked)} /> Mostrar só o que falta
-          </label>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--brs-carvao-2)]" aria-hidden>
-          <div className="h-full rounded-full bg-[var(--brs-brasa)] transition-all" style={{ width: `${pct}%` }} />
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-3 text-sm">
+        <span className="font-semibold text-white">
+          {sel.size} de {total} selecionados
+        </span>
+        <label className="flex items-center gap-2 text-[var(--brs-suave)]">
+          <input type="checkbox" checked={soSelecionados} onChange={(e) => setSoSelecionados(e.target.checked)} /> Mostrar só os selecionados
+        </label>
       </div>
-      {aviso && <p role="status" className="mb-3 rounded-xl border border-[var(--brs-brasa)]/50 bg-[var(--brs-brasa)]/10 p-3 text-sm text-[var(--brs-chama)]">{aviso}</p>}
 
       <div className="grid gap-4">
         {LISTA_COMPRAS.map((g) => {
-          const itens = g.itens.filter((i) => !soFaltando || !marcados.has(i.id));
+          const itens = g.itens.filter((i) => !soSelecionados || sel.has(i.id));
           if (!itens.length) return null;
           const ids = g.itens.map((i) => i.id);
-          const todos = ids.every((id) => marcados.has(id));
-          const feitos = ids.filter((id) => marcados.has(id)).length;
+          const todos = ids.every((id) => sel.has(id));
+          const feitos = ids.filter((id) => sel.has(id)).length;
           return (
             <div key={g.id} className="overflow-hidden rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)]">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--brs-linha)] px-4 py-2.5">
@@ -121,15 +103,15 @@ export function ListaCompras() {
                   {g.titulo} <span className="text-sm font-normal text-[var(--brs-suave)]">({feitos}/{ids.length})</span>
                 </h3>
                 <button type="button" onClick={() => marcarGrupo(ids, !todos)} className="shrink-0 text-xs font-semibold text-[var(--brs-chama)] underline">
-                  {todos ? "Desmarcar grupo" : "Marcar grupo"}
+                  {todos ? "Tirar o grupo" : "Selecionar grupo"}
                 </button>
               </div>
               <ul className="divide-y divide-[var(--brs-linha)]">
                 {itens.map((i) => {
-                  const ok = marcados.has(i.id);
+                  const ok = sel.has(i.id);
                   return (
                     <li key={i.id}>
-                      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[var(--brs-carvao-2)]">
+                      <label className={`flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[var(--brs-carvao-2)] ${ok ? "bg-[var(--brs-brasa)]/10" : ""}`}>
                         <input type="checkbox" className="sr-only" checked={ok} onChange={() => alternar(i.id)} />
                         <span
                           aria-hidden
@@ -137,8 +119,8 @@ export function ListaCompras() {
                         >
                           {ok && <Check className="size-4" strokeWidth={3} />}
                         </span>
-                        <span className={`min-w-0 flex-1 ${ok ? "text-[var(--brs-suave)] line-through" : "text-white"}`}>{i.nome}</span>
-                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${ok ? "text-[var(--brs-suave)]" : "text-[var(--brs-chama)]"}`}>{i.quantidade}</span>
+                        <span className={`min-w-0 flex-1 ${ok ? "font-semibold text-white" : "text-[var(--brs-suave)]"}`}>{i.nome}</span>
+                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${ok ? "text-[var(--brs-chama)]" : "text-[var(--brs-suave)]"}`}>{i.quantidade}</span>
                       </label>
                     </li>
                   );
@@ -147,8 +129,48 @@ export function ListaCompras() {
             </div>
           );
         })}
-        {soFaltando && faltam === 0 && <p className="rounded-xl border border-[var(--brs-linha)] p-6 text-center text-white">Tudo marcado! 🎉</p>}
+        {soSelecionados && sel.size === 0 && <p className="rounded-xl border border-[var(--brs-linha)] p-6 text-center text-white">Nenhum item selecionado.</p>}
       </div>
+
+      {/* botão fixo embaixo */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--brs-linha)] bg-[var(--brs-preto)]/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+          <span className="text-sm text-[var(--brs-suave)]">{sel.size ? `${sel.size} ${sel.size === 1 ? "item" : "itens"} no pedido` : "Selecione os itens"}</span>
+          <button
+            type="button"
+            disabled={sel.size === 0}
+            onClick={() => {
+              setCopiado(false);
+              setPedido(textoPedido(sel));
+            }}
+            className="flex h-11 items-center gap-2 rounded-xl bg-[var(--brs-vermelho)] px-5 text-sm font-bold text-white disabled:opacity-40"
+          >
+            <Send className="size-4" /> Realizar pedido
+          </button>
+        </div>
+      </div>
+
+      {pedido && (
+        <div role="dialog" aria-modal="true" aria-label="Pedido" className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" onClick={() => setPedido(null)}>
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-[var(--brs-linha)] px-4 py-3">
+              <h3 className="font-bold text-white">Pedido ({sel.size} {sel.size === 1 ? "item" : "itens"})</h3>
+              <button type="button" aria-label="Fechar" onClick={() => setPedido(null)} className="flex size-9 items-center justify-center rounded-lg text-[var(--brs-suave)] hover:text-white">
+                <X className="size-5" />
+              </button>
+            </div>
+            <pre className="min-h-0 flex-1 overflow-y-auto px-4 py-3 font-sans text-sm whitespace-pre-wrap text-white">{pedido}</pre>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--brs-linha)] px-4 py-3">
+              <button type="button" onClick={() => void copiar()} className={botaoContorno}>
+                <ClipboardCopy className="size-4" /> {copiado ? "Copiado!" : "Copiar"}
+              </button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(pedido)}`} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-2 rounded-lg bg-[#25d366] px-4 text-sm font-bold text-black">
+                <MessageCircle className="size-4" /> Enviar no WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, Minus, Plus, Save } from "lucide-react";
+import { Minus, Plus, Save } from "lucide-react";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { lerDecimal } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto } from "@/modules/braseiro/ilustracoes";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { CATEGORIAS_PREPARO, custoDoInsumo, formatarQuantidade, margemDoPreco, planejarPreparo, precoPorKgOuUn, type CompraDia } from "@/modules/braseiro/custos";
+import { CATEGORIAS_PREPARO, custoDoInsumo, margemDoPreco, planejarPreparo, type CompraDia } from "@/modules/braseiro/custos";
 import { botao, campoPequeno, numero, real, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
 import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
@@ -57,8 +57,6 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
   );
 
   const mudarQtd = (id: string, v: number | string) => setQuantidades((q) => ({ ...q, [id]: String(typeof v === "number" ? Math.max(v, 0) : v.replace(/\D/g, "")) }));
-  const mudarCompra = (id: string, campo: keyof CompraCampos, v: string) =>
-    setCompras((c) => ({ ...c, [id]: { ...(c[id] ?? { quantidade: "", valor: "", perda: "" }), [campo]: v } }));
 
   async function salvar() {
     const comprasInvalidas = Object.entries(comprasNum).find(([, c]) => !(c.quantidade > 0) || !(c.valor_total > 0));
@@ -79,7 +77,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
           carvao: Math.round(plano.carvao * 100) / 100,
           observacoes: observacoes.trim(),
         }),
-      "Preparo salvo no histórico. As compras entraram no estoque.",
+      "Preparo salvo no histórico.",
     );
     if (ok) {
       setQuantidades({});
@@ -178,79 +176,6 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
             )}
           </Cartao>
 
-          {/* 3. compras */}
-          <Cartao
-            titulo="3. Compras de hoje"
-            subtitulo="Coloque o que comprou hoje (quanto veio e quanto pagou). A perda é o que vai fora ao limpar. Sem compra, vale o último preço pago."
-          >
-            {!plano.necessidades.length ? (
-              <p className="text-sm text-[var(--brs-suave)]">
-                {plano.linhas.length ? (
-                  <>
-                    Os itens escolhidos ainda não têm receita.{" "}
-                    <button type="button" onClick={aoIrParaReceitas} className="font-semibold text-[var(--brs-chama)] underline">
-                      Montar as receitas
-                    </button>
-                  </>
-                ) : (
-                  "Escolha as quantidades acima para ver quanto precisa de cada carne e ingrediente."
-                )}
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {plano.necessidades.map((nec) => {
-                  const ins = nec.insumo;
-                  const c = compras[ins.id] ?? { quantidade: "", valor: "", perda: "" };
-                  const kg = ins.unidade === "g";
-                  return (
-                    <li key={ins.id} className="rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)]/60 p-3">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-semibold text-white">{ins.nome}</p>
-                        <p className="text-xs text-[var(--brs-suave)]">
-                          precisa <strong className="text-white">{formatarQuantidade(nec.precisa, ins.unidade)}</strong> · no estoque {formatarQuantidade(Math.max(ins.saldo, 0), ins.unidade)}
-                        </p>
-                      </div>
-                      <div className="mt-2 grid grid-cols-3 gap-2">
-                        <label className="text-xs text-[var(--brs-suave)]">
-                          Comprei ({kg ? "kg" : "un"})
-                          <input inputMode="decimal" placeholder="0" value={c.quantidade} onChange={(e) => mudarCompra(ins.id, "quantidade", e.target.value)} className={`${campoPequeno} mt-1`} />
-                        </label>
-                        <label className="text-xs text-[var(--brs-suave)]">
-                          Paguei (R$)
-                          <input inputMode="decimal" placeholder="0,00" value={c.valor} onChange={(e) => mudarCompra(ins.id, "valor", e.target.value)} className={`${campoPequeno} mt-1`} />
-                        </label>
-                        <label className="text-xs text-[var(--brs-suave)]">
-                          Perda (%)
-                          <input inputMode="decimal" placeholder={numero(ins.perda_pct)} value={c.perda} onChange={(e) => mudarCompra(ins.id, "perda", e.target.value)} className={`${campoPequeno} mt-1`} />
-                        </label>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-[var(--brs-suave)]">
-                          {nec.custoUnitario === null ? (
-                            <span className="text-[var(--brs-chama)]">Sem preço: coloque a compra</span>
-                          ) : (
-                            <>
-                              {real(precoPorKgOuUn(nec.custoUnitario, ins.unidade))}/{kg ? "kg útil" : "un"}
-                              {!comprasNum[ins.id] && " (último preço)"}
-                            </>
-                          )}
-                        </span>
-                        {nec.falta > 0 ? (
-                          <span className="flex items-center gap-1 font-bold text-[var(--brs-vermelho)]">
-                            <AlertTriangle className="size-3.5" /> falta {formatarQuantidade(nec.falta, ins.unidade)}
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 font-bold text-emerald-400">
-                            <Check className="size-3.5" /> dá (sobra {formatarQuantidade(nec.disponivel - nec.precisa, ins.unidade)})
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Cartao>
         </div>
 
         {/* 3. resultado */}
