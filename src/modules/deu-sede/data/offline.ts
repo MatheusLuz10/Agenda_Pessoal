@@ -27,6 +27,8 @@ export const FUNCOES_OFFLINE = new Set([
   "registrar_recebimento", "definir_compra_avulsa",
   "lancar_conta_pagar", "pagar_parcela", "estornar_parcela", "cancelar_conta_pagar", "movimentar_caixa",
   "braseiro_registrar_venda_pdv",
+  // saída de dinheiro do caixa no PDV (0070)
+  "registrar_saida_caixa",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -152,6 +154,7 @@ function armazenamentoIndexedDB(): Armazenamento {
 // ---------------------------------------------------------------------
 const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
+  registrar_saida_caixa: "Saída de dinheiro do caixa",
   braseiro_registrar_venda_pdv: "Venda do churrasquinho",
   cancelar_venda: "Cancelamento de venda",
   alterar_pagamento_venda: "Pagamento de venda alterado",

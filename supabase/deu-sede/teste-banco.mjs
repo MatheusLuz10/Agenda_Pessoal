@@ -2298,5 +2298,24 @@ num((await one(`select total from vendas where id = '${v71b.id}'`)).total) === 9
   ? pass("venda de combo continua com o nome do combo") : bad("venda combo depois de limpar");
 await asSuper();
 
+console.log("\n73) SAÍDA DE DINHEIRO DO CAIXA NO PDV (0070)");
+await as(ADMIN);
+const cx73 = num((await rpc("contas_pagar", {})).saldo_caixa);
+const s73 = await rpcOk("saída: compra de mercadoria R$ 50", "registrar_saida_caixa", { valor: 50, motivo: "compra_mercadoria", descricao: "gelo" });
+num(s73?.saldo_caixa) === Math.round((cx73 - 50) * 100) / 100 ? pass("saldo do caixa desconta a saída") : bad("saldo saída", JSON.stringify([cx73, s73]));
+await rpcErr("outra saída sem motivo", "registrar_saida_caixa", { valor: 10, motivo: "outro" }, /motivo/);
+await rpcErr("valor zero", "registrar_saida_caixa", { valor: 0, motivo: "servico" }, /valor/);
+const l73 = await rpcOk("lista de saídas", "listar_saidas_caixa", {});
+l73?.[0]?.descricao === "Compra de mercadoria: gelo" && num(l73[0].valor) === 50 ? pass("saída aparece na lista com o motivo") : bad("lista saídas", JSON.stringify(l73));
+const c73 = await rpcOk("extrato do caixa", "caixa", {});
+c73?.movimentos?.some((m) => m.descricao === "Compra de mercadoria: gelo" && num(m.valor) === -50) ? pass("saída aparece no extrato do caixa") : bad("extrato", JSON.stringify(c73?.movimentos?.slice(0, 3)));
+const e73 = await rpcOk("desfazer a saída", "estornar_saida_caixa", { id: s73.id });
+num(e73?.saldo_caixa) === cx73 ? pass("desfazer devolve o valor ao saldo") : bad("estorno saída", JSON.stringify(e73));
+await rpcErr("desfazer de novo", "estornar_saida_caixa", { id: s73.id }, /já foi desfeita/);
+(await rpc("listar_saidas_caixa", {}))?.[0]?.estornada === true ? pass("lista mostra a saída como desfeita") : bad("estornada");
+await rpcOk("conta paga continua fora do caixa", "lancar_conta_pagar", { descricao: "Conta 73", valor_total: 30, vencimento: "2026-12-01" }).catch(() => null);
+num((await rpc("contas_pagar", {})).saldo_caixa) === cx73 ? pass("contas a pagar continuam fora do saldo") : bad("contas fora");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
