@@ -16,7 +16,7 @@ import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, V
 import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
-import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, pctDaForma, valorTaxa, type ConfigTaxas } from "@/modules/deu-sede/domain/taxaCartao";
+import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,8 @@ function Vender() {
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   // taxa da maquininha (guardada no aparelho)
   const [taxas, setTaxas] = useState<ConfigTaxas>(lerTaxas);
-  const [quemPagaTaxa, setQuemPagaTaxa] = useState<"cliente" | "loja">(() => lerTaxas().padrao);
+  // quem paga a taxa: o padrão de cada forma (crédito e débito separados); dá para trocar na venda
+  const [trocaQuemPaga, setTrocaQuemPaga] = useState<Partial<Record<string, "cliente" | "loja">>>({});
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
@@ -138,7 +139,7 @@ function Vender() {
   }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
-    setQuemPagaTaxa(taxas.padrao);
+    setTrocaQuemPaga({});
     setCarrinho([]);
     setDesconto("");
     setDescontoTipo("valor");
@@ -181,6 +182,8 @@ function Vender() {
   // taxa da maquininha (débito/crédito): o cliente paga a mais ou a loja absorve
   const pctTaxa = pctDaForma(taxas, forma, dividir);
   const taxa = valorTaxa(Math.round((t.total + valorFrete) * 100) / 100, pctTaxa);
+  const quemPagaTaxa = trocaQuemPaga[forma] ?? padraoDaForma(taxas, forma);
+  const setQuemPagaTaxa = (v: "cliente" | "loja") => setTrocaQuemPaga((x) => ({ ...x, [forma]: v }));
   const taxaDoCliente = quemPagaTaxa === "cliente" ? taxa : 0;
   const aCobrar = Math.round((t.total + valorFrete + taxaDoCliente) * 100) / 100;
   const recebidoNum = lerDecimal(recebido);
@@ -800,7 +803,7 @@ function Vender() {
           aoSalvar={(c) => {
             guardarTaxas(c);
             setTaxas(c);
-            setQuemPagaTaxa(c.padrao);
+            setTrocaQuemPaga({});
             setTaxasAbertas(false);
           }}
         />
@@ -825,30 +828,39 @@ function Vender() {
 function TaxasMaquininha({ atual, aoFechar, aoSalvar }: { atual: ConfigTaxas; aoFechar: () => void; aoSalvar: (c: ConfigTaxas) => void }) {
   const [debito, setDebito] = useState(paraCampo(atual.debito, 2));
   const [credito, setCredito] = useState(paraCampo(atual.credito, 2));
-  const [padrao, setPadrao] = useState<ConfigTaxas["padrao"]>(atual.padrao);
+  const [padraoCredito, setPadraoCredito] = useState<QuemPaga>(atual.padraoCredito);
+  const [padraoDebito, setPadraoDebito] = useState<QuemPaga>(atual.padraoDebito);
   const [erro, setErro] = useState<string | null>(null);
   function salvar() {
     const d = debito.trim() ? lerDecimal(debito) : 0;
     const c = credito.trim() ? lerDecimal(credito) : 0;
     if (d === null || c === null || Number.isNaN(d) || Number.isNaN(c) || d < 0 || c < 0 || d > 30 || c > 30) return setErro("Informe a % entre 0 e 30.");
-    aoSalvar({ debito: d, credito: c, padrao });
+    aoSalvar({ debito: d, credito: c, padraoCredito, padraoDebito });
   }
   return (
     <Dialogo aberto titulo="Taxa da maquininha" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={salvar}>Salvar</Button></>}>
       <div className="grid gap-3">
         <p className="text-sm text-texto-suave">Ao escolher Crédito ou Débito no PDV, a taxa é calculada sozinha. Deixe 0 para não ter taxa.</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Crédito (%)">{(id) => <Input id={id} inputMode="decimal" value={credito} onChange={(e) => setCredito(e.target.value)} placeholder="Ex.: 3,5" />}</Campo>
-          <Campo rotulo="Débito (%)">{(id) => <Input id={id} inputMode="decimal" value={debito} onChange={(e) => setDebito(e.target.value)} placeholder="Ex.: 1,99" />}</Campo>
-        </div>
-        <Campo rotulo="Quem paga a taxa (já vem marcado; muda em cada venda)">
-          {(id) => (
-            <Select id={id} value={padrao} onChange={(e) => setPadrao(e.target.value as ConfigTaxas["padrao"])}>
-              <option value="cliente">Cobrar do cliente (o total sobe)</option>
-              <option value="loja">A loja paga (sai do ganho)</option>
-            </Select>
-          )}
-        </Campo>
+        {(
+          [
+            ["Crédito", credito, setCredito, padraoCredito, setPadraoCredito, "Ex.: 3,5"],
+            ["Débito", debito, setDebito, padraoDebito, setPadraoDebito, "Ex.: 1,99"],
+          ] as const
+        ).map(([nome, pct, setPct, quem, setQuem, ex]) => (
+          <fieldset key={nome} className="grid gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+            <legend className="px-1 text-sm font-semibold text-verde">{nome}</legend>
+            <Campo rotulo={`Taxa do ${nome.toLowerCase()} (%)`}>{(id) => <Input id={id} inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} placeholder={ex} />}</Campo>
+            <Campo rotulo="Quem paga">
+              {(id) => (
+                <Select id={id} value={quem} onChange={(e) => setQuem(e.target.value as QuemPaga)}>
+                  <option value="cliente">Cobrar do cliente (o total sobe)</option>
+                  <option value="loja">A loja paga (sai do ganho)</option>
+                </Select>
+              )}
+            </Campo>
+          </fieldset>
+        ))}
+        <p className="text-xs text-texto-suave">“Quem paga” já vem marcado em cada venda; dá para trocar na hora.</p>
         <p className="text-xs text-texto-suave">Fica guardado neste aparelho. No pagamento dividido a taxa não entra sozinha.</p>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
