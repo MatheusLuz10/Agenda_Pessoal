@@ -2319,5 +2319,24 @@ g74?.itens?.find((i) => i.venda_id === v73b.id)?.categoria === "COMBO"
   ? pass("na gestão a venda do combo apagado continua na categoria COMBO") : bad("categoria depois de limpar", JSON.stringify(g74?.itens?.find((i) => i.venda_id === v73b.id)));
 await asSuper();
 
+console.log("\n75) SAÍDA DE DINHEIRO DO CAIXA NO PDV (0071)");
+await as(ADMIN);
+const cx75 = num((await rpc("contas_pagar", {})).saldo_caixa);
+const s75 = await rpcOk("saída: compra de mercadoria R$ 50", "registrar_saida_caixa", { valor: 50, motivo: "compra_mercadoria", descricao: "gelo" });
+num(s75?.saldo_caixa) === Math.round((cx75 - 50) * 100) / 100 ? pass("saldo do caixa desconta a saída") : bad("saldo saída", JSON.stringify([cx75, s75]));
+await rpcErr("outra saída sem motivo", "registrar_saida_caixa", { valor: 10, motivo: "outro" }, /motivo/);
+await rpcErr("valor zero", "registrar_saida_caixa", { valor: 0, motivo: "servico" }, /valor/);
+const l75 = await rpcOk("lista de saídas", "listar_saidas_caixa", {});
+l75?.[0]?.descricao === "Compra de mercadoria: gelo" && num(l75[0].valor) === 50 ? pass("saída aparece na lista com o motivo") : bad("lista saídas", JSON.stringify(l75));
+const c75 = await rpcOk("extrato do caixa", "caixa", {});
+c75?.movimentos?.some((m) => m.descricao === "Compra de mercadoria: gelo" && num(m.valor) === -50) ? pass("saída aparece no extrato do caixa") : bad("extrato", JSON.stringify(c75?.movimentos?.slice(0, 3)));
+const e75 = await rpcOk("desfazer a saída", "estornar_saida_caixa", { id: s75.id });
+num(e75?.saldo_caixa) === cx75 ? pass("desfazer devolve o valor ao saldo") : bad("estorno saída", JSON.stringify(e75));
+await rpcErr("desfazer de novo", "estornar_saida_caixa", { id: s75.id }, /já foi desfeita/);
+(await rpc("listar_saidas_caixa", {}))?.[0]?.estornada === true ? pass("lista mostra a saída como desfeita") : bad("estornada");
+await rpcOk("conta paga continua fora do caixa", "lancar_conta_pagar", { descricao: "Conta 75", valor_total: 30, vencimento: "2026-12-01" }).catch(() => null);
+num((await rpc("contas_pagar", {})).saldo_caixa) === cx75 ? pass("contas a pagar continuam fora do saldo") : bad("contas fora");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

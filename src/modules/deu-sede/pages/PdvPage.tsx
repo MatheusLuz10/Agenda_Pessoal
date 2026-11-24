@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, HandCoins, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
@@ -21,10 +21,12 @@ import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDe
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
+import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
 
 
 export function PdvPage() {
   const [aba, setAba] = useState<"vender" | "vendas">("vender");
+  const [saidaAberta, setSaidaAberta] = useState(false);
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-fundo">
       <MarcaDagua />
@@ -44,7 +46,12 @@ export function PdvPage() {
             <h1 className="truncate text-xl font-bold leading-tight text-verde">Ponto de venda</h1>
           </div>
         </div>
-        <PessoaAtual />
+        <div className="flex items-center gap-2">
+          <PessoaAtual />
+          <Button variant="contorno" size="sm" onClick={() => setSaidaAberta(true)} title="Saída de dinheiro do caixa (compra de mercadoria, serviço, outros)">
+            <HandCoins className="size-4" /> Saída
+          </Button>
+        </div>
         <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
           {([
             ["vender", "Vender"],
@@ -69,6 +76,7 @@ export function PdvPage() {
       <div className="relative z-20 shrink-0">
         <StatusOffline />
       </div>
+      {saidaAberta && <SaidaCaixaDialogo aoFechar={() => setSaidaAberta(false)} />}
       {aba === "vender" ? <Vender /> : <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><Vendas /></div>}
     </div>
   );
