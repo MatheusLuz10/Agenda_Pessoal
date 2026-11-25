@@ -29,7 +29,7 @@ export const FUNCOES_OFFLINE = new Set([
   "braseiro_registrar_venda_pdv",
   // saída de dinheiro do caixa no PDV (0071)
   "registrar_saida_caixa",
-  // comanda (0071): fecha junto com a venda, mesmo sem internet
+  // comanda (0072): fecha junto com a venda, mesmo sem internet
   "comanda_fechar",
 ]);
 

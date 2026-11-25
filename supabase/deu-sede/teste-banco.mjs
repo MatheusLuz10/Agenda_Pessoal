@@ -2338,7 +2338,7 @@ await rpcOk("conta paga continua fora do caixa", "lancar_conta_pagar", { descric
 num((await rpc("contas_pagar", {})).saldo_caixa) === cx75 ? pass("contas a pagar continuam fora do saldo") : bad("contas fora");
 await asSuper();
 
-console.log("\n74) COMANDAS POR MESA (0072)");
+console.log("\n76) COMANDAS POR MESA (0072)");
 await as(ADMIN);
 const p74 = await rpcOk("produto 74", "salvar_produto", { nome: "Cerveja 74", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 8 });
 await rpcOk("entrada 74", "registrar_movimento_estoque", { produto_id: p74.id, tipo: "entrada", quantidade: 10, custo: 4 });
@@ -2374,6 +2374,21 @@ num((await rpcOk("15 mesas", "comanda_config_salvar", { qtd_mesas: 15 }))?.qtd_m
 await as(LEITOR);
 await rpcErr("leitor não mexe nas mesas", "comanda_config_salvar", { qtd_mesas: 5 }, /administrador/);
 await asSuper();
+
+// produto ou combo apagado não trava por estar numa comanda: o item fica (vira "Outro" no PDV)
+await as(ADMIN);
+const m5 = await rpcOk("comanda da mesa 5", "comanda_abrir", { mesa: 5 });
+const pa76 = await rpcOk("produto 76 (nunca vendido)", "salvar_produto", { nome: "Suco 76", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 6 });
+const cb76 = await rpcOk("combo 76 (nunca vendido)", "salvar_combo", { nome: "Combo Teste 76", grupo: "Whisky", linha: "Clássica", preco: 20, itens: [{ produto_id: p74.id, quantidade: 2 }] });
+await rpcOk("lançar o produto e o combo na mesa 5", "comanda_adicionar_itens", { comanda_id: m5.id, itens: [{ produto_id: pa76.id, quantidade: 1, preco_unitario: 6 }, { combo_id: cb76.id, quantidade: 1, preco_unitario: 20 }] });
+await rpcOk("excluir de vez o produto que está na comanda", "excluir_produtos_de_vez", { ids: [pa76.id] });
+await rpcOk("apagar o combo que está na comanda", "excluir_combo", { id: cb76.id });
+const c5 = (await rpc("comandas_listar", {})).comandas.find((c) => c.id === m5.id);
+await asSuper();
+const r76 = await one(`select (select count(*) from produtos where id = '${pa76.id}') + (select count(*) from combos where id = '${cb76.id}') as restam`);
+num(r76.restam) === 0 ? pass("produto e combo apagados mesmo estando na comanda") : bad("apagar travou", JSON.stringify(r76));
+c5?.itens?.length === 2 && num(c5.total) === 26 && c5.itens.every((i) => i.produto_id === null && i.combo_id === null)
+  ? pass("a comanda continua com os 2 itens (descrição e preço), sem o vínculo") : bad("itens da comanda", JSON.stringify(c5));
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

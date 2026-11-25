@@ -1,4 +1,4 @@
-// COMANDAS POR MESA (0071): tipos e a passagem da comanda para o carrinho
+// COMANDAS POR MESA (0072): tipos e a passagem da comanda para o carrinho
 // do PDV (ao fechar, a comanda vira uma venda normal).
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro, precoTabela, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";

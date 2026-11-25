@@ -13,7 +13,7 @@ import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 
-// COMANDAS POR MESA (0071): mesas numeradas e comandas com nome livre.
+// COMANDAS POR MESA (0072): mesas numeradas e comandas com nome livre.
 // Lançar itens não mexe no estoque nem no caixa; "Fechar e receber" leva os
 // itens para o PDV, e a comanda fecha quando a venda for concluída.
 

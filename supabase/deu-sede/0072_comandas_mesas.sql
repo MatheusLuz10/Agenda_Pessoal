@@ -45,8 +45,8 @@ create unique index if not exists comandas_mesa_aberta_uk on deusede.comandas (m
 create table if not exists deusede.comanda_itens (
   id uuid primary key default gen_random_uuid(),
   comanda_id uuid not null references deusede.comandas (id) on delete cascade,
-  produto_id uuid references deusede.produtos (id) on delete restrict,
-  combo_id uuid references deusede.combos (id) on delete restrict,
+  produto_id uuid references deusede.produtos (id) on delete set null,
+  combo_id uuid references deusede.combos (id) on delete set null,
   descricao text not null check (length(btrim(descricao)) >= 1),
   unidade_venda text not null default 'unidade' check (unidade_venda in ('unidade', 'embalagem')),
   quantidade numeric(12, 3) not null check (quantidade > 0),
@@ -58,6 +58,16 @@ create table if not exists deusede.comanda_itens (
   chave uuid not null unique default gen_random_uuid()
 );
 create index if not exists comanda_itens_comanda_idx on deusede.comanda_itens (comanda_id);
+
+-- Produto ou combo apagado (excluir de vez, juntar produtos, excluir/limpar
+-- combos): o item da comanda fica com a descrição e o preço e vira "Outro" no
+-- PDV, em vez de travar a exclusão. Refeito aqui para quem já tinha a tabela.
+alter table deusede.comanda_itens drop constraint if exists comanda_itens_produto_id_fkey;
+alter table deusede.comanda_itens add constraint comanda_itens_produto_id_fkey
+  foreign key (produto_id) references deusede.produtos (id) on delete set null;
+alter table deusede.comanda_itens drop constraint if exists comanda_itens_combo_id_fkey;
+alter table deusede.comanda_itens add constraint comanda_itens_combo_id_fkey
+  foreign key (combo_id) references deusede.combos (id) on delete set null;
 
 do $$
 declare t text;
