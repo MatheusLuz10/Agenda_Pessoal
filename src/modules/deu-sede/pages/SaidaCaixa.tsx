@@ -9,6 +9,7 @@ import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { dataHoraBR, lerDecimal, moeda } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
+import { descricaoComForma, lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { cn } from "@/lib/utils";
 
 // SAÍDA DE DINHEIRO DO CAIXA (0071): lançada no PDV, desconta do "Saldo do
@@ -36,29 +37,35 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
   const [valor, setValor] = useState("");
   const [motivo, setMotivo] = useState<Motivo>("compra_mercadoria");
   const [descricao, setDescricao] = useState("");
+  const [forma, setForma] = useState<FormaSaida | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const saidas = Array.isArray(hoje.dados) ? hoje.dados : [];
-  const totalHoje = saidas.filter((s) => !s.estornada).reduce((t, s) => t + Number(s.valor), 0);
+  const validas = saidas.filter((s) => !s.estornada);
+  const totalHoje = validas.reduce((t, s) => t + Number(s.valor), 0);
+  const totalForma = (f: FormaSaida) => validas.filter((s) => lerFormaSaida(s.descricao).forma === f).reduce((t, s) => t + Number(s.valor), 0);
 
   async function salvar() {
     const v = lerDecimal(valor);
     if (v === null || Number.isNaN(v) || v <= 0) return setErro("Informe o valor da saída.");
+    if (!forma) return setErro("Escolha se a retirada foi em dinheiro ou PIX.");
     if (motivo === "outro" && descricao.trim().length < 3) return setErro("Escreva o motivo da saída.");
     setErro(null);
-    if (!(await confirmarComSenha(`Saída de ${moeda(v)} do caixa`))) return;
+    if (!(await confirmarComSenha(`Saída de ${moeda(v)} do caixa (${ROTULO_FORMA_SAIDA[forma]})`))) return;
     setSalvando(true);
     try {
-      await executar("registrar_saida_caixa", { valor: v, motivo, descricao: descricao.trim() });
-      setAviso(`Saída de ${moeda(v)} lançada. O saldo do caixa já desconta.`);
+      await executar("registrar_saida_caixa", { valor: v, motivo, descricao: descricaoComForma(forma, descricao) });
+      setAviso(`Saída de ${moeda(v)} em ${ROTULO_FORMA_SAIDA[forma]} lançada. O saldo do caixa já desconta.`);
       setValor("");
       setDescricao("");
+      setForma(null);
     } catch (e) {
       if (e instanceof PendenteOffline) {
         setAviso(`Sem internet: a saída de ${moeda(v)} ficou guardada e vai sozinha quando a conexão voltar.`);
         setValor("");
         setDescricao("");
+        setForma(null);
       } else setErro((e as Error).message);
     } finally {
       setSalvando(false);
@@ -107,6 +114,20 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
             </button>
           ))}
         </div>
+        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Retirada em">
+          {(["dinheiro", "pix"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={forma === f}
+              onClick={() => setForma(f)}
+              className={cn("min-h-11 rounded-xl border px-2 text-sm font-medium", forma === f ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+            >
+              Retirada em {ROTULO_FORMA_SAIDA[f]}
+            </button>
+          ))}
+        </div>
         <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
           <Campo rotulo="Valor (R$)" obrigatorio>
             {(id) => <Input id={id} inputMode="decimal" autoFocus value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex.: 50,00" />}
@@ -132,14 +153,23 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
             <span>Saídas de hoje</span>
             <span className="tabular-nums">{moeda(totalHoje)}</span>
           </p>
+          {totalHoje > 0 && (
+            <p className="-mt-1 flex justify-between text-xs text-texto-suave">
+              <span>Dinheiro {moeda(totalForma("dinheiro"))}</span>
+              <span>PIX {moeda(totalForma("pix"))}</span>
+            </p>
+          )}
           {saidas.length === 0 ? (
             <p className="text-sm text-texto-suave">Nenhuma saída hoje.</p>
           ) : (
             <ul className="grid gap-1.5">
-              {saidas.map((s) => (
+              {saidas.map((s) => {
+                const { forma: f, texto } = lerFormaSaida(s.descricao);
+                return (
                 <li key={s.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", s.estornada && "opacity-60")}>
                   <span className="min-w-0 flex-1">
-                    <span className={cn("font-medium text-verde", s.estornada && "line-through")}>{s.descricao}</span>
+                    <span className={cn("font-medium text-verde", s.estornada && "line-through")}>{texto}</span>
+                    {f && <Badge className="ml-1.5 align-middle">{ROTULO_FORMA_SAIDA[f]}</Badge>}
                     <span className="block text-xs text-texto-suave">
                       {dataHoraBR(s.created_at)}
                       {s.quem ? ` · ${s.quem}` : ""}
@@ -152,7 +182,8 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
                     </button>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>
