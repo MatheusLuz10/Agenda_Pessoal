@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { ATALHOS_PERIODO, periodoBraseiro, type PeriodoBr } from "@/modules/braseiro/vendasRelatorio";
 
 // Caixas e mensagens das telas do Gerenciar do Braseiro.
@@ -98,4 +98,32 @@ export function JanelaBr({ titulo, aoFechar, children, largura = "sm:max-w-lg" }
       </div>
     </div>
   );
+}
+
+/** Barra de pesquisa no visual do BRASEIRO (sem diferença de acento e maiúscula: use contemBusca). */
+export function BuscaBr({ valor, aoMudar, placeholder = "Pesquisar", className = "" }: { valor: string; aoMudar: (v: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <div className={`relative min-w-0 ${className}`}>
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--brs-suave)]" />
+      <input
+        type="search"
+        maxLength={80}
+        value={valor}
+        onChange={(e) => aoMudar(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="h-10 w-full rounded-lg border border-[var(--brs-linha)] bg-[var(--brs-preto)] pr-10 pl-9 text-sm text-white placeholder:text-[var(--brs-suave)] focus:border-[var(--brs-brasa)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+      {valor && (
+        <button type="button" onClick={() => aoMudar("")} aria-label="Limpar busca" className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--brs-suave)] hover:text-white">
+          <X className="size-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Aviso de "nada encontrado" da busca. */
+export function NadaEncontrado({ busca }: { busca: string }) {
+  return <p className="py-3 text-sm text-[var(--brs-suave)]">Nada encontrado com “{busca.trim()}”.</p>;
 }

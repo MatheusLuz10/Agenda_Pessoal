@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Minus, Plus, Save } from "lucide-react";
 import { executar } from "@/modules/deu-sede/data/cliente";
-import { lerDecimal } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, lerDecimal } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto } from "@/modules/braseiro/ilustracoes";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { CATEGORIAS_PREPARO, custoDoInsumo, margemDoPreco, planejarPreparo, type CompraDia } from "@/modules/braseiro/custos";
+import { CATEGORIAS_PREPARO, custoDoInsumo, itensComCarne, margemDoPreco, planejarPreparo, type CompraDia } from "@/modules/braseiro/custos";
 import { botao, campoPequeno, numero, real, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
-import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
+import { BuscaBr, Cartao, Mensagens, NadaEncontrado } from "@/modules/braseiro/gerenciarUi";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // PREPARO DO DIA: quantos espetinhos e acompanhamentos vou preparar, quanto
@@ -26,8 +26,14 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
   const [acomp, setAcomp] = useState<Record<string, string>>({});
   const [observacoes, setObservacoes] = useState("");
   const [chave, setChave] = useState(() => crypto.randomUUID());
+  const [busca, setBusca] = useState("");
 
-  const doPreparo = useMemo(() => itens.filter((i) => CATEGORIAS_PREPARO.includes(i.categoria)), [itens]);
+  // só entram no preparo os espetinhos cuja receita leva carne
+  const comCarne = useMemo(() => itensComCarne(receitas, insumos), [receitas, insumos]);
+  const daCategoria = useMemo(() => itens.filter((i) => CATEGORIAS_PREPARO.includes(i.categoria)), [itens]);
+  const doPreparo = useMemo(() => daCategoria.filter((i) => comCarne.has(i.id)), [daCategoria, comCarne]);
+  const semCarne = daCategoria.length - doPreparo.length;
+  const itensPlano = useMemo(() => itens.filter((i) => !CATEGORIAS_PREPARO.includes(i.categoria) || comCarne.has(i.id)), [itens, comCarne]);
   const qtdNum = useMemo(() => Object.fromEntries(Object.entries(quantidades).map(([k, v]) => [k, Math.max(Number(v) || 0, 0)])), [quantidades]);
   const comprasNum = useMemo(() => {
     const r: Record<string, CompraDia> = {};
@@ -52,8 +58,8 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
   }, [insumos, receitas, formatos, itens]);
   const acompNum = useMemo(() => Object.fromEntries(Object.entries(acomp).map(([k, v]) => [k, Math.max((lerDecimal(v) ?? 0) * 1000, 0)])), [acomp]);
   const plano = useMemo(
-    () => planejarPreparo(itens, qtdNum, receitas, insumos, config, comprasNum, acompNum),
-    [itens, qtdNum, receitas, insumos, config, comprasNum, acompNum],
+    () => planejarPreparo(itensPlano, qtdNum, receitas, insumos, config, comprasNum, acompNum),
+    [itensPlano, qtdNum, receitas, insumos, config, comprasNum, acompNum],
   );
 
   const mudarQtd = (id: string, v: number | string) => setQuantidades((q) => ({ ...q, [id]: String(typeof v === "number" ? Math.max(v, 0) : v.replace(/\D/g, "")) }));
@@ -97,9 +103,10 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* 1. quanto vou preparar */}
-          <Cartao titulo="1. Quantos espetos vou preparar" subtitulo="O custo do espeto (carne, palito, tempero e carvão) aparece na hora. O carvão do dia é dividido entre os espetos.">
+          <Cartao titulo="1. Quantos espetos vou preparar" subtitulo="Só aparecem os espetinhos que têm carne na receita. O custo do espeto (carne, palito, tempero e carvão) aparece na hora.">
+            {doPreparo.length > 0 && <BuscaBr valor={busca} aoMudar={setBusca} placeholder="Pesquisar espetinho" className="mb-3" />}
             {CATEGORIAS_PREPARO.map((cat) => {
-              const lista = doPreparo.filter((i) => i.categoria === cat);
+              const lista = doPreparo.filter((i) => i.categoria === cat && contemBusca(busca, i.nome));
               if (!lista.length) return null;
               return (
                 <div key={cat} className="mb-3 last:mb-0">
@@ -140,7 +147,16 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
                 </div>
               );
             })}
-            {!doPreparo.length && <p className="text-sm text-[var(--brs-suave)]">Cadastre espetinhos e acompanhamentos no Cardápio.</p>}
+            {busca.trim() && doPreparo.length > 0 && !doPreparo.some((i) => contemBusca(busca, i.nome)) && <NadaEncontrado busca={busca} />}
+            {!doPreparo.length && <p className="text-sm text-[var(--brs-suave)]">Nenhum espetinho com carne na receita.</p>}
+            {semCarne > 0 && (
+              <p className="mt-3 text-xs text-[var(--brs-suave)]">
+                {semCarne} {semCarne === 1 ? "espetinho não aparece" : "espetinhos não aparecem"} porque a receita não leva insumo do tipo “Carne”.{" "}
+                <button type="button" onClick={aoIrParaReceitas} className="font-bold text-[var(--brs-chama)] underline">
+                  Ajustar receitas
+                </button>
+              </p>
+            )}
           </Cartao>
 
           {/* acompanhamentos em kg */}
@@ -194,7 +210,7 @@ export function PreparoDoDia({ itens, aoIrParaReceitas }: { itens: ItemCardapio[
             </dl>
 
             {!!plano.linhas.length && (
-              <ComBusca tom="escuro" recuo={false} className="mt-4" placeholder="Pesquisar item do preparo">
+              <ComBusca tom="escuro" minimo={1} recuo={false} className="mt-4" placeholder="Pesquisar item do preparo">
               <table className="w-full text-xs">
                 <thead className="text-[var(--brs-suave)]">
                   <tr>

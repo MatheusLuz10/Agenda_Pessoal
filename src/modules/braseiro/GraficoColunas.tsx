@@ -112,7 +112,7 @@ export function GraficoColunas({
       </div>
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-xs font-semibold text-[var(--brs-suave)] hover:text-white">Ver os números</summary>
-        <ComBusca tom="escuro" recuo={false} className="mt-2">
+        <ComBusca tom="escuro" minimo={1} recuo={false} className="mt-2">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="text-xs text-[var(--brs-suave)]">

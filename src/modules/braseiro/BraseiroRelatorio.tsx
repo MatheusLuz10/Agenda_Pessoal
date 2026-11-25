@@ -283,7 +283,7 @@ function Conta({ rotulo, valor, subtotal, forte, menos }: { rotulo: string; valo
 
 function Tabela({ cabecalho, children, primeiraLarga }: { cabecalho: string[]; children: ReactNode; primeiraLarga?: boolean }) {
   return (
-    <ComBusca tom="escuro" recuo={false}>
+    <ComBusca tom="escuro" minimo={1} recuo={false}>
     <table className="w-full text-left text-sm">
       <thead>
         <tr className="text-xs text-[var(--brs-suave)]">
