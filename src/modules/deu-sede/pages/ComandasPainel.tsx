@@ -1,0 +1,328 @@
+import { useMemo, useState } from "react";
+import { ArrowLeft, Ban, Minus, Plus, Receipt, Settings2, Trash2, Users } from "lucide-react";
+import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
+import { Button } from "@/modules/deu-sede/components/ui/button";
+import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
+import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
+import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
+import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
+import { rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero } from "@/modules/deu-sede/domain/formatos";
+import { precoTabela } from "@/modules/deu-sede/domain/pdv";
+import { useSenha } from "@/modules/deu-sede/senha";
+import { cn } from "@/lib/utils";
+
+// COMANDAS POR MESA (0071): mesas numeradas e comandas com nome livre.
+// Lançar itens não mexe no estoque nem no caixa; "Fechar e receber" leva os
+// itens para o PDV, e a comanda fecha quando a venda for concluída.
+
+export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void }) {
+  const lista = useConsulta<ListaComandas>("comandas_listar", {});
+  const { operador, pedirSenha } = useSenha();
+  const [abertaId, setAbertaId] = useState<string | null>(null);
+  const [nomeNovo, setNomeNovo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [mesas, setMesas] = useState(false);
+  const comandas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
+  const porMesa = useMemo(() => new Map(comandas.filter((c) => c.mesa).map((c) => [c.mesa as number, c])), [comandas]);
+  const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
+  const aberta = comandas.find((c) => c.id === abertaId) ?? null;
+
+  async function abrir(dados: { mesa?: number; nome?: string }) {
+    setErro(null);
+    try {
+      const c = await executar<Comanda>("comanda_abrir", { ...dados, quem: operador?.nome, chave_idempotencia: crypto.randomUUID() });
+      setNomeNovo("");
+      setAbertaId(c.id);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  if (lista.erro && !lista.dados) return <Aviso tom="erro">{lista.erro}</Aviso>;
+  if (!lista.dados) return <Carregando />;
+
+  if (aberta) return <ComandaAberta comanda={aberta} aoVoltar={() => setAbertaId(null)} aoReceber={() => aoReceber(aberta)} />;
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-5">
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-verde">Mesas</h2>
+          <button type="button" className="flex items-center gap-1.5 text-sm font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setMesas(true)}>
+            <Settings2 className="size-4" /> Quantas mesas ({qtdMesas})
+          </button>
+        </div>
+        {qtdMesas === 0 ? (
+          <p className="text-sm text-texto-suave">Nenhuma mesa. Toque em “Quantas mesas” para colocar.</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
+            {Array.from({ length: qtdMesas }, (_, i) => i + 1).map((m) => {
+              const c = porMesa.get(m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => (c ? setAbertaId(c.id) : void abrir({ mesa: m }))}
+                  className={cn(
+                    "flex min-h-20 flex-col items-center justify-center rounded-2xl border p-2 text-center transition-colors",
+                    c ? "border-amarelo bg-amarelo/25 text-verde" : "border-linha bg-superficie text-texto-suave hover:border-verde hover:text-verde",
+                  )}
+                >
+                  <span className="text-lg font-black">Mesa {m}</span>
+                  <span className="text-xs font-medium">{c ? moeda(c.total) : "livre"}</span>
+                  {c && c.nome && <span className="w-full truncate text-xs">{c.nome}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="text-lg font-bold text-verde">Comanda com nome</h2>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (nomeNovo.trim()) void abrir({ nome: nomeNovo.trim() });
+          }}
+        >
+          <Input aria-label="Nome da comanda" placeholder="Ex.: Balcão, João, Entrega 2" maxLength={60} value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} className="min-w-0 flex-1" />
+          <Button type="submit" disabled={!nomeNovo.trim()}>
+            <Plus className="size-4" /> Abrir
+          </Button>
+        </form>
+        {comandas.filter((c) => !c.mesa).length > 0 && (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {comandas
+              .filter((c) => !c.mesa)
+              .map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => setAbertaId(c.id)} className="flex w-full items-center gap-3 rounded-2xl border border-amarelo bg-amarelo/15 px-4 py-3 text-left">
+                    <Users className="size-5 shrink-0 text-verde" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-verde">{c.nome}</span>
+                      <span className="text-xs text-texto-suave">
+                        {c.itens.length} {c.itens.length === 1 ? "item" : "itens"} · desde {dataHoraBR(c.aberta_em).slice(-5)}
+                      </span>
+                    </span>
+                    <span className="font-bold text-verde tabular-nums">{moeda(c.total)}</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
+      </section>
+      {mesas && <QuantasMesas atual={qtdMesas} aoFechar={() => setMesas(false)} />}
+    </div>
+  );
+}
+
+function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void }) {
+  const [qtd, setQtd] = useState(String(atual));
+  const [erro, setErro] = useState<string | null>(null);
+  async function salvar() {
+    const n = Number(qtd);
+    if (!Number.isInteger(n) || n < 0 || n > 200) return setErro("Informe de 0 a 200 mesas.");
+    try {
+      await executar("comanda_config_salvar", { qtd_mesas: n });
+      aoFechar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+  return (
+    <Dialogo aberto titulo="Quantas mesas" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={() => void salvar()}>Salvar</Button></>}>
+      <Campo rotulo="Número de mesas">{(id) => <Input id={id} inputMode="numeric" value={qtd} onChange={(e) => setQtd(e.target.value.replace(/\D/g, ""))} />}</Campo>
+      {erro && <Aviso tom="erro" className="mt-3">{erro}</Aviso>}
+    </Dialogo>
+  );
+}
+
+function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; aoVoltar: () => void; aoReceber: () => void }) {
+  const produtos = useConsulta<ProdutoPdv[]>("pdv_produtos");
+  const { operador, confirmarComSenha } = useSenha();
+  const [busca, setBusca] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [cancelando, setCancelando] = useState(false);
+  const [outro, setOutro] = useState(false);
+  const encontrados = useMemo(
+    () => (busca.trim() ? (produtos.dados ?? []).filter((p) => contemBusca(busca, p.nome, p.codigo, p.marca)).slice(0, 12) : []),
+    [busca, produtos.dados],
+  );
+
+  async function lancar(itens: object[]) {
+    setErro(null);
+    try {
+      await executar("comanda_adicionar_itens", { comanda_id: c.id, quem: operador?.nome, itens: itens.map((i) => ({ chave: crypto.randomUUID(), ...i })) });
+      setBusca("");
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+  function adicionar(p: ProdutoPdv, unidade: "unidade" | "embalagem") {
+    const preco = precoTabela(p, unidade);
+    if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
+    void lancar([p.combo ? { combo_id: p.produto_id, quantidade: 1, preco_unitario: preco } : { produto_id: p.produto_id, unidade_venda: unidade, quantidade: 1, preco_unitario: preco }]);
+  }
+  async function remover(id: string, nome: string) {
+    if (!(await confirmarComSenha(`Tirar "${nome}" da comanda`))) return;
+    try {
+      await executar("comanda_remover_item", { item_id: id });
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="fantasma" onClick={aoVoltar}>
+          <ArrowLeft className="size-4" /> Mesas
+        </Button>
+        <h2 className="min-w-0 flex-1 text-2xl font-black text-verde">{rotuloComanda(c)}</h2>
+        <span className="text-sm text-texto-suave">
+          Comanda nº {c.numero} · aberta {dataHoraBR(c.aberta_em)}
+          {c.aberta_por ? ` por ${c.aberta_por}` : ""}
+        </span>
+      </div>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <section className="rounded-2xl border border-linha bg-superficie" aria-label="Itens da comanda">
+          {c.itens.length === 0 ? (
+            <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto ao lado para lançar.</p>
+          ) : (
+            <ul className="divide-y divide-linha">
+              {c.itens.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold text-verde">
+                      {numero(i.quantidade)} × {i.descricao}
+                    </span>
+                    <span className="block text-xs text-texto-suave">
+                      {moeda(i.preco_unitario)} cada · {dataHoraBR(i.lancado_em).slice(-5)}
+                      {i.lancado_por ? ` · ${i.lancado_por}` : ""}
+                    </span>
+                  </span>
+                  <span className="font-semibold tabular-nums">{moeda(Number(i.quantidade) * Number(i.preco_unitario))}</span>
+                  <button type="button" aria-label={`Tirar ${i.descricao}`} onClick={() => void remover(i.id, i.descricao)} className="flex size-9 items-center justify-center rounded-lg text-texto-suave hover:bg-offwhite">
+                    <Trash2 className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-baseline justify-between border-t border-linha bg-offwhite/60 px-4 py-3">
+            <span className="font-semibold text-verde">Total da comanda</span>
+            <span className="text-3xl font-black text-verde tabular-nums">{moeda(c.total)}</span>
+          </div>
+        </section>
+
+        <section className="grid content-start gap-3" aria-label="Lançar na comanda">
+          <div className="flex gap-2">
+            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto para lançar" className="min-w-0 flex-1" />
+            <Button variant="contorno" onClick={() => setOutro(true)}>
+              Outro
+            </Button>
+          </div>
+          {busca.trim() !== "" && (
+            <ul className="divide-y divide-linha rounded-xl border border-linha bg-superficie" aria-label="Produtos para lançar">
+              {encontrados.length === 0 && <li className="px-3 py-2 text-sm text-texto-suave">Nenhum produto encontrado.</li>}
+              {encontrados.map((p) => {
+                const pu = precoTabela(p, "unidade");
+                const carteira = p.tipo_embalagem === "carteira" && p.unidades_por_embalagem > 1;
+                const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
+                return (
+                  <li key={p.produto_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <span className="min-w-[8rem] flex-1 text-sm">
+                      <span className="font-semibold text-verde">{p.nome}</span>
+                      <span className="block text-xs text-texto-suave">
+                        {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
+                      </span>
+                    </span>
+                    {!carteira && (
+                      <Button size="sm" onClick={() => adicionar(p, "unidade")}>
+                        <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
+                      </Button>
+                    )}
+                    {p.unidades_por_embalagem > 1 && (
+                      <Button size="sm" variant={carteira ? "primario" : "contorno"} onClick={() => adicionar(p, "embalagem")}>
+                        <Plus className="size-3.5" /> {carteira ? "1 carteira" : descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button size="lg" disabled={c.itens.length === 0} onClick={aoReceber}>
+            <Receipt className="size-5" /> Fechar e receber · {moeda(c.total)}
+          </Button>
+          <p className="text-xs text-texto-suave">Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.</p>
+          <Button variant="fantasma" onClick={async () => (await confirmarComSenha(`Cancelar a comanda ${rotuloComanda(c)}`)) && setCancelando(true)}>
+            <Ban className="size-4" /> Cancelar comanda
+          </Button>
+        </section>
+      </div>
+
+      <Confirmar
+        aberto={cancelando}
+        titulo={`Cancelar a comanda ${rotuloComanda(c)}?`}
+        mensagem="A comanda sai da mesa e nada é vendido (estoque e caixa não mudam)."
+        pedirMotivo
+        rotuloMotivo="Motivo"
+        perigo
+        textoConfirmar="Cancelar comanda"
+        aoFechar={() => setCancelando(false)}
+        aoConfirmar={async (motivo) => {
+          await executar("comanda_cancelar", { id: c.id, motivo });
+          aoVoltar();
+        }}
+      />
+      {outro && <OutroNaComanda aoFechar={() => setOutro(false)} aoLancar={(descricao, preco, qtd) => void lancar([{ descricao, quantidade: qtd, preco_unitario: preco }]).then(() => setOutro(false))} />}
+    </div>
+  );
+}
+
+function OutroNaComanda({ aoFechar, aoLancar }: { aoFechar: () => void; aoLancar: (descricao: string, preco: number, qtd: number) => void }) {
+  const [descricao, setDescricao] = useState("");
+  const [preco, setPreco] = useState("");
+  const [qtd, setQtd] = useState("1");
+  const [erro, setErro] = useState<string | null>(null);
+  function confirmar() {
+    const p = lerDecimal(preco);
+    const q = lerDecimal(qtd);
+    if (descricao.trim().length < 2) return setErro("Escreva o que é.");
+    if (p === null || Number.isNaN(p) || p < 0) return setErro("Informe o preço.");
+    if (q === null || Number.isNaN(q) || q <= 0) return setErro("Informe a quantidade.");
+    aoLancar(descricao.trim(), p, q);
+  }
+  return (
+    <Dialogo aberto titulo="Lançar outro item" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={confirmar}>Lançar</Button></>}>
+      <div className="grid gap-3">
+        <Campo rotulo="O que é">{(id) => <Input id={id} autoFocus maxLength={80} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: porção de amendoim" />}</Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Preço (R$)">{(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}</Campo>
+          <Campo rotulo="Quantidade">
+            {(id) => (
+              <div className="flex items-center gap-1">
+                <Button variant="contorno" size="sm" aria-label="Menos" onClick={() => setQtd(String(Math.max(1, (lerDecimal(qtd) ?? 1) - 1)))}>
+                  <Minus className="size-4" />
+                </Button>
+                <Input id={id} inputMode="decimal" value={qtd} onChange={(e) => setQtd(e.target.value)} className="text-center" />
+                <Button variant="contorno" size="sm" aria-label="Mais" onClick={() => setQtd(String((lerDecimal(qtd) ?? 0) + 1))}>
+                  <Plus className="size-4" />
+                </Button>
+              </div>
+            )}
+          </Campo>
+        </div>
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+      </div>
+    </Dialogo>
+  );
+}

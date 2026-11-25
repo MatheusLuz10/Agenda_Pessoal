@@ -16,16 +16,41 @@ import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, V
 import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
-import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, pctDaForma, valorTaxa, type ConfigTaxas } from "@/modules/deu-sede/domain/taxaCartao";
+import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
+import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
+import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
 
 
 export function PdvPage() {
-  const [aba, setAba] = useState<"vender" | "vendas">("vender");
+  const [aba, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  const produtosPdv = useConsulta<ProdutoPdv[]>("pdv_produtos");
+  // "Fechar e receber" da comanda: os itens vão para o carrinho do PDV
+  function receberComanda(c: Comanda) {
+    const atual = lerVendaAberta();
+    if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens da comanda?")) return;
+    guardarVendaAberta({
+      carrinho: comandaParaCarrinho(c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
+      desconto: "",
+      descontoTipo: "valor",
+      descontoLiberado: false,
+      forma: "dinheiro",
+      recebido: "",
+      cliente: c.nome ?? "",
+      chave: crypto.randomUUID(),
+      dividir: false,
+      partes: [],
+      entrega: false,
+      frete: "",
+      semAutomatico: false,
+      comanda: { id: c.id, rotulo: rotuloComanda(c) },
+    });
+    setAba("vender");
+  }
   const [saidaAberta, setSaidaAberta] = useState(false);
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-fundo">
@@ -55,6 +80,7 @@ export function PdvPage() {
         <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
           {([
             ["vender", "Vender"],
+            ["comandas", "Comandas"],
             ["vendas", "Vendas"],
           ] as const).map(([valor, rotulo]) => (
             <button
@@ -77,7 +103,11 @@ export function PdvPage() {
         <StatusOffline />
       </div>
       {saidaAberta && <SaidaCaixaDialogo aoFechar={() => setSaidaAberta(false)} />}
-      {aba === "vender" ? <Vender /> : <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><Vendas /></div>}
+      {aba === "vender" ? (
+        <Vender />
+      ) : (
+        <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{aba === "comandas" ? <ComandasPainel aoReceber={receberComanda} /> : <Vendas />}</div>
+      )}
     </div>
   );
 }
@@ -100,6 +130,8 @@ function Vender() {
   const [recebido, setRecebido] = useState(salvo?.recebido ?? "");
   const [cliente, setCliente] = useState(salvo?.cliente ?? "");
   const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
+  // comanda sendo recebida (fecha quando a venda for concluída)
+  const [comanda, setComanda] = useState<{ id: string; rotulo: string } | null>(salvo?.comanda ?? null);
   // o carrinho guardado usa o preço e o estoque de agora (produto atualizado)
   const carrinho = useMemo(() => {
     const porId = new Map((produtos ?? []).map((p) => [p.produto_id, p]));
@@ -129,17 +161,19 @@ function Vender() {
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   // taxa da maquininha (guardada no aparelho)
   const [taxas, setTaxas] = useState<ConfigTaxas>(lerTaxas);
-  const [quemPagaTaxa, setQuemPagaTaxa] = useState<"cliente" | "loja">(() => lerTaxas().padrao);
+  // quem paga a taxa: o padrão de cada forma (crédito e débito separados); dá para trocar na venda
+  const [trocaQuemPaga, setTrocaQuemPaga] = useState<Partial<Record<string, "cliente" | "loja">>>({});
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
   const pagamentoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico });
-  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
-    setQuemPagaTaxa(taxas.padrao);
+    setComanda(null);
+    setTrocaQuemPaga({});
     setCarrinho([]);
     setDesconto("");
     setDescontoTipo("valor");
@@ -182,6 +216,8 @@ function Vender() {
   // taxa da maquininha (débito/crédito): o cliente paga a mais ou a loja absorve
   const pctTaxa = pctDaForma(taxas, forma, dividir);
   const taxa = valorTaxa(Math.round((t.total + valorFrete) * 100) / 100, pctTaxa);
+  const quemPagaTaxa = trocaQuemPaga[forma] ?? padraoDaForma(taxas, forma);
+  const setQuemPagaTaxa = (v: "cliente" | "loja") => setTrocaQuemPaga((x) => ({ ...x, [forma]: v }));
   const taxaDoCliente = quemPagaTaxa === "cliente" ? taxa : 0;
   const aCobrar = Math.round((t.total + valorFrete + taxaDoCliente) * 100) / 100;
   const recebidoNum = lerDecimal(recebido);
@@ -279,6 +315,8 @@ function Vender() {
         throw e;
       });
       setComprovante(venda);
+      // comanda recebida: fecha agora (sem internet, vai na fila logo depois da venda)
+      if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       limparVenda();
     } catch (e) {
       setErro((e as Error).message);
@@ -431,6 +469,16 @@ function Vender() {
           aria-label="Carrinho"
           className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto"
         >
+          {comanda && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
+              <span>
+                Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
+              </span>
+              <button type="button" className="font-medium text-marrom underline" onClick={() => setComanda(null)}>
+                Não fechar a comanda
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -806,7 +854,7 @@ function Vender() {
           aoSalvar={(c) => {
             guardarTaxas(c);
             setTaxas(c);
-            setQuemPagaTaxa(c.padrao);
+            setTrocaQuemPaga({});
             setTaxasAbertas(false);
           }}
         />
@@ -831,30 +879,39 @@ function Vender() {
 function TaxasMaquininha({ atual, aoFechar, aoSalvar }: { atual: ConfigTaxas; aoFechar: () => void; aoSalvar: (c: ConfigTaxas) => void }) {
   const [debito, setDebito] = useState(paraCampo(atual.debito, 2));
   const [credito, setCredito] = useState(paraCampo(atual.credito, 2));
-  const [padrao, setPadrao] = useState<ConfigTaxas["padrao"]>(atual.padrao);
+  const [padraoCredito, setPadraoCredito] = useState<QuemPaga>(atual.padraoCredito);
+  const [padraoDebito, setPadraoDebito] = useState<QuemPaga>(atual.padraoDebito);
   const [erro, setErro] = useState<string | null>(null);
   function salvar() {
     const d = debito.trim() ? lerDecimal(debito) : 0;
     const c = credito.trim() ? lerDecimal(credito) : 0;
     if (d === null || c === null || Number.isNaN(d) || Number.isNaN(c) || d < 0 || c < 0 || d > 30 || c > 30) return setErro("Informe a % entre 0 e 30.");
-    aoSalvar({ debito: d, credito: c, padrao });
+    aoSalvar({ debito: d, credito: c, padraoCredito, padraoDebito });
   }
   return (
     <Dialogo aberto titulo="Taxa da maquininha" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={salvar}>Salvar</Button></>}>
       <div className="grid gap-3">
         <p className="text-sm text-texto-suave">Ao escolher Crédito ou Débito no PDV, a taxa é calculada sozinha. Deixe 0 para não ter taxa.</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Crédito (%)">{(id) => <Input id={id} inputMode="decimal" value={credito} onChange={(e) => setCredito(e.target.value)} placeholder="Ex.: 3,5" />}</Campo>
-          <Campo rotulo="Débito (%)">{(id) => <Input id={id} inputMode="decimal" value={debito} onChange={(e) => setDebito(e.target.value)} placeholder="Ex.: 1,99" />}</Campo>
-        </div>
-        <Campo rotulo="Quem paga a taxa (já vem marcado; muda em cada venda)">
-          {(id) => (
-            <Select id={id} value={padrao} onChange={(e) => setPadrao(e.target.value as ConfigTaxas["padrao"])}>
-              <option value="cliente">Cobrar do cliente (o total sobe)</option>
-              <option value="loja">A loja paga (sai do ganho)</option>
-            </Select>
-          )}
-        </Campo>
+        {(
+          [
+            ["Crédito", credito, setCredito, padraoCredito, setPadraoCredito, "Ex.: 3,5"],
+            ["Débito", debito, setDebito, padraoDebito, setPadraoDebito, "Ex.: 1,99"],
+          ] as const
+        ).map(([nome, pct, setPct, quem, setQuem, ex]) => (
+          <fieldset key={nome} className="grid gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+            <legend className="px-1 text-sm font-semibold text-verde">{nome}</legend>
+            <Campo rotulo={`Taxa do ${nome.toLowerCase()} (%)`}>{(id) => <Input id={id} inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} placeholder={ex} />}</Campo>
+            <Campo rotulo="Quem paga">
+              {(id) => (
+                <Select id={id} value={quem} onChange={(e) => setQuem(e.target.value as QuemPaga)}>
+                  <option value="cliente">Cobrar do cliente (o total sobe)</option>
+                  <option value="loja">A loja paga (sai do ganho)</option>
+                </Select>
+              )}
+            </Campo>
+          </fieldset>
+        ))}
+        <p className="text-xs text-texto-suave">“Quem paga” já vem marcado em cada venda; dá para trocar na hora.</p>
         <p className="text-xs text-texto-suave">Fica guardado neste aparelho. No pagamento dividido a taxa não entra sozinha.</p>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>

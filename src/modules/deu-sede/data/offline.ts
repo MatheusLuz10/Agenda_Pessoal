@@ -29,6 +29,8 @@ export const FUNCOES_OFFLINE = new Set([
   "braseiro_registrar_venda_pdv",
   // saída de dinheiro do caixa no PDV (0071)
   "registrar_saida_caixa",
+  // comanda (0071): fecha junto com a venda, mesmo sem internet
+  "comanda_fechar",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -49,6 +51,7 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   // PDV: regras do desconto automático (0064) e combos (o que vai dentro) valem também sem internet
   ["listar_descontos_automaticos", { so_ativos: true }],
   ["listar_combos", {}],
+  ["comandas_listar", {}],
 ];
 
 export interface ItemFila {
@@ -155,6 +158,7 @@ function armazenamentoIndexedDB(): Armazenamento {
 const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
   registrar_saida_caixa: "Saída de dinheiro do caixa",
+  comanda_fechar: "Comanda fechada",
   braseiro_registrar_venda_pdv: "Venda do churrasquinho",
   cancelar_venda: "Cancelamento de venda",
   alterar_pagamento_venda: "Pagamento de venda alterado",
