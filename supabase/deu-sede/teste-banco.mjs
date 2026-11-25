@@ -2390,5 +2390,28 @@ num(r76.restam) === 0 ? pass("produto e combo apagados mesmo estando na comanda"
 c5?.itens?.length === 2 && num(c5.total) === 26 && c5.itens.every((i) => i.produto_id === null && i.combo_id === null)
   ? pass("a comanda continua com os 2 itens (descrição e preço), sem o vínculo") : bad("itens da comanda", JSON.stringify(c5));
 
+console.log("\n77) SAÍDA DO CAIXA COM SALDO ANTES E DEPOIS (0073)");
+await as(ADMIN);
+const cx77 = num((await rpc("saldo_caixa_pdv", {})).saldo);
+const s77 = await rpcOk("saída de R$ 30 guarda o saldo", "registrar_saida_caixa", { valor: 30, motivo: "servico", descricao: "(PIX) frete" });
+num(s77?.saldo_antes) === cx77 && num(s77?.saldo_caixa) === cx77 - 30 && num((await rpc("saldo_caixa_pdv", {})).saldo) === cx77 - 30
+  ? pass("saldo antes " + cx77 + " → depois " + (cx77 - 30)) : bad("saldo da saída", JSON.stringify(s77));
+const l77 = (await rpc("listar_saidas_caixa", {})).find((x) => x.id === s77.id);
+num(l77?.saldo_antes) === cx77 && num(l77?.saldo_depois) === cx77 - 30 && l77.saldo_guardado ? pass("lista mostra o saldo guardado") : bad("lista saldo", JSON.stringify(l77));
+await asSuper();
+const idAntiga = (await one("insert into deusede.caixa_movimentos (origem, valor, descricao) values ('saida_pdv', -5, 'Outra saída: antiga') returning id")).id;
+await as(ADMIN);
+const antiga = (await rpc("listar_saidas_caixa", {})).find((x) => Number(x.id) === Number(idAntiga));
+antiga && !antiga.saldo_guardado && num(antiga.saldo_antes) - num(antiga.saldo_depois) === 5 ? pass("saída antiga: saldo pelo extrato") : bad("saída antiga", JSON.stringify(antiga));
+await rpcOk("desfazer a de R$ 30", "estornar_saida_caixa", { id: s77.id });
+num((await rpc("saldo_caixa_pdv", {})).saldo) === cx77 - 5 ? pass("desfeita: saldo volta (menos a antiga de R$ 5)") : bad("estorno saldo");
+await asSuper();
+num((await one(`select count(*) c from deusede.caixa_saidas_saldo where movimento_id > ${s77.id}`)).c) === 1 ? pass("estorno também guarda o saldo") : bad("estorno não guardou");
+await expectErr("saldo guardado não muda", "update deusede.caixa_saidas_saldo set saldo_antes = 0", /não pode ser alterado/);
+await expectErr("saldo guardado não apaga", "delete from deusede.caixa_saidas_saldo", /não pode ser alterado/);
+await as(LEITOR);
+await rpcErr("leitor não vê o saldo pelo PDV", "saldo_caixa_pdv", {}, /acesso ao caixa/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

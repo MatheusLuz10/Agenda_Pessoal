@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Pencil, Plus, Power } from "lucide-react";
+import { Pencil, Plus, Power, Warehouse } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -75,6 +75,9 @@ export function ProdutoDetalhePage() {
         description={[produto.marca, descreverVolume(produto.volume_por_unidade, produto.unidade_medida)].filter(Boolean).join(" · ")}
         actions={
           <>
+            <LinkBotao to={`${rota("estoque")}?produto=${produto.id}`} variant="contorno">
+              <Warehouse className="size-4" /> Ver produto no estoque
+            </LinkBotao>
             <LinkBotao to={rota("produtos", produto.id, "editar")} variant="secundario">
               <Pencil className="size-4" /> Editar
             </LinkBotao>

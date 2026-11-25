@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, PackagePlus, Warehouse } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
@@ -125,19 +125,32 @@ function Saldo() {
   // todos os produtos ativos aparecem (inclusive cadastrados à mão, ainda com saldo zero)
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [movendo, setMovendo] = useState<ItemEstoque | null>(null);
-  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  // vindo de Produtos ("Ver produto no estoque"): mostra só ele, já aberto
+  const [params, setParams] = useSearchParams();
+  const soProduto = params.get("produto");
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set(soProduto ? [soProduto] : []));
+  const verTodos = () =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.delete("produto");
+        return n;
+      },
+      { replace: true },
+    );
 
   const lista = useMemo(
     () =>
-      (dados ?? []).filter(
-        (e) =>
-          contemBusca(busca, e.produto_nome, e.codigo) &&
+      (dados ?? []).filter((e) =>
+        soProduto
+          ? e.produto_id === soProduto
+          : contemBusca(busca, e.produto_nome, e.codigo) &&
           (!categoria || e.categoria_id === categoria) &&
           // só o que está em Produtos (ativos): desativado/excluído não aparece no estoque
           e.ativo &&
           (filtro === "todos" ? true : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
       ),
-    [dados, busca, categoria, filtro],
+    [dados, busca, categoria, filtro, soProduto],
   );
   const ativos = (dados ?? []).filter((e) => e.ativo);
   const valor = ativos.reduce((s, e) => s + Number(e.valor_estimado), 0);
@@ -148,6 +161,8 @@ function Saldo() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      {!soProduto && (
+        <>
       <AvisoDaAba chave="estoque" mostrando={filtro === "abaixo"} aoMostrar={() => setFiltro("abaixo")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
@@ -177,8 +192,20 @@ function Saldo() {
           ]}
         />
       </div>
+        </>
+      )}
+      {soProduto && (
+        <Aviso tom="info">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>{lista.length ? <>Mostrando só <strong>{lista[0].produto_nome}</strong>.</> : "Este produto não está no estoque (pode estar desativado)."}</span>
+            <Button size="sm" variant="contorno" onClick={verTodos}>
+              Ver todos os produtos
+            </Button>
+          </span>
+        </Aviso>
+      )}
       {lista.length === 0 ? (
-        <Vazio icone={Warehouse} titulo="Nada para mostrar">
+        soProduto ? null : <Vazio icone={Warehouse} titulo="Nada para mostrar">
           {filtro === "com_saldo" ? "Nenhum produto com estoque. Registre um recebimento ou uma entrada por nota." : "Mude a busca ou o filtro."}
         </Vazio>
       ) : (
