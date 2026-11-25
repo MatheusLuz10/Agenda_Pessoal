@@ -380,3 +380,9 @@ export function historicoPorDia(
     };
   });
 }
+
+/** Itens cuja receita leva algum insumo do tipo "carne" (só esses vão para o preparo do dia). */
+export function itensComCarne(receitas: LinhaReceita[], insumos: Pick<InsumoCusto, "id" | "tipo">[]): Set<string> {
+  const carnes = new Set(insumos.filter((i) => i.tipo === "carne").map((i) => i.id));
+  return new Set(receitas.filter((r) => carnes.has(r.insumo_id) && n(r.quantidade) > 0).map((r) => r.item_id));
+}

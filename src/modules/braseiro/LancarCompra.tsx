@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { lerDecimal } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, lerDecimal } from "@/modules/deu-sede/domain/formatos";
+import { BuscaBr, NadaEncontrado } from "@/modules/braseiro/gerenciarUi";
 
 // LANÇAR COMPRA do Braseiro: várias carnes (e outros insumos) de uma vez,
 // cada uma com o peso e o valor pago. Usa as funções do Braseiro que já
@@ -44,15 +45,23 @@ const campo = "h-11 w-full rounded-lg border border-[var(--brs-linha)] bg-[var(-
 export function LancarCompra() {
   const estoque = useConsulta<Insumo[]>("braseiro_estoque");
   const painel = useConsulta<{ ultimas_compras?: Compra[] }>("braseiro_painel", { dias: 7 });
-  const [soCarnes, setSoCarnes] = useState(true);
+  const [busca, setBusca] = useState("");
   const [linhas, setLinhas] = useState<Linha[]>([nova(), nova(), nova()]);
   const [fornecedor, setFornecedor] = useState("");
   const [obs, setObs] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const insumos = useMemo(() => (Array.isArray(estoque.dados) ? estoque.dados : []).filter((i) => !soCarnes || i.tipo === "carne").sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), [estoque.dados, soCarnes]);
-  const todos = Array.isArray(estoque.dados) ? estoque.dados : [];
+  const todos = useMemo(() => (Array.isArray(estoque.dados) ? estoque.dados : []), [estoque.dados]);
+  // todos os insumos cadastrados (carnes primeiro); a busca filtra a lista de cada linha
+  const grupos = useMemo(
+    () =>
+      (["carne", "ingrediente", "descartavel"] as const)
+        .map((tipo) => ({ tipo, lista: todos.filter((i) => i.tipo === tipo && contemBusca(busca, i.nome)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")) }))
+        .filter((g) => g.lista.length),
+    [todos, busca],
+  );
+  const recentes = (painel.dados?.ultimas_compras ?? []).filter((c) => contemBusca(busca, c.insumo_nome, c.fornecedor));
   const unidadeDe = (l: Linha) => (l.insumo === NOVA ? "g" : (todos.find((i) => i.id === l.insumo)?.unidade ?? "g"));
   const mudar = (chave: string, c: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, ...c } : l)));
   const usadas = linhas.filter((l) => l.insumo);
@@ -122,10 +131,9 @@ export function LancarCompra() {
       <div className="grid gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold text-white">O que comprou</p>
-          <label className="flex items-center gap-2 text-sm text-[var(--brs-suave)]">
-            <input type="checkbox" checked={!soCarnes} onChange={(e) => setSoCarnes(!e.target.checked)} /> Mostrar também temperos e descartáveis
-          </label>
+          <BuscaBr valor={busca} aoMudar={setBusca} placeholder="Pesquisar carne ou insumo" className="w-full sm:w-72" />
         </div>
+        {busca.trim() && !grupos.length && <p className="text-sm text-[var(--brs-suave)]">Nenhum insumo com “{busca.trim()}”. Escolha “+ Carne nova” para cadastrar.</p>}
         <ul className="grid gap-2">
           {linhas.map((l, n) => {
             const un = unidadeDe(l);
@@ -135,13 +143,21 @@ export function LancarCompra() {
             return (
               <li key={l.chave} className="grid gap-2 rounded-lg border border-[var(--brs-linha)] bg-[var(--brs-preto)]/50 p-2 sm:grid-cols-[minmax(0,1fr)_7rem_8rem_auto] sm:items-end">
                 <label className="text-xs text-[var(--brs-suave)]">
-                  {n + 1}. Carne
+                  {n + 1}. Carne ou insumo
                   <select className={campo + " mt-1"} value={l.insumo} onChange={(e) => mudar(l.chave, { insumo: e.target.value })}>
                     <option value="">Escolha…</option>
-                    {insumos.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.nome}
-                      </option>
+                    {/* o escolhido continua na lista mesmo fora da busca */}
+                    {l.insumo && l.insumo !== NOVA && !grupos.some((g) => g.lista.some((i) => i.id === l.insumo)) && (
+                      <option value={l.insumo}>{todos.find((i) => i.id === l.insumo)?.nome ?? "…"}</option>
+                    )}
+                    {grupos.map((g) => (
+                      <optgroup key={g.tipo} label={g.tipo === "carne" ? "Carnes" : g.tipo === "ingrediente" ? "Ingredientes" : "Descartáveis"}>
+                        {g.lista.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.nome}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                     <option value={NOVA}>+ Carne nova (não está na lista)</option>
                   </select>
@@ -194,9 +210,11 @@ export function LancarCompra() {
         <h3 className="mb-2 font-bold text-white">Compras dos últimos 7 dias</h3>
         {!(painel.dados?.ultimas_compras ?? []).length ? (
           <p className="text-sm text-[var(--brs-suave)]">Nenhuma compra lançada.</p>
+        ) : !recentes.length ? (
+          <NadaEncontrado busca={busca} />
         ) : (
           <ul className="divide-y divide-[var(--brs-linha)]">
-            {(painel.dados?.ultimas_compras ?? []).map((c) => (
+            {recentes.map((c) => (
               <li key={c.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                 <span className="text-white">
                   {c.insumo_nome} · {c.unidade === "g" ? `${(Number(c.quantidade) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${Number(c.quantidade)} un`}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { custoDoCombo, custoDoFormato, custoDoInsumo, custoDoItem, custoNoFormato, historicoPorDia, margemDoPreco, planejarPreparo, precoSugerido, quantidadeUtil, type InsumoCusto, type PreparoSalvo, type ReceitaFormato } from "@/modules/braseiro/custos";
+import { custoDoCombo, custoDoFormato, custoDoInsumo, custoDoItem, custoNoFormato, historicoPorDia, itensComCarne, margemDoPreco, planejarPreparo, precoSugerido, quantidadeUtil, type InsumoCusto, type PreparoSalvo, type ReceitaFormato } from "@/modules/braseiro/custos";
 
 const item = (id: string, categoria: ItemCardapio["categoria"], preco: number): ItemCardapio => ({ id, nome: id, descricao: "", preco, categoria, desenho: "carne", esgotado: false, ordem: 0 });
 const ins = (id: string, o: Partial<InsumoCusto> = {}): InsumoCusto => ({ id, nome: id, tipo: "carne", unidade: "g", minimo: 0, perda_pct: 0, saldo: 0, custo_ultimo: null, custo_medio: null, ...o });
@@ -91,5 +91,10 @@ describe("custos do Braseiro", () => {
     expect(h[0].compras[0].precoUtil * 1000).toBeCloseTo(40);
     expect(h[0].compras[0].precoAnterior! * 1000).toBeCloseTo(38);
     expect(h[1].compras[0].precoAnterior).toBeNull();
+  });
+  it("preparo do dia: só os itens com carne na receita", () => {
+    const r = [{ item_id: "alc", insumo_id: "a", quantidade: 100 }, { item_id: "alc", insumo_id: "p", quantidade: 1 }, { item_id: "queijo", insumo_id: "q", quantidade: 80 }, { item_id: "queijo", insumo_id: "p", quantidade: 1 }];
+    const s = itensComCarne(r, [ins("a"), ins("p", { tipo: "descartavel" }), ins("q", { tipo: "ingrediente" })]);
+    expect([...s]).toEqual(["alc"]);
   });
 });

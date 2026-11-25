@@ -44,7 +44,7 @@ export function HistoricoPreparos() {
       ) : !historico.length ? (
         <p className="rounded-2xl border border-dashed border-[var(--brs-linha)] p-8 text-center text-sm text-[var(--brs-suave)]">Nenhum preparo salvo nesse período.</p>
       ) : (
-        <ComBusca tom="escuro" recuo={false} placeholder="Pesquisar item nos preparos">
+        <ComBusca tom="escuro" minimo={1} recuo={false} placeholder="Pesquisar item nos preparos">
         <ul className="flex flex-col gap-4">
           {historico.map((d) => {
             const parado = d.itens.reduce((s, i) => s + i.custoParado, 0) + d.acompanhamentos.reduce((s, a) => s + a.custoParado, 0);

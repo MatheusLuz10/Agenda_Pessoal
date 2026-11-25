@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCopy, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import { LISTA_COMPRAS, textoPedido } from "@/modules/braseiro/itensListaCompras";
+import { contemBusca } from "@/modules/deu-sede/domain/formatos";
+import { BuscaBr, NadaEncontrado } from "@/modules/braseiro/gerenciarUi";
 
 // Aba "Lista de compras" do Braseiro: selecionar o que vai pedir e tocar em
 // "Realizar pedido" — sai um texto simples (quantidade e produto) para o
@@ -20,6 +22,7 @@ function lerSelecionados(): Set<string> {
 export function ListaCompras() {
   const [sel, setSel] = useState<Set<string>>(lerSelecionados);
   const [soSelecionados, setSoSelecionados] = useState(false);
+  const [busca, setBusca] = useState("");
   const [pedido, setPedido] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const total = useMemo(() => LISTA_COMPRAS.reduce((s, g) => s + g.itens.length, 0), []);
@@ -84,14 +87,16 @@ export function ListaCompras() {
         <span className="font-semibold text-white">
           {sel.size} de {total} selecionados
         </span>
+        <BuscaBr valor={busca} aoMudar={setBusca} placeholder="Pesquisar item" className="order-last w-full sm:order-none sm:w-64" />
         <label className="flex items-center gap-2 text-[var(--brs-suave)]">
           <input type="checkbox" checked={soSelecionados} onChange={(e) => setSoSelecionados(e.target.checked)} /> Mostrar só os selecionados
         </label>
       </div>
 
       <div className="grid gap-4">
+        {busca.trim() && !LISTA_COMPRAS.some((g) => g.itens.some((i) => (!soSelecionados || sel.has(i.id)) && contemBusca(busca, i.nome, g.titulo))) && <NadaEncontrado busca={busca} />}
         {LISTA_COMPRAS.map((g) => {
-          const itens = g.itens.filter((i) => !soSelecionados || sel.has(i.id));
+          const itens = g.itens.filter((i) => (!soSelecionados || sel.has(i.id)) && contemBusca(busca, i.nome, g.titulo));
           if (!itens.length) return null;
           const ids = g.itens.map((i) => i.id);
           const todos = ids.every((id) => sel.has(id));

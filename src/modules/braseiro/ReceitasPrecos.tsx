@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { executar } from "@/modules/deu-sede/data/cliente";
-import { lerDecimal, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, lerDecimal, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { DesenhoProduto } from "@/modules/braseiro/ilustracoes";
 import { descreverComposicao, type Formato, type ItemCardapio } from "@/modules/braseiro/cardapio";
 import {
@@ -21,7 +21,7 @@ import {
   type TipoInsumo,
 } from "@/modules/braseiro/custos";
 import { botao, botaoContorno, campoPequeno, numero, real, ROTULO_TIPO, useDadosCustos, useGravar } from "@/modules/braseiro/gerenciarComum";
-import { Cartao, Mensagens } from "@/modules/braseiro/gerenciarUi";
+import { BuscaBr, Cartao, Mensagens, NadaEncontrado } from "@/modules/braseiro/gerenciarUi";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 
 // RECEITAS E PREÇOS: o que leva cada espeto, o que leva cada formato
@@ -68,6 +68,8 @@ export function ReceitasPrecos({ itens }: { itens: ItemCardapio[] }) {
   const sabores = useMemo(() => itens.filter((i) => i.formatos), [itens]);
   const extras = useMemo(() => itens.filter((i) => !i.formatos && (i.categoria === "espetinhos" || i.categoria === "acompanhamentos")), [itens]);
   const combos = useMemo(() => itens.filter((i) => i.categoria === "combos"), [itens]);
+  const [busca, setBusca] = useState("");
+  const bate = (...t: (string | null | undefined)[]) => contemBusca(busca, ...t);
 
   if (erroDados) return <Mensagens erro={erroDados} aviso={null} />;
   if (carregando) return <p className="py-8 text-center text-[var(--brs-suave)]">Carregando…</p>;
@@ -100,13 +102,16 @@ export function ReceitasPrecos({ itens }: { itens: ItemCardapio[] }) {
               </button>
             ))}
           </nav>
+          <BuscaBr valor={busca} aoMudar={setBusca} placeholder="Pesquisar espeto, combo ou ingrediente" className="sm:max-w-md" />
+          {busca.trim() &&
+            !(parte === "sabores" ? sabores.some((x) => bate(x.nome)) : parte === "formatos" ? formatos.some((f) => bate(f.nome, f.descricao)) : parte === "extras" ? extras.some((x) => bate(x.nome)) : parte === "combos" ? combos.some((x) => bate(x.nome, x.descricao)) : insumos.some((x) => bate(x.nome))) && <NadaEncontrado busca={busca} />}
 
           {parte === "sabores" && (
             <>
               <p className="text-sm text-[var(--brs-suave)]">
                 Cada espeto: o que leva (carne, palito) e o preço em cada formato. O custo do formato soma o espeto com o que o formato leva (aba Formatos).
               </p>
-              {sabores.map((s) => (
+              {sabores.filter((x) => bate(x.nome)).map((s) => (
                 <Sabor key={`${s.id}-${s.preco}-${s.preco_simples}-${s.preco_jantinha}-${s.preco_coberto}`} item={s} aberto={aberto === s.id} aoAbrir={() => alternar(s.id)} ctx={ctx} />
               ))}
             </>
@@ -114,7 +119,7 @@ export function ReceitasPrecos({ itens }: { itens: ItemCardapio[] }) {
           {parte === "formatos" && (
             <>
               <p className="text-sm text-[var(--brs-suave)]">O que vai junto do espeto em cada formato. Mudou a porção? Ajuste aqui e o custo de todos os sabores muda.</p>
-              {formatos.map((f) => (
+              {formatos.filter((f) => bate(f.nome, f.descricao)).map((f) => (
                 <FormatoCartao key={f.codigo} formato={f} aberto={aberto === f.codigo} aoAbrir={() => alternar(f.codigo)} ctx={ctx} />
               ))}
             </>
@@ -122,7 +127,7 @@ export function ReceitasPrecos({ itens }: { itens: ItemCardapio[] }) {
           {parte === "extras" && (
             <>
               <p className="text-sm text-[var(--brs-suave)]">Itens vendidos sem formato (pão de alho, molho extra, mandioca extra...).</p>
-              {extras.map((i) => (
+              {extras.filter((x) => bate(x.nome)).map((i) => (
                 <Extra key={`${i.id}-${i.preco}`} item={i} aberto={aberto === i.id} aoAbrir={() => alternar(i.id)} ctx={ctx} />
               ))}
             </>
@@ -132,12 +137,12 @@ export function ReceitasPrecos({ itens }: { itens: ItemCardapio[] }) {
               <p className="text-sm text-[var(--brs-suave)]">
                 Custo da comida pela média dos sabores. As bebidas vão para a DEU SEDE! pelo preço normal: o preço do combo precisa cobrir a comida e as bebidas.
               </p>
-              {combos.map((c) => (
+              {combos.filter((x) => bate(x.nome, x.descricao)).map((c) => (
                 <Combo key={`${c.id}-${c.preco}`} combo={c} ctx={ctx} />
               ))}
             </>
           )}
-          {parte === "insumos" && <InsumosCartao insumos={insumos} g={g} />}
+          {parte === "insumos" && <InsumosCartao insumos={insumos.filter((x) => bate(x.nome))} g={g} />}
         </div>
         <div className="flex flex-col gap-4">
           <ConfigCustosCartao key={`${config.extra_por_espeto}-${config.carvao_por_dia}-${config.margem_pct}`} config={config} espetosDia={espetosDia} aoMudarEspetos={setEspetosDia} g={g} />
@@ -284,7 +289,7 @@ function Sabor({ item, aberto, aoAbrir, ctx }: { item: ItemCardapio; aberto: boo
           </p>
 
           <p className="mt-4 mb-2 text-xs font-bold tracking-wide text-[var(--brs-chama)] uppercase">Preço em cada formato</p>
-          <ComBusca tom="escuro" recuo={false}>
+          <ComBusca tom="escuro" minimo={1} recuo={false}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[20rem] text-sm">
               <thead className="text-xs text-[var(--brs-suave)]">
