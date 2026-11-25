@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Banknote, CreditCard, FileDown, FileSpreadsheet, FileText, QrCode, Receipt, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
+import { Banknote, CreditCard, FileDown, HandCoins, FileSpreadsheet, FileText, QrCode, Receipt, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -16,6 +16,7 @@ import { exportarExcel, exportarPdf, exportarWord, type Relatorio } from "@/modu
 import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { FILTROS_INICIAIS, FORMAS, ROTULO_FORMA, filtrar, resumir, type DadosGestao, type FiltrosGestao, type Linha, type VendaGestao } from "@/modules/deu-sede/domain/gestaoVendas";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
+import { lerFormaSaida, resumirSaidas, ROTULO_FORMA_SAIDA, type SaidaCaixaLinha } from "@/modules/deu-sede/domain/formaSaida";
 import { AreaProtegida, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +47,11 @@ function GestaoVendas() {
   const [visao, setVisao] = useState<Visao>("vendas");
   const { dados, erro, carregando } = useConsulta<DadosGestao>("gestao_vendas", { de: periodo.de, ate: periodo.ate });
   const empresa = useConsulta<Empresa | null>("empresa");
+  // retiradas do caixa no PDV (saídas) no mesmo período
+  const saidasQ = useConsulta<SaidaCaixaLinha[]>("listar_saidas_caixa", { de: periodo.de, ate: periodo.ate });
+  const saidas = useMemo(() => (Array.isArray(saidasQ.dados) ? saidasQ.dados : []), [saidasQ.dados]);
+  const rs = useMemo(() => resumirSaidas(saidas), [saidas]);
+  const [verSaidas, setVerSaidas] = useState(false);
   const [exportando, setExportando] = useState<string | null>(null);
   const [erroExport, setErroExport] = useState<string | null>(null);
   const [ver, setVer] = useState<VendaGestao | null>(null);
@@ -97,6 +103,12 @@ function GestaoVendas() {
         ["Descontos dados", moeda(r.descontos)],
         ...FORMAS.filter((x) => r.porForma[x.valor] > 0 || x.valor !== "outro").map((x) => [`Entrou em ${x.rotulo}`, moeda(r.porForma[x.valor])] as [string, string]),
         ["Cartão (débito + crédito)", moeda(r.cartao)],
+        ["Retiradas do caixa em dinheiro (saídas do PDV)", moeda(rs.dinheiro)],
+        ["Retiradas do caixa em PIX (saídas do PDV)", moeda(rs.pix)],
+        ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
+        ["Fica em dinheiro (vendas − retiradas)", moeda(r.porForma.dinheiro - rs.dinheiro)],
+        ["Fica em PIX (vendas − retiradas)", moeda(r.porForma.pix - rs.pix)],
+        ["Total vendido − todas as retiradas", moeda(r.faturamento - rs.total)],
         ["Fretes de entrega (fora do caixa)", `${moeda(r.fretes)} (${r.qtdEntregas} entregas)`],
         ["Vendas canceladas", `${r.canceladas} (${moeda(r.valorCancelado)})`],
       ],
@@ -107,6 +119,15 @@ function GestaoVendas() {
           colunas: [{ titulo: "Dia" }, { titulo: "Vendas", formato: "numero" }, { titulo: "Vendido", formato: "moeda" }, { titulo: "Ganho", formato: "moeda" }, ...FORMAS.map((x) => ({ titulo: x.rotulo, formato: "moeda" as const }))],
           linhas: r.porDia.map((d) => [dataBR(d.chave), d.qtd, d.total, d.lucro, ...FORMAS.map((x) => d.formas[x.valor])]),
           totais: ["Total", r.qtdVendas, r.faturamento, r.ganho, ...FORMAS.map((x) => r.porForma[x.valor])],
+        },
+        {
+          titulo: "Retiradas do caixa (saídas do PDV)",
+          colunas: [{ titulo: "Data e hora" }, { titulo: "Forma" }, { titulo: "Descrição" }, { titulo: "Quem" }, { titulo: "Situação" }, { titulo: "Valor", formato: "moeda" }],
+          linhas: saidas.map((x) => {
+            const { forma, texto } = lerFormaSaida(x.descricao);
+            return [dataHoraBR(x.created_at), forma ? ROTULO_FORMA_SAIDA[forma] : "—", texto, x.quem ?? "", x.estornada ? "Desfeita" : "Feita", Number(x.valor)];
+          }),
+          totais: ["Total (sem as desfeitas)", null, null, null, null, rs.total],
         },
         tab("Por produto", "Produto", r.porProduto, "Unidades"),
         tab("Por categoria", "Categoria", r.porCategoria, "Unidades"),
@@ -236,6 +257,23 @@ function GestaoVendas() {
                 <Forma icone={<CreditCard className="size-4" />} rotulo="Cartão (déb. + créd.)" valor={r.cartao} total={r.faturamento} />
                 <Forma icone={<Receipt className="size-4" />} rotulo="Outro" valor={r.porForma.outro} total={r.faturamento} />
               </div>
+              <div className="mt-3 grid gap-2 rounded-xl border border-linha bg-offwhite/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-verde">
+                    <HandCoins className="mr-1 inline size-4 align-[-3px]" /> Fica no caixa (vendas − retiradas do PDV)
+                  </p>
+                  <Button size="sm" variant="contorno" onClick={() => setVerSaidas(true)}>
+                    Ver retiradas ({rs.quantidade})
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <FicaNoCaixa rotulo="Dinheiro" vendas={r.porForma.dinheiro} retiradas={rs.dinheiro} />
+                  <FicaNoCaixa rotulo="PIX" vendas={r.porForma.pix} retiradas={rs.pix} />
+                  <FicaNoCaixa rotulo="Total" vendas={r.faturamento} retiradas={rs.total} forte />
+                </div>
+                {rs.semForma > 0 && <p className="text-xs text-texto-suave">{moeda(rs.semForma)} em retiradas antigas, sem dinheiro/PIX informado: entram só no total.</p>}
+                {saidasQ.erro && <p className="text-xs text-perigo">Não deu para ler as retiradas: {saidasQ.erro}</p>}
+              </div>
               <p className="mt-3 text-xs text-texto-suave">
                 <Truck className="mr-1 inline size-3.5 align-[-2px]" /> Fretes de entrega: <strong className="text-verde">{moeda(r.fretes)}</strong> em {r.qtdEntregas}{" "}
                 {r.qtdEntregas === 1 ? "entrega" : "entregas"} (fora do caixa e do total). Pagamento dividido entra em cada forma pelo valor de cada parte.
@@ -358,6 +396,7 @@ function GestaoVendas() {
         )}
       </div>
 
+      {verSaidas && <RetiradasDialogo saidas={saidas} periodo={textoPeriodo} aoFechar={() => setVerSaidas(false)} />}
       {ver && <DetalheVenda venda={ver} aoFechar={() => setVer(null)} />}
       <Confirmar
         aberto={cancelar !== null}
@@ -531,6 +570,71 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaGestao; aoFechar: () =>
           </dl>
         </div>
       )}
+    </Dialogo>
+  );
+}
+
+function FicaNoCaixa({ rotulo, vendas, retiradas, forte }: { rotulo: string; vendas: number; retiradas: number; forte?: boolean }) {
+  const fica = vendas - retiradas;
+  return (
+    <div className="min-w-0 rounded-lg border border-linha bg-superficie p-2.5">
+      <p className="text-xs text-texto-suave">{rotulo}</p>
+      <p className={cn("text-lg font-bold tabular-nums", fica < 0 ? "text-perigo" : "text-verde", forte && "text-xl")}>{moeda(fica)}</p>
+      <p className="text-xs text-texto-suave tabular-nums">
+        vendas {moeda(vendas)} − retiradas {moeda(retiradas)}
+      </p>
+    </div>
+  );
+}
+
+type AbaRetirada = "pix" | "dinheiro" | "ambos";
+
+function RetiradasDialogo({ saidas, periodo, aoFechar }: { saidas: SaidaCaixaLinha[]; periodo: string; aoFechar: () => void }) {
+  const [aba, setAba] = useState<AbaRetirada>("ambos");
+  const lista = saidas.filter((x) => aba === "ambos" || lerFormaSaida(x.descricao).forma === aba);
+  const total = lista.filter((x) => !x.estornada).reduce((t, x) => t + Number(x.valor), 0);
+  return (
+    <Dialogo aberto titulo="Retiradas do caixa (PDV)" aoFechar={aoFechar} rodape={<Button data-principal onClick={aoFechar}>Fechar</Button>}>
+      <div className="grid gap-3">
+        <p className="text-sm text-texto-suave">Período: {periodo}</p>
+        <Segmentado<AbaRetirada>
+          rotulo="Mostrar"
+          valor={aba}
+          aoMudar={setAba}
+          opcoes={[
+            { valor: "pix", rotulo: "Retirada PIX" },
+            { valor: "dinheiro", rotulo: "Retirada dinheiro" },
+            { valor: "ambos", rotulo: "Ambos" },
+          ]}
+        />
+        <p className="flex justify-between text-sm font-semibold text-verde">
+          <span>Total {aba === "ambos" ? "das retiradas" : aba === "pix" ? "em PIX" : "em dinheiro"}</span>
+          <span className="tabular-nums">{moeda(total)}</span>
+        </p>
+        {lista.length === 0 ? (
+          <p className="text-sm text-texto-suave">Nenhuma retirada {aba === "ambos" ? "" : aba === "pix" ? "em PIX " : "em dinheiro "}no período.</p>
+        ) : (
+          <ul className="grid gap-1.5">
+            {lista.map((x) => {
+              const { forma, texto } = lerFormaSaida(x.descricao);
+              return (
+                <li key={x.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", x.estornada && "opacity-60")}>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("font-medium text-verde", x.estornada && "line-through")}>{texto}</span>
+                    <Badge className="ml-1.5 align-middle">{forma ? ROTULO_FORMA_SAIDA[forma] : "sem forma"}</Badge>
+                    <span className="block text-xs text-texto-suave">
+                      {dataHoraBR(x.created_at)}
+                      {x.quem ? ` · ${x.quem}` : ""}
+                      {x.saldo_antes !== null && x.saldo_antes !== undefined && x.saldo_depois !== null && x.saldo_depois !== undefined && ` · saldo ${moeda(Number(x.saldo_antes))} → ${moeda(Number(x.saldo_depois))}`}
+                    </span>
+                  </span>
+                  {x.estornada ? <Badge>desfeita</Badge> : <span className="font-semibold text-perigo tabular-nums">− {moeda(Number(x.valor))}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </Dialogo>
   );
 }
