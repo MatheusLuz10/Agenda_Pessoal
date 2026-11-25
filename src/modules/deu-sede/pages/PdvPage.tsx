@@ -202,7 +202,8 @@ function Vender() {
         ),
     [produtos, busca],
   );
-  const filtrados = encontrados.slice(0, 20);
+  // a lista de resultados tem o tamanho do que mostra (sem barra de rolagem)
+  const filtrados = encontrados.slice(0, typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? 6 : 4);
   const valorDesconto = lerDecimal(desconto) ?? 0;
   const subtotalItens = carrinho.reduce((s, i) => s + subtotalItem(i), 0);
   const descontoManual = descontoTipo === "porcentagem" ? (subtotalItens * Math.min(100, valorDesconto)) / 100 : valorDesconto;
@@ -392,7 +393,7 @@ function Vender() {
     // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
     <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
-      <section aria-label="Pesquisar produto" className="relative z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
+      <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
         <div
           className="flex gap-2"
           onKeyDown={(e) => {
@@ -406,7 +407,7 @@ function Vender() {
           </Button>
         </div>
         {busca.trim() !== "" && (
-          <div className="absolute inset-x-3 top-full mt-1 max-h-[60vh] overflow-y-auto rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
+          <div className="absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
             {filtrados.length === 0 ? (
               <p className="flex items-center gap-2 px-4 py-3 text-sm text-texto-suave">
                 <ScanBarcode className="size-4" /> Nenhum produto encontrado.
