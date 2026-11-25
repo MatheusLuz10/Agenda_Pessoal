@@ -116,6 +116,7 @@ export type FuncaoRPC =
   | "registrar_saida_caixa"
   | "estornar_saida_caixa"
   | "listar_saidas_caixa"
+  | "saldo_caixa_pdv"
   | "comandas_listar"
   | "comanda_abrir"
   | "comanda_adicionar_itens"
@@ -189,6 +190,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   registrar_saida_caixa: "0071_saida_caixa_pdv.sql",
   estornar_saida_caixa: "0071_saida_caixa_pdv.sql",
   listar_saidas_caixa: "0071_saida_caixa_pdv.sql",
+  saldo_caixa_pdv: "0073_saida_caixa_saldo.sql",
   comandas_listar: "0072_comandas_mesas.sql",
   comanda_abrir: "0072_comandas_mesas.sql",
   comanda_adicionar_itens: "0072_comandas_mesas.sql",

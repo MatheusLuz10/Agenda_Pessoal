@@ -29,11 +29,17 @@ interface Saida {
   descricao: string;
   quem: string | null;
   estornada: boolean;
+  /** 0073: saldo do caixa antes e depois da saída (null sem acesso ao financeiro) */
+  saldo_antes?: number | null;
+  saldo_depois?: number | null;
 }
 
 export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
   const { confirmarComSenha, pedirSenha } = useSenha();
   const hoje = useConsulta<Saida[]>("listar_saidas_caixa", {});
+  // saldo do caixa agora (0073; sem a migração ou sem acesso ao financeiro, não aparece)
+  const saldoQ = useConsulta<{ saldo: number | null }>("saldo_caixa_pdv", {});
+  const saldo = saldoQ.erro || saldoQ.dados?.saldo === null || saldoQ.dados?.saldo === undefined ? null : Number(saldoQ.dados.saldo);
   const [valor, setValor] = useState("");
   const [motivo, setMotivo] = useState<Motivo>("compra_mercadoria");
   const [descricao, setDescricao] = useState("");
@@ -41,6 +47,7 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const valorDigitado = lerDecimal(valor);
   const saidas = Array.isArray(hoje.dados) ? hoje.dados : [];
   const validas = saidas.filter((s) => !s.estornada);
   const totalHoje = validas.reduce((t, s) => t + Number(s.valor), 0);
@@ -100,6 +107,19 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
       }
     >
       <div className="grid gap-3">
+        {saldo !== null && (
+          <div className="flex items-center justify-between rounded-xl border border-linha bg-offwhite px-3 py-2 text-sm">
+            <span className="text-texto-suave">Saldo em caixa agora</span>
+            <span className="text-right">
+              <strong className={cn("tabular-nums", saldo < 0 ? "text-perigo" : "text-verde")}>{moeda(saldo)}</strong>
+              {valorDigitado !== null && valorDigitado > 0 && (
+                <span className="block text-xs text-texto-suave tabular-nums">
+                  depois da saída: <strong className={saldo - valorDigitado < 0 ? "text-perigo" : "text-verde"}>{moeda(saldo - valorDigitado)}</strong>
+                </span>
+              )}
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Motivo da saída">
           {MOTIVOS.map((m) => (
             <button
@@ -174,6 +194,11 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
                       {dataHoraBR(s.created_at)}
                       {s.quem ? ` · ${s.quem}` : ""}
                     </span>
+                    {s.saldo_antes !== null && s.saldo_antes !== undefined && s.saldo_depois !== null && s.saldo_depois !== undefined && (
+                      <span className="block text-xs text-texto-suave tabular-nums">
+                        saldo {moeda(Number(s.saldo_antes))} → {moeda(Number(s.saldo_depois))}
+                      </span>
+                    )}
                   </span>
                   {s.estornada ? <Badge>desfeita</Badge> : <span className="font-semibold text-perigo tabular-nums">− {moeda(s.valor)}</span>}
                   {!s.estornada && (
