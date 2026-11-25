@@ -22,6 +22,8 @@ export interface VendaAberta {
   entrega: boolean;
   frete: string;
   semAutomatico: boolean;
+  /** comanda (0071) sendo recebida: fecha quando a venda for concluída */
+  comanda?: { id: string; rotulo: string } | null;
 }
 
 export function lerVendaAberta(): Partial<VendaAberta> | null {

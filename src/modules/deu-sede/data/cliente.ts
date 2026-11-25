@@ -116,6 +116,13 @@ export type FuncaoRPC =
   | "registrar_saida_caixa"
   | "estornar_saida_caixa"
   | "listar_saidas_caixa"
+  | "comandas_listar"
+  | "comanda_abrir"
+  | "comanda_adicionar_itens"
+  | "comanda_remover_item"
+  | "comanda_cancelar"
+  | "comanda_fechar"
+  | "comanda_config_salvar"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -180,6 +187,13 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   registrar_saida_caixa: "0070_saida_caixa_pdv.sql",
   estornar_saida_caixa: "0070_saida_caixa_pdv.sql",
   listar_saidas_caixa: "0070_saida_caixa_pdv.sql",
+  comandas_listar: "0071_comandas_mesas.sql",
+  comanda_abrir: "0071_comandas_mesas.sql",
+  comanda_adicionar_itens: "0071_comandas_mesas.sql",
+  comanda_remover_item: "0071_comandas_mesas.sql",
+  comanda_cancelar: "0071_comandas_mesas.sql",
+  comanda_fechar: "0071_comandas_mesas.sql",
+  comanda_config_salvar: "0071_comandas_mesas.sql",
   listar_combos: "0068_preco_combo_pelos_produtos.sql",
   salvar_combo: "0067_combo_nao_e_produto.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
@@ -413,6 +427,11 @@ const ESCRITAS = new Set<string>([
   "excluir_combo",
   "limpar_combos",
   "estornar_saida_caixa",
+  "comanda_abrir",
+  "comanda_adicionar_itens",
+  "comanda_remover_item",
+  "comanda_cancelar",
+  "comanda_config_salvar",
   "salvar_desconto_automatico",
   "excluir_desconto_automatico",
   "excluir_venda",

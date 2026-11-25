@@ -1,0 +1,77 @@
+// COMANDAS POR MESA (0071): tipos e a passagem da comanda para o carrinho
+// do PDV (ao fechar, a comanda vira uma venda normal).
+import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
+import { itemOutro, precoTabela, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
+
+export interface ItemComanda {
+  id: string;
+  produto_id: string | null;
+  combo_id: string | null;
+  descricao: string;
+  unidade_venda: "unidade" | "embalagem";
+  quantidade: number;
+  preco_unitario: number;
+  lancado_por: string | null;
+  lancado_em: string;
+}
+
+export interface Comanda {
+  id: string;
+  numero: number;
+  mesa: number | null;
+  nome: string | null;
+  status: "aberta" | "fechada" | "cancelada";
+  aberta_por: string | null;
+  aberta_em: string;
+  total: number;
+  itens: ItemComanda[];
+}
+
+export interface ListaComandas {
+  qtd_mesas: number;
+  comandas: Comanda[];
+}
+
+export function rotuloComanda(c: Pick<Comanda, "mesa" | "nome">): string {
+  if (c.mesa && c.nome) return `Mesa ${c.mesa} · ${c.nome}`;
+  return c.mesa ? `Mesa ${c.mesa}` : (c.nome ?? "Comanda");
+}
+
+/**
+ * Itens da comanda -> carrinho do PDV. Junta o que é igual (mesmo produto,
+ * unidade e preço). Se o preço lançado for diferente do preço de agora,
+ * fica o preço lançado (preço manual). Produto que não existe mais vira "Outro".
+ */
+export function comandaParaCarrinho(c: Comanda, produtos: ProdutoPdv[]): ItemCarrinho[] {
+  const porId = new Map(produtos.map((p) => [p.produto_id, p]));
+  const juntos = new Map<string, ItemCarrinho>();
+  const r: ItemCarrinho[] = [];
+  for (const i of c.itens) {
+    const qtd = Number(i.quantidade);
+    const preco = Number(i.preco_unitario);
+    const p = porId.get(i.produto_id ?? i.combo_id ?? "");
+    if (!p) {
+      r.push(itemOutro(i.descricao, preco, qtd, null));
+      continue;
+    }
+    const chave = `${p.produto_id}|${i.unidade_venda}|${preco}`;
+    const ja = juntos.get(chave);
+    if (ja) {
+      ja.quantidade += qtd;
+      continue;
+    }
+    const tabela = precoTabela(p, i.unidade_venda);
+    const item: ItemCarrinho = {
+      chave: crypto.randomUUID(),
+      produto: p,
+      unidade_venda: i.unidade_venda,
+      quantidade: qtd,
+      preco_manual: tabela !== null && Math.abs(tabela - preco) < 0.005 ? null : preco,
+      desconto: 0,
+      desconto_tipo: "valor",
+    };
+    juntos.set(chave, item);
+    r.push(item);
+  }
+  return r;
+}

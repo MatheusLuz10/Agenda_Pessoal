@@ -22,10 +22,35 @@ import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
+import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
+import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
 
 
 export function PdvPage() {
-  const [aba, setAba] = useState<"vender" | "vendas">("vender");
+  const [aba, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  const produtosPdv = useConsulta<ProdutoPdv[]>("pdv_produtos");
+  // "Fechar e receber" da comanda: os itens vão para o carrinho do PDV
+  function receberComanda(c: Comanda) {
+    const atual = lerVendaAberta();
+    if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens da comanda?")) return;
+    guardarVendaAberta({
+      carrinho: comandaParaCarrinho(c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
+      desconto: "",
+      descontoTipo: "valor",
+      descontoLiberado: false,
+      forma: "dinheiro",
+      recebido: "",
+      cliente: c.nome ?? "",
+      chave: crypto.randomUUID(),
+      dividir: false,
+      partes: [],
+      entrega: false,
+      frete: "",
+      semAutomatico: false,
+      comanda: { id: c.id, rotulo: rotuloComanda(c) },
+    });
+    setAba("vender");
+  }
   const [saidaAberta, setSaidaAberta] = useState(false);
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-fundo">
@@ -55,6 +80,7 @@ export function PdvPage() {
         <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
           {([
             ["vender", "Vender"],
+            ["comandas", "Comandas"],
             ["vendas", "Vendas"],
           ] as const).map(([valor, rotulo]) => (
             <button
@@ -77,7 +103,11 @@ export function PdvPage() {
         <StatusOffline />
       </div>
       {saidaAberta && <SaidaCaixaDialogo aoFechar={() => setSaidaAberta(false)} />}
-      {aba === "vender" ? <Vender /> : <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><Vendas /></div>}
+      {aba === "vender" ? (
+        <Vender />
+      ) : (
+        <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{aba === "comandas" ? <ComandasPainel aoReceber={receberComanda} /> : <Vendas />}</div>
+      )}
     </div>
   );
 }
@@ -99,6 +129,8 @@ function Vender() {
   const [recebido, setRecebido] = useState(salvo?.recebido ?? "");
   const [cliente, setCliente] = useState(salvo?.cliente ?? "");
   const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
+  // comanda sendo recebida (fecha quando a venda for concluída)
+  const [comanda, setComanda] = useState<{ id: string; rotulo: string } | null>(salvo?.comanda ?? null);
   // o carrinho guardado usa o preço e o estoque de agora (produto atualizado)
   const carrinho = useMemo(() => {
     const porId = new Map((produtos ?? []).map((p) => [p.produto_id, p]));
@@ -135,10 +167,11 @@ function Vender() {
   const carrinhoRef = useRef<HTMLDivElement>(null);
   const pagamentoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico });
-  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico]);
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
+    setComanda(null);
     setTrocaQuemPaga({});
     setCarrinho([]);
     setDesconto("");
@@ -281,6 +314,8 @@ function Vender() {
         throw e;
       });
       setComprovante(venda);
+      // comanda recebida: fecha agora (sem internet, vai na fila logo depois da venda)
+      if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       limparVenda();
     } catch (e) {
       setErro((e as Error).message);
@@ -433,6 +468,16 @@ function Vender() {
           aria-label="Carrinho"
           className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto"
         >
+          {comanda && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
+              <span>
+                Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
+              </span>
+              <button type="button" className="font-medium text-marrom underline" onClick={() => setComanda(null)}>
+                Não fechar a comanda
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
             <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">

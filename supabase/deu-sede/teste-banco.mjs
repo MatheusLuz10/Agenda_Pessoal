@@ -2317,5 +2317,42 @@ await rpcOk("conta paga continua fora do caixa", "lancar_conta_pagar", { descric
 num((await rpc("contas_pagar", {})).saldo_caixa) === cx73 ? pass("contas a pagar continuam fora do saldo") : bad("contas fora");
 await asSuper();
 
+console.log("\n74) COMANDAS POR MESA (0071)");
+await as(ADMIN);
+const p74 = await rpcOk("produto 74", "salvar_produto", { nome: "Cerveja 74", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 8 });
+await rpcOk("entrada 74", "registrar_movimento_estoque", { produto_id: p74.id, tipo: "entrada", quantidade: 10, custo: 4 });
+const est74 = async () => num((await one(`select coalesce(sum(quantidade_unidades),0) s from estoque_movimentos where produto_id='${p74.id}'`)).s);
+const cx74 = num((await rpc("contas_pagar", {})).saldo_caixa);
+const m3 = await rpcOk("abrir comanda da mesa 3", "comanda_abrir", { mesa: 3, quem: "Ana" });
+await rpcErr("mesa 3 de novo", "comanda_abrir", { mesa: 3 }, /já tem comanda aberta/);
+await rpcErr("mesa que não existe", "comanda_abrir", { mesa: 99 }, /não existe/);
+const nb = await rpcOk("comanda com nome livre", "comanda_abrir", { nome: "Balcão João" });
+const ch = "00000000-0000-0000-0000-00000000c074";
+await rpcOk("lançar 2 cervejas + 1 avulso", "comanda_adicionar_itens", { comanda_id: m3.id, quem: "Ana", itens: [{ chave: ch, produto_id: p74.id, quantidade: 2, preco_unitario: 8 }, { descricao: "Porção de amendoim", quantidade: 1, preco_unitario: 10 }] });
+const rep = await rpcOk("reenviar o mesmo lançamento", "comanda_adicionar_itens", { comanda_id: m3.id, itens: [{ chave: ch, produto_id: p74.id, quantidade: 2, preco_unitario: 8 }] });
+num(rep?.adicionados) === 0 ? pass("reenvio não duplica o item") : bad("duplicou", JSON.stringify(rep));
+let l74 = await rpcOk("listar abertas", "comandas_listar", {});
+const c3 = l74.comandas.find((c) => c.id === m3.id);
+num(c3?.total) === 26 && c3.itens.length === 2 && l74.comandas.some((c) => c.nome === "Balcão João") && num(l74.qtd_mesas) === 10
+  ? pass("mesa 3 com 2 itens, total R$ 26; comanda do balcão aberta; 10 mesas") : bad("listar comandas", JSON.stringify(l74));
+(await est74()) === 10 && num((await rpc("contas_pagar", {})).saldo_caixa) === cx74 ? pass("comanda aberta não mexe no estoque nem no caixa") : bad("comanda mexeu");
+await rpcOk("tirar o avulso", "comanda_remover_item", { item_id: c3.itens.find((i) => i.descricao === "Porção de amendoim").id });
+const chv = "00000000-0000-0000-0000-00000000d074";
+await rpcOk("venda do PDV com os itens da comanda", "registrar_venda", { chave_idempotencia: chv, forma_pagamento: "pix", itens: [{ produto_id: p74.id, quantidade: 2, preco_unitario: 8 }] });
+await rpcOk("fechar a comanda", "comanda_fechar", { id: m3.id, venda_chave: chv });
+await rpcOk("fechar de novo (fila repetida)", "comanda_fechar", { id: m3.id, venda_chave: chv });
+l74 = await rpc("comandas_listar", {});
+!l74.comandas.some((c) => c.id === m3.id) && (await est74()) === 8 && num((await rpc("contas_pagar", {})).saldo_caixa) === cx74 + 16
+  ? pass("fechada: sai da lista; estoque e caixa só pela venda (8 un, +R$ 16)") : bad("fechar comanda");
+await rpcErr("lançar em comanda fechada", "comanda_adicionar_itens", { comanda_id: m3.id, itens: [{ produto_id: p74.id, quantidade: 1, preco_unitario: 8 }] }, /fechada/);
+await rpcOk("mesa 3 livre de novo", "comanda_abrir", { mesa: 3 });
+await rpcErr("cancelar sem motivo", "comanda_cancelar", { id: nb.id }, /motivo/);
+await rpcOk("cancelar a do balcão", "comanda_cancelar", { id: nb.id, motivo: "cliente desistiu" });
+await rpcErr("mesas abaixo da aberta", "comanda_config_salvar", { qtd_mesas: 2 }, /acima de 2/);
+num((await rpcOk("15 mesas", "comanda_config_salvar", { qtd_mesas: 15 }))?.qtd_mesas) === 15 ? pass("quantidade de mesas muda") : bad("config mesas");
+await as(LEITOR);
+await rpcErr("leitor não mexe nas mesas", "comanda_config_salvar", { qtd_mesas: 5 }, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
