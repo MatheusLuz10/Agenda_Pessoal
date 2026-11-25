@@ -4,16 +4,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, PackagePlus, Warehouse } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Button, LinkBotao } from "@/modules/deu-sede/components/ui/button";
-import {
-  Aviso,
-  Carregando,
-  Vazio,
-} from "@/modules/deu-sede/components/ui/aviso";
+import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
-import {
-  CampoBusca,
-  Segmentado,
-} from "@/modules/deu-sede/components/ui/filtros";
+import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Select } from "@/modules/deu-sede/components/ui/input";
 import { Planilha } from "@/modules/deu-sede/components/ui/planilha";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
@@ -23,21 +16,8 @@ import { NotaEntradaDialogo } from "@/modules/deu-sede/components/NotaEntradaDia
 import { rota } from "@/modules/deu-sede/config/modules";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros } from "@/modules/deu-sede/data/hooks";
-import type {
-  EntradaNotaResumo,
-  ItemEstoque,
-  MovimentoEstoque,
-} from "@/modules/deu-sede/data/tipos";
-import {
-  contemBusca,
-  dataBR,
-  dataHoraBR,
-  descreverEmbalagem,
-  descreverQuantidade,
-  moeda,
-  moedaUnitaria,
-  numero,
-} from "@/modules/deu-sede/domain/formatos";
+import type { EntradaNotaResumo, ItemEstoque, MovimentoEstoque } from "@/modules/deu-sede/data/tipos";
+import { contemBusca, dataBR, dataHoraBR, descreverEmbalagem, descreverQuantidade, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { ConsumoPessoal } from "@/modules/deu-sede/pages/estoque/ConsumoPessoal";
@@ -94,49 +74,22 @@ function RegistrarMovimentacao() {
   return (
     <div className="grid max-w-2xl gap-4 rounded-xl border border-linha bg-superficie p-4 sm:p-6">
       <div>
-        <h2 className="text-lg font-bold text-verde">
-          Registrar entrada ou saída
-        </h2>
-        <p className="mt-1 text-sm text-texto-suave">
-          Escolha o produto e informe a quantidade. Cada entrada, saída ou
-          correção pede a senha de 4 dígitos e fica no histórico.
-        </p>
+        <h2 className="text-lg font-bold text-verde">Registrar entrada ou saída</h2>
+        <p className="mt-1 text-sm text-texto-suave">Escolha o produto e informe a quantidade. Cada entrada, saída ou correção pede a senha de 4 dígitos e fica no histórico.</p>
       </div>
-      <Select
-        value={produtoId}
-        onChange={(e) => setProdutoId(e.target.value)}
-        aria-label="Produto"
-      >
+      <Select value={produtoId} onChange={(e) => setProdutoId(e.target.value)} aria-label="Produto">
         <option value="">Selecione um produto</option>
-        {dados
-          .filter((e) => e.ativo)
-          .sort((a, b) => a.produto_nome.localeCompare(b.produto_nome, "pt-BR"))
-          .map((e) => (
-            <option key={e.produto_id} value={e.produto_id}>
-              {e.produto_nome}
-            </option>
-          ))}
+        {dados.filter((e) => e.ativo).sort((a, b) => a.produto_nome.localeCompare(b.produto_nome, "pt-BR")).map((e) => (
+          <option key={e.produto_id} value={e.produto_id}>{e.produto_nome}</option>
+        ))}
       </Select>
       {produto && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-offwhite/60 p-3">
           <div>
             <p className="font-semibold text-verde">Saldo atual</p>
-            <p className="text-sm text-texto-suave">
-              {descreverQuantidade(
-                produto.saldo_unidades,
-                produto.unidades_por_embalagem,
-                produto.tipo_embalagem,
-              )}
-            </p>
+            <p className="text-sm text-texto-suave">{descreverQuantidade(produto.saldo_unidades, produto.unidades_por_embalagem, produto.tipo_embalagem)}</p>
           </div>
-          <Button
-            onClick={async () => {
-              if (
-                await confirmarComSenha("Autorizar alteração manual do estoque")
-              )
-                setMovendo(produto);
-            }}
-          >
+          <Button onClick={async () => { if (await confirmarComSenha("Autorizar alteração manual do estoque")) setMovendo(produto); }}>
             Adicionar ou corrigir
           </Button>
         </div>
@@ -144,30 +97,16 @@ function RegistrarMovimentacao() {
       <Secao titulo="Movimentos recentes" semPadding>
         <MovimentosDoProduto produtoId={produtoId} />
       </Secao>
-      {movendo && (
-        <MovimentoEstoqueDialog
-          item={movendo}
-          aoFechar={() => setMovendo(null)}
-        />
-      )}
+      {movendo && <MovimentoEstoqueDialog item={movendo} aoFechar={() => setMovendo(null)} />}
     </div>
   );
 }
 
 function MovimentosDoProduto({ produtoId }: { produtoId: string }) {
-  const { dados, erro } = useConsulta<MovimentoEstoque[]>(
-    "movimentos_estoque",
-    { limite: 200 },
-  );
+  const { dados, erro } = useConsulta<MovimentoEstoque[]>("movimentos_estoque", { limite: 200 });
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
-  return (
-    <ListaMovimentos
-      movimentos={dados
-        .filter((m) => !produtoId || m.produto_id === produtoId)
-        .slice(0, 20)}
-    />
-  );
+  return <ListaMovimentos movimentos={dados.filter((m) => !produtoId || m.produto_id === produtoId).slice(0, 20)} />;
 }
 
 const alternar = (conjunto: Set<string>, id: string) => {
@@ -189,9 +128,7 @@ function Saldo() {
   // vindo de Produtos ("Ver produto no estoque"): mostra só ele, já aberto
   const [params, setParams] = useSearchParams();
   const soProduto = params.get("produto");
-  const [abertos, setAbertos] = useState<Set<string>>(
-    () => new Set(soProduto ? [soProduto] : []),
-  );
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set(soProduto ? [soProduto] : []));
   const verTodos = () =>
     setParams(
       (p) => {
@@ -208,14 +145,10 @@ function Saldo() {
         soProduto
           ? e.produto_id === soProduto
           : contemBusca(busca, e.produto_nome, e.codigo) &&
-            (!categoria || e.categoria_id === categoria) &&
-            // só o que está em Produtos (ativos): desativado/excluído não aparece no estoque
-            e.ativo &&
-            (filtro === "todos"
-              ? true
-              : filtro === "abaixo"
-                ? e.abaixo_minimo
-                : Number(e.saldo_unidades) !== 0),
+          (!categoria || e.categoria_id === categoria) &&
+          // só o que está em Produtos (ativos): desativado/excluído não aparece no estoque
+          e.ativo &&
+          (filtro === "todos" ? true : filtro === "abaixo" ? e.abaixo_minimo : Number(e.saldo_unidades) !== 0),
       ),
     [dados, busca, categoria, filtro, soProduto],
   );
@@ -230,76 +163,41 @@ function Saldo() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {!soProduto && (
         <>
-          <AvisoDaAba
-            chave="estoque"
-            mostrando={filtro === "abaixo"}
-            aoMostrar={() => setFiltro("abaixo")}
-          />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
-            <Tile
-              rotulo="Produtos com estoque"
-              valor={String(
-                ativos.filter((e) => Number(e.saldo_unidades) > 0).length,
-              )}
-            />
-            <button
-              type="button"
-              onClick={() => setFiltro("abaixo")}
-              className="text-left"
-            >
-              <Tile
-                rotulo="Abaixo do mínimo"
-                valor={String(abaixo)}
-                alerta={abaixo > 0}
-              />
-            </button>
-          </div>
-          <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:flex-row sm:items-center sm:px-6 lg:-mx-8 lg:px-8">
-            <CampoBusca
-              valor={busca}
-              aoMudar={setBusca}
-              placeholder="Pesquisar produto ou código"
-              className="sm:flex-1"
-            />
-            <Select
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
-              aria-label="Categoria"
-              className="sm:w-52"
-            >
-              <option value="">Todas as categorias</option>
-              {(cad?.categorias ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </Select>
-            <Segmentado<Filtro>
-              rotulo="Mostrar"
-              valor={filtro}
-              aoMudar={setFiltro}
-              opcoes={[
-                { valor: "com_saldo", rotulo: "Com estoque" },
-                { valor: "abaixo", rotulo: "Abaixo do mínimo" },
-                { valor: "todos", rotulo: "Todos" },
-              ]}
-            />
-          </div>
+      <AvisoDaAba chave="estoque" mostrando={filtro === "abaixo"} aoMostrar={() => setFiltro("abaixo")} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Tile rotulo="Valor estimado em estoque" valor={moeda(valor)} />
+        <Tile rotulo="Produtos com estoque" valor={String(ativos.filter((e) => Number(e.saldo_unidades) > 0).length)} />
+        <button type="button" onClick={() => setFiltro("abaixo")} className="text-left">
+          <Tile rotulo="Abaixo do mínimo" valor={String(abaixo)} alerta={abaixo > 0} />
+        </button>
+      </div>
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-fundo px-4 py-2 sm:-mx-6 sm:flex-row sm:items-center sm:px-6 lg:-mx-8 lg:px-8">
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código" className="sm:flex-1" />
+        <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" className="sm:w-52">
+          <option value="">Todas as categorias</option>
+          {(cad?.categorias ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </Select>
+        <Segmentado<Filtro>
+          rotulo="Mostrar"
+          valor={filtro}
+          aoMudar={setFiltro}
+          opcoes={[
+            { valor: "com_saldo", rotulo: "Com estoque" },
+            { valor: "abaixo", rotulo: "Abaixo do mínimo" },
+            { valor: "todos", rotulo: "Todos" },
+          ]}
+        />
+      </div>
         </>
       )}
       {soProduto && (
         <Aviso tom="info">
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {lista.length ? (
-                <>
-                  Mostrando só <strong>{lista[0].produto_nome}</strong>.
-                </>
-              ) : (
-                "Este produto não está no estoque (pode estar desativado)."
-              )}
-            </span>
+            <span>{lista.length ? <>Mostrando só <strong>{lista[0].produto_nome}</strong>.</> : "Este produto não está no estoque (pode estar desativado)."}</span>
             <Button size="sm" variant="contorno" onClick={verTodos}>
               Ver todos os produtos
             </Button>
@@ -307,13 +205,9 @@ function Saldo() {
         </Aviso>
       )}
       {lista.length === 0 ? (
-        soProduto ? null : (
-          <Vazio icone={Warehouse} titulo="Nada para mostrar">
-            {filtro === "com_saldo"
-              ? "Nenhum produto com estoque. Registre um recebimento ou uma entrada por nota."
-              : "Mude a busca ou o filtro."}
-          </Vazio>
-        )
+        soProduto ? null : <Vazio icone={Warehouse} titulo="Nada para mostrar">
+          {filtro === "com_saldo" ? "Nenhum produto com estoque. Registre um recebimento ou uma entrada por nota." : "Mude a busca ou o filtro."}
+        </Vazio>
       ) : (
         // lista enxuta (sem rolagem para o lado): tocar no produto mostra o resto
         <div className="overflow-hidden rounded-xl border border-linha bg-superficie">
@@ -322,102 +216,41 @@ function Saldo() {
             <span className="text-right">Saldo</span>
             <span className="w-5" />
           </div>
-          <ul
-            className="divide-y divide-linha"
-            aria-label="Saldo de estoque por produto"
-          >
+          <ul className="divide-y divide-linha" aria-label="Saldo de estoque por produto">
             {lista
               .slice()
-              .sort((a, b) =>
-                a.produto_nome.localeCompare(b.produto_nome, "pt-BR"),
-              )
+              .sort((a, b) => a.produto_nome.localeCompare(b.produto_nome, "pt-BR"))
               .map((e) => {
                 const aberto = abertos.has(e.produto_id);
                 const saldo = Number(e.saldo_unidades);
-                const situacao =
-                  saldo < 0
-                    ? "negativo"
-                    : e.abaixo_minimo
-                      ? "abaixo"
-                      : saldo === 0
-                        ? "zerado"
-                        : "ok";
+                const situacao = saldo < 0 ? "negativo" : e.abaixo_minimo ? "abaixo" : saldo === 0 ? "zerado" : "ok";
                 return (
                   <li
                     key={e.produto_id}
-                    className={cn(
-                      situacao === "abaixo" &&
-                        "shadow-[inset_4px_0_0_var(--color-amarelo)]",
-                      situacao === "negativo" &&
-                        "shadow-[inset_4px_0_0_var(--color-perigo)]",
-                    )}
+                    className={cn(situacao === "abaixo" && "shadow-[inset_4px_0_0_var(--color-amarelo)]", situacao === "negativo" && "shadow-[inset_4px_0_0_var(--color-perigo)]")}
                   >
                     <button
                       type="button"
                       aria-expanded={aberto}
                       aria-label={`${e.produto_nome}: ${aberto ? "esconder" : "ver"} informações`}
-                      onClick={() =>
-                        setAbertos((x) => alternar(x, e.produto_id))
-                      }
+                      onClick={() => setAbertos((x) => alternar(x, e.produto_id))}
                       className="flex w-full items-center gap-3 px-3 py-2.5 text-left"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold break-words text-verde">
-                          {e.produto_nome}
-                        </span>
+                        <span className="block font-semibold break-words text-verde">{e.produto_nome}</span>
                         <span className="block text-xs text-texto-suave">
-                          {[
-                            e.codigo,
-                            descreverEmbalagem(
-                              e.tipo_embalagem,
-                              e.unidades_por_embalagem,
-                            ),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          {situacao === "abaixo" && (
-                            <span className="font-semibold text-marrom">
-                              {" "}
-                              · abaixo do mínimo
-                            </span>
-                          )}
-                          {situacao === "negativo" && (
-                            <span className="font-semibold text-perigo">
-                              {" "}
-                              · negativo
-                            </span>
-                          )}
+                          {[e.codigo, descreverEmbalagem(e.tipo_embalagem, e.unidades_por_embalagem)].filter(Boolean).join(" · ")}
+                          {situacao === "abaixo" && <span className="font-semibold text-marrom"> · abaixo do mínimo</span>}
+                          {situacao === "negativo" && <span className="font-semibold text-perigo"> · negativo</span>}
                         </span>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
-                        <span
-                          className={cn(
-                            "block font-bold",
-                            saldo < 0
-                              ? "text-perigo"
-                              : saldo === 0
-                                ? "text-texto-suave"
-                                : "text-verde",
-                          )}
-                        >
-                          {descreverQuantidade(
-                            e.saldo_unidades,
-                            e.unidades_por_embalagem,
-                            e.tipo_embalagem,
-                          )}
+                        <span className={cn("block font-bold", saldo < 0 ? "text-perigo" : saldo === 0 ? "text-texto-suave" : "text-verde")}>
+                          {descreverQuantidade(e.saldo_unidades, e.unidades_por_embalagem, e.tipo_embalagem)}
                         </span>
-                        {e.unidades_por_embalagem > 1 && saldo !== 0 && (
-                          <span className="block text-xs text-texto-suave">
-                            {numero(saldo)} un
-                          </span>
-                        )}
+                        {e.unidades_por_embalagem > 1 && saldo !== 0 && <span className="block text-xs text-texto-suave">{numero(saldo)} un</span>}
                       </span>
-                      <ChevronDown
-                        className={cn(
-                          "size-5 shrink-0 text-texto-suave transition-transform",
-                          aberto && "rotate-180",
-                        )}
-                      />
+                      <ChevronDown className={cn("size-5 shrink-0 text-texto-suave transition-transform", aberto && "rotate-180")} />
                     </button>
                     {aberto && (
                       <div className="border-t border-linha/60 bg-fundo px-3 py-3">
@@ -426,37 +259,16 @@ function Saldo() {
                             [
                               ["Categoria", e.categoria_nome],
                               ["Saldo em unidades", `${numero(saldo)} un`],
-                              [
-                                "Mínimo",
-                                e.estoque_minimo === null
-                                  ? "—"
-                                  : `${numero(e.estoque_minimo)} emb.`,
-                              ],
-                              [
-                                "Último custo/un",
-                                moedaUnitaria(e.ultimo_custo_unitario),
-                              ],
+                              ["Mínimo", e.estoque_minimo === null ? "—" : `${numero(e.estoque_minimo)} emb.`],
+                              ["Último custo/un", moedaUnitaria(e.ultimo_custo_unitario)],
                               ["Valor em estoque", moeda(e.valor_estimado)],
                               ["Última entrada", dataBR(e.ultima_entrada)],
-                              [
-                                "Situação",
-                                situacao === "negativo"
-                                  ? "Negativo"
-                                  : situacao === "abaixo"
-                                    ? "Abaixo do mínimo"
-                                    : situacao === "zerado"
-                                      ? "Sem estoque"
-                                      : "OK",
-                              ],
+                              ["Situação", situacao === "negativo" ? "Negativo" : situacao === "abaixo" ? "Abaixo do mínimo" : situacao === "zerado" ? "Sem estoque" : "OK"],
                             ] as const
                           ).map(([rotulo, valor]) => (
                             <div key={rotulo} className="min-w-0">
-                              <dt className="text-xs text-texto-suave">
-                                {rotulo}
-                              </dt>
-                              <dd className="font-medium break-words text-verde">
-                                {valor}
-                              </dd>
+                              <dt className="text-xs text-texto-suave">{rotulo}</dt>
+                              <dd className="font-medium break-words text-verde">{valor}</dd>
                             </div>
                           ))}
                         </dl>
@@ -465,21 +277,12 @@ function Saldo() {
                             size="sm"
                             variant="contorno"
                             onClick={async () => {
-                              if (
-                                await confirmarComSenha(
-                                  "Autorizar alteração manual do estoque",
-                                )
-                              )
-                                setMovendo(e);
+                              if (await confirmarComSenha("Autorizar alteração manual do estoque")) setMovendo(e);
                             }}
                           >
                             Adicionar ou corrigir
                           </Button>
-                          <LinkBotao
-                            to={rota("produtos", e.produto_id)}
-                            variant="contorno"
-                            size="sm"
-                          >
+                          <LinkBotao to={rota("produtos", e.produto_id)} variant="contorno" size="sm">
                             Ver produto
                           </LinkBotao>
                         </div>
@@ -490,18 +293,12 @@ function Saldo() {
               })}
           </ul>
           <p className="border-t border-linha bg-fundo px-3 py-2 text-sm text-texto-suave">
-            {lista.length} {lista.length === 1 ? "produto" : "produtos"} ·{" "}
-            {numero(lista.reduce((s, e) => s + Number(e.saldo_unidades), 0))} un
-            · {moeda(lista.reduce((s, e) => s + Number(e.valor_estimado), 0))}
+            {lista.length} {lista.length === 1 ? "produto" : "produtos"} · {numero(lista.reduce((s, e) => s + Number(e.saldo_unidades), 0))} un ·{" "}
+            {moeda(lista.reduce((s, e) => s + Number(e.valor_estimado), 0))}
           </p>
         </div>
       )}
-      {movendo && (
-        <MovimentoEstoqueDialog
-          item={movendo}
-          aoFechar={() => setMovendo(null)}
-        />
-      )}
+      {movendo && <MovimentoEstoqueDialog item={movendo} aoFechar={() => setMovendo(null)} />}
     </div>
   );
 }
@@ -517,19 +314,8 @@ const ORIGEM: Record<MovimentoEstoque["origem"], string> = {
   entrada_manual: "Entrada manual",
 };
 
-export function ListaMovimentos({
-  movimentos,
-  mostrarProduto = true,
-}: {
-  movimentos: MovimentoEstoque[];
-  mostrarProduto?: boolean;
-}) {
-  if (movimentos.length === 0)
-    return (
-      <p className="px-5 pb-4 text-sm text-texto-suave">
-        Nenhuma movimentação.
-      </p>
-    );
+export function ListaMovimentos({ movimentos, mostrarProduto = true }: { movimentos: MovimentoEstoque[]; mostrarProduto?: boolean }) {
+  if (movimentos.length === 0) return <p className="px-5 pb-4 text-sm text-texto-suave">Nenhuma movimentação.</p>;
   return (
     <Tabela pesquisa="Pesquisar produto, documento ou motivo">
       <thead>
@@ -547,10 +333,7 @@ export function ListaMovimentos({
             <td className="text-xs">{dataHoraBR(m.created_at)}</td>
             {mostrarProduto && (
               <td>
-                <Link
-                  to={rota("produtos", m.produto_id)}
-                  className="font-medium text-verde hover:underline"
-                >
+                <Link to={rota("produtos", m.produto_id)} className="font-medium text-verde hover:underline">
                   {m.produto_nome}
                 </Link>
               </td>
@@ -558,50 +341,20 @@ export function ListaMovimentos({
             <td>
               {ORIGEM[m.origem]}{" "}
               {m.pedido_id && (
-                <Link
-                  to={rota("pedidos", m.pedido_id)}
-                  className="text-marrom underline"
-                >
+                <Link to={rota("pedidos", m.pedido_id)} className="text-marrom underline">
                   {m.pedido_numero}
                 </Link>
               )}
-              {m.nota_entrada_numero && (
-                <span className="text-texto-suave">
-                  {m.nota_entrada_numero}
-                </span>
-              )}
-              {m.venda_numero && (
-                <span className="text-texto-suave">{m.venda_numero}</span>
-              )}
-              {m.fornecedor_nome && (
-                <span className="block text-xs text-texto-suave">
-                  {m.fornecedor_nome}
-                  {m.nota_fiscal && ` · NF ${m.nota_fiscal}`}
-                </span>
-              )}
-              {m.motivo && m.origem !== "venda" && (
-                <span className="block text-xs text-texto-suave">
-                  {m.motivo}
-                </span>
-              )}
+              {m.nota_entrada_numero && <span className="text-texto-suave">{m.nota_entrada_numero}</span>}
+              {m.venda_numero && <span className="text-texto-suave">{m.venda_numero}</span>}
+              {m.fornecedor_nome && <span className="block text-xs text-texto-suave">{m.fornecedor_nome}{m.nota_fiscal && ` · NF ${m.nota_fiscal}`}</span>}
+              {m.motivo && m.origem !== "venda" && <span className="block text-xs text-texto-suave">{m.motivo}</span>}
             </td>
-            <td
-              className={
-                Number(m.quantidade_unidades) < 0
-                  ? "num font-semibold text-perigo"
-                  : "num font-semibold text-sucesso"
-              }
-            >
+            <td className={Number(m.quantidade_unidades) < 0 ? "num font-semibold text-perigo" : "num font-semibold text-sucesso"}>
               {Number(m.quantidade_unidades) > 0 ? "+" : ""}
               {numero(m.quantidade_unidades)} un
             </td>
-            <td className="num">
-              {descreverQuantidade(
-                m.saldo_apos,
-                m.unidades_por_embalagem,
-                m.tipo_embalagem,
-              )}
-            </td>
+            <td className="num">{descreverQuantidade(m.saldo_apos, m.unidades_por_embalagem, m.tipo_embalagem)}</td>
           </tr>
         ))}
       </tbody>
@@ -616,60 +369,27 @@ function documentoMovimento(m: MovimentoEstoque): string {
 function Movimentos() {
   const navigate = useNavigate();
   const [busca, setBusca] = useState("");
-  const { dados, erro } = useConsulta<MovimentoEstoque[]>(
-    "movimentos_estoque",
-    { limite: 200 },
-  );
+  const { dados, erro } = useConsulta<MovimentoEstoque[]>("movimentos_estoque", { limite: 200 });
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
-  const lista = dados.filter((m) =>
-    contemBusca(
-      busca,
-      m.produto_nome,
-      documentoMovimento(m),
-      m.fornecedor_nome,
-      m.motivo,
-      ORIGEM[m.origem],
-    ),
-  );
+  const lista = dados.filter((m) => contemBusca(busca, m.produto_nome, documentoMovimento(m), m.fornecedor_nome, m.motivo, ORIGEM[m.origem]));
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-texto-suave">
-        Cada entrada e saída fica registrada para sempre; correções viram um
-        novo ajuste. Últimas 200.
-      </p>
-      <CampoBusca
-        valor={busca}
-        aoMudar={setBusca}
-        placeholder="Pesquisar produto, documento, fornecedor ou motivo"
-        className="sticky top-0 z-20 bg-fundo py-2"
-      />
+      <p className="text-sm text-texto-suave">Cada entrada e saída fica registrada para sempre; correções viram um novo ajuste. Últimas 200.</p>
+      <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto, documento, fornecedor ou motivo" className="sticky top-0 z-20 bg-fundo py-2" />
       {lista.length === 0 ? (
         <Vazio icone={Warehouse} titulo="Nenhuma movimentação">
-          {dados.length
-            ? "Mude a busca."
-            : "As entradas e saídas aparecem aqui."}
+          {dados.length ? "Mude a busca." : "As entradas e saídas aparecem aqui."}
         </Vazio>
       ) : (
         <Planilha<MovimentoEstoque>
           rotulo="Movimentações de estoque"
           linhas={lista}
           chave={(m) => String(m.id)}
-          aoAbrir={(m) =>
-            navigate(
-              m.pedido_id
-                ? rota("pedidos", m.pedido_id)
-                : rota("produtos", m.produto_id),
-            )
-          }
+          aoAbrir={(m) => navigate(m.pedido_id ? rota("pedidos", m.pedido_id) : rota("produtos", m.produto_id))}
           ordemInicial={{ chave: "quando", sentido: -1 }}
           colunas={[
-            {
-              chave: "quando",
-              rotulo: "Quando",
-              ordenar: (m) => m.created_at,
-              celula: (m) => dataHoraBR(m.created_at),
-            },
+            { chave: "quando", rotulo: "Quando", ordenar: (m) => m.created_at, celula: (m) => dataHoraBR(m.created_at) },
             {
               chave: "produto",
               rotulo: "Produto",
@@ -677,69 +397,34 @@ function Movimentos() {
               larguraMax: "max-w-[11rem] sm:max-w-[18rem]",
               titulo: (m) => m.produto_nome,
               ordenar: (m) => m.produto_nome,
-              celula: (m) => (
-                <span className="font-medium text-verde">{m.produto_nome}</span>
-              ),
+              celula: (m) => <span className="font-medium text-verde">{m.produto_nome}</span>,
             },
-            {
-              chave: "origem",
-              rotulo: "Origem",
-              ordenar: (m) => ORIGEM[m.origem],
-              celula: (m) => ORIGEM[m.origem],
-            },
-            {
-              chave: "documento",
-              rotulo: "Documento",
-              ordenar: documentoMovimento,
-              celula: (m) =>
-                documentoMovimento(m) || (
-                  <span className="text-texto-suave">—</span>
-                ),
-            },
+            { chave: "origem", rotulo: "Origem", ordenar: (m) => ORIGEM[m.origem], celula: (m) => ORIGEM[m.origem] },
+            { chave: "documento", rotulo: "Documento", ordenar: documentoMovimento, celula: (m) => documentoMovimento(m) || <span className="text-texto-suave">—</span> },
             {
               chave: "detalhe",
               rotulo: "Fornecedor / motivo",
               larguraMax: "max-w-[16rem]",
-              titulo: (m) =>
-                [
-                  m.fornecedor_nome,
-                  m.nota_fiscal && `NF ${m.nota_fiscal}`,
-                  m.origem !== "venda" ? m.motivo : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+              titulo: (m) => [m.fornecedor_nome, m.nota_fiscal && `NF ${m.nota_fiscal}`, m.origem !== "venda" ? m.motivo : null].filter(Boolean).join(" · "),
               celula: (m) =>
-                [
-                  m.fornecedor_nome,
-                  m.nota_fiscal && `NF ${m.nota_fiscal}`,
-                  m.origem !== "venda" ? m.motivo : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || <span className="text-texto-suave">—</span>,
+                [m.fornecedor_nome, m.nota_fiscal && `NF ${m.nota_fiscal}`, m.origem !== "venda" ? m.motivo : null].filter(Boolean).join(" · ") || (
+                  <span className="text-texto-suave">—</span>
+                ),
             },
             {
               chave: "qtd",
               rotulo: "Qtd (un)",
               num: true,
               ordenar: (m) => Number(m.quantidade_unidades),
-              classe: (m) =>
-                Number(m.quantidade_unidades) < 0
-                  ? "font-semibold text-perigo"
-                  : "font-semibold text-sucesso",
-              celula: (m) =>
-                `${Number(m.quantidade_unidades) > 0 ? "+" : ""}${numero(m.quantidade_unidades)}`,
+              classe: (m) => (Number(m.quantidade_unidades) < 0 ? "font-semibold text-perigo" : "font-semibold text-sucesso"),
+              celula: (m) => `${Number(m.quantidade_unidades) > 0 ? "+" : ""}${numero(m.quantidade_unidades)}`,
             },
             {
               chave: "saldo",
               rotulo: "Saldo depois",
               num: true,
               ordenar: (m) => Number(m.saldo_apos),
-              celula: (m) =>
-                descreverQuantidade(
-                  m.saldo_apos,
-                  m.unidades_por_embalagem,
-                  m.tipo_embalagem,
-                ),
+              celula: (m) => descreverQuantidade(m.saldo_apos, m.unidades_por_embalagem, m.tipo_embalagem),
             },
           ]}
         />
@@ -749,133 +434,66 @@ function Movimentos() {
 }
 
 function Entradas() {
-  const { dados, erro } = useConsulta<EntradaNotaResumo[]>(
-    "listar_entradas_nota",
-  );
+  const { dados, erro } = useConsulta<EntradaNotaResumo[]>("listar_entradas_nota");
   const [aberta, setAberta] = useState<string | null>(null);
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
   if (dados.length === 0)
     return (
       <Vazio icone={PackagePlus} titulo="Nenhuma entrada por nota ainda">
-        As notas sem pedido (balcão, entrega avulsa) aparecem aqui depois de
-        registradas.
+        As notas sem pedido (balcão, entrega avulsa) aparecem aqui depois de registradas.
       </Vazio>
     );
   return (
     <>
-      <p className="mb-2 text-sm text-texto-suave">
-        Toque numa nota para ver os produtos, as quantidades e a lista colada, e
-        para ligar <strong>Compra avulsa</strong> (a nota passa a contar no
-        Total comprado).
-      </p>
-      <ComBusca
-        recuo={false}
-        placeholder="Pesquisar número da nota, fornecedor ou data"
-      >
-        <Planilha<EntradaNotaResumo>
-          rotulo="Entradas por nota (sem pedido)"
-          linhas={dados}
-          chave={(n) => n.id}
-          aoAbrir={(n) => setAberta(n.id)}
-          ordemInicial={{ chave: "data", sentido: -1 }}
-          colunas={[
-            {
-              chave: "numero",
-              rotulo: "Nº",
-              fixa: true,
-              ordenar: (n) => n.numero_formatado,
-              celula: (n) => (
-                <span className="font-semibold text-verde">
-                  {n.numero_formatado}
-                </span>
-              ),
-            },
-            {
-              chave: "data",
-              rotulo: "Data",
-              ordenar: (n) => n.data_entrada,
-              celula: (n) => dataBR(n.data_entrada),
-            },
-            {
-              chave: "fornecedor",
-              rotulo: "Fornecedor",
-              larguraMax: "max-w-[16rem]",
-              titulo: (n) => n.fornecedor_nome ?? "Sem fornecedor",
-              ordenar: (n) => n.fornecedor_nome,
-              celula: (n) =>
-                n.fornecedor_nome ?? (
-                  <span className="text-texto-suave">Sem fornecedor</span>
-                ),
-            },
-            {
-              chave: "nf",
-              rotulo: "NF",
-              ordenar: (n) => n.numero_nota,
-              celula: (n) =>
-                n.numero_nota || <span className="text-texto-suave">—</span>,
-            },
-            {
-              chave: "itens",
-              rotulo: "Produtos",
-              num: true,
-              ordenar: (n) => n.qtd_itens,
-              celula: (n) => numero(n.qtd_itens),
-            },
-            {
-              chave: "total",
-              rotulo: "Total",
-              num: true,
-              ordenar: (n) => Number(n.total),
-              celula: (n) => moeda(n.total),
-            },
-            {
-              chave: "avulsa",
-              rotulo: "Compra avulsa",
-              ordenar: (n) => (n.compra_avulsa ? 1 : 0),
-              celula: (n) =>
-                n.compra_avulsa ? (
-                  <Badge tone="verde">Sim</Badge>
-                ) : (
-                  <span className="text-texto-suave">—</span>
-                ),
-            },
-          ]}
-          totais={{
-            numero: `${dados.length} ${dados.length === 1 ? "nota" : "notas"}`,
-            total: moeda(dados.reduce((s, n) => s + Number(n.total), 0)),
-          }}
-        />
-      </ComBusca>
-      <NotaEntradaDialogo id={aberta} aoFechar={() => setAberta(null)} />
+    <p className="mb-2 text-sm text-texto-suave">
+      Toque numa nota para ver os produtos, as quantidades e a lista colada, e para ligar <strong>Compra avulsa</strong> (a nota passa a contar no Total comprado).
+    </p>
+    <ComBusca recuo={false} placeholder="Pesquisar número da nota, fornecedor ou data">
+    <Planilha<EntradaNotaResumo>
+      rotulo="Entradas por nota (sem pedido)"
+      linhas={dados}
+      chave={(n) => n.id}
+      aoAbrir={(n) => setAberta(n.id)}
+      ordemInicial={{ chave: "data", sentido: -1 }}
+      colunas={[
+        { chave: "numero", rotulo: "Nº", fixa: true, ordenar: (n) => n.numero_formatado, celula: (n) => <span className="font-semibold text-verde">{n.numero_formatado}</span> },
+        { chave: "data", rotulo: "Data", ordenar: (n) => n.data_entrada, celula: (n) => dataBR(n.data_entrada) },
+        {
+          chave: "fornecedor",
+          rotulo: "Fornecedor",
+          larguraMax: "max-w-[16rem]",
+          titulo: (n) => n.fornecedor_nome ?? "Sem fornecedor",
+          ordenar: (n) => n.fornecedor_nome,
+          celula: (n) => n.fornecedor_nome ?? <span className="text-texto-suave">Sem fornecedor</span>,
+        },
+        { chave: "nf", rotulo: "NF", ordenar: (n) => n.numero_nota, celula: (n) => n.numero_nota || <span className="text-texto-suave">—</span> },
+        { chave: "itens", rotulo: "Produtos", num: true, ordenar: (n) => n.qtd_itens, celula: (n) => numero(n.qtd_itens) },
+        { chave: "total", rotulo: "Total", num: true, ordenar: (n) => Number(n.total), celula: (n) => moeda(n.total) },
+        {
+          chave: "avulsa",
+          rotulo: "Compra avulsa",
+          ordenar: (n) => (n.compra_avulsa ? 1 : 0),
+          celula: (n) => (n.compra_avulsa ? <Badge tone="verde">Sim</Badge> : <span className="text-texto-suave">—</span>),
+        },
+      ]}
+      totais={{
+        numero: `${dados.length} ${dados.length === 1 ? "nota" : "notas"}`,
+        total: moeda(dados.reduce((s, n) => s + Number(n.total), 0)),
+      }}
+    />
+    </ComBusca>
+    <NotaEntradaDialogo id={aberta} aoFechar={() => setAberta(null)} />
     </>
   );
 }
 
-function Tile({
-  rotulo,
-  valor,
-  alerta,
-}: {
-  rotulo: string;
-  valor: string;
-  alerta?: boolean;
-}) {
+function Tile({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
   return (
-    <div
-      className={
-        alerta
-          ? "min-w-0 rounded-xl border border-amarelo bg-amarelo/15 px-3 py-3 sm:px-4"
-          : "min-w-0 rounded-xl border border-linha bg-superficie px-3 py-3 sm:px-4"
-      }
-    >
-      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">
-        {rotulo}
-      </p>
+    <div className={alerta ? "min-w-0 rounded-xl border border-amarelo bg-amarelo/15 px-3 py-3 sm:px-4" : "min-w-0 rounded-xl border border-linha bg-superficie px-3 py-3 sm:px-4"}>
+      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
       {/* valor grande quebra depois do "R$" em vez de passar da borda no celular pequeno */}
-      <p className="mt-1 text-lg font-bold break-words text-verde tabular-nums sm:text-xl">
-        {valor}
-      </p>
+      <p className="mt-1 text-lg font-bold break-words text-verde tabular-nums sm:text-xl">{valor}</p>
     </div>
   );
 }
