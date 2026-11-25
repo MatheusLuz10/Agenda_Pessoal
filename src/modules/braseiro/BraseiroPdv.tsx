@@ -35,7 +35,7 @@ const FORMAS: { valor: Forma; rotulo: string }[] = [
   { valor: "cartao", rotulo: "Cartão" },
   { valor: "pix", rotulo: "Pix" },
 ];
-const QR_PIX = "/pix-qrcode.png";
+const QR_PIX = "/pix-qrcode-deusede.png";
 
 interface EscolhaCombo {
   item: ItemCardapio;

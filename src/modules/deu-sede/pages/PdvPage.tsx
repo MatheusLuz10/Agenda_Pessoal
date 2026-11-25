@@ -723,7 +723,7 @@ function Vender() {
                 {!dividir && forma === "pix" && (
                   <div className="flex items-center gap-3 rounded-xl border border-linha p-3">
                     <span className="shrink-0 rounded-lg bg-white p-1.5">
-                      <img src="/pix-qrcode.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-32" />
+                      <img src="/pix-qrcode-deusede.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-32" />
                     </span>
                     <div className="flex min-w-0 flex-col gap-1 text-sm">
                       <p className="font-semibold text-verde">Pague com PIX</p>
@@ -865,7 +865,7 @@ function Vender() {
         <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
           <div className="flex flex-col items-center gap-3 text-center">
             <span className="rounded-2xl bg-white p-3">
-              <img src="/pix-qrcode.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
+              <img src="/pix-qrcode-deusede.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
             </span>
             <p className="text-base text-texto">Leia o QR code no app do banco e pague:</p>
             <p className="text-3xl font-bold text-verde tabular-nums">{moeda(aCobrar)}</p>
