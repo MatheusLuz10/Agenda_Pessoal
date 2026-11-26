@@ -17,7 +17,8 @@ import type { Empresa, PedidoResumo, ResumoVendas, VendaResumo } from "@/modules
 import { exportarExcel, exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
 import { RelatorioCadastroProdutos } from "@/modules/deu-sede/pages/RelatorioCadastroProdutos";
 import { PEDIDO_STATUS, PEDIDO_STATUS_LABEL, type PedidoStatus } from "@/modules/deu-sede/domain/status";
-import { dataBR, mesCurto, moeda, moedaUnitaria, numero, percentual } from "@/modules/deu-sede/domain/formatos";
+import { lerFormaSaida, resumirSaidas, ROTULO_FORMA_SAIDA, type ResumoSaidas, type SaidaCaixaLinha } from "@/modules/deu-sede/domain/formaSaida";
+import { dataBR, dataHoraBR, mesCurto, moeda, moedaUnitaria, numero, percentual } from "@/modules/deu-sede/domain/formatos";
 
 const ROTULO_PAGAMENTO: Record<string, string> = {
   dinheiro: "Dinheiro",
@@ -121,6 +122,10 @@ export function RelatoriosPage() {
   const consulta = useConsulta<unknown>(FUNCAO[aba], cadastroCompleto ? null : filtros);
   const resumoVendas = useConsulta<ResumoVendas>("resumo_vendas", aba === "vendas" ? { de: periodo.de, ate: periodo.ate } : null);
   const dados = consulta.dados;
+  // retiradas do caixa no PDV (saídas) no período, para o relatório de vendas
+  const saidasQ = useConsulta<SaidaCaixaLinha[]>("listar_saidas_caixa", aba === "vendas" ? { de: periodo.de, ate: periodo.ate } : null);
+  const saidas = Array.isArray(saidasQ.dados) ? saidasQ.dados : [];
+  const rs = resumirSaidas(saidas);
 
   const descricaoFiltros = [
     fornecedorId && `Fornecedor: ${fornecedores.get(fornecedorId)?.nome}`,
@@ -150,12 +155,28 @@ export function RelatoriosPage() {
           ["Ticket médio", moeda(resumo.ticket_medio)],
           ["Descontos", moeda(resumo.descontos)],
           ["Canceladas", String(resumo.canceladas)],
+          ["Entrou em dinheiro", moeda(Number(resumo.por_forma?.dinheiro ?? 0))],
+          ["Entrou em PIX", moeda(Number(resumo.por_forma?.pix ?? 0))],
+          ["Retiradas do caixa em dinheiro", moeda(rs.dinheiro)],
+          ["Retiradas do caixa em PIX", moeda(rs.pix)],
+          ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
+          ["Fica em dinheiro (vendas − retiradas)", moeda(Number(resumo.por_forma?.dinheiro ?? 0) - rs.dinheiro)],
+          ["Fica em PIX (vendas − retiradas)", moeda(Number(resumo.por_forma?.pix ?? 0) - rs.pix)],
+          ["Total vendido − todas as retiradas", moeda(Number(resumo.total) - rs.total)],
         ],
         tabelas: [{
           titulo: "Vendas do PDV",
           colunas: [{ titulo: "Número" }, { titulo: "Data", formato: "data" }, { titulo: "Cliente" }, { titulo: "Pagamento" }, { titulo: "Status" }, { titulo: "Itens", formato: "numero" }, { titulo: "Descontos", formato: "moeda" }, { titulo: "Total", formato: "moeda" }],
           linhas: linhas.map((v) => [v.numero_formatado, v.data, v.cliente || "Consumidor final", ROTULO_PAGAMENTO[v.forma_pagamento] ?? v.forma_pagamento, v.status === "concluida" ? "Concluída" : "Cancelada", v.qtd_itens, v.desconto, v.total]),
           totais: ["Total", null, null, null, null, linhas.reduce((s, v) => s + Number(v.qtd_itens), 0), resumo.descontos, resumo.total],
+        }, {
+          titulo: "Retiradas do caixa (saídas do PDV)",
+          colunas: [{ titulo: "Data e hora" }, { titulo: "Forma" }, { titulo: "Descrição" }, { titulo: "Quem" }, { titulo: "Situação" }, { titulo: "Valor", formato: "moeda" }],
+          linhas: saidas.map((x) => {
+            const { forma, texto } = lerFormaSaida(x.descricao);
+            return [dataHoraBR(x.created_at), forma ? ROTULO_FORMA_SAIDA[forma] : "—", texto, x.quem ?? "", x.estornada ? "Desfeita" : "Feita", Number(x.valor)];
+          }),
+          totais: ["Total (sem as desfeitas)", null, null, null, null, rs.total],
         }],
       };
     }
@@ -358,7 +379,7 @@ export function RelatoriosPage() {
       {dados !== undefined && aba === "fornecedores" && <VerFornecedores linhas={dados as LinhaFornecedor[]} />}
       {dados !== undefined && aba === "produtos" && !cadastroCompleto && <VerProdutos linhas={dados as LinhaProduto[]} />}
       {dados !== undefined && aba === "pedidos" && <VerPedidos r={dados as RelPedidos} />}
-      {dados !== undefined && aba === "vendas" && resumoVendas.dados && <VerVendas vendas={dados as VendaResumo[]} resumo={resumoVendas.dados} />}
+      {dados !== undefined && aba === "vendas" && resumoVendas.dados && <VerVendas vendas={dados as VendaResumo[]} resumo={resumoVendas.dados} retiradas={rs} />}
     </>
   );
 }
@@ -372,7 +393,9 @@ function Tile({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function VerVendas({ vendas, resumo }: { vendas: VendaResumo[]; resumo: ResumoVendas }) {
+function VerVendas({ vendas, resumo, retiradas }: { vendas: VendaResumo[]; resumo: ResumoVendas; retiradas: ResumoSaidas }) {
+  const din = Number(resumo.por_forma?.dinheiro ?? 0);
+  const pix = Number(resumo.por_forma?.pix ?? 0);
   if (!Array.isArray(vendas)) return null;
   return (
     <div className="grid gap-5">
@@ -382,6 +405,13 @@ function VerVendas({ vendas, resumo }: { vendas: VendaResumo[]; resumo: ResumoVe
         <Tile rotulo="Ticket médio" valor={moeda(resumo.ticket_medio)} />
         <Tile rotulo="Descontos" valor={moeda(resumo.descontos)} />
         <Tile rotulo="Vendas canceladas" valor={String(resumo.canceladas)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Tile rotulo="Retiradas em dinheiro" valor={moeda(retiradas.dinheiro)} />
+        <Tile rotulo="Retiradas em PIX" valor={moeda(retiradas.pix)} />
+        <Tile rotulo="Fica em dinheiro" valor={moeda(din - retiradas.dinheiro)} />
+        <Tile rotulo="Fica em PIX" valor={moeda(pix - retiradas.pix)} />
+        <Tile rotulo="Vendido − retiradas" valor={moeda(Number(resumo.total) - retiradas.total)} />
       </div>
       <Secao titulo="Vendas do PDV no período" semPadding>
         <Tabela pesquisa="Pesquisar número, cliente, pagamento ou status">
