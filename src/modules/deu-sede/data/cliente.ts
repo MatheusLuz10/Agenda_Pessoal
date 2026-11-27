@@ -117,6 +117,11 @@ export type FuncaoRPC =
   | "estornar_saida_caixa"
   | "listar_saidas_caixa"
   | "saldo_caixa_pdv"
+  | "braseiro_entregas_painel"
+  | "braseiro_entregas_salvar_config"
+  | "braseiro_entregas_pedido"
+  | "braseiro_entregas_escolher_proposta"
+  | "braseiro_entregas_motoboy"
   | "comandas_listar"
   | "comanda_abrir"
   | "comanda_adicionar_itens"
@@ -191,6 +196,11 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   estornar_saida_caixa: "0071_saida_caixa_pdv.sql",
   listar_saidas_caixa: "0071_saida_caixa_pdv.sql",
   saldo_caixa_pdv: "0073_saida_caixa_saldo.sql",
+  braseiro_entregas_painel: "0074_braseiro_entregas.sql",
+  braseiro_entregas_salvar_config: "0074_braseiro_entregas.sql",
+  braseiro_entregas_pedido: "0074_braseiro_entregas.sql",
+  braseiro_entregas_escolher_proposta: "0074_braseiro_entregas.sql",
+  braseiro_entregas_motoboy: "0074_braseiro_entregas.sql",
   comandas_listar: "0072_comandas_mesas.sql",
   comanda_abrir: "0072_comandas_mesas.sql",
   comanda_adicionar_itens: "0072_comandas_mesas.sql",
