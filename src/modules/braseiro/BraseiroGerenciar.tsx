@@ -8,13 +8,15 @@ import { HistoricoPreparos } from "@/modules/braseiro/HistoricoPreparos";
 import { BraseiroControle } from "@/modules/braseiro/BraseiroControle";
 import { BraseiroVendas } from "@/modules/braseiro/BraseiroVendas";
 import { BraseiroRelatorio } from "@/modules/braseiro/BraseiroRelatorio";
+import { BraseiroEntregas } from "@/modules/braseiro/BraseiroEntregas";
 
 // GERENCIAR do Braseiro (senha do ADM): preparo do dia, vendas, relatório,
 // receitas e preços, histórico e controle (sem cardápio).
 
-type Parte = "preparo" | "lancar" | "compras" | "vendas" | "relatorio" | "receitas" | "historico" | "controle";
+type Parte = "entregas" | "preparo" | "lancar" | "compras" | "vendas" | "relatorio" | "receitas" | "historico" | "controle";
 
 const PARTES: [Parte, string][] = [
+  ["entregas", "Entregas"],
   ["preparo", "Preparo do dia"],
   ["lancar", "Lançar compra"],
   ["compras", "Lista de compras"],
@@ -42,6 +44,7 @@ export function BraseiroGerenciar({ itens }: { itens: ItemCardapio[] }) {
           </button>
         ))}
       </nav>
+      {parte === "entregas" && <BraseiroEntregas />}
       {parte === "preparo" && <PreparoDoDia itens={itens} aoIrParaReceitas={() => setParte("receitas")} />}
       {parte === "lancar" && <LancarCompra />}
       {parte === "compras" && <ListaCompras />}
