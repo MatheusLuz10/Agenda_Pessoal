@@ -2494,5 +2494,22 @@ await pubErr("4º pedido esperando resposta do mesmo WhatsApp é recusado", "bra
 (await pub("braseiro_pedido_criar", { ...spam78, chave_idempotencia: "00000000-0000-0000-0000-0000000c78a1" }))?.numero ? pass("reenviar um pedido que já existe continua devolvendo ele") : bad("reenvio depois do limite");
 await asSuper();
 
+console.log("\n79) NOME NA COMANDA DA MESA (0075)");
+await as(ADMIN);
+await rpcOk("libera a mesa 7", "comanda_config_salvar", { qtd_mesas: 15 });
+const m78 = await rpcOk("abre a mesa 7 (sem nome)", "comanda_abrir", { mesa: 7 });
+num((await rpcOk("coloca o nome João", "comanda_renomear", { id: m78.id, nome: "  João  " }))?.mesa) === 7 ? pass("continua na mesa 7") : bad("renomear mudou a mesa");
+(await rpc("comandas_listar", {})).comandas.find((c) => c.id === m78.id)?.nome === "João" ? pass("lista mostra Mesa 7 · João") : bad("nome na lista");
+await rpcOk("edita para Aniversário", "comanda_renomear", { id: m78.id, nome: "Aniversário" });
+(await rpcOk("tira o nome", "comanda_renomear", { id: m78.id, nome: "" }))?.nome === null ? pass("mesa volta a ser só Mesa 7") : bad("tirar nome");
+const b78 = await rpcOk("comanda sem mesa", "comanda_abrir", { nome: "Balcão 78" });
+await rpcErr("comanda sem mesa não fica sem nome", "comanda_renomear", { id: b78.id, nome: " " }, /precisa de um nome/);
+await rpcErr("nome grande demais", "comanda_renomear", { id: b78.id, nome: "x".repeat(61) }, /muito longo/);
+await rpcOk("cancela a do balcão", "comanda_cancelar", { id: b78.id, motivo: "teste" });
+await rpcErr("não renomeia comanda fechada", "comanda_renomear", { id: b78.id, nome: "Outro" }, /já foi fechada/);
+await as(LEITOR);
+await rpcErr("leitor não renomeia", "comanda_renomear", { id: m78.id, nome: "X" }, /permissão/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

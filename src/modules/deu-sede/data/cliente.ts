@@ -129,6 +129,7 @@ export type FuncaoRPC =
   | "comanda_cancelar"
   | "comanda_fechar"
   | "comanda_config_salvar"
+  | "comanda_renomear"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -208,6 +209,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_cancelar: "0072_comandas_mesas.sql",
   comanda_fechar: "0072_comandas_mesas.sql",
   comanda_config_salvar: "0072_comandas_mesas.sql",
+  comanda_renomear: "0075_comanda_nome.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -444,6 +446,7 @@ const ESCRITAS = new Set<string>([
   "comanda_remover_item",
   "comanda_cancelar",
   "comanda_config_salvar",
+  "comanda_renomear",
   "salvar_desconto_automatico",
   "excluir_desconto_automatico",
   "excluir_venda",

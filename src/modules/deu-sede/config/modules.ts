@@ -35,6 +35,8 @@ export interface ModuleInfo {
   noCelular: boolean;
   /** caminhos que continuam pertencendo a esta aba compartilhada */
   activePaths?: string[];
+  /** fora do menu (a tela continua existindo pelos links); o login "só pedidos" ainda vê Compras */
+  oculto?: boolean;
 }
 
 export const MODULES: ModuleInfo[] = [
@@ -42,12 +44,12 @@ export const MODULES: ModuleInfo[] = [
   { key: "estoque", to: rota("estoque"), label: "Estoque", shortLabel: "Estoque", icon: Warehouse, noCelular: true },
   { key: "pdv", to: "/pdv", label: "PDV", shortLabel: "PDV", icon: CreditCard, noCelular: true },
   { key: "painel", to: DEU_SEDE_BASE, label: "Painel inicial", shortLabel: "Painel", icon: LayoutDashboard, noCelular: false },
-  { key: "pedidos", to: rota("pedidos"), label: "Compras", shortLabel: "Compras", icon: ShoppingCart, noCelular: true, activePaths: [rota("recebimentos")] },
+  { key: "pedidos", to: rota("pedidos"), label: "Compras", shortLabel: "Compras", icon: ShoppingCart, noCelular: true, activePaths: [rota("recebimentos")], oculto: true },
   { key: "contas", to: rota("contas"), label: "Contas a pagar", shortLabel: "Contas", icon: Wallet, noCelular: false },
   { key: "fornecedores", to: rota("fornecedores"), label: "Fornecedores", shortLabel: "Fornec.", icon: Store, noCelular: false },
   { key: "vendas", to: rota("vendas"), label: "Gestão de vendas", shortLabel: "Vendas", icon: Receipt, noCelular: false },
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
-  { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false },
+  { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false, oculto: true },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },
