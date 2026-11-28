@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Ban, Minus, Plus, Receipt, Settings2, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Ban, Check, Minus, Pencil, Plus, Receipt, Settings2, Trash2, Users, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
@@ -183,7 +183,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
         <Button variant="fantasma" onClick={aoVoltar}>
           <ArrowLeft className="size-4" /> Mesas
         </Button>
-        <h2 className="min-w-0 flex-1 text-2xl font-black text-verde">{rotuloComanda(c)}</h2>
+        <NomeComanda comanda={c} />
         <span className="text-sm text-texto-suave">
           Comanda nº {c.numero} · aberta {dataHoraBR(c.aberta_em)}
           {c.aberta_por ? ` por ${c.aberta_por}` : ""}
@@ -324,5 +324,62 @@ function OutroNaComanda({ aoFechar, aoLancar }: { aoFechar: () => void; aoLancar
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
     </Dialogo>
+  );
+}
+
+// Nome da comanda aberta (0075): "Mesa 1 · João". Quando a conta fecha, a mesa volta a ser só "Mesa 1".
+function NomeComanda({ comanda: c }: { comanda: Comanda }) {
+  const [editando, setEditando] = useState(false);
+  const [nome, setNome] = useState(c.nome ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    setErro(null);
+    if (!c.mesa && !nome.trim()) return setErro("Comanda sem mesa precisa de um nome.");
+    setSalvando(true);
+    try {
+      await executar("comanda_renomear", { id: c.id, nome: nome.trim() });
+      setEditando(false);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+  if (!editando)
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <h2 className="min-w-0 truncate text-2xl font-black text-verde">{rotuloComanda(c)}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            setNome(c.nome ?? "");
+            setEditando(true);
+          }}
+          className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-linha px-2 text-sm font-medium text-verde hover:bg-offwhite"
+          aria-label={c.nome ? "Editar o nome" : "Colocar um nome"}
+        >
+          <Pencil className="size-4" /> {c.nome ? "Editar nome" : "Colocar nome"}
+        </button>
+      </div>
+    );
+  return (
+    <form
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void salvar();
+      }}
+    >
+      {c.mesa && <span className="text-2xl font-black text-verde">Mesa {c.mesa} ·</span>}
+      <Input autoFocus aria-label="Nome da comanda" placeholder="Ex.: João, aniversário" maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} className="min-w-0 flex-1 basis-40" />
+      <Button type="submit" size="sm" disabled={salvando}>
+        <Check className="size-4" /> Salvar
+      </Button>
+      <Button type="button" size="sm" variant="fantasma" onClick={() => setEditando(false)} aria-label="Cancelar">
+        <X className="size-4" />
+      </Button>
+      {erro && <p className="w-full text-sm text-perigo">{erro}</p>}
+    </form>
   );
 }
