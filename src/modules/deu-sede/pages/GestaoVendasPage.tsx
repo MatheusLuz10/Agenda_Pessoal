@@ -19,6 +19,7 @@ import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo
 import { lerFormaSaida, resumirSaidas, ROTULO_FORMA_SAIDA, type SaidaCaixaLinha } from "@/modules/deu-sede/domain/formaSaida";
 import { AreaProtegida, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
 
 // GESTÃO DE VENDAS DO PDV (0067): filtros, ganho, quanto entrou em cada
 // forma de pagamento, resumos por dia/hora/produto/categoria/vendedor,
@@ -52,6 +53,7 @@ function GestaoVendas() {
   const saidas = useMemo(() => (Array.isArray(saidasQ.dados) ? saidasQ.dados : []), [saidasQ.dados]);
   const rs = useMemo(() => resumirSaidas(saidas), [saidas]);
   const [verSaidas, setVerSaidas] = useState(false);
+  const [saidaAberta, setSaidaAberta] = useState(false);
   const [exportando, setExportando] = useState<string | null>(null);
   const [erroExport, setErroExport] = useState<string | null>(null);
   const [ver, setVer] = useState<VendaGestao | null>(null);
@@ -174,6 +176,9 @@ function GestaoVendas() {
         description="Vendas do PDV: quanto vendeu, quanto ganhou e quanto entrou em dinheiro, PIX e cartão. Filtre e gere o relatório."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setSaidaAberta(true)} title="Lançar dinheiro que saiu do caixa (compra de mercadoria, serviço, outros)">
+              <HandCoins className="size-4" /> Saída de caixa
+            </Button>
             <Button variant="contorno" disabled={!r || !!exportando} onClick={() => void exportar("pdf")}>
               <FileDown className="size-4" /> {exportando === "pdf" ? "Gerando…" : "PDF"}
             </Button>
@@ -242,34 +247,35 @@ function GestaoVendas() {
         {r && filtrado && (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Bloco rotulo="Total vendido" valor={moeda(r.faturamento)} destaque detalhe={`${r.qtdVendas} ${r.qtdVendas === 1 ? "venda" : "vendas"} · ticket ${moeda(r.ticketMedio)}`} />
-              <Bloco rotulo="Ganho (vendido − custo)" valor={moeda(r.ganho)} detalhe={`margem ${pct(r.margem)} · custo ${moeda(r.custo)}`} tom={r.ganho < 0 ? "perigo" : "sucesso"} />
-              <Bloco rotulo="Itens vendidos" valor={`${numero(r.unidades)} un`} detalhe={r.descontos > 0 ? `descontos: ${moeda(r.descontos)}` : "sem descontos"} />
-              <Bloco rotulo="Canceladas" valor={String(r.canceladas)} detalhe={r.canceladas ? `${moeda(r.valorCancelado)} (fora do total)` : "nenhuma"} />
+              <Bloco rotulo="Total vendido" valor={moeda(r.faturamento)} destaque detalhe={`${r.qtdVendas} ${r.qtdVendas === 1 ? "venda" : "vendas"} · ticket ${moeda(r.ticketMedio)}`} explica="Soma das vendas concluídas no período, já com os descontos e sem o frete. Ticket médio = total ÷ número de vendas." />
+              <Bloco rotulo="Ganho (vendido − custo)" valor={moeda(r.ganho)} detalhe={`margem ${pct(r.margem)} · custo ${moeda(r.custo)}`} tom={r.ganho < 0 ? "perigo" : "sucesso"} explica="Total vendido menos o custo dos produtos vendidos (preço de compra cadastrado). Margem = ganho ÷ total vendido." />
+              <Bloco rotulo="Itens vendidos" valor={`${numero(r.unidades)} un`} detalhe={r.descontos > 0 ? `descontos: ${moeda(r.descontos)}` : "sem descontos"} explica="Quantas unidades saíram (caixa e fardo contam pelas unidades de dentro). Descontos = o que foi abatido nas vendas." />
+              <Bloco rotulo="Canceladas" valor={String(r.canceladas)} detalhe={r.canceladas ? `${moeda(r.valorCancelado)} (fora do total)` : "nenhuma"} explica="Vendas canceladas no período. O valor delas não entra no total, no ganho nem no caixa." />
             </div>
             <Card className="p-4">
-              <p className="mb-3 text-sm font-semibold text-verde">Quanto entrou em cada forma</p>
+              <p className="text-sm font-semibold text-verde">Quanto entrou em cada forma</p>
+              <p className="mb-3 text-xs text-texto-suave">Quanto das vendas foi pago em cada forma. A barra e o % mostram a parte de cada forma no total vendido.</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <Forma icone={<Banknote className="size-4" />} rotulo="Dinheiro" valor={r.porForma.dinheiro} total={r.faturamento} />
-                <Forma icone={<QrCode className="size-4" />} rotulo="PIX" valor={r.porForma.pix} total={r.faturamento} />
-                <Forma icone={<CreditCard className="size-4" />} rotulo="Débito" valor={r.porForma.debito} total={r.faturamento} />
-                <Forma icone={<CreditCard className="size-4" />} rotulo="Crédito" valor={r.porForma.credito} total={r.faturamento} />
-                <Forma icone={<CreditCard className="size-4" />} rotulo="Cartão (déb. + créd.)" valor={r.cartao} total={r.faturamento} />
-                <Forma icone={<Receipt className="size-4" />} rotulo="Outro" valor={r.porForma.outro} total={r.faturamento} />
+                <Forma icone={<Banknote className="size-4" />} rotulo="Dinheiro" valor={r.porForma.dinheiro} total={r.faturamento} explica="Pago em dinheiro (entra na gaveta)." />
+                <Forma icone={<QrCode className="size-4" />} rotulo="PIX" valor={r.porForma.pix} total={r.faturamento} explica="Pago por PIX (cai na conta)." />
+                <Forma icone={<CreditCard className="size-4" />} rotulo="Débito" valor={r.porForma.debito} total={r.faturamento} explica="Pago no cartão de débito (valor cobrado do cliente)." />
+                <Forma icone={<CreditCard className="size-4" />} rotulo="Crédito" valor={r.porForma.credito} total={r.faturamento} explica="Pago no cartão de crédito (valor cobrado do cliente)." />
+                <Forma icone={<CreditCard className="size-4" />} rotulo="Cartão (déb. + créd.)" valor={r.cartao} total={r.faturamento} explica="Débito e crédito somados." />
+                <Forma icone={<Receipt className="size-4" />} rotulo="Outro" valor={r.porForma.outro} total={r.faturamento} explica="Outras formas de pagamento." />
               </div>
               <div className="mt-3 grid gap-2 rounded-xl border border-linha bg-offwhite/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-verde">
-                    <HandCoins className="mr-1 inline size-4 align-[-3px]" /> Fica no caixa (vendas − retiradas do PDV)
+                    <HandCoins className="mr-1 inline size-4 align-[-3px]" /> Fica no caixa (vendas − saídas de caixa)
                   </p>
                   <Button size="sm" variant="contorno" onClick={() => setVerSaidas(true)}>
                     Ver retiradas ({rs.quantidade})
                   </Button>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <FicaNoCaixa rotulo="Dinheiro" vendas={r.porForma.dinheiro} retiradas={rs.dinheiro} />
-                  <FicaNoCaixa rotulo="PIX" vendas={r.porForma.pix} retiradas={rs.pix} />
-                  <FicaNoCaixa rotulo="Total" vendas={r.faturamento} retiradas={rs.total} forte />
+                  <FicaNoCaixa rotulo="Dinheiro" vendas={r.porForma.dinheiro} retiradas={rs.dinheiro} explica="Dinheiro das vendas menos as saídas em dinheiro: o que deve ter na gaveta." />
+                  <FicaNoCaixa rotulo="PIX" vendas={r.porForma.pix} retiradas={rs.pix} explica="PIX das vendas menos as saídas por PIX: o que fica na conta." />
+                  <FicaNoCaixa rotulo="Total" vendas={r.faturamento} retiradas={rs.total} forte explica="Tudo o que foi vendido menos todas as saídas de caixa do período." />
                 </div>
                 {rs.semForma > 0 && <p className="text-xs text-texto-suave">{moeda(rs.semForma)} em retiradas antigas, sem dinheiro/PIX informado: entram só no total.</p>}
                 {saidasQ.erro && <p className="text-xs text-perigo">Não deu para ler as retiradas: {saidasQ.erro}</p>}
@@ -295,6 +301,18 @@ function GestaoVendas() {
               ]}
             />
 
+            <p className="-mt-2 text-xs text-texto-suave">
+              {
+                {
+                  vendas: "Cada venda do período: toque para ver os itens, cancelar ou excluir.",
+                  dia: "Vendido, ganho e quanto entrou em cada forma, dia a dia.",
+                  hora: "Em que horário mais se vende (soma de todos os dias do período).",
+                  produto: "Quanto cada produto vendeu: unidades, total, custo, ganho e margem.",
+                  categoria: "O mesmo, somado por categoria de produto.",
+                  vendedor: "Quanto cada pessoa vendeu no PDV.",
+                }[visao]
+              }
+            </p>
             {visao === "vendas" &&
               (filtrado.vendas.length === 0 ? (
                 <Vazio icone={Receipt} titulo="Nenhuma venda">
@@ -396,6 +414,7 @@ function GestaoVendas() {
         )}
       </div>
 
+      {saidaAberta && <SaidaCaixaDialogo aoFechar={() => setSaidaAberta(false)} />}
       {verSaidas && <RetiradasDialogo saidas={saidas} periodo={textoPeriodo} aoFechar={() => setVerSaidas(false)} />}
       {ver && <DetalheVenda venda={ver} aoFechar={() => setVer(null)} />}
       <Confirmar
@@ -435,17 +454,18 @@ function GestaoVendas() {
   );
 }
 
-function Bloco({ rotulo, valor, detalhe, destaque, tom }: { rotulo: string; valor: string; detalhe?: string; destaque?: boolean; tom?: "sucesso" | "perigo" }) {
+function Bloco({ rotulo, valor, detalhe, destaque, tom, explica }: { rotulo: string; valor: string; detalhe?: string; destaque?: boolean; tom?: "sucesso" | "perigo"; explica?: string }) {
   return (
     <Card className={cn("p-4", destaque && "border-amarelo bg-amarelo/10")}>
       <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
       <p className={cn("mt-1 text-xl font-bold text-verde tabular-nums sm:text-2xl", tom === "sucesso" && "text-sucesso", tom === "perigo" && "text-perigo")}>{valor}</p>
       {detalhe && <p className="mt-0.5 text-xs text-texto-suave">{detalhe}</p>}
+      {explica && <p className="mt-2 border-t border-linha pt-2 text-xs leading-snug text-texto-suave/90">{explica}</p>}
     </Card>
   );
 }
 
-function Forma({ icone, rotulo, valor, total }: { icone: ReactNode; rotulo: string; valor: number; total: number }) {
+function Forma({ icone, rotulo, valor, total, explica }: { icone: ReactNode; rotulo: string; valor: number; total: number; explica?: string }) {
   const parte = total > 0 ? (valor / total) * 100 : 0;
   return (
     <div className="min-w-0 rounded-xl border border-linha p-3">
@@ -457,6 +477,7 @@ function Forma({ icone, rotulo, valor, total }: { icone: ReactNode; rotulo: stri
         <div className="h-full rounded-full bg-amarelo" style={{ width: `${Math.min(100, parte)}%` }} />
       </div>
       <p className="mt-0.5 text-xs text-texto-suave">{numero(parte, 1)}% do total</p>
+      {explica && <p className="mt-1 text-xs leading-snug text-texto-suave/90">{explica}</p>}
     </div>
   );
 }
@@ -574,15 +595,16 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaGestao; aoFechar: () =>
   );
 }
 
-function FicaNoCaixa({ rotulo, vendas, retiradas, forte }: { rotulo: string; vendas: number; retiradas: number; forte?: boolean }) {
+function FicaNoCaixa({ rotulo, vendas, retiradas, forte, explica }: { rotulo: string; vendas: number; retiradas: number; forte?: boolean; explica?: string }) {
   const fica = vendas - retiradas;
   return (
     <div className="min-w-0 rounded-lg border border-linha bg-superficie p-2.5">
       <p className="text-xs text-texto-suave">{rotulo}</p>
       <p className={cn("text-lg font-bold tabular-nums", fica < 0 ? "text-perigo" : "text-verde", forte && "text-xl")}>{moeda(fica)}</p>
       <p className="text-xs text-texto-suave tabular-nums">
-        vendas {moeda(vendas)} − retiradas {moeda(retiradas)}
+        vendas {moeda(vendas)} − saídas {moeda(retiradas)}
       </p>
+      {explica && <p className="mt-1 text-xs leading-snug text-texto-suave/90">{explica}</p>}
     </div>
   );
 }
