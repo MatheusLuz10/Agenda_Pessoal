@@ -380,7 +380,8 @@ function Formulario({
                 entrada por nota, o <strong>Maço</strong> conta 10 carteiras (200 cigarros).
               </p>
             )}
-            <Interruptor ligado={consumoInterno} aoMudar={setConsumoInterno} rotulo="Consumo interno (não é vendido)" />
+            {/* a aba Consumo interno saiu do app: o interruptor só aparece para tirar um produto antigo de lá */}
+            {produto?.consumo_interno && <Interruptor ligado={consumoInterno} aoMudar={setConsumoInterno} rotulo="Consumo interno (não é vendido)" />}
             {consumoInterno && (
               <p className="text-xs text-texto-suave">
                 Fica no estoque normalmente (entradas, saídas e custo), mas sem preço de venda: não aparece no PDV, no Braseiro nem no cardápio.

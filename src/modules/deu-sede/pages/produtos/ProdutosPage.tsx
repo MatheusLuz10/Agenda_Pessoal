@@ -225,7 +225,8 @@ export function ProdutosPage() {
   const [status, setStatus] = useGuardado<FiltroStatus>("status", "ativos");
   const [filtroEstoque, setFiltroEstoque] = useGuardado<FiltroEstoque>("estoque", "todos");
   const [params, setParams] = useSearchParams();
-  const aba: Aba = params.get("aba") === ABA_INTERNO ? "interno" : params.get("aba") === ABA_COMBO ? "combo" : "produtos";
+  // a aba Consumo interno saiu do app: ?aba=consumo-interno abre a aba Produtos
+  const aba = (params.get("aba") === ABA_COMBO ? "combo" : "produtos") as Aba;
   const [novoCombo, setNovoCombo] = useState(false);
   const [filtrosAbertos, setFiltrosAbertos] = useGuardado("abertos", false);
   // fornecedor: "" = todos, "sem" = sem fornecedor, ou o id (classificar por fornecedor)
@@ -355,7 +356,6 @@ export function ProdutosPage() {
   const filtrando = busca !== "" || categoria !== "" || status !== "ativos" || filtroEstoque !== "todos" || filtroFornecedor !== "";
   const marcados = todas.filter(({ p }) => selecionados.has(p.id));
   const algumAtivo = marcados.some(({ p }) => p.ativo);
-  const todosInternos = marcados.length > 0 && marcados.every(({ p }) => p.consumo_interno);
   const todosMarcados = lista.length > 0 && lista.every(({ p }) => selecionados.has(p.id));
 
   function limparFiltros() {
@@ -412,24 +412,6 @@ export function ProdutosPage() {
     setResultado({ tom: r.inativados.length ? "atencao" : "sucesso", texto: partes.join(" ") || "Nada a excluir." });
     setSelecionados(new Set());
     setExcluindo(null);
-  }
-
-  async function alternarConsumoInterno() {
-    setErroAcao(null);
-    const valor = !todosInternos;
-    try {
-      await executar("definir_consumo_interno", { ids: marcados.map(({ p }) => p.id), consumo_interno: valor });
-      const n = marcados.length;
-      setResultado({
-        tom: "sucesso",
-        texto: valor
-          ? `${n} ${n === 1 ? "produto foi" : "produtos foram"} para a aba Consumo interno (sem preço de venda; ${n === 1 ? "continua" : "continuam"} no estoque).`
-          : `${n} ${n === 1 ? "produto voltou" : "produtos voltaram"} para a aba Produtos. Defina o preço de venda.`,
-      });
-      setSelecionados(new Set());
-    } catch (e) {
-      setErroAcao((e as Error).message);
-    }
   }
 
   async function alternarAtivo() {
@@ -507,7 +489,6 @@ export function ProdutosPage() {
       aoMudar={mudarAba}
       opcoes={[
         { valor: "produtos", rotulo: `Produtos (${porAba.produtos})` },
-        { valor: "interno", rotulo: `Consumo interno (${porAba.interno})` },
         { valor: "combo", rotulo: `COMBO (${qtdCombos})` },
       ]}
     />
@@ -670,8 +651,6 @@ export function ProdutosPage() {
               {filtrando && " (só os da lista, pelos filtros)"}.
               {totais.semVenda > 0 && ` ${totais.semVenda} sem preço de venda (custo de ${moeda(totais.custoSemVenda)} fora do lucro).`}
               {totais.semCusto > 0 && ` ${totais.semCusto} sem custo (venda de ${moeda(totais.vendaSemCusto)} fora do lucro).`}
-              {porAba.interno > 0 &&
-                ` O consumo interno fica na aba própria (${porAba.interno} ${porAba.interno === 1 ? "produto" : "produtos"}${porAba.custoInterno > 0 ? `, custo de ${moeda(porAba.custoInterno)} no estoque` : ""}).`}
             </p>
           </section>
           )}
@@ -724,9 +703,6 @@ export function ProdutosPage() {
               )}
               <Button size="sm" onClick={fazerPedido} title="Abre o pedido de compra já com os produtos marcados">
                 <ShoppingCart className="size-4" /> Fazer pedido
-              </Button>
-              <Button variant="contorno" size="sm" onClick={alternarConsumoInterno}>
-                <Coffee className="size-4" /> {todosInternos ? "Voltar a vender" : "Consumo interno"}
               </Button>
               <Button variant="contorno" size="sm" onClick={alternarAtivo}>
                 {algumAtivo ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {algumAtivo ? "Desativar" : "Reativar"}
