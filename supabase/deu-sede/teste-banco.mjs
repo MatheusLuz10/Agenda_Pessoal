@@ -2511,5 +2511,31 @@ await as(LEITOR);
 await rpcErr("leitor não renomeia", "comanda_renomear", { id: m78.id, nome: "X" }, /permissão/);
 await asSuper();
 
+console.log("\n80) FECHAR O CAIXA DO DIA (0076)");
+await as(ADMIN);
+const pv79a = await rpcOk("prévia do dia", "caixa_fechamento_previa", {});
+const p79 = await rpcOk("produto 79", "salvar_produto", { nome: "Cerveja 79", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+await rpcOk("entrada 79", "registrar_movimento_estoque", { produto_id: p79.id, tipo: "entrada", quantidade: 20, custo: 5 });
+await rpcOk("venda 79 em dinheiro R$ 30", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000f079", forma_pagamento: "dinheiro", itens: [{ produto_id: p79.id, quantidade: 3, preco_unitario: 10 }] });
+await rpcOk("venda 79 no PIX R$ 20", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000f179", forma_pagamento: "pix", itens: [{ produto_id: p79.id, quantidade: 2, preco_unitario: 10 }] });
+await rpcOk("saída de caixa R$ 15 em dinheiro", "registrar_saida_caixa", { valor: 15, motivo: "servico", descricao: "(Dinheiro) frete" });
+const pv79 = await rpc("caixa_fechamento_previa", {});
+num(pv79.vendas_dinheiro) === num(pv79a.vendas_dinheiro) + 30 && num(pv79.vendas_pix) === num(pv79a.vendas_pix) + 20 && num(pv79.saidas_dinheiro) >= 15
+  ? pass("prévia: dinheiro +30, PIX +20, saída aparece") : bad("prévia", JSON.stringify(pv79));
+const fc79a = await rpcOk("fecha o dia: troco 50, contou 50 + dinheiro do dia", "caixa_fechar", { troco_inicial: 50, contado_dinheiro: 50 + num(pv79.vendas_dinheiro), fica_na_gaveta: 50, quem: "Matheus" });
+fc79a && num(fc79a.esperado_dinheiro) === 50 + num(pv79.vendas_dinheiro) && num(fc79a.diferenca) === 0 ? pass("esperado = troco + vendas em dinheiro (a saída não entra); diferença 0") : bad("fechar", JSON.stringify(fc79a));
+await rpcOk("venda depois do fechamento", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000f279", forma_pagamento: "dinheiro", itens: [{ produto_id: p79.id, quantidade: 1, preco_unitario: 10 }] });
+num((await rpc("caixa_fechamento_previa", {})).vendas_depois_do_fechamento) === 1 ? pass("avisa 1 venda depois do fechamento") : bad("vendas depois");
+const fc79b = await rpcOk("fecha de novo (faltaram R$ 5)", "caixa_fechar", { troco_inicial: 50, contado_dinheiro: 50 + num(pv79.vendas_dinheiro) + 10 - 5, fica_na_gaveta: 40 });
+fc79b && num(fc79b.diferenca) === -5 && fc79b.historico.length === 1 ? pass("diferença −5 e o fechamento anterior fica no histórico") : bad("refechar", JSON.stringify(fc79b));
+await rpcErr("fica na gaveta maior que o contado", "caixa_fechar", { troco_inicial: 0, contado_dinheiro: 10, fica_na_gaveta: 20 }, /maior que o contado/);
+await rpcErr("dia que ainda não chegou", "caixa_fechar", { dia: "2099-01-01", contado_dinheiro: 0 }, /ainda não chegou/);
+(await rpc("caixa_fechamentos", {})).length >= 1 ? pass("lista dos fechamentos") : bad("lista fechamentos");
+await asSuper();
+await expectErr("fechamento não se apaga", "delete from deusede.caixa_fechamentos", /não se apaga/);
+await as(LEITOR);
+await rpcErr("leitor não fecha caixa", "caixa_fechar", { contado_dinheiro: 0 }, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

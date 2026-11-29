@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Undo2 } from "lucide-react";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -9,8 +9,6 @@ import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { dataHoraBR, lerDecimal, moeda } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
-import { periodoDoAtalho } from "@/modules/deu-sede/domain/periodo";
-import { resumir, type DadosGestao } from "@/modules/deu-sede/domain/gestaoVendas";
 import { descricaoComForma, lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +35,7 @@ interface Saida {
 }
 
 export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
-  const { confirmarComSenha, pedirSenha } = useSenha();
+  const { confirmarComSenha, pedirSenha, operador } = useSenha();
   const hoje = useConsulta<Saida[]>("listar_saidas_caixa", {});
   // saldo do caixa agora (0073; sem a migração ou sem acesso ao financeiro, não aparece)
   const saldoQ = useConsulta<{ saldo: number | null }>("saldo_caixa_pdv", {});
@@ -54,19 +52,6 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
   const validas = saidas.filter((s) => !s.estornada);
   const totalHoje = validas.reduce((t, s) => t + Number(s.valor), 0);
   const totalForma = (f: FormaSaida) => validas.filter((s) => lerFormaSaida(s.descricao).forma === f).reduce((t, s) => t + Number(s.valor), 0);
-  // vendas de hoje por forma (as mesmas contas da Gestão de vendas, "Hoje"): quanto fica depois das retiradas
-  const dia = useMemo(() => periodoDoAtalho("hoje"), []);
-  const vendasHoje = useConsulta<DadosGestao>("gestao_vendas", { de: dia.de, ate: dia.ate });
-  const entrou = useMemo(() => {
-    if (!vendasHoje.dados || vendasHoje.erro) return null;
-    const r = resumir(vendasHoje.dados.vendas, vendasHoje.dados.itens);
-    return { dinheiro: r.porForma.dinheiro, pix: r.porForma.pix };
-  }, [vendasHoje.dados, vendasHoje.erro]);
-  const fica = entrou ? { dinheiro: entrou.dinheiro - totalForma("dinheiro"), pix: entrou.pix - totalForma("pix") } : null;
-  // depois desta retirada (enquanto digita)
-  const ficaDepois =
-    fica && forma && valorDigitado !== null && valorDigitado > 0 ? { ...fica, [forma]: fica[forma] - valorDigitado } : null;
-
   async function salvar() {
     const v = lerDecimal(valor);
     if (v === null || Number.isNaN(v) || v <= 0) return setErro("Informe o valor da saída.");
@@ -76,12 +61,8 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
     if (!(await confirmarComSenha(`Saída de ${moeda(v)} do caixa (${ROTULO_FORMA_SAIDA[forma]})`))) return;
     setSalvando(true);
     try {
-      await executar("registrar_saida_caixa", { valor: v, motivo, descricao: descricaoComForma(forma, descricao) });
-      const depois = fica ? { ...fica, [forma]: fica[forma] - v } : null;
-      setAviso(
-        `Saída de ${moeda(v)} em ${ROTULO_FORMA_SAIDA[forma]} lançada. O saldo do caixa já desconta.` +
-          (depois ? ` Hoje fica em dinheiro ${moeda(depois.dinheiro)} e em PIX ${moeda(depois.pix)}.` : ""),
-      );
+      await executar("registrar_saida_caixa", { valor: v, motivo, descricao: descricaoComForma(forma, [descricao.trim(), operador?.nome ? `por ${operador.nome}` : ""].filter(Boolean).join(" · ")) });
+      setAviso(`Saída de ${moeda(v)} em ${ROTULO_FORMA_SAIDA[forma]} lançada${operador?.nome ? ` por ${operador.nome}` : ""}. Saiu do saldo total do caixa (as vendas do dia não mudam).`);
       setValor("");
       setDescricao("");
       setForma(null);
@@ -128,7 +109,7 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
       <div className="grid gap-3">
         {saldo !== null && (
           <div className="flex items-center justify-between rounded-xl border border-linha bg-offwhite px-3 py-2 text-sm">
-            <span className="text-texto-suave">Saldo em caixa agora</span>
+            <span className="text-texto-suave">Saldo total em caixa agora</span>
             <span className="text-right">
               <strong className={cn("tabular-nums", saldo < 0 ? "text-perigo" : "text-verde")}>{moeda(saldo)}</strong>
               {valorDigitado !== null && valorDigitado > 0 && (
@@ -175,7 +156,8 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
             {(id) => (
               <Input
                 id={id}
-                maxLength={189}
+                // o banco aceita 200 letras: "(Dinheiro) " + descrição + " · por <nome>"
+                maxLength={189 - (operador?.nome ? ` · por ${operador.nome}`.length : 0)}
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
                 placeholder={motivo === "compra_mercadoria" ? "Ex.: gelo, carvão" : motivo === "servico" ? "Ex.: frete, conserto" : "Ex.: troco para o banco"}
@@ -183,13 +165,7 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
             )}
           </Campo>
         </div>
-        {ficaDepois && forma && (
-          <p className="rounded-xl border border-linha px-3 py-2 text-sm text-verde">
-            Depois desta retirada, hoje fica em dinheiro <strong className={cn("tabular-nums", ficaDepois.dinheiro < 0 && "text-perigo")}>{moeda(ficaDepois.dinheiro)}</strong> e em PIX{" "}
-            <strong className={cn("tabular-nums", ficaDepois.pix < 0 && "text-perigo")}>{moeda(ficaDepois.pix)}</strong>.
-          </p>
-        )}
-        <p className="text-xs text-texto-suave">A saída desconta do Saldo do caixa e pede a senha do ADM.</p>
+        <p className="text-xs text-texto-suave">A saída sai do saldo total do caixa (não das vendas do dia), fica registrada com data, hora e quem lançou, e pede a senha do ADM.</p>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
 
@@ -203,22 +179,6 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
               <span>Dinheiro {moeda(totalForma("dinheiro"))}</span>
               <span>PIX {moeda(totalForma("pix"))}</span>
             </p>
-          )}
-          {fica && entrou && (
-            <div className="grid gap-1.5 rounded-xl border border-linha bg-offwhite/60 p-3">
-              <p className="text-sm font-semibold text-verde">Hoje, depois das retiradas, fica</p>
-              <div className="grid grid-cols-2 gap-2">
-                {(["dinheiro", "pix"] as const).map((f) => (
-                  <div key={f} className="rounded-lg border border-linha bg-superficie p-2">
-                    <p className="text-xs text-texto-suave">Em {ROTULO_FORMA_SAIDA[f]}</p>
-                    <p className={cn("text-lg font-bold tabular-nums", fica[f] < 0 ? "text-perigo" : "text-verde")}>{moeda(fica[f])}</p>
-                    <p className="text-xs text-texto-suave tabular-nums">
-                      vendas {moeda(entrou[f])} − retiradas {moeda(totalForma(f))}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
           {saidas.length === 0 ? (
             <p className="text-sm text-texto-suave">Nenhuma saída hoje.</p>

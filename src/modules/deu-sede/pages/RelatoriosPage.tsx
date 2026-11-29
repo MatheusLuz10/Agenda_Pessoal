@@ -157,12 +157,9 @@ export function RelatoriosPage() {
           ["Canceladas", String(resumo.canceladas)],
           ["Entrou em dinheiro", moeda(Number(resumo.por_forma?.dinheiro ?? 0))],
           ["Entrou em PIX", moeda(Number(resumo.por_forma?.pix ?? 0))],
-          ["Retiradas do caixa em dinheiro", moeda(rs.dinheiro)],
-          ["Retiradas do caixa em PIX", moeda(rs.pix)],
+          ["Saídas de caixa em dinheiro (saem do saldo total)", moeda(rs.dinheiro)],
+          ["Saídas de caixa em PIX (saem do saldo total)", moeda(rs.pix)],
           ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
-          ["Fica em dinheiro (vendas − retiradas)", moeda(Number(resumo.por_forma?.dinheiro ?? 0) - rs.dinheiro)],
-          ["Fica em PIX (vendas − retiradas)", moeda(Number(resumo.por_forma?.pix ?? 0) - rs.pix)],
-          ["Total vendido − todas as retiradas", moeda(Number(resumo.total) - rs.total)],
         ],
         tabelas: [{
           titulo: "Vendas do PDV",
@@ -170,7 +167,7 @@ export function RelatoriosPage() {
           linhas: linhas.map((v) => [v.numero_formatado, v.data, v.cliente || "Consumidor final", ROTULO_PAGAMENTO[v.forma_pagamento] ?? v.forma_pagamento, v.status === "concluida" ? "Concluída" : "Cancelada", v.qtd_itens, v.desconto, v.total]),
           totais: ["Total", null, null, null, null, linhas.reduce((s, v) => s + Number(v.qtd_itens), 0), resumo.descontos, resumo.total],
         }, {
-          titulo: "Retiradas do caixa (saídas do PDV)",
+          titulo: "Saídas de caixa (data, hora e quem lançou)",
           colunas: [{ titulo: "Data e hora" }, { titulo: "Forma" }, { titulo: "Descrição" }, { titulo: "Quem" }, { titulo: "Situação" }, { titulo: "Valor", formato: "moeda" }],
           linhas: saidas.map((x) => {
             const { forma, texto } = lerFormaSaida(x.descricao);
@@ -407,11 +404,11 @@ function VerVendas({ vendas, resumo, retiradas }: { vendas: VendaResumo[]; resum
         <Tile rotulo="Vendas canceladas" valor={String(resumo.canceladas)} />
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Tile rotulo="Retiradas em dinheiro" valor={moeda(retiradas.dinheiro)} />
-        <Tile rotulo="Retiradas em PIX" valor={moeda(retiradas.pix)} />
-        <Tile rotulo="Fica em dinheiro" valor={moeda(din - retiradas.dinheiro)} />
-        <Tile rotulo="Fica em PIX" valor={moeda(pix - retiradas.pix)} />
-        <Tile rotulo="Vendido − retiradas" valor={moeda(Number(resumo.total) - retiradas.total)} />
+        <Tile rotulo="Saídas em dinheiro" valor={moeda(retiradas.dinheiro)} />
+        <Tile rotulo="Saídas em PIX" valor={moeda(retiradas.pix)} />
+        <Tile rotulo="Entrou em dinheiro" valor={moeda(din)} />
+        <Tile rotulo="Entrou em PIX" valor={moeda(pix)} />
+        <Tile rotulo="Saídas de caixa (do saldo total)" valor={moeda(retiradas.total)} />
       </div>
       <Secao titulo="Vendas do PDV no período" semPadding>
         <Tabela pesquisa="Pesquisar número, cliente, pagamento ou status">
