@@ -52,6 +52,9 @@ function GestaoVendas() {
   const saidasQ = useConsulta<SaidaCaixaLinha[]>("listar_saidas_caixa", { de: periodo.de, ate: periodo.ate });
   const saidas = useMemo(() => (Array.isArray(saidasQ.dados) ? saidasQ.dados : []), [saidasQ.dados]);
   const rs = useMemo(() => resumirSaidas(saidas), [saidas]);
+  // saldo total do caixa (0073): as saídas saem daqui, não das vendas do dia
+  const saldoQ = useConsulta<{ saldo: number | null }>("saldo_caixa_pdv", {});
+  const saldoTotal = saldoQ.erro || saldoQ.dados?.saldo === null || saldoQ.dados?.saldo === undefined ? null : Number(saldoQ.dados.saldo);
   const [verSaidas, setVerSaidas] = useState(false);
   const [saidaAberta, setSaidaAberta] = useState(false);
   const [exportando, setExportando] = useState<string | null>(null);
@@ -105,12 +108,10 @@ function GestaoVendas() {
         ["Descontos dados", moeda(r.descontos)],
         ...FORMAS.filter((x) => r.porForma[x.valor] > 0 || x.valor !== "outro").map((x) => [`Entrou em ${x.rotulo}`, moeda(r.porForma[x.valor])] as [string, string]),
         ["Cartão (débito + crédito)", moeda(r.cartao)],
-        ["Retiradas do caixa em dinheiro (saídas do PDV)", moeda(rs.dinheiro)],
-        ["Retiradas do caixa em PIX (saídas do PDV)", moeda(rs.pix)],
+        ["Saídas de caixa em dinheiro (saem do saldo total)", moeda(rs.dinheiro)],
+        ["Saídas de caixa em PIX (saem do saldo total)", moeda(rs.pix)],
         ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
-        ["Fica em dinheiro (vendas − retiradas)", moeda(r.porForma.dinheiro - rs.dinheiro)],
-        ["Fica em PIX (vendas − retiradas)", moeda(r.porForma.pix - rs.pix)],
-        ["Total vendido − todas as retiradas", moeda(r.faturamento - rs.total)],
+        ["Saldo total em caixa (agora)", saldoTotal === null ? "—" : moeda(saldoTotal)],
         ["Fretes de entrega (fora do caixa)", `${moeda(r.fretes)} (${r.qtdEntregas} entregas)`],
         ["Vendas canceladas", `${r.canceladas} (${moeda(r.valorCancelado)})`],
       ],
@@ -123,7 +124,7 @@ function GestaoVendas() {
           totais: ["Total", r.qtdVendas, r.faturamento, r.ganho, ...FORMAS.map((x) => r.porForma[x.valor])],
         },
         {
-          titulo: "Retiradas do caixa (saídas do PDV)",
+          titulo: "Saídas de caixa (data, hora e quem lançou)",
           colunas: [{ titulo: "Data e hora" }, { titulo: "Forma" }, { titulo: "Descrição" }, { titulo: "Quem" }, { titulo: "Situação" }, { titulo: "Valor", formato: "moeda" }],
           linhas: saidas.map((x) => {
             const { forma, texto } = lerFormaSaida(x.descricao);
@@ -266,16 +267,26 @@ function GestaoVendas() {
               <div className="mt-3 grid gap-2 rounded-xl border border-linha bg-offwhite/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-verde">
-                    <HandCoins className="mr-1 inline size-4 align-[-3px]" /> Fica no caixa (vendas − saídas de caixa)
+                    <HandCoins className="mr-1 inline size-4 align-[-3px]" /> Caixa
                   </p>
                   <Button size="sm" variant="contorno" onClick={() => setVerSaidas(true)}>
                     Ver retiradas ({rs.quantidade})
                   </Button>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <FicaNoCaixa rotulo="Dinheiro" vendas={r.porForma.dinheiro} retiradas={rs.dinheiro} explica="Dinheiro das vendas menos as saídas em dinheiro: o que deve ter na gaveta." />
-                  <FicaNoCaixa rotulo="PIX" vendas={r.porForma.pix} retiradas={rs.pix} explica="PIX das vendas menos as saídas por PIX: o que fica na conta." />
-                  <FicaNoCaixa rotulo="Total" vendas={r.faturamento} retiradas={rs.total} forte explica="Tudo o que foi vendido menos todas as saídas de caixa do período." />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="min-w-0 rounded-lg border border-linha bg-superficie p-2.5">
+                    <p className="text-xs text-texto-suave">Saldo total em caixa (agora)</p>
+                    <p className={cn("text-xl font-bold tabular-nums", (saldoTotal ?? 0) < 0 ? "text-perigo" : "text-verde")}>{saldoTotal === null ? "—" : moeda(saldoTotal)}</p>
+                    <p className="mt-1 text-xs leading-snug text-texto-suave/90">Tudo o que as vendas do PDV colocaram no caixa desde o início, menos todas as saídas de caixa. Não depende do período escolhido.</p>
+                  </div>
+                  <div className="min-w-0 rounded-lg border border-linha bg-superficie p-2.5">
+                    <p className="text-xs text-texto-suave">Saídas de caixa no período</p>
+                    <p className="text-xl font-bold text-perigo tabular-nums">{moeda(rs.total)}</p>
+                    <p className="text-xs text-texto-suave tabular-nums">
+                      dinheiro {moeda(rs.dinheiro)} · PIX {moeda(rs.pix)}
+                    </p>
+                    <p className="mt-1 text-xs leading-snug text-texto-suave/90">Saem do saldo total em caixa, não das vendas do dia: os valores de venda acima não mudam. Cada saída fica com data, hora e quem lançou.</p>
+                  </div>
                 </div>
                 {rs.semForma > 0 && <p className="text-xs text-texto-suave">{moeda(rs.semForma)} em retiradas antigas, sem dinheiro/PIX informado: entram só no total.</p>}
                 {saidasQ.erro && <p className="text-xs text-perigo">Não deu para ler as retiradas: {saidasQ.erro}</p>}
@@ -592,20 +603,6 @@ function DetalheVenda({ venda, aoFechar }: { venda: VendaGestao; aoFechar: () =>
         </div>
       )}
     </Dialogo>
-  );
-}
-
-function FicaNoCaixa({ rotulo, vendas, retiradas, forte, explica }: { rotulo: string; vendas: number; retiradas: number; forte?: boolean; explica?: string }) {
-  const fica = vendas - retiradas;
-  return (
-    <div className="min-w-0 rounded-lg border border-linha bg-superficie p-2.5">
-      <p className="text-xs text-texto-suave">{rotulo}</p>
-      <p className={cn("text-lg font-bold tabular-nums", fica < 0 ? "text-perigo" : "text-verde", forte && "text-xl")}>{moeda(fica)}</p>
-      <p className="text-xs text-texto-suave tabular-nums">
-        vendas {moeda(vendas)} − saídas {moeda(retiradas)}
-      </p>
-      {explica && <p className="mt-1 text-xs leading-snug text-texto-suave/90">{explica}</p>}
-    </div>
   );
 }
 
