@@ -130,6 +130,9 @@ export type FuncaoRPC =
   | "comanda_fechar"
   | "comanda_config_salvar"
   | "comanda_renomear"
+  | "caixa_fechamento_previa"
+  | "caixa_fechar"
+  | "caixa_fechamentos"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -210,6 +213,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_fechar: "0072_comandas_mesas.sql",
   comanda_config_salvar: "0072_comandas_mesas.sql",
   comanda_renomear: "0075_comanda_nome.sql",
+  caixa_fechamento_previa: "0076_fechar_caixa.sql",
+  caixa_fechar: "0076_fechar_caixa.sql",
+  caixa_fechamentos: "0076_fechar_caixa.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",

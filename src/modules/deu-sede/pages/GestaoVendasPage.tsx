@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Banknote, CreditCard, FileDown, HandCoins, FileSpreadsheet, FileText, QrCode, Receipt, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
+import { Banknote, CreditCard, FileDown, HandCoins, Lock, FileSpreadsheet, FileText, QrCode, Receipt, SlidersHorizontal, Trash2, Truck, X } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
@@ -20,6 +20,7 @@ import { lerFormaSaida, resumirSaidas, ROTULO_FORMA_SAIDA, type SaidaCaixaLinha 
 import { AreaProtegida, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
+import { FecharCaixaDialogo } from "@/modules/deu-sede/pages/FecharCaixa";
 
 // GESTÃO DE VENDAS DO PDV (0067): filtros, ganho, quanto entrou em cada
 // forma de pagamento, resumos por dia/hora/produto/categoria/vendedor,
@@ -57,6 +58,7 @@ function GestaoVendas() {
   const saldoTotal = saldoQ.erro || saldoQ.dados?.saldo === null || saldoQ.dados?.saldo === undefined ? null : Number(saldoQ.dados.saldo);
   const [verSaidas, setVerSaidas] = useState(false);
   const [saidaAberta, setSaidaAberta] = useState(false);
+  const [fechandoCaixa, setFechandoCaixa] = useState(false);
   const [exportando, setExportando] = useState<string | null>(null);
   const [erroExport, setErroExport] = useState<string | null>(null);
   const [ver, setVer] = useState<VendaGestao | null>(null);
@@ -177,7 +179,10 @@ function GestaoVendas() {
         description="Vendas do PDV: quanto vendeu, quanto ganhou e quanto entrou em dinheiro, PIX e cartão. Filtre e gere o relatório."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setSaidaAberta(true)} title="Lançar dinheiro que saiu do caixa (compra de mercadoria, serviço, outros)">
+            <Button onClick={() => setFechandoCaixa(true)} title="Conferir o dinheiro da gaveta e fechar o caixa do dia">
+              <Lock className="size-4" /> Fechar caixa
+            </Button>
+            <Button variant="contorno" onClick={() => setSaidaAberta(true)} title="Lançar dinheiro que saiu do caixa (compra de mercadoria, serviço, outros)">
               <HandCoins className="size-4" /> Saída de caixa
             </Button>
             <Button variant="contorno" disabled={!r || !!exportando} onClick={() => void exportar("pdf")}>
@@ -426,6 +431,7 @@ function GestaoVendas() {
       </div>
 
       {saidaAberta && <SaidaCaixaDialogo aoFechar={() => setSaidaAberta(false)} />}
+      {fechandoCaixa && <FecharCaixaDialogo aoFechar={() => setFechandoCaixa(false)} />}
       {verSaidas && <RetiradasDialogo saidas={saidas} periodo={textoPeriodo} aoFechar={() => setVerSaidas(false)} />}
       {ver && <DetalheVenda venda={ver} aoFechar={() => setVer(null)} />}
       <Confirmar
