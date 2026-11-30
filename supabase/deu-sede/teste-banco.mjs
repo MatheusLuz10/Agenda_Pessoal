@@ -2109,5 +2109,34 @@ const x82 = await rpcOk("excluir produto de vez continua funcionando", "excluir_
 x82?.excluidos?.includes("Junta 82 destino") ? pass("produto excluído") : bad("excluir de vez", JSON.stringify(x82));
 await asSuper();
 
+console.log("\n83) CHURRASQUINHO PUXA O PREÇO DO PRODUTO (0079)");
+await as(ADMIN);
+const es83 = await rpcOk("produto Espetinho 81 (R$ 15)", "salvar_produto", { nome: "Espetinho 81", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
+const cat83 = await rpc("churrasquinho_catalogo", { todos: true });
+cat83.produtos.some((x) => x.id === es83.id) ? pass("lista o espetinho para ligar") : bad("produtos para ligar", JSON.stringify(cat83.produtos));
+await rpcOk("liga o tipo Simples ao Espetinho 81", "churrasquinho_salvar", { tipos: cat83.tipos.filter((t) => t.ativo).map((t) => ({ ...t, produto_id: t.codigo === "simples" ? es83.id : null })), sabores: cat83.sabores.filter((x) => x.ativo) });
+let s83 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s83.preco) === 15 && s83.produto_nome === "Espetinho 81" ? pass("Simples vale R$ 15 (preço do produto)") : bad("preço do produto", JSON.stringify(s83));
+await rpcOk("muda o preço do produto para R$ 16", "salvar_produto", { ...es83, preco_venda: 16 });
+s83 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s83.preco) === 16 ? pass("mudou em Produtos, o churrasquinho muda junto") : bad("seguir produto", JSON.stringify(s83));
+const est83 = await one(`select count(*) c from deusede.estoque_movimentos where produto_id = '${es83.id}'`);
+num(est83.c) === 0 ? pass("o churrasquinho não mexe no estoque do produto") : bad("estoque mexeu");
+const rep83 = await rpcOk("produto repetido Espetinho 83 (R$ 18)", "salvar_produto", { nome: "Espetinho 83 repetido", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 18 });
+let c83 = await rpc("churrasquinho_catalogo", { todos: true });
+const ligar83 = (cat, cod, prod) => ({ tipos: cat.tipos.filter((t) => t.ativo).map((t) => ({ ...t, preco: t.preco_proprio, produto_id: t.codigo === cod ? prod : t.produto_id })), sabores: cat.sabores.filter((x) => x.ativo) });
+await rpcOk("liga o Simples ao repetido", "churrasquinho_salvar", ligar83(c83, "simples", rep83.id));
+await rpcOk("junta o repetido no Espetinho 81", "juntar_produtos", { origem_id: rep83.id, destino_id: es83.id });
+s83 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+s83.produto_id === es83.id && num(s83.preco) === 16 ? pass("juntar produtos leva a ligação do churrasquinho para o que fica") : bad("juntar e ligação", JSON.stringify(s83));
+await rpcErr("preço próprio acima de R$ 1.000 é recusado mesmo com produto ligado", "churrasquinho_salvar", { tipos: [{ nome: "Simples", codigo: "simples", preco: 5000, produto_id: es83.id }], sabores: c83.sabores.filter((x) => x.ativo) }, /Preço inválido/);
+await rpcOk("desativa o Espetinho 81", "definir_ativo", { tabela: "produtos", id: es83.id, ativo: false });
+s83 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s83.preco) === num(s83.preco_proprio) && !s83.produto_nome ? pass("produto desativado: o Simples volta ao preço próprio") : bad("produto desativado", JSON.stringify(s83));
+c83 = await rpc("churrasquinho_catalogo", { todos: true });
+await rpcErr("não liga tipo a produto desativado", "churrasquinho_salvar", ligar83(c83, "simples", es83.id), /desativado/);
+await rpcOk("tira as ligações de teste", "churrasquinho_salvar", { tipos: c83.tipos.filter((t) => t.ativo).map((t) => ({ ...t, preco: t.preco_proprio, produto_id: null })), sabores: c83.sabores.filter((x) => x.ativo) });
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

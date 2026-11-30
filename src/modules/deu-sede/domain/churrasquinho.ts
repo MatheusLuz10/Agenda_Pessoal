@@ -10,6 +10,10 @@ export interface TipoChurrasquinho {
   descricao: string;
   ordem: number;
   ativo: boolean;
+  /** 0079: preço vem deste produto (o preço de venda dele); sem produto, vale o preço próprio */
+  produto_id?: string | null;
+  produto_nome?: string | null;
+  preco_proprio?: number;
 }
 export interface SaborChurrasquinho {
   id: string;
@@ -20,6 +24,8 @@ export interface SaborChurrasquinho {
 export interface CatalogoChurrasquinho {
   tipos: TipoChurrasquinho[];
   sabores: SaborChurrasquinho[];
+  /** 0079 (com "todos"): espetinhos cadastrados que podem dar o preço */
+  produtos?: { id: string; nome: string; preco_venda: number }[] | null;
 }
 
 export const PREFIXO_CHURRASQUINHO = "Churrasquinho";
