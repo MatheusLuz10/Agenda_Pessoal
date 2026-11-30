@@ -1089,359 +1089,6 @@ await asSuper();
 const pend = await one("select count(*)::int n from deusede.envios_offline");
 pend.n === 3 ? pass("3 envios recebidos guardados (o repetido não conta)") : bad("envios guardados", pend.n);
 
-console.log("\n35) BRASEIRO: cardápio na nuvem (0027)");
-await as(ADMIN);
-const card0 = await rpcOk("lê o cardápio", "braseiro_cardapio", {});
-const nCard = card0?.length ?? 0;
-nCard === 18 ? pass("cardápio inicial real: 11 espetos, 2 extras e 5 combos") : bad("cardápio inicial", nCard);
-card0?.[0]?.categoria === "espetinhos" && card0?.at(-1)?.categoria === "combos"
-  ? pass("na ordem: espetinhos primeiro, combos por último") : bad("ordem do cardápio", JSON.stringify(card0?.map((i) => i.categoria)));
-card0?.filter((i) => i.formatos).length === 10 ? pass("10 sabores vendidos em formatos (pão de alho só avulso)") : bad("sabores com formato", card0?.filter((i) => i.formatos).length);
-
-const novoBr = await rpcOk("cadastra item novo", "braseiro_salvar_item", {
-  nome: "  Espetinho de cupim ", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 12.5, desenho: "carne" });
-novoBr?.nome === "Espetinho de cupim" && num(novoBr?.preco) === 12.5 && novoBr?.esgotado === false
-  ? pass("item novo gravado (nome sem espaços sobrando, R$ 12,50)") : bad("item novo", JSON.stringify(novoBr));
-const editBr = await rpcOk("altera preço e marca esgotado", "braseiro_salvar_item", {
-  id: novoBr.id, nome: "Espetinho de cupim", descricao: "Cupim no bafo", categoria: "espetinhos", preco: 13, desenho: "carne", esgotado: true });
-num(editBr?.preco) === 13 && editBr?.esgotado === true && editBr?.id === novoBr.id ? pass("alteração gravada no mesmo item") : bad("alteração", JSON.stringify(editBr));
-(await rpc("braseiro_cardapio", {})).length === nCard + 1 ? pass("o cardápio ganha 1 item") : bad("cardápio depois de cadastrar");
-
-await rpcErr("nome curto é recusado", "braseiro_salvar_item", { nome: "x", categoria: "bebidas", preco: 5, desenho: "agua" }, /nome/);
-await rpcErr("categoria inválida é recusada", "braseiro_salvar_item", { nome: "Teste", categoria: "sobremesas", preco: 5, desenho: "agua" }, /categoria/);
-await rpcErr("preço negativo é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: -1, desenho: "agua" }, /preço/);
-await rpcErr("sem preço é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", desenho: "agua" }, /preço/);
-await rpcErr("desenho inválido é recusado", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: 5, desenho: "pizza" }, /desenho/);
-await rpcErr("alterar item que não existe", "braseiro_salvar_item", { id: "00000000-0000-0000-0000-000000000999", nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /não encontrado/);
-
-await as(LEITOR);
-(await rpc("braseiro_cardapio", {})).length === nCard + 1 ? pass("perfil consulta lê o cardápio") : bad("consulta não lê");
-await rpcErr("perfil consulta não altera o cardápio", "braseiro_salvar_item", { nome: "Teste", categoria: "bebidas", preco: 5, desenho: "agua" }, /administrador ou comprador/);
-await rpcErr("perfil consulta não apaga item", "braseiro_excluir_item", { id: novoBr.id }, /administrador ou comprador/);
-await expectErr("nem grava direto na tabela", "insert into deusede.braseiro_itens (nome, categoria, preco) values ('Direto', 'bebidas', 1)", /permission denied/);
-await as(SEM_PERFIL);
-(await rpc("braseiro_cardapio", {})).length === 0 ? pass("login sem perfil no DEU SEDE! não vê o cardápio") : bad("sem perfil vê o cardápio");
-
-await as(ADMIN);
-const exBr = await rpcOk("apaga o item", "braseiro_excluir_item", { id: novoBr.id });
-exBr?.excluido === true && (await rpc("braseiro_cardapio", {})).length === nCard ? pass("item apagado, cardápio volta ao tamanho de antes") : bad("apagar item");
-await rpcErr("apagar de novo avisa", "braseiro_excluir_item", { id: novoBr.id }, /não encontrado/);
-await asSuper();
-
-console.log("\n36) BRASEIRO: PDV do churrasquinho, bebidas vão para a DEU SEDE! (0031)");
-await as(ADMIN);
-const cardPdv = await rpc("braseiro_cardapio", {});
-const carne = cardPdv.find((i) => i.categoria === "espetinhos" && !i.esgotado);
-const farofa = cardPdv.find((i) => i.categoria === "acompanhamentos" && !i.esgotado);
-const bebBr = cardPdv.find((i) => i.categoria === "bebidas");
-const refriBr = await rpcOk("bebida da DEU SEDE! (refrigerante lata R$ 6,00)", "salvar_produto", {
-  nome: "Refri Lata Braseiro Teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 6 });
-await rpcOk("10 latas no estoque da DEU SEDE!", "registrar_movimento_estoque", { produto_id: refriBr.id, tipo: "entrada", quantidade: 10, custo: 3 });
-const painelAntes = await rpc("braseiro_painel", { dias: 30 });
-const chavePdv = "88888888-8888-4888-8888-888888888881";
-const vPdv = await rpcOk("venda: 2 espetinhos + 1 farofa + 3 refrigerantes", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: chavePdv, forma_pagamento: "pix",
-  itens: [{ item_id: carne.id, quantidade: 2 }, { item_id: farofa.id, quantidade: 1 }],
-  bebidas: [{ produto_id: refriBr.id, unidade_venda: "unidade", quantidade: 3 }] });
-const totalChurrasco = Math.round((num(carne.preco) * 2 + num(farofa.preco)) * 100) / 100;
-num(vPdv?.braseiro?.total) === totalChurrasco ? pass(`venda do Braseiro só com churrasquinho e acompanhamento (R$ ${totalChurrasco})`) : bad("total do Braseiro", JSON.stringify(vPdv?.braseiro));
-num(vPdv?.bebidas?.total) === 18 && vPdv?.bebidas?.cliente === "Churrasquinho (Braseiro)"
-  ? pass("bebidas viram venda da DEU SEDE! de R$ 18,00, cliente \"Churrasquinho (Braseiro)\"") : bad("venda das bebidas", JSON.stringify(vPdv?.bebidas && [vPdv.bebidas.total, vPdv.bebidas.cliente]));
-new RegExp(`^Vendida no churrasquinho \\(Braseiro\\) — comanda #${vPdv?.braseiro?.numero}$`).test(vPdv?.bebidas?.observacoes ?? "")
-  ? pass("observação de controle: \"Vendida no churrasquinho (Braseiro) — comanda #N\"") : bad("observação", vPdv?.bebidas?.observacoes);
-(await saldoDe(refriBr.id)) === 7 ? pass("baixa no estoque da DEU SEDE!: 10 − 3 = 7") : bad("estoque da bebida", await saldoDe(refriBr.id));
-(await one("select count(*)::int n from deusede.caixa_movimentos where venda_id = $1 and origem = 'venda' and valor = 18", [vPdv?.bebidas?.id])).n === 1
-  ? pass("R$ 18,00 das bebidas entram no caixa da DEU SEDE!") : bad("caixa da DEU SEDE!");
-await asSuper();
-(await one("select venda_bebidas_id::text v from deusede.braseiro_vendas where id = $1", [vPdv?.braseiro?.id]))?.v === vPdv?.bebidas?.id
-  ? pass("comanda do Braseiro ligada à venda das bebidas") : bad("ligação comanda/bebidas");
-await as(ADMIN);
-const painelDepois = await rpc("braseiro_painel", { dias: 30 });
-Math.round((num(painelDepois.vendas) - num(painelAntes.vendas)) * 100) / 100 === totalChurrasco
-  ? pass("painel do Braseiro soma só o churrasquinho e o acompanhamento (sem as bebidas)") : bad("painel do Braseiro", [painelAntes.vendas, painelDepois.vendas]);
-await rpc("braseiro_registrar_venda_pdv", { chave_idempotencia: chavePdv, forma_pagamento: "pix",
-  itens: [{ item_id: carne.id, quantidade: 2 }], bebidas: [{ produto_id: refriBr.id, quantidade: 3 }] });
-(await saldoDe(refriBr.id)) === 7 && (await rpc("braseiro_vendas", { dias: 30 })).itens.filter((v) => v.id === vPdv?.braseiro?.id).length === 1
-  ? pass("clique repetido em finalizar não duplica nada") : bad("venda duplicada");
-const soBeb = await rpcOk("venda só de bebida (sem churrasquinho)", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "88888888-8888-4888-8888-888888888882", forma_pagamento: "dinheiro", bebidas: [{ produto_id: refriBr.id, quantidade: 1 }] });
-soBeb?.braseiro === null && num(soBeb?.bebidas?.total) === 6 && /^Vendida no churrasquinho \(Braseiro\)$/.test(soBeb?.bebidas?.observacoes ?? "")
-  ? pass("só bebida: tudo vai para a DEU SEDE!, nada no Braseiro") : bad("só bebida", JSON.stringify(soBeb));
-if (bebBr) await rpcErr("bebida antiga do cardápio do Braseiro é recusada no PDV", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "88888888-8888-4888-8888-888888888883", itens: [{ item_id: bebBr.id, quantidade: 1 }] }, /estoque da DEU SEDE/);
-await asSuper();
-const nVendasBr = (await one("select count(*)::int n from deusede.braseiro_vendas")).n;
-await as(ADMIN);
-await rpcErr("falta bebida no estoque: nada é gravado", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "88888888-8888-4888-8888-888888888884", forma_pagamento: "pix",
-  itens: [{ item_id: carne.id, quantidade: 1 }], bebidas: [{ produto_id: refriBr.id, quantidade: 100 }] }, /Estoque insuficiente/);
-await asSuper();
-(await one("select count(*)::int n from deusede.braseiro_vendas")).n === nVendasBr ? pass("nem o espetinho fica registrado") : bad("venda pela metade");
-await as(ADMIN);
-await rpcErr("venda vazia", "braseiro_registrar_venda_pdv", { chave_idempotencia: "88888888-8888-4888-8888-888888888885" }, /Adicione itens/);
-const cancBr = await rpcOk("cancela a comanda", "braseiro_cancelar_venda", { id: vPdv?.braseiro?.id, motivo: "Cliente desistiu" });
-cancBr?.status === "cancelada" && (await one("select status from deusede.vendas where id = $1", [vPdv?.bebidas?.id]))?.status === "cancelada"
-  ? pass("cancelar a comanda cancela também as bebidas na DEU SEDE!") : bad("cancelamento", cancBr?.status);
-(await saldoDe(refriBr.id)) === 9 ? pass("bebidas voltam ao estoque da DEU SEDE!: 6 + 3 = 9") : bad("estoque após cancelar", await saldoDe(refriBr.id));
-const offPdv = await rpcOk("venda do churrasquinho feita sem internet chega depois", "executar_offline", {
-  chave: "88888888-8888-4888-8888-888888888886", funcao: "braseiro_registrar_venda_pdv", feito_em: new Date().toISOString(),
-  payload: { chave_idempotencia: "88888888-8888-4888-8888-888888888887", forma_pagamento: "pix", itens: [{ item_id: carne.id, quantidade: 1 }], bebidas: [{ produto_id: refriBr.id, quantidade: 1 }] } });
-offPdv?.braseiro?.id && offPdv?.bebidas?.id ? pass("envio sem internet aceita a venda do churrasquinho") : bad("offline Braseiro", JSON.stringify(offPdv));
-await as(LEITOR);
-await rpcErr("perfil consulta não vende no churrasquinho", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "88888888-8888-4888-8888-888888888888", itens: [{ item_id: carne.id, quantidade: 1 }] }, /permissão/);
-await asSuper();
-
-console.log("\n37) BRASEIRO: painel do Controle com comanda cancelada");
-await as(ADMIN);
-const r2x37 = (v) => Math.round(Number(v) * 100) / 100;
-// as contas da tela "Controle" (BraseiroControle.tsx), a partir do banco
-const tela37 = async () => {
-  const pn = await rpc("braseiro_painel", { dias: 30 });
-  const vd = await rpc("braseiro_vendas", { dias: 30 });
-  const gs = await rpc("braseiro_gastos", { dias: 30 });
-  return {
-    receita: r2x37(vd.total_vendas),
-    comandas: num(vd.quantidade_vendas),
-    custo: r2x37(num(pn.custo_vendido) - num(vd.custo_cancelado)),
-    lucro: r2x37(num(pn.lucro_estimado) - num(vd.total_cancelado) + num(vd.custo_cancelado) - num(gs.total)),
-    desperdicio: r2x37(pn.desperdicio),
-    gastos: r2x37(gs.total),
-    bruto: r2x37(pn.vendas),
-  };
-};
-const carne37 = await rpcOk("item do teste: espetinho de R$ 9,00", "braseiro_salvar_item", { nome: "Espetinho do painel", categoria: "espetinhos", preco: 9, desenho: "carne" });
-const ins37 = await rpcOk("insumo do teste (picanha, em gramas)", "braseiro_salvar_insumo", { nome: "Picanha do painel", tipo: "carne", unidade: "g", minimo: 0 });
-await rpcOk("compra 1 kg por R$ 50,00 (R$ 0,05/g)", "braseiro_registrar_compra", { insumo_id: ins37.id, quantidade: 1000, valor_total: 50 });
-await rpcOk("receita: espetinho de carne usa 100 g", "braseiro_salvar_receita", { item_id: carne37.id, insumo_id: ins37.id, quantidade: 100 });
-const beb37 = await one(`select p.id from deusede.produtos p join deusede.vw_estoque e on e.produto_id = p.id
-  where p.ativo and e.saldo_unidades >= 1 order by p.nome limit 1`);
-const antes37 = await tela37();
-
-const vA37 = await rpcOk("comanda A: 2 espetinhos + 1 bebida", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: crypto.randomUUID(), forma_pagamento: "pix",
-  itens: [{ item_id: carne37.id, quantidade: 2 }],
-  bebidas: beb37 ? [{ produto_id: beb37.id, unidade_venda: "unidade", quantidade: 1, preco_unitario: 5 }] : [] });
-await rpcOk("comanda B: 1 espetinho", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: crypto.randomUUID(), forma_pagamento: "dinheiro", itens: [{ item_id: carne37.id, quantidade: 1 }] });
-await rpcOk("desperdício de 50 g (R$ 2,50)", "braseiro_movimentar_insumo", { insumo_id: ins37.id, tipo: "desperdicio", quantidade: 50 });
-await rpcOk("gasto de R$ 25,00 (carvão)", "braseiro_registrar_gasto", { chave_idempotencia: crypto.randomUUID(), categoria: "carvao", descricao: "Carvão do painel", valor: 25 });
-const meio37 = await tela37();
-const d1x37 = { receita: r2x37(meio37.receita - antes37.receita), custo: r2x37(meio37.custo - antes37.custo), lucro: r2x37(meio37.lucro - antes37.lucro), comandas: meio37.comandas - antes37.comandas };
-d1x37.receita === 27 && d1x37.custo === 15 && d1x37.lucro === -15.5 && d1x37.comandas === 2
-  ? pass("antes de cancelar: +R$ 27,00 de vendas, custo +R$ 15,00, lucro -R$ 15,50 (27 - 15 - 2,50 - 25), 2 comandas")
-  : bad("painel antes de cancelar", JSON.stringify(d1x37));
-
-await rpcOk("cancela a comanda A", "braseiro_cancelar_venda", { id: vA37.braseiro.id, motivo: "Teste do painel" });
-const depois37 = await tela37();
-const d2x37 = { receita: r2x37(depois37.receita - antes37.receita), custo: r2x37(depois37.custo - antes37.custo), lucro: r2x37(depois37.lucro - antes37.lucro), comandas: depois37.comandas - antes37.comandas };
-d2x37.receita === 9 && d2x37.custo === 5 && d2x37.lucro === -23.5 && d2x37.comandas === 1
-  ? pass("depois de cancelar A: a tela mostra só a B (vendas +R$ 9,00, custo +R$ 5,00, lucro -R$ 23,50, 1 comanda)")
-  : bad("painel depois de cancelar", JSON.stringify(d2x37));
-r2x37(depois37.desperdicio - antes37.desperdicio) === 2.5 && r2x37(depois37.gastos - antes37.gastos) === 25
-  ? pass("desperdício e gastos não mudam com o cancelamento") : bad("desperdício/gastos", JSON.stringify(depois37));
-const lista37 = (await rpc("braseiro_vendas", { dias: 30 })).itens;
-lista37.find((v) => v.id === vA37.braseiro.id)?.status === "cancelada" ? pass("a comanda A aparece como cancelada no histórico") : bad("histórico");
-if (beb37) {
-  const vendaBeb = await one("select status from deusede.vendas where id = $1", [vA37.braseiro.venda_bebidas_id]);
-  vendaBeb?.status === "cancelada" ? pass("a bebida da comanda A foi cancelada na DEU SEDE!") : bad("bebida não cancelada", JSON.stringify(vendaBeb));
-}
-console.log("\n38) BRASEIRO: preparo do dia, custos, perda e histórico (0032)");
-await as(ADMIN);
-const alcatra = await rpcOk("insumo carne com 10% de perda", "braseiro_salvar_insumo", { nome: "Alcatra Preparo", tipo: "carne", unidade: "g", perda_pct: 10 });
-num(alcatra?.perda_pct) === 10 ? pass("perda de 10% guardada no insumo") : bad("perda do insumo", alcatra?.perda_pct);
-const farinha = await rpcOk("insumo do tipo ingrediente (farinha)", "braseiro_salvar_insumo", { nome: "Farinha Preparo", tipo: "ingrediente", unidade: "g" });
-await rpcErr("perda de 100% é recusada", "braseiro_salvar_insumo", { nome: "Carne X", tipo: "carne", unidade: "g", perda_pct: 100 }, /perda/);
-await rpcOk("receita: espetinho leva 100 g de alcatra", "braseiro_salvar_receita", { item_id: carne.id, insumo_id: alcatra.id, quantidade: 100 });
-await rpcOk("receita: farofa leva 50 g de farinha", "braseiro_salvar_receita", { item_id: farofa.id, insumo_id: farinha.id, quantidade: 50 });
-const cfg = await rpcOk("salva custos: R$ 0,50 por espeto, R$ 30 de carvão, margem 60%", "braseiro_salvar_config_custos", { extra_por_espeto: 0.5, carvao_por_dia: 30, margem_pct: 60 });
-num(cfg?.extra_por_espeto) === 0.5 && num(cfg?.carvao_por_dia) === 30 && num(cfg?.margem_pct) === 60 ? pass("configuração dos custos lida de volta") : bad("config custos", JSON.stringify(cfg));
-await rpcErr("margem de 100% é recusada", "braseiro_salvar_config_custos", { margem_pct: 100 }, /margem/);
-const histAntes = await rpc("braseiro_preparos", { dias: 7 });
-const vendCarne = (h) => (h?.vendidos ?? []).filter((v) => v.item_id === carne.id).reduce((s, v) => s + num(v.quantidade), 0);
-const chavePrep = "77777777-7777-4777-8777-777777777771";
-const prep = await rpcOk("salva o preparo: 40 espetinhos + 10 farofas, compra de 5 kg de alcatra por R$ 200", "braseiro_salvar_preparo", {
-  chave_idempotencia: chavePrep, custo_total: 250,
-  itens: [{ item_id: carne.id, quantidade: 40, custo_unitario: 5.69 }, { item_id: farofa.id, quantidade: 10, custo_unitario: 0.4 }, { item_id: carne.id, quantidade: 0 }],
-  compras: [{ insumo_id: alcatra.id, quantidade: 5000, valor_total: 200 }, { insumo_id: farinha.id, quantidade: 0, valor_total: 0 }],
-  extra_por_espeto: 0.5, carvao: 30 });
-prep?.itens?.length === 2 && num(prep?.receita_prevista) === Math.round((40 * num(carne.preco_simples ?? carne.preco) + 10 * num(farofa.preco)) * 100) / 100
-  ? pass("preparo guardado com 2 itens e a receita prevista pelo preço do cardápio") : bad("preparo", JSON.stringify(prep));
-num(prep?.compras?.[0]?.quantidade_util) === 4500 ? pass("compra entra no estoque sem a perda: 5 kg − 10% = 4,5 kg") : bad("quantidade útil", JSON.stringify(prep?.compras));
-const estPrep = (await rpc("braseiro_estoque", {})).find((i) => i.id === alcatra.id);
-num(estPrep?.saldo) === 4500 && Math.abs(num(estPrep?.custo_ultimo) * 1000 - 44.44) < 0.01
-  ? pass("estoque da alcatra 4.500 g, custo R$ 44,44/kg útil (R$ 200 ÷ 4,5 kg)") : bad("estoque alcatra", JSON.stringify(estPrep));
-const prep2 = await rpcOk("mesmo preparo enviado de novo", "braseiro_salvar_preparo", { chave_idempotencia: chavePrep, custo_total: 250, itens: [{ item_id: carne.id, quantidade: 40 }], compras: [{ insumo_id: alcatra.id, quantidade: 5000, valor_total: 200 }] });
-const estPrep2 = (await rpc("braseiro_estoque", {})).find((i) => i.id === alcatra.id);
-prep2?.id === prep?.id && num(estPrep2?.saldo) === 4500 ? pass("não duplica o preparo nem a compra") : bad("idempotência do preparo", [prep2?.id, estPrep2?.saldo]);
-await rpcErr("preparo sem quantidade", "braseiro_salvar_preparo", { chave_idempotencia: "77777777-7777-4777-8777-777777777772", custo_total: 0, itens: [{ item_id: carne.id, quantidade: 0 }] }, /pelo menos um item/);
-const vPrep = await rpcOk("vende 3 espetinhos + 1 farofa (sem farinha no estoque)", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "77777777-7777-4777-8777-777777777773", forma_pagamento: "dinheiro",
-  itens: [{ item_id: carne.id, quantidade: 3 }, { item_id: farofa.id, quantidade: 1 }] });
-vPrep?.braseiro?.id ? pass("falta de insumo no Braseiro não trava a venda") : bad("venda travada", JSON.stringify(vPrep));
-const est3 = await rpc("braseiro_estoque", {});
-num(est3.find((i) => i.id === alcatra.id)?.saldo) === 4200 && num(est3.find((i) => i.id === farinha.id)?.saldo) === -50
-  ? pass("baixa pela receita: alcatra 4.500 − 300 g; farinha fica −50 g (aparece no controle)") : bad("baixa de insumos", JSON.stringify(est3.map((i) => [i.nome, i.saldo])));
-const histDepois = await rpc("braseiro_preparos", { dias: 7 });
-histDepois?.preparos?.some((x) => x.id === prep?.id) && vendCarne(histDepois) - vendCarne(histAntes) === 3
-  ? pass("histórico traz o preparo e os 3 espetinhos vendidos no dia") : bad("histórico", [vendCarne(histAntes), vendCarne(histDepois)]);
-const novoPreco = await rpcOk("define o preço sugerido do espetinho (R$ 14,50)", "braseiro_definir_preco", { item_id: carne.id, preco: 14.5 });
-num(novoPreco?.preco) === 14.5 ? pass("preço do cardápio trocado") : bad("preço", novoPreco?.preco);
-await as(LEITOR);
-await rpcErr("perfil consulta não salva preparo", "braseiro_salvar_preparo", { chave_idempotencia: "77777777-7777-4777-8777-777777777774", custo_total: 0, itens: [{ item_id: carne.id, quantidade: 1 }] }, /Só administrador/);
-await rpcErr("perfil consulta não muda preço", "braseiro_definir_preco", { item_id: carne.id, preco: 1 }, /Só administrador/);
-(await rpc("braseiro_preparos", {}))?.sem_acesso === true ? pass("perfil consulta não vê o histórico de custos") : bad("histórico aberto ao leitor");
-await as(ADMIN);
-await rpcOk("apaga o preparo", "braseiro_excluir_preparo", { id: prep?.id });
-await asSuper();
-
-console.log("\n39) BRASEIRO: cardápio real, formatos e combos (0033)");
-await as(ADMIN);
-const card39 = await rpc("braseiro_cardapio", {});
-const bov = card39.find((i) => i.nome === "Carne bovina");
-const fra = card39.find((i) => i.nome === "Medalhão de frango");
-const casal = card39.find((i) => i.nome === "Casal");
-const dupla = card39.find((i) => i.nome === "Jantinha Dupla");
-const cobDobro = card39.find((i) => i.nome === "Coberto em Dobro");
-bov?.formatos && num(bov.preco_simples) === 10 && num(bov.preco_jantinha) === 22 && num(bov.preco_coberto) === 13
-  ? pass("Carne bovina: simples R$ 10, jantinha R$ 22, coberto R$ 13") : bad("preços da carne bovina", JSON.stringify(bov));
-casal?.composicao?.length === 3 ? pass("combo Casal com 2 jantinhas, pão de alho e 2 bebidas") : bad("composição do Casal", JSON.stringify(casal?.composicao));
-const fmts = await rpc("braseiro_formatos", {});
-fmts.length === 6 && fmts.find((f) => f.codigo === "jantinha")?.receita?.length === 6
-  ? pass("6 formatos; a jantinha leva arroz, mandioca, farofa, vinagrete, molho e marmitex") : bad("formatos", JSON.stringify(fmts.map((f) => [f.codigo, f.receita.length])));
-const est39 = async (nome) => num((await rpc("braseiro_estoque", {})).find((i) => i.nome === nome)?.saldo);
-const arroz0 = await est39("Arroz pronto"), carne0 = await est39("Carne bovina (alcatra)"), palha0 = await est39("Batata palha"), pao0 = await est39("Pão de alho (unidade)");
-const refri39 = await rpcOk("bebida da DEU SEDE! para os combos (R$ 6,00)", "salvar_produto", {
-  nome: "Refri Combo Teste", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 6 });
-await rpcOk("10 latas no estoque", "registrar_movimento_estoque", { produto_id: refri39.id, tipo: "entrada", quantidade: 10, custo: 3 });
-const v39 = await rpcOk("venda: carne bovina jantinha + coberto alho + combo Casal", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "99999999-9999-4999-8999-999999999991", forma_pagamento: "pix",
-  itens: [
-    { item_id: bov.id, quantidade: 1, formato: "jantinha" },
-    { item_id: fra.id, quantidade: 1, formato: "coberto_alho" },
-    { item_id: casal.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 1 }, { item_id: fra.id, formato: "jantinha", quantidade: 1 }],
-      bebidas: [{ produto_id: refri39.id, quantidade: 2 }] },
-  ] });
-num(v39?.braseiro?.total) === 22 + 14 + (58 - 12) ? pass("Braseiro recebe R$ 82,00: jantinha 22 + coberto 14 + combo 58 − 12 das bebidas") : bad("total Braseiro", v39?.braseiro?.total);
-num(v39?.bebidas?.total) === 12 ? pass("as 2 bebidas do combo vão para a DEU SEDE! (R$ 12,00)") : bad("bebidas do combo", v39?.bebidas?.total);
-(await saldoDe(refri39.id)) === 8 ? pass("bebidas do combo saem do estoque da DEU SEDE!") : bad("estoque refri", await saldoDe(refri39.id));
-r2x37(arroz0 - (await est39("Arroz pronto"))) === 360 ? pass("arroz: 3 jantinhas × 120 g = 360 g") : bad("baixa arroz", arroz0 - (await est39("Arroz pronto")));
-r2x37(carne0 - (await est39("Carne bovina (alcatra)"))) === 200 ? pass("carne bovina: 2 espetos × 100 g (o do combo também)") : bad("baixa carne", carne0 - (await est39("Carne bovina (alcatra)")));
-r2x37(palha0 - (await est39("Batata palha"))) === 20 && r2x37(pao0 - (await est39("Pão de alho (unidade)"))) === 1
-  ? pass("coberto alho baixa 20 g de batata palha; o pão de alho do combo baixa 1") : bad("baixa coberto/pão");
-const hist39 = await rpc("braseiro_preparos", { dias: 1 });
-const vendBov = (hist39.vendidos ?? []).filter((x) => x.item_id === bov.id).reduce((a, x) => a + num(x.quantidade), 0);
-vendBov >= 2 ? pass("histórico conta os espetos de carne bovina vendidos, inclusive no combo") : bad("vendidos no histórico", vendBov);
-(hist39.consumo ?? []).some((c) => num(c.quantidade) > 0) ? pass("histórico traz o consumo de insumos das vendas") : bad("consumo no histórico");
-const vendasLista39 = (await rpc("braseiro_vendas", { dias: 1 })).itens.find((x) => x.id === v39?.braseiro?.id);
-vendasLista39?.itens?.some((i) => /Carne bovina · Jantinha completa/.test(i.nome)) ? pass("a linha mostra sabor e formato (Carne bovina · Jantinha completa)") : bad("nome da linha", JSON.stringify(vendasLista39?.itens));
-
-await rpcErr("combo sem escolher os sabores", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "99999999-9999-4999-8999-999999999992", itens: [{ item_id: dupla.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 1 }] }] }, /sabores do combo/);
-await rpcErr("combo com bebida faltando", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "99999999-9999-4999-8999-999999999993", itens: [{ item_id: casal.id, quantidade: 1,
-    escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 2 }], bebidas: [{ produto_id: refri39.id, quantidade: 1 }] }] }, /bebidas do combo/);
-await rpcOk("coberto em dobro: um de alho e um verde", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "99999999-9999-4999-8999-999999999994", itens: [{ item_id: cobDobro.id, quantidade: 1,
-    escolhas: [{ item_id: bov.id, formato: "coberto_alho", quantidade: 1 }, { item_id: fra.id, formato: "coberto_verde", quantidade: 1 }] }] });
-const pao = card39.find((i) => i.nome === "Pão de alho");
-await rpcErr("formato inválido", "braseiro_registrar_venda_pdv", { chave_idempotencia: "99999999-9999-4999-8999-999999999995", itens: [{ item_id: bov.id, quantidade: 1, formato: "pizza" }] }, /Formato inválido/);
-const v39b = await rpcOk("pão de alho (sem formato) sai pelo preço dele", "braseiro_registrar_venda_pdv", { chave_idempotencia: "99999999-9999-4999-8999-999999999996", itens: [{ item_id: pao.id, quantidade: 2 }] });
-num(v39b?.braseiro?.total) === 12 ? pass("2 pães de alho = R$ 12,00") : bad("pão de alho", v39b?.braseiro?.total);
-const preco39 = await rpcOk("muda só o preço da jantinha da carne bovina", "braseiro_definir_preco", { item_id: bov.id, preco_jantinha: 23.5 });
-num(preco39?.preco_jantinha) === 23.5 && num(preco39?.preco_simples) === 10 ? pass("jantinha R$ 23,50; o resto fica igual") : bad("preço de formato", JSON.stringify(preco39));
-const farofaIns = (await rpc("braseiro_estoque", {})).find((i) => i.nome === "Farofa pronta");
-await rpcOk("muda a farofa do espetinho simples para 40 g", "braseiro_salvar_formato_receita", { formato: "simples", insumo_id: farofaIns.id, quantidade: 40 });
-num((await rpc("braseiro_formatos", {})).find((f) => f.codigo === "simples").receita.find((r) => r.insumo_id === farofaIns.id)?.quantidade) === 40
-  ? pass("receita do formato atualizada") : bad("receita do formato");
-await rpcErr("combo com parte inválida", "braseiro_salvar_item", { nome: "Combo X", categoria: "combos", preco: 10, desenho: "combo", composicao: [{ tipo: "espeto", formato: "pizza", quantidade: 1 }] }, /Formato inválido/);
-const ref39 = await rpcOk("preço de referência do insumo (R$ 15/kg)", "braseiro_salvar_insumo", { id: farofaIns.id, nome: farofaIns.nome, tipo: farofaIns.tipo, unidade: farofaIns.unidade, minimo: 0, custo_referencia: 0.015 });
-num(ref39?.custo_referencia) === 0.015 ? pass("preço de referência guardado") : bad("referência", ref39?.custo_referencia);
-const prep39 = await rpcOk("preparo com espetos e acompanhamentos em kg", "braseiro_salvar_preparo", {
-  chave_idempotencia: "99999999-9999-4999-8999-999999999997", custo_total: 100,
-  itens: [{ item_id: bov.id, quantidade: 30, custo_unitario: 4.5 }], insumos: [{ insumo_id: farofaIns.id, quantidade: 2000, custo_unitario: 0.012 }] });
-prep39?.insumos?.[0]?.quantidade && num(prep39.receita_prevista) === 300
-  ? pass("preparo guarda os acompanhamentos e prevê a receita pelo espetinho simples (30 × R$ 10)") : bad("preparo 0033", JSON.stringify(prep39));
-await as(LEITOR);
-(await rpc("braseiro_formatos", {})).length === 6 ? pass("perfil consulta lê os formatos (para o PDV)") : bad("formatos para leitor");
-await rpcErr("perfil consulta não muda receita de formato", "braseiro_salvar_formato_receita", { formato: "simples", insumo_id: farofaIns.id, quantidade: 1 }, /Só administrador/);
-await asSuper();
-
-console.log("\n40) BRASEIRO: gerenciar vendas e relatório completo (0034)");
-await as(ADMIN);
-const hoje40 = (await one("select (now() at time zone 'America/Sao_Paulo')::date::text d")).d;
-const periodo40 = { de: hoje40, ate: hoje40 };
-const r40 = (v) => Math.round(Number(v) * 100) / 100;
-const formaRel = (rel, f) => num(rel.por_forma.find((x) => x.forma === f)?.total ?? 0);
-const rel40a = await rpcOk("relatório de hoje antes da venda", "braseiro_relatorio", periodo40);
-const v40 = await rpcOk("venda: 2 carne bovina simples + combo Casal com 2 bebidas, no dinheiro", "braseiro_registrar_venda_pdv", {
-  chave_idempotencia: "40404040-4040-4040-8040-404040404041", forma_pagamento: "dinheiro",
-  itens: [
-    { item_id: bov.id, quantidade: 2, formato: "simples" },
-    { item_id: casal.id, quantidade: 1, escolhas: [{ item_id: bov.id, formato: "jantinha", quantidade: 2 }], bebidas: [{ produto_id: refri39.id, quantidade: 2 }] },
-  ] });
-num(v40?.braseiro?.total) === 66 ? pass("comanda de R$ 66,00 (2 × R$ 10 + combo R$ 58 − R$ 12 das bebidas)") : bad("total da comanda", v40?.braseiro?.total);
-
-const lista40 = await rpcOk("lista as vendas de hoje", "braseiro_listar_vendas", periodo40);
-const linha40 = lista40?.itens?.find((x) => x.id === v40?.braseiro?.id);
-const casal40 = linha40?.itens?.find((i) => /^Casal/.test(i.nome));
-linha40?.itens?.length === 2 && casal40?.combo?.length === 2
-  ? pass("a comanda traz 2 linhas; o combo traz o que foi escolhido (jantinhas e pão de alho)") : bad("itens da comanda", JSON.stringify(linha40?.itens));
-num(linha40?.bebidas?.total) === 12 && /^VEN-/.test(linha40?.bebidas?.numero_formatado ?? "")
-  ? pass(`as bebidas vendidas junto aparecem na comanda (${linha40?.bebidas?.numero_formatado}, R$ 12,00)`) : bad("bebidas da comanda", JSON.stringify(linha40?.bebidas));
-num(linha40?.custo) > 0 ? pass("a comanda mostra o custo dos itens pelas receitas") : bad("custo da comanda", linha40?.custo);
-
-const rel40b = await rpc("braseiro_relatorio", periodo40);
-r40(rel40b.resumo.total - rel40a.resumo.total) === 66 && rel40b.resumo.comandas - rel40a.resumo.comandas === 1
-  ? pass("relatório: +R$ 66,00 vendidos e +1 comanda") : bad("relatório vendido", [rel40a.resumo.total, rel40b.resumo.total]);
-r40(rel40b.resumo.bebidas_total - rel40a.resumo.bebidas_total) === 12 ? pass("relatório separa as bebidas (+R$ 12,00, vão para a DEU SEDE!)") : bad("bebidas no relatório", [rel40a.resumo.bebidas_total, rel40b.resumo.bebidas_total]);
-num(rel40b.resumo.espetos) - num(rel40a.resumo.espetos) === 5 ? pass("espetos vendidos: +5 (2 simples, 2 jantinhas do combo e o pão de alho)") : bad("espetos", [rel40a.resumo.espetos, rel40b.resumo.espetos]);
-const fmt40 = (rel, f, campo) => num(rel.por_formato.find((x) => x.formato === f)?.[campo] ?? 0);
-fmt40(rel40b, "simples", "quantidade") - fmt40(rel40a, "simples", "quantidade") === 2 && fmt40(rel40b, "jantinha", "em_combos") - fmt40(rel40a, "jantinha", "em_combos") === 2
-  ? pass("por formato: +2 simples e +2 jantinhas dentro de combo") : bad("por formato", JSON.stringify(rel40b.por_formato));
-const casalRel = (rel) => num(rel.por_item.find((x) => x.nome === "Casal")?.receita ?? 0);
-r40(casalRel(rel40b) - casalRel(rel40a)) === 46 ? pass("por item: o combo Casal soma R$ 46,00") : bad("Casal no relatório", [casalRel(rel40a), casalRel(rel40b)]);
-r40(formaRel(rel40b, "dinheiro") - formaRel(rel40a, "dinheiro")) === 66 ? pass("por forma: +R$ 66,00 no dinheiro") : bad("por forma", JSON.stringify(rel40b.por_forma));
-const somaLista40 = r40(lista40.itens.filter((x) => x.status === "concluida").reduce((s, x) => s + num(x.total), 0));
-somaLista40 === r40(rel40b.resumo.total) ? pass("o total do relatório bate com a soma da lista de vendas") : bad("relatório x lista", [somaLista40, rel40b.resumo.total]);
-const s40 = rel40b.resumo;
-r40(s40.lucro) === r40(num(s40.total) - num(s40.custo) - num(s40.desperdicio) - num(s40.consumo_proprio) - num(s40.gastos))
-  ? pass("lucro estimado = vendido − custo − desperdício − consumo próprio − gastos") : bad("conta do lucro", JSON.stringify(s40));
-r40(rel40b.por_dia.reduce((s, d) => s + num(d.total), 0)) === r40(s40.total) && rel40b.por_dia.length === 1
-  ? pass("vendas por dia somam o total do período") : bad("por dia", JSON.stringify(rel40b.por_dia));
-const sem40 = await rpc("braseiro_relatorio", { de: hoje40, ate: (await one("select ($1::date + 6)::text d", [hoje40])).d });
-sem40.por_dia.length === 7 ? pass("período de 7 dias traz os 7 dias (os sem venda com zero)") : bad("dias do período", sem40.por_dia.length);
-
-const alt40 = await rpcOk("troca o pagamento da comanda para Pix", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "pix" });
-alt40?.forma_pagamento === "pix" && alt40?.alteracoes?.length === 1 && alt40.alteracoes[0].de === "dinheiro" && alt40.alteracoes[0].para === "pix"
-  ? pass("comanda agora no Pix, com a troca anotada (dinheiro → pix)") : bad("troca de pagamento", JSON.stringify(alt40));
-await asSuper();
-(await one("select forma_pagamento f from deusede.vendas where id = $1", [v40.bebidas.id]))?.f === "pix"
-  ? pass("as bebidas da comanda também passam para Pix na DEU SEDE!") : bad("pagamento das bebidas");
-await as(ADMIN);
-const rel40c = await rpc("braseiro_relatorio", periodo40);
-r40(formaRel(rel40c, "pix") - formaRel(rel40b, "pix")) === 66 && r40(formaRel(rel40b, "dinheiro") - formaRel(rel40c, "dinheiro")) === 66
-  ? pass("relatório: os R$ 66,00 saem do dinheiro e vão para o Pix") : bad("por forma depois da troca", JSON.stringify(rel40c.por_forma));
-const alt40b = await rpc("braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "pix" });
-alt40b?.alteracoes?.length === 1 ? pass("trocar para a mesma forma não anota de novo") : bad("troca repetida", alt40b?.alteracoes?.length);
-await rpcErr("forma de pagamento inválida", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "fiado" }, /Forma de pagamento inválida/);
-await rpcErr("período com a data final antes da inicial", "braseiro_relatorio", { de: hoje40, ate: "2000-01-01" }, /data final/);
-await rpcErr("período maior que 1 ano", "braseiro_listar_vendas", { de: "2020-01-01", ate: "2026-01-01" }, /até 1 ano/);
-await as(LEITOR);
-(await rpc("braseiro_listar_vendas", periodo40))?.sem_acesso === true && (await rpc("braseiro_relatorio", periodo40))?.sem_acesso === true
-  ? pass("perfil consulta não vê as vendas nem o relatório do Braseiro") : bad("vendas abertas ao leitor");
-await rpcErr("perfil consulta não troca pagamento", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "dinheiro" }, /Só administrador/);
-await as(ADMIN);
-await rpcOk("cancela a comanda", "braseiro_cancelar_venda", { id: v40.braseiro.id, motivo: "Teste do relatório" });
-await rpcErr("comanda cancelada não troca pagamento", "braseiro_alterar_pagamento", { id: v40.braseiro.id, forma_pagamento: "dinheiro" }, /cancelada/);
-const rel40d = await rpc("braseiro_relatorio", periodo40);
-r40(rel40d.resumo.total) === r40(rel40a.resumo.total) && rel40d.resumo.canceladas - rel40a.resumo.canceladas === 1 && r40(rel40d.resumo.total_cancelado - rel40a.resumo.total_cancelado) === 66
-  ? pass("cancelada sai do vendido e aparece em canceladas (1 · R$ 66,00)") : bad("relatório depois de cancelar", JSON.stringify(rel40d.resumo));
-r40(rel40d.resumo.bebidas_total) === r40(rel40a.resumo.bebidas_total) ? pass("as bebidas canceladas saem do relatório") : bad("bebidas depois de cancelar", [rel40a.resumo.bebidas_total, rel40d.resumo.bebidas_total]);
-(await rpc("braseiro_listar_vendas", periodo40)).itens.find((x) => x.id === v40.braseiro.id)?.motivo_cancelamento === "Teste do relatório"
-  ? pass("a lista mostra a comanda cancelada com o motivo") : bad("motivo na lista");
-await asSuper();
-
 console.log("\n41) SENHAS POR PESSOA: 2 administradores e atendente (0035)");
 await as(ADMIN);
 const ops = await rpc("listar_operadores", {});
@@ -1582,17 +1229,12 @@ await rpcOk("entrada de 10 a R$ 8", "registrar_movimento_estoque", { produto_id:
 await rpcOk("Matheus consome 2", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 2, motivo: "Consumo pessoal — Matheus Luz" });
 await rpcOk("os dois consomem 1", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Consumo pessoal — Matheus Luz e J. Heron" });
 await rpcOk("perda não entra no relatório", "registrar_movimento_estoque", { produto_id: cpGelo.id, tipo: "saida", quantidade: 1, motivo: "Perda / avaria" });
-const cpIns = await rpcOk("insumo do Braseiro", "braseiro_salvar_insumo", { nome: "Picanha consumo teste", tipo: "carne", unidade: "g" });
-await rpcOk("compra 1 kg por R$ 60", "braseiro_registrar_compra", { insumo_id: cpIns.id, quantidade: 1000, valor_total: 60 });
-await rpcOk("J. Heron consome 200 g no Braseiro", "braseiro_movimentar_insumo", { insumo_id: cpIns.id, tipo: "consumo_proprio", quantidade: 200, motivo: "Consumo pessoal — J. Heron" });
 const rel = await rpc("relatorio_consumo_pessoal", {});
 const doGelo = rel.itens.filter((x) => x.produto === "Gelo consumo teste");
-const doBr = rel.itens.find((x) => x.produto === "Picanha consumo teste");
 doGelo.length === 2 && doGelo.every((x) => num(x.custo_unitario) === 8 && num(x.preco_venda_unitario) === 15)
   ? pass("DEU SEDE!: só o consumo pessoal (sem a perda), custo da última entrada R$ 8 e venda R$ 15") : bad("itens DEU SEDE", JSON.stringify(doGelo));
 num(doGelo.find((x) => /e J\. Heron/.test(x.motivo))?.quantidade) === 1 ? pass("guarda quem consumiu (os dois)") : bad("quem consumiu");
-doBr && num(doBr.quantidade) === 200 && Math.abs(num(doBr.custo_unitario) - 0.06) < 1e-6 && doBr.origem === "braseiro"
-  ? pass("Braseiro: 200 g a R$ 0,06/g") : bad("item Braseiro", JSON.stringify(doBr));
+rel.itens.every((x) => x.origem === "deusede") ? pass("só o consumo da DEU SEDE! (o do Braseiro antigo saiu na 0078)") : bad("origem no consumo", JSON.stringify(rel.itens.map((x) => x.origem)));
 await as(LEITOR);
 await rpcErr("perfil consulta não vê o consumo pessoal", "relatorio_consumo_pessoal", {}, /Só administrador/);
 await asSuper();
@@ -1767,40 +1409,6 @@ await as(OUTRO_ANTIGO);
 await rpcErr("outro login (não é o dono) não abre, nem com a senha certa", "cpe_dados", { pin: PIN_ML }, /login do dono|acesso/);
 await as(SEM_PERFIL);
 await asSuper();
-
-console.log("\n49) BRASEIRO: cardápio do cliente pelo QR code (0045)");
-await as(null); // visitante sem login
-const pub49 = (await expectOk("visitante sem login abre o cardápio", "select public.braseiro_cardapio_cliente() as r"))?.rows[0].r;
-(pub49?.itens?.length ?? 0) > 0 && pub49.itens.every((i) => i.categoria !== "bebidas") ? pass("mostra os itens do Braseiro (sem as bebidas antigas)") : bad("itens públicos", pub49?.itens?.length);
-const chaves49 = JSON.stringify(pub49);
-!/custo|saldo|produto_estoque|updated_by|bebidas_no_cardapio/.test(chaves49) ? pass("não mostra custo, estoque nem dados internos") : bad("dado interno no cardápio público");
-await rpcErr("visitante não altera as informações", "braseiro_salvar_cardapio_info", { horario: "x" }, /permission denied|administrador/);
-await rpcErr("visitante não marca esgotado", "braseiro_definir_esgotado", { id: pub49?.itens?.[0]?.id, esgotado: true }, /permission denied|administrador/);
-await expectErr("visitante não lê a tabela direto", "select * from deusede.braseiro_cardapio_info", /permission denied/);
-await as(LEITOR);
-await rpcErr("leitor não altera as informações", "braseiro_salvar_cardapio_info", { horario: "x" }, /administrador/);
-await asSuper();
-// uma bebida com preço de venda para marcar no cardápio
-const beb49 = (await db.query(`select id from deusede.produtos where ativo and (preco_venda is not null or preco_venda_embalagem is not null) order by nome limit 1`)).rows[0];
-beb49 ? pass("há produto da DEU SEDE! com preço de venda para o cardápio") : bad("sem produto com preço de venda");
-await as(ADMIN);
-const cfg49 = await rpcOk("admin salva horário, endereço, WhatsApp e marca só uma bebida", "braseiro_salvar_cardapio_info", {
-  horario: "Qui a dom, 18h às 23h", endereco: "Rua Teste, 10 - Uruará", whatsapp: "93999990000", recado: "Aceitamos Pix", bebidas_no_cardapio: beb49 ? [beb49.id] : [] });
-cfg49?.horario === "Qui a dom, 18h às 23h" && cfg49?.bebidas_no_cardapio?.length === (beb49 ? 1 : 0) ? pass("informações guardadas") : bad("config", JSON.stringify(cfg49));
-const item49 = pub49?.itens?.[0];
-await rpcOk("marca um item como esgotado hoje", "braseiro_definir_esgotado", { id: item49?.id, esgotado: true });
-await as(null);
-const pub49b = (await expectOk("visitante abre de novo", "select public.braseiro_cardapio_cliente() as r"))?.rows[0].r;
-pub49b?.info?.whatsapp === "93999990000" && pub49b?.info?.recado === "Aceitamos Pix" ? pass("topo do cardápio com as informações novas") : bad("info pública", JSON.stringify(pub49b?.info));
-pub49b?.itens?.find((i) => i.id === item49?.id)?.esgotado === true ? pass("item aparece como esgotado") : bad("esgotado");
-pub49b?.bebidas?.length === 1 && pub49b.bebidas[0].id === beb49?.id ? pass("só a bebida marcada aparece no cardápio") : bad("bebidas do cardápio", JSON.stringify(pub49b?.bebidas?.map((b) => b.nome)));
-await as(ADMIN);
-await rpcOk("volta o item", "braseiro_definir_esgotado", { id: item49?.id, esgotado: false });
-await rpcOk("desmarca todas as bebidas", "braseiro_salvar_cardapio_info", { bebidas_no_cardapio: [] });
-await as(null);
-const pub49c = (await expectOk("visitante abre de novo", "select public.braseiro_cardapio_cliente() as r"))?.rows[0].r;
-pub49c?.bebidas?.length === 0 && (pub49c?.itens?.length ?? 0) > 0 ? pass("sem bebida marcada: nenhuma bebida, os espetinhos continuam") : bad("cardápio sem bebidas", JSON.stringify(pub49c?.bebidas?.length));
-await as(ADMIN);
 
 console.log("\n55) NOME ATUAL DO PRODUTO NAS ENTRADAS POR NOTA (0051)");
 await as(ADMIN);
@@ -2413,87 +2021,6 @@ await as(LEITOR);
 await rpcErr("leitor não vê o saldo pelo PDV", "saldo_caixa_pdv", {}, /acesso ao caixa/);
 await asSuper();
 
-console.log("\n78) ENTREGAS DO BRASEIRO: PEDIDO DO CLIENTE E MOTOBOYS (0074)");
-const pub = async (fn, payload) => (await db.query(`select public.${fn}($1::jsonb) as r`, [JSON.stringify(payload ?? {})])).rows[0].r;
-const pubOk = async (msg, fn, payload) => { try { const r = await pub(fn, payload); pass(msg); return r; } catch (e) { bad(msg, "-> " + e.message); return null; } };
-const pubErr = (msg, fn, payload, pattern) => expectErr(msg, `select public.${fn}($1::jsonb)`, pattern, [JSON.stringify(payload ?? {})]);
-await as(ADMIN);
-await rpcOk("config: taxa R$ 5 cliente, R$ 7 motoboy, crédito 5%", "braseiro_entregas_salvar_config", { aceitando: true, retirada_endereco: "Rua do Braseiro, 10", retirada_lat: -3.4, retirada_lng: -53.7, taxa_cliente: 5, taxa_motoboy: 7, acrescimo_debito_pct: 2, acrescimo_credito_pct: 5 });
-await asSuper();
-const espeto77 = (await one("select id, preco_simples from deusede.braseiro_itens where formatos and preco_simples is not null and not esgotado limit 1"));
-await as(null); // cliente sem login
-const card77 = await pubOk("cliente vê o cardápio do pedido (sem login)", "braseiro_pedido_cardapio", {});
-card77 && card77.itens.length > 0 && card77.itens.every((i) => ["espetinhos", "acompanhamentos"].includes(i.categoria)) && num(card77.taxa_entrega) === 5 && card77.retirada.endereco === "Rua do Braseiro, 10"
-  ? pass("cardápio: só comida, taxa e local de retirada") : bad("cardápio do pedido", JSON.stringify(card77)?.slice(0, 200));
-const base77 = { cliente_nome: "Ana Cliente", cliente_whatsapp: "(93) 99999-1234", destino_texto: "casa azul", destino_lat: -3.41, destino_lng: -53.71 };
-await pubErr("sem localização não pede", "braseiro_pedido_criar", { ...base77, chave_idempotencia: "00000000-0000-0000-0000-0000000c7701", destino_lat: null, itens: [{ item_id: espeto77.id, formato: "simples", quantidade: 1 }], pagamento: "entrega", forma: "dinheiro" }, /Adicionar local/);
-await pubErr("preço vem do banco: item que não existe", "braseiro_pedido_criar", { ...base77, chave_idempotencia: "00000000-0000-0000-0000-0000000c7702", itens: [{ item_id: "00000000-0000-0000-0000-000000000000", quantidade: 1 }], pagamento: "entrega", forma: "dinheiro" }, /não está mais no cardápio/);
-const pd1 = await pubOk("pedido 1: 2 simples, crédito na entrega", "braseiro_pedido_criar", { ...base77, chave_idempotencia: "00000000-0000-0000-0000-0000000c7703", itens: [{ item_id: espeto77.id, formato: "simples", quantidade: 2, preco_unitario: 0.01 }], pagamento: "entrega", forma: "credito" });
-const sub77 = num(espeto77.preco_simples) * 2;
-pd1 && num(pd1.total) === Math.round((sub77 + 5) * 1.05 * 100) / 100 ? pass("total = itens + taxa + 5% do crédito (o preço enviado pelo cliente é ignorado)") : bad("total pedido 1", JSON.stringify(pd1));
-const pd1b = await pub("braseiro_pedido_criar", { ...base77, chave_idempotencia: "00000000-0000-0000-0000-0000000c7703", itens: [{ item_id: espeto77.id, formato: "simples", quantidade: 2 }], pagamento: "entrega", forma: "credito" });
-pd1b.id === pd1.id ? pass("enviar duas vezes não duplica") : bad("duplicou pedido");
-const pd2 = await pubOk("pedido 2: PIX antecipado", "braseiro_pedido_criar", { ...base77, chave_idempotencia: "00000000-0000-0000-0000-0000000c7704", itens: [{ item_id: espeto77.id, formato: "simples", quantidade: 1 }], pagamento: "antecipado", forma: "pix" });
-(await pub("braseiro_pedido_acompanhar", { id: pd1.id, token: pd1.token })).status === "recebido" ? pass("cliente acompanha: recebido") : bad("acompanhar");
-await pubErr("sem o token do pedido não vê", "braseiro_pedido_acompanhar", { id: pd1.id, token: "00000000-0000-0000-0000-000000000001" }, /não encontrado/);
-// motoboys
-const mb1 = await pubOk("motoboy 1 se cadastra", "braseiro_motoboy_cadastrar", { nome: "João Moto", whatsapp: "93 98888-0001", placa: "abc1d23", pin: "1234" });
-const mb2 = await pubOk("motoboy 2 se cadastra", "braseiro_motoboy_cadastrar", { nome: "Zé Moto", whatsapp: "93 98888-0002", placa: "xyz", pin: "4321" });
-await pubErr("mesmo WhatsApp de novo", "braseiro_motoboy_cadastrar", { nome: "Outro", whatsapp: "93988880001", pin: "1111" }, /já tem cadastro/);
-(await pub("braseiro_motoboy_entregas", { token: mb1.token })).abertas.length === 0 ? pass("pendente não vê corridas") : bad("pendente viu corridas");
-await pubErr("pendente não aceita corrida", "braseiro_motoboy_aceitar", { token: mb1.token, pedido_id: pd1.id }, /esperando a aprovação/);
-for (let k = 0; k < 5; k++) await pub("braseiro_motoboy_entrar", { whatsapp: "93988880002", pin: "0000" });
-await pubErr("5 PINs errados: trava", "braseiro_motoboy_entrar", { whatsapp: "93988880002", pin: "4321" }, /Muitas tentativas/);
-const mb1b = await pubOk("motoboy 1 entra com o PIN", "braseiro_motoboy_entrar", { whatsapp: "(93) 98888-0001", pin: "1234" });
-await as(ADMIN);
-let pn77 = await rpc("braseiro_entregas_painel", {});
-const ids77 = Object.fromEntries(pn77.entregadores.map((e) => [e.nome, e.id]));
-await rpcOk("aprova o João", "braseiro_entregas_motoboy", { id: ids77["João Moto"], status: "aprovado" });
-await rpcOk("aprova o Zé", "braseiro_entregas_motoboy", { id: ids77["Zé Moto"], status: "aprovado" });
-await rpcOk("aceita o pedido 1 (taxa padrão do motoboy)", "braseiro_entregas_pedido", { id: pd1.id, acao: "aceitar" });
-await rpcErr("PIX antecipado não aceita antes de confirmar", "braseiro_entregas_pedido", { id: pd2.id, acao: "aceitar" }, /PIX caiu/);
-await rpcOk("confirma o PIX", "braseiro_entregas_pedido", { id: pd2.id, acao: "confirmar_pix" });
-await rpcOk("aceita o pedido 2 com taxa R$ 9", "braseiro_entregas_pedido", { id: pd2.id, acao: "aceitar", taxa_motoboy: 9 });
-await as(null);
-let lst77 = await pub("braseiro_motoboy_entregas", { token: mb1b.token });
-lst77.abertas.length === 2 && num(lst77.abertas[0].taxa_motoboy) === 7 && !lst77.abertas[0].cliente_whatsapp && lst77.retirada.endereco === "Rua do Braseiro, 10"
-  ? pass("João vê 2 corridas abertas, com a taxa e a retirada, sem os dados do cliente") : bad("lst77 aberta", JSON.stringify(lst77).slice(0, 300));
-await pubOk("Zé propõe R$ 12 às 20h no pedido 2 (token do cadastro)", "braseiro_motoboy_propor", { token: mb2.token, pedido_id: pd2.id, valor: 12, horario: "20h" });
-const ac77 = await pubOk("João aceita o pedido 1", "braseiro_motoboy_aceitar", { token: mb1b.token, pedido_id: pd1.id });
-ac77 && ac77.cliente_whatsapp === "93999991234" ? pass("na corrida, o motoboy vê o cliente e os itens") : bad("corrida aceita", JSON.stringify(ac77));
-lst77 = await pub("braseiro_motoboy_entregas", { token: mb1b.token });
-lst77.minha?.id === pd1.id && lst77.abertas.length === 0 ? pass("app trava na corrida: não vê outras") : bad("trava", JSON.stringify(lst77).slice(0, 200));
-await pubErr("não pega outra antes de terminar", "braseiro_motoboy_aceitar", { token: mb1b.token, pedido_id: pd2.id }, /Termine a sua corrida/);
-await pubErr("finalizar na entrega sem dizer como recebeu", "braseiro_motoboy_finalizar", { token: mb1b.token, pedido_id: pd1.id }, /como o cliente pagou/);
-await pubOk("João finaliza (recebeu no crédito)", "braseiro_motoboy_finalizar", { token: mb1b.token, pedido_id: pd1.id, recebido_forma: "credito" });
-lst77 = await pub("braseiro_motoboy_entregas", { token: mb1b.token });
-!lst77.minha && lst77.abertas.length === 1 && num(lst77.ganho_hoje) === 7 ? pass("liberado: vê a próxima; ganho do dia R$ 7") : bad("liberar", JSON.stringify(lst77).slice(0, 200));
-(await pub("braseiro_pedido_acompanhar", { id: pd1.id, token: pd1.token })).status === "entregue" ? pass("cliente vê entregue") : bad("cliente entregue");
-await as(ADMIN);
-pn77 = await rpc("braseiro_entregas_painel", {});
-const pp2 = pn77.pedidos.find((x) => x.id === pd2.id);
-const prp77 = pp2?.propostas?.[0];
-prp77 && num(prp77.valor) === 12 && prp77.horario === "20h" ? pass("ADM vê a proposta do Zé") : bad("proposta", JSON.stringify(pp2?.propostas));
-if (prp77) await rpcOk("escolhe a proposta do Zé", "braseiro_entregas_escolher_proposta", { proposta_id: prp77.id });
-pn77 = await rpc("braseiro_entregas_painel", {});
-const pp2b = pn77.pedidos.find((x) => x.id === pd2.id);
-pp2b.status === "em_entrega" && num(pp2b.taxa_motoboy) === 12 && pp2b.entregador?.nome === "Zé Moto" && pp2b.horario_combinado === "20h" ? pass("corrida do Zé por R$ 12 às 20h") : bad("escolher proposta", JSON.stringify(pp2b).slice(0, 300));
-await rpcOk("devolve a corrida para a lista", "braseiro_entregas_pedido", { id: pd2.id, acao: "devolver" });
-await rpcErr("recusar sem motivo", "braseiro_entregas_pedido", { id: pd2.id, acao: "cancelar" }, /motivo/);
-await rpcOk("cancela com motivo", "braseiro_entregas_pedido", { id: pd2.id, acao: "cancelar", motivo: "cliente desistiu" });
-await rpcOk("bloqueia o Zé", "braseiro_entregas_motoboy", { id: ids77["Zé Moto"], status: "bloqueado" });
-await as(LEITOR);
-await rpcErr("leitor não vê o painel de entregas", "braseiro_entregas_painel", {}, /administrador/);
-await as(null);
-await expectErr("cliente não lê a tabela de pedidos direto", "select * from deusede.braseiro_pedidos", /permission denied/);
-await expectErr("cliente não chama função do ADM", "select deusede.braseiro_entregas_painel('{}')", /permission denied/);
-// função aberta: no máximo 3 pedidos esperando resposta por WhatsApp
-const spam78 = { ...base77, cliente_whatsapp: "93 97777-0000", itens: [{ item_id: espeto77.id, formato: "simples", quantidade: 1 }], pagamento: "entrega", forma: "dinheiro" };
-for (const k of [1, 2, 3]) await pubOk(`pedido ${k} do mesmo WhatsApp esperando resposta`, "braseiro_pedido_criar", { ...spam78, chave_idempotencia: `00000000-0000-0000-0000-0000000c78a${k}` });
-await pubErr("4º pedido esperando resposta do mesmo WhatsApp é recusado", "braseiro_pedido_criar", { ...spam78, chave_idempotencia: "00000000-0000-0000-0000-0000000c78a4" }, /esperando o Braseiro responder/);
-(await pub("braseiro_pedido_criar", { ...spam78, chave_idempotencia: "00000000-0000-0000-0000-0000000c78a1" }))?.numero ? pass("reenviar um pedido que já existe continua devolvendo ele") : bad("reenvio depois do limite");
-await asSuper();
-
 console.log("\n79) NOME NA COMANDA DA MESA (0075)");
 await as(ADMIN);
 await rpcOk("libera a mesa 7", "comanda_config_salvar", { qtd_mesas: 15 });
@@ -2562,6 +2089,24 @@ v80.por_sabor.some((x) => x.sabor === "Carne" && num(x.qtd) >= 3) && v80.por_tip
 await as(LEITOR);
 await rpcOk("leitor (PDV) lê o catálogo", "churrasquinho_catalogo", {});
 await rpcErr("leitor não muda o catálogo", "churrasquinho_salvar", { tipos: [], sabores: [] }, /administrador/);
+await asSuper();
+
+console.log("\n82) BRASEIRO ANTIGO APAGADO (0078)");
+await asSuper();
+const sobra82 = await one(`select
+  (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'deusede' and c.relkind = 'r' and c.relname like 'braseiro%') tabelas,
+  (select coalesce(string_agg(n.nspname || '.' || p.proname, ', '), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('deusede', 'public') and p.proname like 'braseiro%') funcoes,
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('deusede', 'public') and p.prosrc ~* 'braseiro_(itens|vendas|insumos|movimentos|cardapio_info|pedidos)\\M') citam`);
+sobra82.tabelas === 0 ? pass("nenhuma tabela do Braseiro antigo") : bad("tabelas do Braseiro", sobra82.tabelas);
+sobra82.funcoes === "deusede.braseiro_vendas_churrasquinho" ? pass("das funções braseiro_* só fica a braseiro_vendas_churrasquinho (sem as públicas das entregas)") : bad("funções do Braseiro", sobra82.funcoes);
+sobra82.citam === 0 ? pass("nenhuma função da DEU SEDE! cita tabela do Braseiro antigo") : bad("funções citando o Braseiro", sobra82.citam);
+!(await one("select deusede.funcoes_offline() f")).f.includes("braseiro_registrar_venda_pdv") ? pass("envio sem internet sem a venda do PDV antigo do Braseiro") : bad("funcoes_offline");
+await as(ADMIN);
+const p82 = await rpcOk("produto para juntar", "salvar_produto", { nome: "Junta 82 origem", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1 });
+const q82 = await rpcOk("produto destino", "salvar_produto", { nome: "Junta 82 destino", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1 });
+await rpcOk("juntar produtos continua funcionando", "juntar_produtos", { origem_id: p82.id, destino_id: q82.id });
+const x82 = await rpcOk("excluir produto de vez continua funcionando", "excluir_produtos_de_vez", { ids: [q82.id] });
+x82?.excluidos?.includes("Junta 82 destino") ? pass("produto excluído") : bad("excluir de vez", JSON.stringify(x82));
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

@@ -26,7 +26,6 @@ export const FUNCOES_OFFLINE = new Set([
   "gerar_pedidos", "atualizar_pedido", "mudar_status_pedido", "concluir_pedido",
   "registrar_recebimento", "definir_compra_avulsa",
   "lancar_conta_pagar", "pagar_parcela", "estornar_parcela", "cancelar_conta_pagar", "movimentar_caixa",
-  "braseiro_registrar_venda_pdv",
   // saída de dinheiro do caixa no PDV (0071)
   "registrar_saida_caixa",
   // comanda (0072): fecha junto com a venda, mesmo sem internet
@@ -48,7 +47,6 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["listar_recebimentos", {}],
   ["listar_entradas_nota", {}],
   ["movimentos_estoque", { limite: 200 }],
-  ["braseiro_cardapio", {}],
   // PDV: regras do desconto automático (0064) e combos (o que vai dentro) valem também sem internet
   ["listar_descontos_automaticos", { so_ativos: true }],
   ["listar_combos", {}],
@@ -160,7 +158,6 @@ const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
   registrar_saida_caixa: "Saída de dinheiro do caixa",
   comanda_fechar: "Comanda fechada",
-  braseiro_registrar_venda_pdv: "Venda do churrasquinho",
   cancelar_venda: "Cancelamento de venda",
   alterar_pagamento_venda: "Pagamento de venda alterado",
   salvar_produto: "Cadastro de produto",
@@ -188,21 +185,6 @@ const NOMES: Record<string, string> = {
   marcar_recado: "Aviso lido/resolvido",
   salvar_informacao_adm: "Quadro de informações",
   excluir_informacao_adm: "Retirada do quadro de informações",
-  braseiro_salvar_item: "Cardápio do Braseiro",
-  braseiro_excluir_item: "Exclusão no cardápio do Braseiro",
-  braseiro_definir_preco: "Preço no Braseiro",
-  braseiro_salvar_receita: "Receita do Braseiro",
-  braseiro_excluir_receita: "Receita do Braseiro (retirada)",
-  braseiro_salvar_formato_receita: "Formato do Braseiro",
-  braseiro_excluir_formato_receita: "Formato do Braseiro (retirada)",
-  braseiro_salvar_insumo: "Ingrediente do Braseiro",
-  braseiro_registrar_compra: "Compra do Braseiro",
-  braseiro_movimentar_insumo: "Saída/ajuste no Braseiro",
-  braseiro_salvar_config_custos: "Custos e margem do Braseiro",
-  braseiro_salvar_preparo: "Preparo do dia (Braseiro)",
-  braseiro_excluir_preparo: "Preparo apagado (Braseiro)",
-  braseiro_registrar_gasto: "Gasto do Braseiro",
-  braseiro_cancelar_venda: "Cancelamento no Braseiro",
 };
 
 const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -210,11 +192,6 @@ const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
 export function descreverEnvio(fn: string, payload: unknown): string {
   const p = (payload ?? {}) as Record<string, unknown>;
   const base = NOMES[fn] ?? "Alteração";
-  if (fn === "braseiro_registrar_venda_pdv") {
-    const n = (Array.isArray(p.itens) ? p.itens.length : 0) + (Array.isArray(p.bebidas) ? p.bebidas.length : 0);
-    const total = typeof p.total_previsto === "number" ? ` de ${moeda(p.total_previsto)}` : "";
-    return `${base}${total} (${n} ${n === 1 ? "item" : "itens"})`;
-  }
   if (fn === "registrar_venda" && Array.isArray(p.itens)) {
     const n = p.itens.length;
     const total = typeof p.total_previsto === "number" ? ` de ${moeda(p.total_previsto)}` : "";
@@ -362,12 +339,10 @@ interface ItemVendaFila {
 export function unidadesPendentes(fila: ItemFila[], porEmbalagem: (produtoId: string) => number): Map<string, number> {
   const m = new Map<string, number>();
   for (const item of fila) {
-    // vendas da DEU SEDE! e bebidas vendidas no churrasquinho (Braseiro)
-    if (item.fn !== "registrar_venda" && item.fn !== "braseiro_registrar_venda_pdv") continue;
-    const p = item.payload as { itens?: (ItemVendaFila & { bebidas?: ItemVendaFila[] })[]; bebidas?: ItemVendaFila[] };
-    // no churrasquinho, as bebidas escolhidas nos combos também saem da DEU SEDE!
-    const doCombo = item.fn === "braseiro_registrar_venda_pdv" ? (p?.itens ?? []).flatMap((x) => x?.bebidas ?? []) : [];
-    const itens = [...((item.fn === "registrar_venda" ? p?.itens : p?.bebidas) ?? []), ...doCombo] as ItemVendaFila[];
+    // vendas da DEU SEDE! (o churrasquinho entra como item sem estoque: não pesa aqui)
+    if (item.fn !== "registrar_venda") continue;
+    const p = item.payload as { itens?: ItemVendaFila[] };
+    const itens = p?.itens ?? [];
     for (const it of itens) {
       // combo: sai o estoque de cada produto de dentro
       if (Array.isArray(it.componentes) && it.componentes.length) {

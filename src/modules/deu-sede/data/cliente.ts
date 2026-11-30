@@ -80,35 +80,6 @@ export type FuncaoRPC =
   | "salvar_rascunho"
   | "apagar_rascunho"
   | "definir_compra_avulsa"
-  | "braseiro_cardapio"
-  | "braseiro_salvar_item"
-  | "braseiro_excluir_item"
-  | "braseiro_estoque"
-  | "braseiro_salvar_insumo"
-  | "braseiro_registrar_compra"
-  | "braseiro_movimentar_insumo"
-  | "braseiro_salvar_receita"
-  | "braseiro_excluir_receita"
-  | "braseiro_receitas"
-  | "braseiro_registrar_comanda"
-  | "braseiro_painel"
-  | "braseiro_registrar_gasto"
-  | "braseiro_gastos"
-  | "braseiro_vendas"
-  | "braseiro_cancelar_venda"
-  | "braseiro_registrar_venda_pdv"
-  | "braseiro_config_custos"
-  | "braseiro_salvar_config_custos"
-  | "braseiro_definir_preco"
-  | "braseiro_salvar_preparo"
-  | "braseiro_excluir_preparo"
-  | "braseiro_preparos"
-  | "braseiro_formatos"
-  | "braseiro_salvar_formato_receita"
-  | "braseiro_excluir_formato_receita"
-  | "braseiro_listar_vendas"
-  | "braseiro_alterar_pagamento"
-  | "braseiro_relatorio"
   | "relatorio_entregas"
   | "gestao_vendas"
   | "excluir_combo"
@@ -117,11 +88,6 @@ export type FuncaoRPC =
   | "estornar_saida_caixa"
   | "listar_saidas_caixa"
   | "saldo_caixa_pdv"
-  | "braseiro_entregas_painel"
-  | "braseiro_entregas_salvar_config"
-  | "braseiro_entregas_pedido"
-  | "braseiro_entregas_escolher_proposta"
-  | "braseiro_entregas_motoboy"
   | "comandas_listar"
   | "comanda_abrir"
   | "comanda_adicionar_itens"
@@ -150,9 +116,6 @@ export type FuncaoRPC =
   | "documento_registrar"
   | "documento_excluir"
   | "devolver_pedido_correcao"
-  | "braseiro_cardapio_config"
-  | "braseiro_salvar_cardapio_info"
-  | "braseiro_definir_esgotado"
   | "definir_consumo_interno"
   | "entrar_operador"
   | "listar_operadores"
@@ -203,11 +166,6 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   estornar_saida_caixa: "0071_saida_caixa_pdv.sql",
   listar_saidas_caixa: "0071_saida_caixa_pdv.sql",
   saldo_caixa_pdv: "0073_saida_caixa_saldo.sql",
-  braseiro_entregas_painel: "0074_braseiro_entregas.sql",
-  braseiro_entregas_salvar_config: "0074_braseiro_entregas.sql",
-  braseiro_entregas_pedido: "0074_braseiro_entregas.sql",
-  braseiro_entregas_escolher_proposta: "0074_braseiro_entregas.sql",
-  braseiro_entregas_motoboy: "0074_braseiro_entregas.sql",
   comandas_listar: "0072_comandas_mesas.sql",
   comanda_abrir: "0072_comandas_mesas.sql",
   comanda_adicionar_itens: "0072_comandas_mesas.sql",
@@ -230,9 +188,6 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   documento_registrar: "0048_documentos.sql",
   documento_excluir: "0048_documentos.sql",
   devolver_pedido_correcao: "0052_devolver_pedido.sql",
-  braseiro_cardapio_config: "0045_braseiro_cardapio_cliente.sql",
-  braseiro_salvar_cardapio_info: "0045_braseiro_cardapio_cliente.sql",
-  braseiro_definir_esgotado: "0045_braseiro_cardapio_cliente.sql",
   definir_consumo_interno: "0046_consumo_interno.sql",
   editar_itens_pedido: "0040_editar_itens_pedido.sql",
   renomear_pedido: "0041_nome_do_pedido.sql",
@@ -263,14 +218,6 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   obter_rascunho: "0019_nota_guardada.sql",
   salvar_rascunho: "0019_nota_guardada.sql",
   apagar_rascunho: "0019_nota_guardada.sql",
-  braseiro_registrar_venda_pdv: "0031_braseiro_pdv.sql",
-  braseiro_config_custos: "0032_braseiro_preparo.sql",
-  braseiro_salvar_config_custos: "0032_braseiro_preparo.sql",
-  braseiro_definir_preco: "0032_braseiro_preparo.sql",
-  braseiro_salvar_preparo: "0032_braseiro_preparo.sql",
-  braseiro_excluir_preparo: "0032_braseiro_preparo.sql",
-  braseiro_preparos: "0032_braseiro_preparo.sql",
-  braseiro_formatos: "0033_braseiro_cardapio_real.sql",
   entrar_operador: "0035_operadores.sql",
   listar_operadores: "0035_operadores.sql",
   trocar_senha_operador: "0035_operadores.sql",
@@ -282,28 +229,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   informacoes_adm: "0036_avisos_admins.sql",
   salvar_informacao_adm: "0036_avisos_admins.sql",
   excluir_informacao_adm: "0036_avisos_admins.sql",
-  braseiro_salvar_formato_receita: "0033_braseiro_cardapio_real.sql",
-  braseiro_excluir_formato_receita: "0033_braseiro_cardapio_real.sql",
-  braseiro_listar_vendas: "0034_braseiro_vendas_relatorio.sql",
-  braseiro_alterar_pagamento: "0034_braseiro_vendas_relatorio.sql",
-  braseiro_relatorio: "0034_braseiro_vendas_relatorio.sql",
   definir_compra_avulsa: "0025_compra_avulsa_opcional.sql",
-  braseiro_cardapio: "0028_braseiro_estoque.sql",
-  braseiro_salvar_item: "0028_braseiro_estoque.sql",
-  braseiro_excluir_item: "0027_braseiro_cardapio.sql",
-  braseiro_estoque: "0029_braseiro_operacao.sql",
-  braseiro_salvar_insumo: "0029_braseiro_operacao.sql",
-  braseiro_registrar_compra: "0029_braseiro_operacao.sql",
-  braseiro_movimentar_insumo: "0029_braseiro_operacao.sql",
-  braseiro_salvar_receita: "0029_braseiro_operacao.sql",
-  braseiro_excluir_receita: "0029_braseiro_operacao.sql",
-  braseiro_receitas: "0029_braseiro_operacao.sql",
-  braseiro_registrar_comanda: "0029_braseiro_operacao.sql",
-  braseiro_painel: "0029_braseiro_operacao.sql",
-  braseiro_registrar_gasto: "0030_braseiro_vendas_gastos.sql",
-  braseiro_gastos: "0030_braseiro_vendas_gastos.sql",
-  braseiro_vendas: "0030_braseiro_vendas_gastos.sql",
-  braseiro_cancelar_venda: "0030_braseiro_vendas_gastos.sql",
 };
 
 function mensagemDeErro(e: unknown, fn?: FuncaoRPC): string {
@@ -448,7 +374,6 @@ const ESCRITAS = new Set<string>([
   "apagar_rascunho",
   "registrar_atividade",
   // cardápio do BRASEIRO: grava só com internet (sem fila)
-  "braseiro_salvar_item",
   "salvar_combo",
   "excluir_combo",
   "limpar_combos",
@@ -472,24 +397,6 @@ const ESCRITAS = new Set<string>([
   "documento_excluir",
   "devolver_pedido_correcao",
   "definir_consumo_interno",
-  "braseiro_excluir_item",
-  "braseiro_salvar_cardapio_info",
-  "braseiro_definir_esgotado",
-  "braseiro_salvar_insumo",
-  "braseiro_registrar_compra",
-  "braseiro_movimentar_insumo",
-  "braseiro_salvar_receita",
-  "braseiro_excluir_receita",
-  "braseiro_registrar_comanda",
-  "braseiro_registrar_gasto",
-  "braseiro_cancelar_venda",
-  "braseiro_salvar_config_custos",
-  "braseiro_definir_preco",
-  "braseiro_salvar_preparo",
-  "braseiro_excluir_preparo",
-  "braseiro_salvar_formato_receita",
-  "braseiro_excluir_formato_receita",
-  "braseiro_alterar_pagamento",
   "trocar_senha_operador",
   "salvar_recado",
   "responder_recado",
