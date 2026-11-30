@@ -2539,5 +2539,20 @@ await rpcOk("leitor (PDV) lê o catálogo", "churrasquinho_catalogo", {});
 await rpcErr("leitor não muda o catálogo", "churrasquinho_salvar", { tipos: [], sabores: [] }, /administrador/);
 await asSuper();
 
+console.log("\n81) CHURRASQUINHO PUXA O PREÇO DO PRODUTO (0078)");
+await as(ADMIN);
+const es81 = await rpcOk("produto Espetinho 81 (R$ 15)", "salvar_produto", { nome: "Espetinho 81", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 15 });
+const cat81 = await rpc("churrasquinho_catalogo", { todos: true });
+cat81.produtos.some((x) => x.id === es81.id) ? pass("lista o espetinho para ligar") : bad("produtos para ligar", JSON.stringify(cat81.produtos));
+await rpcOk("liga o tipo Simples ao Espetinho 81", "churrasquinho_salvar", { tipos: cat81.tipos.filter((t) => t.ativo).map((t) => ({ ...t, produto_id: t.codigo === "simples" ? es81.id : null })), sabores: cat81.sabores.filter((x) => x.ativo) });
+let s81 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s81.preco) === 15 && s81.produto_nome === "Espetinho 81" ? pass("Simples vale R$ 15 (preço do produto)") : bad("preço do produto", JSON.stringify(s81));
+await rpcOk("muda o preço do produto para R$ 16", "salvar_produto", { ...es81, preco_venda: 16 });
+s81 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s81.preco) === 16 ? pass("mudou em Produtos, o churrasquinho muda junto") : bad("seguir produto", JSON.stringify(s81));
+const est81 = await one(`select count(*) c from deusede.estoque_movimentos where produto_id = '${es81.id}'`);
+num(est81.c) === 0 ? pass("o churrasquinho não mexe no estoque do produto") : bad("estoque mexeu");
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

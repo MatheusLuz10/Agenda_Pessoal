@@ -18,10 +18,12 @@ interface LinhaTipo {
   nome: string;
   preco: string;
   descricao: string;
+  /** 0078: preço vem do produto (o preço de venda dele) */
+  produto_id: string;
 }
 
 export function ChurrasquinhoPainel() {
-  const { dados, erro } = useConsulta<CatalogoChurrasquinho>("churrasquinho_catalogo", {});
+  const { dados, erro } = useConsulta<CatalogoChurrasquinho>("churrasquinho_catalogo", { todos: true });
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
   // sem key pelos dados: depois de salvar, o editor fica como está (e mostra o aviso)
@@ -30,9 +32,13 @@ export function ChurrasquinhoPainel() {
 
 function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
   const [tipos, setTipos] = useState<LinhaTipo[]>(() =>
-    inicial.tipos.map((t) => ({ chave: t.codigo, codigo: t.codigo, nome: t.nome, preco: String(Number(t.preco)).replace(".", ","), descricao: t.descricao })),
+    inicial.tipos
+      .filter((t) => t.ativo)
+      .map((t) => ({ chave: t.codigo, codigo: t.codigo, nome: t.nome, preco: String(Number(t.preco_proprio ?? t.preco)).replace(".", ","), descricao: t.descricao, produto_id: t.produto_id ?? "" })),
   );
-  const [sabores, setSabores] = useState<string[]>(() => inicial.sabores.map((s) => s.nome));
+  const [sabores, setSabores] = useState<string[]>(() => inicial.sabores.filter((s) => s.ativo).map((s) => s.nome));
+  const produtos = inicial.produtos ?? [];
+  const produtoDe = (id: string) => produtos.find((p) => p.id === id);
   const [novoSabor, setNovoSabor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -53,14 +59,14 @@ function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
     for (const t of tipos) {
       if (t.nome.trim().length < 2) return setErro("Escreva o nome de cada tipo.");
       const p = lerDecimal(t.preco);
-      if (p === null || Number.isNaN(p) || p < 0) return setErro(`Preço inválido em "${t.nome}".`);
+      if (!t.produto_id && (p === null || Number.isNaN(p) || p < 0)) return setErro(`Preço inválido em "${t.nome}".`);
     }
     if (!tipos.length) return setErro("Deixe pelo menos um tipo.");
     if (!sabores.length) return setErro("Deixe pelo menos um sabor.");
     setSalvando(true);
     try {
       await executar("churrasquinho_salvar", {
-        tipos: tipos.map((t) => ({ codigo: t.codigo, nome: t.nome.trim(), preco: lerDecimal(t.preco) ?? 0, descricao: t.descricao.trim(), ativo: true })),
+        tipos: tipos.map((t) => ({ codigo: t.codigo, nome: t.nome.trim(), preco: lerDecimal(t.preco) ?? 0, descricao: t.descricao.trim(), ativo: true, produto_id: t.produto_id || null })),
         sabores: sabores.map((nome) => ({ nome, ativo: true })),
       });
       setAviso("Churrasquinho salvo. O PDV já usa os preços novos.");
@@ -87,9 +93,32 @@ function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
         <p className="font-semibold text-verde">Tipos e preços</p>
         <ul className="grid gap-2">
           {tipos.map((t) => (
-            <li key={t.chave} className="grid gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[minmax(0,10rem)_8rem_minmax(0,1fr)_auto] sm:items-center">
+            <li key={t.chave} className="grid gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-center">
               <Input aria-label="Nome do tipo" value={t.nome} maxLength={40} onChange={(e) => mudarTipo(t.chave, { nome: e.target.value })} placeholder="Ex.: Simples" />
-              <Input aria-label={`Preço do ${t.nome || "tipo"}`} inputMode="decimal" value={t.preco} onChange={(e) => mudarTipo(t.chave, { preco: e.target.value })} placeholder="R$" />
+              <div className="grid gap-1">
+                {produtos.length > 0 && (
+                  <select
+                    aria-label={`De onde vem o preço do ${t.nome || "tipo"}`}
+                    value={t.produto_id}
+                    onChange={(e) => mudarTipo(t.chave, { produto_id: e.target.value })}
+                    className="h-10 rounded-xl border border-linha bg-superficie px-2 text-sm text-verde"
+                  >
+                    <option value="">Preço próprio</option>
+                    {produtos.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        Do produto {p.nome}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {t.produto_id && produtoDe(t.produto_id) ? (
+                  <p className="text-sm font-semibold text-verde tabular-nums">
+                    {moeda(produtoDe(t.produto_id)!.preco_venda)} <span className="text-xs font-normal text-texto-suave">(muda junto com o produto)</span>
+                  </p>
+                ) : (
+                  <Input aria-label={`Preço do ${t.nome || "tipo"}`} inputMode="decimal" value={t.preco} onChange={(e) => mudarTipo(t.chave, { preco: e.target.value })} placeholder="R$" />
+                )}
+              </div>
               <Input aria-label="O que vem" value={t.descricao} maxLength={120} onChange={(e) => mudarTipo(t.chave, { descricao: e.target.value })} placeholder="O que vem (opcional)" />
               <Button variant="fantasma" size="sm" aria-label={`Tirar o tipo ${t.nome}`} onClick={() => setTipos((ts) => ts.filter((x) => x.chave !== t.chave))}>
                 <Trash2 className="size-4" />
@@ -97,7 +126,7 @@ function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
             </li>
           ))}
         </ul>
-        <Button variant="contorno" className="justify-self-start" onClick={() => setTipos((ts) => [...ts, { chave: crypto.randomUUID(), codigo: "", nome: "", preco: "", descricao: "" }])}>
+        <Button variant="contorno" className="justify-self-start" onClick={() => setTipos((ts) => [...ts, { chave: crypto.randomUUID(), codigo: "", nome: "", preco: "", descricao: "", produto_id: "" }])}>
           <Plus className="size-4" /> Novo tipo
         </Button>
       </Card>
@@ -129,7 +158,7 @@ function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
       </Card>
 
       <p className="text-xs text-texto-suave">
-        No PDV aparece assim: “Churrasquinho · {sabores[0] ?? "Carne"} · {tipos[0]?.nome || "Simples"}” por {moeda(lerDecimal(tipos[0]?.preco ?? "") ?? 0)}. Tipo ou sabor tirado daqui some do PDV, mas as vendas antigas continuam contando.
+        No PDV aparece assim: “Churrasquinho · {sabores[0] ?? "Carne"} · {tipos[0]?.nome || "Simples"}” por {moeda(tipos[0]?.produto_id ? Number(produtoDe(tipos[0].produto_id)?.preco_venda ?? 0) : (lerDecimal(tipos[0]?.preco ?? "") ?? 0))}. Tipo ou sabor tirado daqui some do PDV, mas as vendas antigas continuam contando.
       </p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
