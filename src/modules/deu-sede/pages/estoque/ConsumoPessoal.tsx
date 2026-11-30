@@ -12,7 +12,7 @@ import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo
 import { descreverQuem, montarConsumo, totaisPorPessoa, type ItemConsumo } from "@/modules/deu-sede/domain/consumoPessoal";
 import { ComBusca } from "@/modules/deu-sede/components/ui/buscaTabela";
 import { useSenha } from "@/modules/deu-sede/senha";
-import { veBraseiro } from "@/modules/deu-sede/soMatheus";
+import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 
 // RELATÓRIO DE CONSUMO PESSOAL (migração 0043): o que saiu como consumo
 // pessoal na DEU SEDE! e no Braseiro, quem consumiu e quanto vale.
@@ -36,9 +36,9 @@ export function ConsumoPessoal() {
   });
   const antes = dados?.antes ?? 0;
 
-  // o que é do BRASEIRO só aparece para o Matheus Luz
-  const { operador } = useSenha();
-  const braseiro = veBraseiro(operador?.nome);
+  // o que é do BRASEIRO só aparece para administradores
+  const { operador, autorizador } = useSenha();
+  const braseiro = veBraseiro(operador, autorizador);
   const todas = useMemo(() => montarConsumo(dados?.itens ?? []).filter((l) => braseiro || l.origem !== "braseiro"), [dados, braseiro]);
   const pessoas = useMemo(() => [...new Set(todas.flatMap((l) => (l.quem.length ? l.quem : ["Não informado"])))].sort(), [todas]);
   const linhas = todas.filter(

@@ -11,7 +11,7 @@ import type { ListaRegistros, Registro } from "@/modules/deu-sede/data/tipos";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { contemBusca, dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
-import { veBraseiro } from "@/modules/deu-sede/soMatheus";
+import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { cn } from "@/lib/utils";
 
 const PAPEL: Record<string, string> = {
@@ -55,9 +55,9 @@ export function RegistrosPage() {
     operador: pessoa || undefined,
   });
 
-  // o que é do BRASEIRO só aparece para o Matheus Luz
-  const { operador } = useSenha();
-  const braseiro = veBraseiro(operador?.nome);
+  // o que é do BRASEIRO só aparece para administradores
+  const { operador, autorizador } = useSenha();
+  const braseiro = veBraseiro(operador, autorizador);
   const lista = useMemo(
     () =>
       (dados?.registros ?? []).filter(

@@ -5,7 +5,7 @@ import { Carrossel, type Slide } from "@/modules/promocoes/Carrossel";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { IconeChama } from "@/modules/braseiro/ilustracoes";
 import { useSenha } from "@/modules/deu-sede/senha";
-import { veBraseiro } from "@/modules/deu-sede/soMatheus";
+import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import "@/modules/braseiro/braseiro.css";
 
 // Página inicial do app: banners de promoção do BRASEIRO e da DEU SEDE!
@@ -99,9 +99,9 @@ function Banner({ p }: { p: Promocao }) {
 }
 
 export function InicioPage() {
-  // Braseiro: só para o Matheus Luz
-  const { operador } = useSenha();
-  const braseiro = veBraseiro(operador?.nome);
+  // Braseiro: só para administradores
+  const { operador, autorizador } = useSenha();
+  const braseiro = veBraseiro(operador, autorizador);
   // promoções com texto (hoje não há nenhuma) seguem no carrossel antigo
   const slides: Slide[] = PROMOCOES.filter((p) => braseiro || p.marca !== "braseiro").map((p) => ({ id: p.id, rotulo: p.rotulo, conteudo: <Banner p={p} /> }));
   return (
