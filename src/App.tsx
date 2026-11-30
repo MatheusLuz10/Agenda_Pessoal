@@ -6,6 +6,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { deuSedeRoutes } from "@/modules/deu-sede/routes";
 import { PortaPessoa, SenhaProvider } from "@/modules/deu-sede/senha";
 import { TravaSoPedidos } from "@/modules/deu-sede/acessoPedidos";
+import { TravaAtendente } from "@/modules/deu-sede/acessoAtendente";
 import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
 
@@ -53,6 +54,8 @@ function App() {
             {/* login "só pedidos de compra": fica preso em /deu-sede/pedidos */}
             <Route element={<ComSenha />}>
             <Route element={<TravaSoPedidos />}>
+            {/* atendente: só a venda do PDV (ver modules/deu-sede/acessoAtendente) */}
+            <Route element={<TravaAtendente />}>
             {/* DEU SEDE! (gestão de compras): menu próprio, mesmo visual —
                 ver src/modules/deu-sede. */}
             {deuSedeRoutes}
@@ -71,6 +74,7 @@ function App() {
                 element={<PdvPage />}
               />
               <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
             </Route>
             </Route>
             </Route>

@@ -19,6 +19,7 @@ import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
+import { soVenda } from "@/modules/deu-sede/soVenda";
 import { cn } from "@/lib/utils";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
@@ -28,7 +29,11 @@ import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-
 
 
 export function PdvPage() {
-  const [aba, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  const [abaEscolhida, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  // atendente sem autorização: só Vender e Comandas (a aba Vendas, com a lista e os totais, some)
+  const { operador, autorizador } = useSenha();
+  const atendente = soVenda(operador, autorizador);
+  const aba = atendente && abaEscolhida === "vendas" ? "vender" : abaEscolhida;
   const produtosPdv = useConsulta<ProdutoPdv[]>("pdv_produtos");
   // "Fechar e receber" da comanda: os itens vão para o carrinho do PDV
   function receberComanda(c: Comanda) {
@@ -57,15 +62,17 @@ export function PdvPage() {
       <MarcaDagua />
       <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {/* Voltar leva à página inicial do app (promoções) */}
-          <Link
-            to="/"
-            className="flex size-10 shrink-0 items-center justify-center rounded-xl text-verde hover:bg-offwhite"
-            aria-label="Voltar"
-            title="Voltar para a página inicial"
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
+          {/* Voltar leva à página inicial do app (promoções); a atendente fica no PDV */}
+          {!atendente && (
+            <Link
+              to="/"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl text-verde hover:bg-offwhite"
+              aria-label="Voltar"
+              title="Voltar para a página inicial"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+          )}
           <div className="min-w-0">
             <p className="text-xs font-semibold tracking-widest text-texto-suave uppercase">DEU SEDE!</p>
             <h1 className="truncate text-xl font-bold leading-tight text-verde">Ponto de venda</h1>
@@ -79,21 +86,23 @@ export function PdvPage() {
             ["vender", "Vender"],
             ["comandas", "Comandas"],
             ["vendas", "Vendas"],
-          ] as const).map(([valor, rotulo]) => (
-            <button
-              key={valor}
-              type="button"
-              role="tab"
-              aria-selected={aba === valor}
-              onClick={() => setAba(valor)}
-              className={cn(
-                "h-9 rounded-lg px-4 text-sm font-semibold transition-colors",
-                aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-texto",
-              )}
-            >
-              {rotulo}
-            </button>
-          ))}
+          ] as const)
+            .filter(([valor]) => !atendente || valor !== "vendas")
+            .map(([valor, rotulo]) => (
+              <button
+                key={valor}
+                type="button"
+                role="tab"
+                aria-selected={aba === valor}
+                onClick={() => setAba(valor)}
+                className={cn(
+                  "h-9 rounded-lg px-4 text-sm font-semibold transition-colors",
+                  aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-texto",
+                )}
+              >
+                {rotulo}
+              </button>
+            ))}
         </div>
       </header>
       <div className="relative z-20 shrink-0">

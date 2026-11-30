@@ -9,6 +9,7 @@ import { totalAvisos, useAvisos } from "@/modules/deu-sede/data/avisos";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
+import { soVenda } from "@/modules/deu-sede/soVenda";
 
 // Esqueleto principal da Distribuidora DEU SEDE! (Shell). O botão "Voltar"
 // de todas as telas fica no Shell.
@@ -17,9 +18,10 @@ export function AppLayout() {
   const { signOut } = useAuth();
   // bolinha vermelha em "ADM - DEU SEDE!" quando alguma aba de lá tem aviso
   const avisosDeuSede = totalAvisos(useAvisos());
-  // BRASEIRO no menu: só para administradores
+  // BRASEIRO no menu: só para administradores; a atendente sem autorização só vê o PDV
   const { operador, autorizador } = useSenha();
-  const itens = NAV_ITEMS.filter((i) => i.key !== "braseiro" || veBraseiro(operador, autorizador)).map((i) => (i.key === "deu-sede" ? { ...i, alerta: avisosDeuSede } : i));
+  const atendente = soVenda(operador, autorizador);
+  const itens = NAV_ITEMS.filter((i) => (atendente ? i.key === "pdv" : i.key !== "braseiro" || veBraseiro(operador, autorizador))).map((i) => (i.key === "deu-sede" ? { ...i, alerta: avisosDeuSede } : i));
 
   return (
     <Shell
