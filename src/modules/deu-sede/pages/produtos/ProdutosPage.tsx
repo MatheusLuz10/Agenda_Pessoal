@@ -14,6 +14,7 @@ import { useCadastros } from "@/modules/deu-sede/data/hooks";
 import type { Embalagem, ItemEstoque, Produto } from "@/modules/deu-sede/data/tipos";
 import { arredondar, contemBusca, descreverEmbalagem, descreverVolume, lerDecimal, moeda, moedaUnitaria, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { ChurrasquinhoPainel } from "@/modules/deu-sede/pages/produtos/ChurrasquinhoPainel";
 import { EditarEmGrupo } from "./EditarEmGrupo";
 import { CombosPainel } from "./CombosPainel";
 import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
@@ -23,11 +24,13 @@ type FiltroStatus = "ativos" | "inativos" | "todos";
 type FiltroEstoque = "todos" | "com" | "sem" | "abaixo" | "sem_preco";
 /** Abas: produtos de venda ou de consumo interno (0046). Marcar "Consumo
  *  interno" tira o produto da aba Produtos e o leva para a aba própria. */
-type Aba = "produtos" | "interno" | "combo";
+type Aba = "produtos" | "interno" | "combo" | "churrasquinho";
 /** na URL: ?aba=consumo-interno */
 const ABA_INTERNO = "consumo-interno";
 /** ?aba=combos: combos de bebidas (0064; desde a 0068 não são produtos) */
 const ABA_COMBO = "combos";
+/** ?aba=churrasquinho: produto especial (0077), sem estoque */
+const ABA_CHURRAS = "churrasquinho";
 /** Onde a margem de venda é aplicada: todos os ativos, uma categoria ou os marcados. */
 type EscopoMargem = "todos" | "categoria" | "selecionados";
 
@@ -226,7 +229,7 @@ export function ProdutosPage() {
   const [filtroEstoque, setFiltroEstoque] = useGuardado<FiltroEstoque>("estoque", "todos");
   const [params, setParams] = useSearchParams();
   // a aba Consumo interno saiu do app: ?aba=consumo-interno abre a aba Produtos
-  const aba = (params.get("aba") === ABA_COMBO ? "combo" : "produtos") as Aba;
+  const aba = (params.get("aba") === ABA_COMBO ? "combo" : params.get("aba") === ABA_CHURRAS ? "churrasquinho" : "produtos") as Aba;
   const [novoCombo, setNovoCombo] = useState(false);
   const [filtrosAbertos, setFiltrosAbertos] = useGuardado("abertos", false);
   // fornecedor: "" = todos, "sem" = sem fornecedor, ou o id (classificar por fornecedor)
@@ -269,6 +272,7 @@ export function ProdutosPage() {
         const n = new URLSearchParams(atual);
         if (nova === "interno") n.set("aba", ABA_INTERNO);
         else if (nova === "combo") n.set("aba", ABA_COMBO);
+        else if (nova === "churrasquinho") n.set("aba", ABA_CHURRAS);
         else n.delete("aba");
         return n;
       },
@@ -490,6 +494,7 @@ export function ProdutosPage() {
       opcoes={[
         { valor: "produtos", rotulo: `Produtos (${porAba.produtos})` },
         { valor: "combo", rotulo: `COMBO (${qtdCombos})` },
+        { valor: "churrasquinho", rotulo: "Churrasquinho" },
       ]}
     />
   );
@@ -499,7 +504,9 @@ export function ProdutosPage() {
       <PageHeader
         title="Produtos"
         description={
-          aba === "combo"
+          aba === "churrasquinho"
+            ? "Churrasquinho: produto especial, sem estoque, com tipos (cada um com o seu preço) e sabores."
+            : aba === "combo"
             ? "Combos de bebidas: custo, preço final, contribuição e margem. Vendidos no PDV; o estoque sai de cada produto de dentro."
             : aba === "interno"
             ? "Produtos de consumo interno: ficam no estoque, mas não são vendidos (não aparecem no PDV)."
@@ -512,7 +519,7 @@ export function ProdutosPage() {
                 <Tag className="size-4" /> Margem de venda
               </Button>
             )}
-            {aba === "combo" ? (
+            {aba === "churrasquinho" ? null : aba === "combo" ? (
               <Button onClick={() => setNovoCombo(true)}>
                 <Plus className="size-4" /> Novo combo
               </Button>
@@ -545,13 +552,19 @@ export function ProdutosPage() {
         </Vazio>
       )}
 
+      {dados && aba === "churrasquinho" && (
+        <div className="grid gap-3">
+          {seletorAba}
+          <ChurrasquinhoPainel />
+        </div>
+      )}
       {dados && dados.produtos.length > 0 && aba === "combo" && (
         <div className="grid gap-3">
           {seletorAba}
           <CombosPainel produtos={dados.produtos} estoque={estoque.dados ?? []} abrirNovo={novoCombo} aoFecharNovo={() => setNovoCombo(false)} />
         </div>
       )}
-      {dados && dados.produtos.length > 0 && aba !== "combo" && (
+      {dados && dados.produtos.length > 0 && aba !== "combo" && aba !== "churrasquinho" && (
         <div className="grid gap-3">
           {seletorAba}
           {/* Busca fixa no topo (compacta); os filtros abrem e fecham */}

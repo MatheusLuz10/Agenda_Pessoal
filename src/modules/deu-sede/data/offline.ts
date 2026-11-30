@@ -41,6 +41,7 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["cadastros", {}],
   ["estoque", {}],
   ["pdv_produtos", {}],
+  ["churrasquinho_catalogo", {}],
   ["empresa", {}],
   ["painel_financeiro", {}],
   ["listar_pedidos", { aguardando_recebimento: true }],

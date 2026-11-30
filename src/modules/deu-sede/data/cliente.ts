@@ -133,6 +133,9 @@ export type FuncaoRPC =
   | "caixa_fechamento_previa"
   | "caixa_fechar"
   | "caixa_fechamentos"
+  | "churrasquinho_catalogo"
+  | "churrasquinho_salvar"
+  | "braseiro_vendas_churrasquinho"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -216,6 +219,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
+  churrasquinho_catalogo: "0077_churrasquinho.sql",
+  churrasquinho_salvar: "0077_churrasquinho.sql",
+  braseiro_vendas_churrasquinho: "0077_churrasquinho.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
