@@ -13,9 +13,6 @@ import { telaSobDemanda } from "@/lib/telaSobDemanda";
 const InicioPage = telaSobDemanda(() => import("@/modules/promocoes/InicioPage"), "InicioPage");
 const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"), "PdvPage");
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
-// BRASEIRO para fora (sem login): o cliente pede (/pedir) e os motoboys pegam as corridas (/entregador) — 0074
-const PedirPage = telaSobDemanda(() => import("@/modules/braseiro/PedirPage"), "PedirPage");
-const EntregadorPage = telaSobDemanda(() => import("@/modules/braseiro/EntregadorPage"), "EntregadorPage");
 
 // Abas do app: Início (promoções do BRASEIRO e da DEU SEDE!), ADM - DEU
 // SEDE! (compras, estoque, financeiro...), PDV e BRASEIRO.
@@ -48,8 +45,9 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             {/* o Braseiro não tem mais cardápio para o cliente: o link antigo volta ao início */}
             <Route path="/cardapio" element={<Navigate to="/" replace />} />
-            <Route path="/pedir" element={<PedirPage />} />
-            <Route path="/entregador" element={<EntregadorPage />} />
+            {/* as entregas do Braseiro (0074) saíram do app: os links antigos voltam ao início */}
+            <Route path="/pedir" element={<Navigate to="/" replace />} />
+            <Route path="/entregador" element={<Navigate to="/" replace />} />
 
             <Route element={<RequireAuth />}>
             {/* login "só pedidos de compra": fica preso em /deu-sede/pedidos */}

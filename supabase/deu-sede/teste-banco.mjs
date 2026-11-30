@@ -2537,5 +2537,32 @@ await as(LEITOR);
 await rpcErr("leitor não fecha caixa", "caixa_fechar", { contado_dinheiro: 0 }, /administrador/);
 await asSuper();
 
+console.log("\n81) CHURRASQUINHO E VENDAS BRASEIRO (0077)");
+await as(ADMIN);
+const cat80 = await rpcOk("catálogo do churrasquinho", "churrasquinho_catalogo", {});
+cat80 && cat80.tipos.length === 4 && cat80.sabores.length === 6 && num(cat80.tipos.find((t) => t.codigo === "simples").preco) === 12 ? pass("4 tipos (Simples R$ 12…) e 6 sabores iniciais") : bad("catálogo", JSON.stringify(cat80));
+const c80 = await rpcOk("muda: Simples R$ 13, novo tipo Duplo, sabor novo Picanha, tira Misto", "churrasquinho_salvar", {
+  tipos: [...cat80.tipos.map((t) => ({ ...t, preco: t.codigo === "simples" ? 13 : t.preco })), { nome: "Duplo", preco: 20 }],
+  sabores: [...cat80.sabores.filter((x) => x.nome !== "Misto"), { nome: "Picanha" }] });
+const cat80b = await rpc("churrasquinho_catalogo", {});
+num(cat80b.tipos.find((t) => t.codigo === "simples").preco) === 13 && cat80b.tipos.some((t) => t.codigo === "duplo") && !cat80b.sabores.some((x) => x.nome === "Misto") && cat80b.sabores.some((x) => x.nome === "Picanha")
+  ? pass("preço novo, tipo Duplo, Picanha entra e Misto sai do PDV") : bad("salvar catálogo", JSON.stringify(cat80b));
+(await rpc("churrasquinho_catalogo", { todos: true })).sabores.some((x) => x.nome === "Misto" && !x.ativo) ? pass("Misto fica guardado como desativado (nada se apaga)") : bad("desativado");
+const c80c = await rpcOk("tipo novo com acento (Coração Ú)", "churrasquinho_salvar", { tipos: [...cat80b.tipos, { nome: "Coração Ú", preco: 15 }], sabores: cat80b.sabores });
+c80c && c80c.tipos.some((t) => t.codigo === "coracao_u" && t.ativo) ? pass("o código do tipo novo sai sem acento (coracao_u)") : bad("código com acento", JSON.stringify(c80c?.tipos));
+await rpcErr("sabor com \"·\" é recusado (separa sabor e tipo no nome da venda)", "churrasquinho_salvar", { tipos: cat80b.tipos, sabores: [{ nome: "Carne · Dupla" }] }, /não pode ter/);
+await rpcErr("preço acima de R$ 1.000 é recusado com aviso", "churrasquinho_salvar", { tipos: [{ nome: "Gigante", preco: 5000 }], sabores: cat80b.sabores }, /Preço inválido/);
+await rpcOk("volta o catálogo sem o tipo de teste", "churrasquinho_salvar", { tipos: cat80b.tipos, sabores: cat80b.sabores });
+const antes80 = num((await rpc("braseiro_vendas_churrasquinho", {})).total);
+await rpcOk("venda: 3 Churrasquinho · Carne · Simples (sem estoque, como 'Outro')", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000c080", forma_pagamento: "dinheiro",
+  itens: [{ descricao: "Churrasquinho · Carne · Simples", quantidade: 3, preco_unitario: 13 }, { descricao: "espetinho completo", quantidade: 2, preco_unitario: 25 }, { descricao: "Salgadinho Churrasco", quantidade: 1, preco_unitario: 2 }] });
+const v80 = await rpc("braseiro_vendas_churrasquinho", {});
+num(v80.total) === antes80 + 5 ? pass("conta 3 novos + 2 antigos (o salgadinho de churrasco não entra)") : bad("contagem", JSON.stringify(v80).slice(0, 300));
+v80.por_sabor.some((x) => x.sabor === "Carne" && num(x.qtd) >= 3) && v80.por_tipo.some((x) => x.tipo === "Completo" && num(x.qtd) >= 2) ? pass("separa por sabor (Carne) e por tipo (Completo)") : bad("por tipo/sabor", JSON.stringify(v80.por_tipo));
+await as(LEITOR);
+await rpcOk("leitor (PDV) lê o catálogo", "churrasquinho_catalogo", {});
+await rpcErr("leitor não muda o catálogo", "churrasquinho_salvar", { tipos: [], sabores: [] }, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

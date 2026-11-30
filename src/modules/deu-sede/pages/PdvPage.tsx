@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, Flame, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
@@ -20,6 +20,8 @@ import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valo
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
+import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
@@ -139,6 +141,7 @@ function Vender() {
   const [pixGrande, setPixGrande] = useState(false);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
   const [outroAberto, setOutroAberto] = useState(false);
+  const [churrasAberto, setChurrasAberto] = useState(false);
   const [dividir, setDividir] = useState(salvo?.dividir ?? false);
   const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>(salvo?.partes ?? []);
   // Entrega (0063): o frete é cobrado do cliente, mas não entra no caixa
@@ -388,15 +391,20 @@ function Vender() {
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
     <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
       <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
+        {/* celular e coluna da direita (lg): a pesquisa fica com a linha inteira e os
+            botões vão embaixo (senão a pesquisa some espremida); no tablet, tudo numa linha */}
         <div
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
           onKeyDown={(e) => {
             if (e.key === "Escape") setBusca("");
             else aoTeclarBusca(e);
           }}
         >
-          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código (Enter adiciona)" className="min-w-0 flex-1" />
-          <Button variant="contorno" onClick={() => setOutroAberto(true)} title="Vender algo que não está cadastrado no estoque">
+          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código (Enter adiciona)" className="min-w-0 basis-full sm:flex-1 sm:basis-0 lg:basis-full" />
+          <Button variant="contorno" className="flex-1 sm:flex-none lg:flex-1" onClick={() => setChurrasAberto(true)} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)">
+            <Flame className="size-4" /> Churrasquinho
+          </Button>
+          <Button variant="contorno" className="flex-1 sm:flex-none lg:flex-1" onClick={() => setOutroAberto(true)} title="Vender algo que não está cadastrado no estoque">
             <PackagePlus className="size-4" /> Outro
           </Button>
         </div>
@@ -507,7 +515,7 @@ function Vender() {
                 return (
                   <li key={i.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                     <span className="min-w-[10rem] flex-1 text-lg leading-tight font-semibold break-words text-verde">
-                      {i.produto.nome} {i.avulso && <Badge tone="marrom">Outro · sem estoque</Badge>}
+                      {i.produto.nome} {i.avulso && <Badge tone="marrom">{lerChurrasquinho(i.produto.nome) ? "Churrasquinho" : "Outro · sem estoque"}</Badge>}
                       {i.produto.combo && <Badge tone="amarelo">Combo</Badge>}
                     </span>
                     <div className="flex items-center gap-2">
@@ -831,6 +839,16 @@ function Vender() {
       )}
       {editandoDesconto && <DescontoItem item={editandoDesconto} aoFechar={() => setEditandoDesconto(null)} aoSalvar={(valor, tipo) => { mudar(editandoDesconto.chave, { desconto: valor, desconto_tipo: tipo }); setEditandoDesconto(null); }} />}
       {comprovante && <Comprovante venda={comprovante} aoAtualizar={setComprovante} aoFechar={() => setComprovante(null)} />}
+      {churrasAberto && (
+        <ChurrasquinhoDialogo
+          aoFechar={() => setChurrasAberto(false)}
+          aoAdicionar={(i) => {
+            setErro(null);
+            setCarrinho((c) => [...c, i]);
+            setChurrasAberto(false);
+          }}
+        />
+      )}
       {outroAberto && (
         <ItemOutroDialogo
           aoFechar={() => setOutroAberto(false)}

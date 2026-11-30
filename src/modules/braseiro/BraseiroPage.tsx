@@ -1,19 +1,17 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Lock } from "lucide-react";
 import { IconeChama } from "@/modules/braseiro/ilustracoes";
-import type { ItemCardapio } from "@/modules/braseiro/cardapio";
-import { BraseiroGerenciar } from "@/modules/braseiro/BraseiroGerenciar";
-import { useConsulta } from "@/modules/deu-sede/data/cliente";
+import { VendasBraseiro } from "@/modules/braseiro/VendasBraseiro";
 import { Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { veBraseiro } from "@/modules/deu-sede/soMatheus";
 import "@/modules/braseiro/braseiro.css";
 
-// BRASEIRO — visual próprio (preto e vermelho). Sem PDV e sem cardápio:
-// só o Gerenciar (senha do ADM) — preparo do dia, vendas já feitas,
-// relatório, receitas e preços, histórico e controle. As bebidas que o
-// Braseiro recebe da DEU SEDE! continuam como estão (banco não mudou).
+// BRASEIRO — visual próprio (preto e vermelho). Só "Vendas Braseiro"
+// (0077): quantos churrasquinhos foram vendidos no PDV. O churrasquinho é
+// um produto especial da DEU SEDE! (Produtos → Churrasquinho), sem estoque.
+// As outras partes antigas (preparo, receitas, controle, entregas...) saíram
+// da tela; os dados antigos continuam guardados no banco.
 
 function BraseiroFechado({ pedirSenha }: { pedirSenha: () => void }) {
   return (
@@ -34,8 +32,6 @@ function BraseiroFechado({ pedirSenha }: { pedirSenha: () => void }) {
 }
 
 export function BraseiroPage() {
-  const { dados: dadosCardapio, erro: erroCardapio } = useConsulta<ItemCardapio[]>("braseiro_cardapio");
-  const cardapio = useMemo(() => (dadosCardapio ?? []).map((i) => ({ ...i, preco: Number(i.preco) })), [dadosCardapio]);
   const { pedirSenha, liberada, operador, config, erroConfig } = useSenha();
   // ainda sabendo quem está usando (ao abrir/recarregar): sem o aviso de "fechado" piscando
   if (config === undefined && !erroConfig) return <Carregando />;
@@ -53,26 +49,19 @@ export function BraseiroPage() {
           <IconeChama className="h-9 w-8 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-2xl leading-none font-black tracking-[0.2em] text-[var(--brs-vermelho)] sm:text-3xl">BRASEIRO</p>
-            <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Gerenciar</p>
+            <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Vendas Braseiro</p>
           </div>
           <PessoaAtual tom="escuro" />
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pt-4 pb-28">
-        {erroCardapio && (
-          <p role="alert" className="mb-3 rounded-xl border border-[var(--brs-vermelho)]/60 bg-[var(--brs-vermelho)]/10 px-4 py-3 text-sm font-semibold text-white">{erroCardapio}</p>
-        )}
         {liberada("braseiro") ? (
-          !dadosCardapio && !erroCardapio ? (
-            <p className="py-8 text-center text-[var(--brs-suave)]">Carregando…</p>
-          ) : (
-            <BraseiroGerenciar itens={cardapio} />
-          )
+          <VendasBraseiro />
         ) : (
           <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[var(--brs-linha)] px-6 py-12 text-center">
             <Lock className="size-8 text-[var(--brs-chama)]" />
-            <p className="text-white">O Gerenciar do Braseiro pede a senha do ADM.</p>
+            <p className="text-white">As Vendas Braseiro pedem a senha do ADM.</p>
             <button type="button" onClick={() => void pedirSenha("braseiro")} className="rounded-xl bg-[var(--brs-vermelho)] px-5 py-2.5 text-sm font-bold text-white">
               Digitar a senha
             </button>
