@@ -2138,5 +2138,27 @@ await rpcErr("não liga tipo a produto desativado", "churrasquinho_salvar", liga
 await rpcOk("tira as ligações de teste", "churrasquinho_salvar", { tipos: c83.tipos.filter((t) => t.ativo).map((t) => ({ ...t, preco: t.preco_proprio, produto_id: null })), sabores: c83.sabores.filter((x) => x.ativo) });
 await asSuper();
 
+console.log("\n84) VENDAS BRASEIRO COM O VALOR DE VENDA (0080)");
+await as(ADMIN);
+const antes84 = await rpcOk("Vendas Braseiro antes", "braseiro_vendas_churrasquinho", {});
+const linha84 = (lista, campo, nome) => lista.find((x) => x[campo] === nome) ?? { qtd: 0, valor: 0 };
+await rpcOk("venda: 2 Churrasquinho · Frango · Completo (R$ 25) + 1 espetinho simples (R$ 12), desconto R$ 5", "registrar_venda", {
+  chave_idempotencia: "00000000-0000-0000-0000-00000000c084", forma_pagamento: "dinheiro", desconto: 5,
+  itens: [{ descricao: "Churrasquinho · Frango · Completo", quantidade: 2, preco_unitario: 25 }, { descricao: "espetinho simples", quantidade: 1, preco_unitario: 12 }, { descricao: "Salgadinho Churrasco", quantidade: 1, preco_unitario: 3 }] });
+const v84 = await rpc("braseiro_vendas_churrasquinho", {});
+num(v84.total) === num(antes84.total) + 3 && num(v84.valor) === num(antes84.valor) + 62
+  ? pass("quantidade +3 e valor de venda +R$ 62 (2 × 25 + 12; o salgadinho não entra)") : bad("valor total", JSON.stringify([antes84.total, antes84.valor, v84.total, v84.valor]));
+num(linha84(v84.por_tipo, "tipo", "Completo").valor) === num(linha84(antes84.por_tipo, "tipo", "Completo").valor) + 50
+  && num(linha84(v84.por_tipo, "tipo", "Simples").valor) === num(linha84(antes84.por_tipo, "tipo", "Simples").valor) + 12
+  ? pass("por tipo: Completo +R$ 50, Simples +R$ 12") : bad("valor por tipo", JSON.stringify(v84.por_tipo));
+num(linha84(v84.por_sabor, "sabor", "Frango").valor) === num(linha84(antes84.por_sabor, "sabor", "Frango").valor) + 50 ? pass("por sabor: Frango +R$ 50") : bad("valor por sabor", JSON.stringify(v84.por_sabor));
+Math.abs(v84.por_dia.reduce((s, d) => s + num(d.valor), 0) - num(v84.valor)) < 0.005 ? pass("a soma dos dias bate com o total") : bad("soma por dia", JSON.stringify(v84.por_dia));
+v84.itens.some((x) => x.nome === "Churrasquinho · Frango · Completo" && num(x.qtd) === 2 && num(x.preco) === 25 && num(x.valor) === 50)
+  ? pass("cada venda: 2 × R$ 25 = R$ 50") : bad("item com valor", JSON.stringify(v84.itens.slice(0, 3)));
+num(v84.vendas_com_desconto) === num(antes84.vendas_com_desconto) + 1 ? pass("conta a venda com desconto (o desconto não sai do valor)") : bad("vendas com desconto", JSON.stringify([antes84.vendas_com_desconto, v84.vendas_com_desconto]));
+await as(LEITOR);
+await rpcErr("leitor (PDV) não vê as Vendas Braseiro", "braseiro_vendas_churrasquinho", {}, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
