@@ -530,13 +530,85 @@ if (supabase && typeof window !== "undefined") {
 // foi alterado em outro aparelho).
 // ---------------------------------------------------------------------
 let versao = 0;
+/** muda a cada recarga (geral ou de uma função só): faz as telas olharem de novo */
+let mudancas = 0;
+/** recarga de UMA função (ex.: comandas de outro aparelho), sem recarregar as outras telas */
+const versaoDaFuncao = new Map<string, number>();
 const ouvintes = new Set<() => void>();
 const cache = new Map<string, Promise<unknown>>();
 
 export function invalidar() {
   versao++;
+  mudancas++;
   cache.clear();
   ouvintes.forEach((f) => f());
+}
+
+/** Recarrega só as consultas desta função (as outras telas ficam como estão). */
+export function recarregarConsulta(fn: FuncaoRPC) {
+  versaoDaFuncao.set(fn, (versaoDaFuncao.get(fn) ?? 0) + 1);
+  for (const k of [...cache.keys()]) if (k.includes(`|${fn}|`)) cache.delete(k);
+  mudancas++;
+  ouvintes.forEach((f) => f());
+}
+
+// ---------------------------------------------------------------------
+// AO VIVO entre aparelhos: quem grava numa comanda avisa os outros
+// aparelhos (canal "broadcast" do Supabase, sem tabela nova e sem dado de
+// venda no aviso: só "as comandas mudaram"). Quem recebe recarrega só as
+// comandas. Outras abas do mesmo aparelho também ficam sabendo.
+// ---------------------------------------------------------------------
+export type AssuntoAoVivo = "comandas";
+const FUNCOES_DO_ASSUNTO: Record<AssuntoAoVivo, FuncaoRPC[]> = { comandas: ["comandas_listar"] };
+type Canal = ReturnType<NonNullable<typeof supabase>["channel"]>;
+let canalAoVivo: Canal | null = null;
+let abasAoVivo: BroadcastChannel | null = null;
+
+function aoReceberAviso(assunto: string) {
+  for (const fn of FUNCOES_DO_ASSUNTO[assunto as AssuntoAoVivo] ?? []) recarregarConsulta(fn);
+}
+
+function ligarAoVivo() {
+  if (typeof window === "undefined") return;
+  if (!abasAoVivo && "BroadcastChannel" in window) {
+    abasAoVivo = new BroadcastChannel("deusede-ao-vivo");
+    abasAoVivo.onmessage = (e) => aoReceberAviso(String(e.data?.assunto ?? ""));
+  }
+  if (!canalAoVivo && supabase) {
+    canalAoVivo = supabase.channel("deusede-ao-vivo", { config: { broadcast: { self: false } } });
+    canalAoVivo.on("broadcast", { event: "mudou" }, (m) => aoReceberAviso(String((m.payload as { assunto?: string } | undefined)?.assunto ?? "")));
+    canalAoVivo.subscribe();
+  }
+}
+
+/** Avisa os outros aparelhos (e abas) que algo deste assunto mudou. */
+export function avisarAoVivo(assunto: AssuntoAoVivo) {
+  ligarAoVivo();
+  try {
+    abasAoVivo?.postMessage({ assunto });
+  } catch {
+    /* sem aviso entre abas */
+  }
+  void canalAoVivo?.send({ type: "broadcast", event: "mudou", payload: { assunto } }).catch(() => undefined);
+}
+
+/**
+ * Tela "ao vivo": recarrega quando outro aparelho avisa e, por garantia,
+ * a cada `segundos` enquanto a tela está visível.
+ */
+export function useAoVivo(assunto: AssuntoAoVivo, segundos = 5) {
+  useEffect(() => {
+    ligarAoVivo();
+    const conferir = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) aoReceberAviso(assunto);
+    };
+    const t = setInterval(conferir, segundos * 1000);
+    window.addEventListener("focus", conferir);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", conferir);
+    };
+  }, [assunto, segundos]);
 }
 
 // Troca de usuário (sair e entrar com outro login na mesma aba): nada do
@@ -591,6 +663,8 @@ export async function executar<T>(fn: FuncaoRPC, payload: object = {}): Promise<
     throw e;
   } finally {
     invalidar();
+    // comanda mudou: os outros aparelhos recarregam na hora
+    if (fn.startsWith("comanda")) avisarAoVivo("comandas");
   }
 }
 
@@ -605,7 +679,8 @@ interface Estado<T> {
 
 /** Consulta com cache compartilhado entre componentes. `null` = não consultar. */
 export function useConsulta<T>(fn: FuncaoRPC, payload: object | null = {}) {
-  const v = useSyncExternalStore(assinar, () => versao);
+  useSyncExternalStore(assinar, () => mudancas);
+  const v = `${versao}.${versaoDaFuncao.get(fn) ?? 0}`;
   const parametros = payload === null ? null : JSON.stringify(payload);
   // com o usuário na chave, a troca de login não mostra dados do anterior
   const base = parametros === null ? "" : `${geracaoUsuario}|${fn}|${parametros}`;
@@ -623,7 +698,9 @@ export function useConsulta<T>(fn: FuncaoRPC, payload: object | null = {}) {
     }
     promessa.then(
       (dados) => vivo && setEstado({ base, chave, dados }),
-      (e: Error) => vivo && setEstado({ base, chave, erro: e.message }),
+      // falha ao RECARREGAR a mesma consulta (ex.: rede oscilou na conferência de 5 s das comandas):
+      // guarda os dados anteriores junto com o erro, em vez de esvaziar a tela até a próxima conferência
+      (e: Error) => vivo && setEstado((ant) => ({ base, chave, erro: e.message, dados: ant.base === base ? ant.dados : undefined })),
     );
     return () => {
       vivo = false;

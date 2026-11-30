@@ -5,7 +5,7 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
-import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
 import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero } from "@/modules/deu-sede/domain/formatos";
@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 
 export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void }) {
   const lista = useConsulta<ListaComandas>("comandas_listar", {});
+  // ao vivo: o que outro aparelho lança aparece aqui na hora (e confere a cada 5 s)
+  useAoVivo("comandas", 5);
   const { operador, pedirSenha } = useSenha();
   const [abertaId, setAbertaId] = useState<string | null>(null);
   const [nomeNovo, setNomeNovo] = useState("");
