@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { useConsulta } from "@/modules/deu-sede/data/cliente";
+import { Ban, Plus, Receipt } from "lucide-react";
+import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { hojeISO, lerDecimal } from "@/modules/deu-sede/domain/formatos";
+import { useSenha } from "@/modules/deu-sede/senha";
 import { FiltroPeriodoBr, Mensagens } from "@/modules/braseiro/gerenciarUi";
 import { periodoBraseiro, type PeriodoBr } from "@/modules/braseiro/vendasRelatorio";
 
@@ -7,18 +10,41 @@ import { periodoBraseiro, type PeriodoBr } from "@/modules/braseiro/vendasRelato
 // quantidade. Lê as vendas do PDV da DEU SEDE!: o produto especial
 // "Churrasquinho · Sabor · Tipo" e também os lançamentos antigos como
 // "Outro" com o nome do espetinho (espetinho, espeto, churrasquinho).
+// NOTAS DE GASTOS (0079): o valor final de cada nota é descontado do ganho
+// (ganho = valor vendido dos churrasquinhos − notas do período).
+
+interface Nota {
+  id: string;
+  dia: string;
+  fornecedor: string;
+  numero: string;
+  descricao: string;
+  valor: number;
+  quem: string | null;
+  criado_em: string;
+  cancelada: boolean;
+  motivo_cancelamento: string | null;
+}
 
 interface Dados {
   de: string;
   ate: string;
   total: number;
   antigos: number;
-  por_dia: { dia: string; qtd: number }[];
-  por_tipo: { tipo: string; qtd: number }[];
+  /** 0079 */
+  valor_vendido?: number;
+  gastos?: number;
+  ganho?: number;
+  notas?: Nota[];
+  por_dia: { dia: string; qtd: number; valor?: number; gastos?: number }[];
+  por_tipo: { tipo: string; qtd: number; valor?: number }[];
   por_sabor: { sabor: string; qtd: number }[];
   itens: { quando: string; nome: string; qtd: number; antigo: boolean }[];
 }
 
+const real = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const campo =
+  "h-11 w-full rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)] px-3 text-white placeholder:text-[var(--brs-suave)] focus:border-[var(--brs-vermelho)] focus:outline-none";
 const n = (v: number) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const semana = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
@@ -27,12 +53,13 @@ export function VendasBraseiro() {
   const [periodo, setPeriodo] = useState<PeriodoBr>(() => periodoBraseiro("7dias"));
   const { dados, erro } = useConsulta<Dados>("braseiro_vendas_churrasquinho", { de: periodo.de, ate: periodo.ate });
   const maiorDia = Math.max(1, ...(dados?.por_dia ?? []).map((d) => Number(d.qtd)));
+  const temValores = dados?.valor_vendido !== undefined;
 
   return (
-    <section className="mx-auto grid max-w-4xl gap-4">
+    <section className="mx-auto grid max-w-4xl min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div>
         <h2 className="text-xl font-black text-white">Vendas Braseiro</h2>
-        <p className="text-sm text-[var(--brs-suave)]">Quantos churrasquinhos foram vendidos no PDV. Só a quantidade.</p>
+        <p className="text-sm text-[var(--brs-suave)]">Quantos churrasquinhos foram vendidos no PDV, as notas de gastos e o ganho.</p>
       </div>
       <FiltroPeriodoBr valor={periodo} aoMudar={setPeriodo} />
       <Mensagens erro={erro ?? null} aviso={null} />
@@ -48,6 +75,16 @@ export function VendasBraseiro() {
               {Number(dados.antigos) > 0 && ` · ${n(dados.antigos)} lançados do jeito antigo (como "Outro")`}
             </p>
           </div>
+
+          {temValores && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Numero titulo="Vendido" valor={real(dados.valor_vendido ?? 0)} explica="Valor dos churrasquinhos vendidos no PDV no período." />
+              <Numero titulo="Notas de gastos" valor={`− ${real(dados.gastos ?? 0)}`} cor="vermelho" explica="Soma do valor final das notas lançadas no período (as canceladas não contam)." />
+              <Numero titulo="Ganho" valor={real(dados.ganho ?? 0)} cor={(dados.ganho ?? 0) < 0 ? "vermelho" : "chama"} explica="Vendido − notas de gastos." />
+            </div>
+          )}
+
+          {temValores && <Notas notas={dados.notas ?? []} />}
 
           <div className="grid gap-4 md:grid-cols-2">
             <Bloco titulo="Por tipo" linhas={dados.por_tipo.map((x) => [x.tipo, x.qtd])} />
@@ -69,6 +106,12 @@ export function VendasBraseiro() {
                       <span className="block h-full rounded-full bg-[var(--brs-brasa)]" style={{ width: `${(Number(d.qtd) / maiorDia) * 100}%` }} />
                     </span>
                     <strong className="text-right text-white tabular-nums">{n(d.qtd)}</strong>
+                    {temValores && (Number(d.valor) > 0 || Number(d.gastos) > 0) && (
+                      <span className="col-span-3 -mt-1 text-right text-xs text-[var(--brs-suave)] tabular-nums">
+                        vendido {real(d.valor ?? 0)}
+                        {Number(d.gastos) > 0 && ` · notas − ${real(d.gastos ?? 0)} · ganho ${real(Number(d.valor ?? 0) - Number(d.gastos ?? 0))}`}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -112,6 +155,138 @@ function Bloco({ titulo, linhas }: { titulo: string; linhas: [string, number][] 
             <li key={nome} className="flex justify-between gap-2 py-1.5">
               <span className="text-white">{nome}</span>
               <strong className="text-[var(--brs-chama)] tabular-nums">{n(qtd)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Numero({ titulo, valor, explica, cor }: { titulo: string; valor: string; explica: string; cor?: "vermelho" | "chama" }) {
+  return (
+    <div className="rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4">
+      <p className="text-xs text-[var(--brs-suave)]">{titulo}</p>
+      <p className={`text-2xl font-black tabular-nums ${cor === "vermelho" ? "text-[var(--brs-vermelho)]" : cor === "chama" ? "text-[var(--brs-chama)]" : "text-white"}`}>{valor}</p>
+      <p className="mt-1 text-xs leading-snug text-[var(--brs-suave)]">{explica}</p>
+    </div>
+  );
+}
+
+function Notas({ notas }: { notas: Nota[] }) {
+  const { operador } = useSenha();
+  const [aberto, setAberto] = useState(false);
+  const [dia, setDia] = useState(() => hojeISO());
+  const [fornecedor, setFornecedor] = useState("");
+  const [numero, setNumero] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [valor, setValor] = useState("");
+  const [chave, setChave] = useState(() => crypto.randomUUID());
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  async function lancar() {
+    setErro(null);
+    setAviso(null);
+    const v = lerDecimal(valor);
+    if (v === null || Number.isNaN(v) || v <= 0) return setErro("Informe o valor final da nota.");
+    if (descricao.trim().length < 2) return setErro("Escreva o que foi comprado.");
+    setSalvando(true);
+    try {
+      await executar("braseiro_nota_lancar", { dia, fornecedor: fornecedor.trim(), numero: numero.trim(), descricao: descricao.trim(), valor: v, quem: operador?.nome, chave_idempotencia: chave });
+      setAviso(`Nota de ${real(v)} lançada: já saiu do ganho.`);
+      setFornecedor("");
+      setNumero("");
+      setDescricao("");
+      setValor("");
+      setChave(crypto.randomUUID());
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function cancelar(x: Nota) {
+    const motivo = window.prompt(`Cancelar a nota de ${real(x.valor)} (${x.descricao})? Escreva o motivo:`);
+    if (!motivo || motivo.trim().length < 3) return;
+    setErro(null);
+    try {
+      await executar("braseiro_nota_cancelar", { id: x.id, motivo: motivo.trim() });
+      setAviso("Nota cancelada: o valor voltou para o ganho.");
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="grid gap-3 rounded-2xl border border-[var(--brs-linha)] bg-[var(--brs-carvao)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-bold text-white">
+          <Receipt className="size-4 text-[var(--brs-chama)]" /> Notas de gastos ({notas.filter((x) => !x.cancelada).length})
+        </h3>
+        <button type="button" onClick={() => setAberto((a) => !a)} className="flex h-10 items-center gap-2 rounded-xl bg-[var(--brs-vermelho)] px-4 text-sm font-bold text-white">
+          <Plus className="size-4" /> {aberto ? "Fechar" : "Lançar nota"}
+        </button>
+      </div>
+      {aberto && (
+        <form
+          className="grid gap-3 rounded-xl border border-[var(--brs-linha)] bg-[var(--brs-preto)]/60 p-3 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void lancar();
+          }}
+        >
+          <label className="text-xs text-[var(--brs-suave)]">
+            Data da nota
+            <input type="date" className={`${campo} mt-1 [color-scheme:dark]`} value={dia} max={hojeISO()} onChange={(e) => e.target.value && setDia(e.target.value)} />
+          </label>
+          <label className="text-xs text-[var(--brs-suave)]">
+            Valor final da nota (R$) *
+            <input className={`${campo} mt-1`} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex.: 150,50" />
+          </label>
+          <label className="text-xs text-[var(--brs-suave)] sm:col-span-2">
+            O que foi comprado *
+            <input className={`${campo} mt-1`} maxLength={200} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: 5 kg de alcatra, carvão, palitos" />
+          </label>
+          <label className="text-xs text-[var(--brs-suave)]">
+            Fornecedor (opcional)
+            <input className={`${campo} mt-1`} maxLength={80} value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Ex.: Açougue Central" />
+          </label>
+          <label className="text-xs text-[var(--brs-suave)]">
+            Nº da nota (opcional)
+            <input className={`${campo} mt-1`} maxLength={40} value={numero} onChange={(e) => setNumero(e.target.value)} />
+          </label>
+          <button disabled={salvando} className="h-11 rounded-xl bg-[var(--brs-vermelho)] text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">
+            {salvando ? "Lançando…" : "Lançar nota (sai do ganho)"}
+          </button>
+        </form>
+      )}
+      {erro && <p role="alert" className="rounded-xl border border-[var(--brs-vermelho)]/60 bg-[var(--brs-vermelho)]/10 p-3 text-sm text-white">{erro}</p>}
+      {aviso && <p role="status" className="rounded-xl border border-[var(--brs-brasa)]/50 bg-[var(--brs-brasa)]/10 p-3 text-sm text-[var(--brs-chama)]">{aviso}</p>}
+      {!notas.length ? (
+        <p className="text-sm text-[var(--brs-suave)]">Nenhuma nota no período.</p>
+      ) : (
+        <ul className="divide-y divide-[var(--brs-linha)]">
+          {notas.map((x) => (
+            <li key={x.id} className={`flex items-center gap-2 py-2 text-sm ${x.cancelada ? "opacity-60" : ""}`}>
+              <span className="min-w-0 flex-1">
+                <span className={`text-white ${x.cancelada ? "line-through" : ""}`}>{x.descricao}</span>
+                <span className="block text-xs text-[var(--brs-suave)]">
+                  {dataBR(x.dia)}
+                  {x.fornecedor && ` · ${x.fornecedor}`}
+                  {x.numero && ` · nota ${x.numero}`}
+                  {x.quem && ` · lançada por ${x.quem}`}
+                  {x.cancelada && ` · cancelada${x.motivo_cancelamento ? `: ${x.motivo_cancelamento}` : ""}`}
+                </span>
+              </span>
+              <strong className={`tabular-nums ${x.cancelada ? "text-[var(--brs-suave)] line-through" : "text-[var(--brs-vermelho)]"}`}>− {real(x.valor)}</strong>
+              {!x.cancelada && (
+                <button type="button" onClick={() => void cancelar(x)} aria-label={`Cancelar a nota ${x.descricao}`} title="Cancelar nota" className="flex size-9 items-center justify-center rounded-lg text-[var(--brs-suave)] hover:text-white">
+                  <Ban className="size-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>

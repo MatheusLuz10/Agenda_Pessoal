@@ -2554,5 +2554,25 @@ const est81 = await one(`select count(*) c from deusede.estoque_movimentos where
 num(est81.c) === 0 ? pass("o churrasquinho não mexe no estoque do produto") : bad("estoque mexeu");
 await asSuper();
 
+console.log("\n82) NOTAS DE GASTOS DO BRASEIRO (0079)");
+await as(ADMIN);
+const g82a = await rpc("braseiro_vendas_churrasquinho", {});
+const n82 = await rpcOk("lança nota de R$ 150,50 (carne)", "braseiro_nota_lancar", { fornecedor: "Açougue", numero: "123", descricao: "5 kg de alcatra", valor: 150.5, quem: "Matheus", chave_idempotencia: "00000000-0000-0000-0000-00000000b082" });
+(await rpc("braseiro_nota_lancar", { descricao: "5 kg de alcatra", valor: 150.5, chave_idempotencia: "00000000-0000-0000-0000-00000000b082" })).id === n82.id ? pass("enviar 2 vezes não duplica") : bad("duplicou nota");
+const g82 = await rpc("braseiro_vendas_churrasquinho", {});
+num(g82.gastos) === num(g82a.gastos) + 150.5 && Math.abs(num(g82.ganho) - (num(g82.valor_vendido) - num(g82.gastos))) < 0.001 && num(g82.valor_vendido) > 0
+  ? pass("gastos +150,50 e ganho = vendido − notas") : bad("ganho", JSON.stringify({ v: g82.valor_vendido, g: g82.gastos, ganho: g82.ganho }));
+g82.notas.some((x) => x.id === n82.id && x.quem === "Matheus") ? pass("nota aparece com quem lançou") : bad("lista notas");
+await rpcErr("nota sem valor", "braseiro_nota_lancar", { descricao: "carvão" }, /valor final/);
+await rpcErr("nota no futuro", "braseiro_nota_lancar", { descricao: "carvão", valor: 10, dia: "2099-01-01" }, /futuro/);
+await rpcErr("cancelar sem motivo", "braseiro_nota_cancelar", { id: n82.id }, /motivo/);
+await rpcOk("cancela a nota", "braseiro_nota_cancelar", { id: n82.id, motivo: "lançada errada" });
+num((await rpc("braseiro_vendas_churrasquinho", {})).gastos) === num(g82a.gastos) ? pass("cancelada não conta no ganho") : bad("cancelada contou");
+await asSuper();
+await expectErr("nota não se apaga", "delete from deusede.braseiro_notas", /não se apaga/);
+await as(LEITOR);
+await rpcErr("leitor não lança nota", "braseiro_nota_lancar", { descricao: "x x", valor: 1 }, /administrador/);
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
