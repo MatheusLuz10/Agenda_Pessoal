@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Flame, Minus, PackagePlus, Pencil, Plus, Printer, ScanBarcode, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
@@ -13,13 +13,15 @@ import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
-import { contaPartes, FORMAS_PAGAMENTO, itemOutro, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
+import { contaPartes, FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, soCarteira, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, type ItemCarrinho, type RegraDesconto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
-import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
@@ -110,12 +112,10 @@ export function PdvPage() {
 
 /** Cigarro cadastrado em cigarros (carteira c/ 20): no PDV vende só a carteira fechada.
  *  Só com 20: cigarro com "carteira c/ 10" é a unidade = 1 carteira (ex.: Dunhil a R$ 22), vende normal. */
-const soCarteira = (p: Pick<ProdutoPdv, "tipo_embalagem" | "unidades_por_embalagem" | "combo">) => !p.combo && p.tipo_embalagem === "carteira" && Number(p.unidades_por_embalagem) === 20;
 
 function Vender() {
   const { dados: produtos, erro: erroProdutos } = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const { pedirSenha, confirmarComSenha } = useSenha();
-  const [busca, setBusca] = useState("");
   // venda em andamento guardada no aparelho (volta ao abrir o PDV de novo)
   const [salvo] = useState(lerVendaAberta);
   const [carrinhoGuardado, setCarrinho] = useState<ItemCarrinho[]>(salvo?.carrinho ?? []);
@@ -188,19 +188,6 @@ function Vender() {
   }
 
   // Resultados da pesquisa: com estoque primeiro, depois os que têm preço (até 20).
-  const encontrados = useMemo(
-    () =>
-      (produtos ?? [])
-        .filter((p) => busca.trim() !== "" && contemBusca(busca, p.nome, p.codigo, p.marca))
-        .sort(
-          (a, b) =>
-            Number(Number(b.saldo_unidades) > 0) - Number(Number(a.saldo_unidades) > 0) ||
-            Number(b.preco_venda !== null) - Number(a.preco_venda !== null),
-        ),
-    [produtos, busca],
-  );
-  // a lista de resultados tem o tamanho do que mostra (sem barra de rolagem)
-  const filtrados = encontrados.slice(0, typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? 6 : 4);
   const valorDesconto = lerDecimal(desconto) ?? 0;
   const subtotalItens = carrinho.reduce((s, i) => s + subtotalItem(i), 0);
   const descontoManual = descontoTipo === "porcentagem" ? (subtotalItens * Math.min(100, valorDesconto)) / 100 : valorDesconto;
@@ -250,16 +237,6 @@ function Vender() {
   async function cancelarItem(i: ItemCarrinho) {
     if (!(await confirmarComSenha(`Cancelar o item ${i.produto.nome}`))) return;
     setCarrinho((c) => c.filter((x) => x.chave !== i.chave));
-  }
-
-  function aoTeclarBusca(e: React.KeyboardEvent) {
-    if (e.key !== "Enter") return;
-    const codigo = (produtos ?? []).find((p) => p.codigo && p.codigo.toLowerCase() === busca.trim().toLowerCase());
-    const alvo = codigo ?? (filtrados.length === 1 ? filtrados[0] : null);
-    if (alvo) {
-      adicionar(alvo, "unidade");
-      setBusca("");
-    }
   }
 
   async function finalizar() {
@@ -391,75 +368,7 @@ function Vender() {
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
     <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
       <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
-        <div
-          className="flex gap-2"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setBusca("");
-            else aoTeclarBusca(e);
-          }}
-        >
-          <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto ou código (Enter adiciona)" className="min-w-0 flex-1" />
-          <Button variant="contorno" onClick={() => setChurrasAberto(true)} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)">
-            <Flame className="size-4" /> Churrasquinho
-          </Button>
-          <Button variant="contorno" onClick={() => setOutroAberto(true)} title="Vender algo que não está cadastrado no estoque">
-            <PackagePlus className="size-4" /> Outro
-          </Button>
-        </div>
-        {busca.trim() !== "" && (
-          <div className="absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
-            {filtrados.length === 0 ? (
-              <p className="flex items-center gap-2 px-4 py-3 text-sm text-texto-suave">
-                <ScanBarcode className="size-4" /> Nenhum produto encontrado.
-              </p>
-            ) : (
-              <ul className="divide-y divide-linha" aria-label="Produtos encontrados">
-                {filtrados.map((p) => {
-                  const pu = precoTabela(p, "unidade");
-                  const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
-                  const carteira = soCarteira(p);
-                  const semSaldo = carteira ? Number(p.saldo_unidades) < p.unidades_por_embalagem : Number(p.saldo_unidades) <= 0;
-                  const escolher = (u: "unidade" | "embalagem") => {
-                    adicionar(p, u);
-                    setBusca("");
-                  };
-                  return (
-                    <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", semSaldo && "opacity-60")}>
-                      <div className="min-w-[10rem] flex-1">
-                        <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
-                        <p className="text-xs text-texto-suave">
-                          {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
-                          {pu === null && <span className="font-medium text-marrom"> · sem preço</span>}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                        {carteira ? (
-                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("embalagem")} disabled={semSaldo}>
-                            <Plus className="size-3.5" /> 1 carteira {pe !== null ? `· ${moeda(pe)}` : ""}
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
-                            <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
-                          </Button>
-                        )}
-                        {p.unidades_por_embalagem > 1 && !carteira && (
-                          <Button size="sm" variant="contorno" onClick={() => escolher("embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
-                            <Plus className="size-3.5" /> {descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {encontrados.length > filtrados.length && (
-              <p className="border-t border-linha px-4 py-2 text-xs text-texto-suave">
-                Mostrando {filtrados.length} de {encontrados.length}. Digite mais para achar.
-              </p>
-            )}
-          </div>
-        )}
+        <BuscaProdutoPdv produtos={produtos} aoAdicionar={adicionar} aoChurrasquinho={() => setChurrasAberto(true)} aoOutro={() => setOutroAberto(true)} />
       </section>
 
       <div className="contents">
@@ -1019,50 +928,6 @@ function RegrasDesconto({ aoFechar }: { aoFechar: () => void }) {
 }
 
 // Item "Outro": algo que não está cadastrado/no estoque (0053).
-function ItemOutroDialogo({ aoFechar, aoAdicionar }: { aoFechar: () => void; aoAdicionar: (i: ItemCarrinho) => void }) {
-  const [descricao, setDescricao] = useState("");
-  const [preco, setPreco] = useState("");
-  const [qtd, setQtd] = useState("1");
-  const [custo, setCusto] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  function confirmar() {
-    const p = lerDecimal(preco);
-    const q = lerDecimal(qtd);
-    const c = custo.trim() ? lerDecimal(custo) : null;
-    if (descricao.trim().length < 2) return setErro("Escreva o que está vendendo.");
-    if (p === null || Number.isNaN(p) || p <= 0) return setErro("Informe o preço.");
-    if (q === null || Number.isNaN(q) || q <= 0) return setErro("Quantidade inválida.");
-    if (c !== null && (Number.isNaN(c) || c < 0)) return setErro("Custo inválido.");
-    aoAdicionar(itemOutro(descricao.trim(), Math.round(p * 100) / 100, q, c));
-  }
-  return (
-    <Dialogo
-      aberto
-      titulo="Vender outro item"
-      aoFechar={aoFechar}
-      rodape={
-        <>
-          <Button variant="contorno" onClick={aoFechar}>Cancelar</Button>
-          <Button data-principal onClick={confirmar}>Adicionar ao carrinho</Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-texto-suave">Para vender algo que não está no estoque. Entra na venda e no caixa, mas não mexe no estoque.</p>
-        <Campo rotulo="O que está vendendo">{(id) => <Input id={id} autoFocus value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: Taxa de entrega, saco de gelo" />}</Campo>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Preço (R$)">{(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}</Campo>
-          <Campo rotulo="Quantidade">{(id) => <Input id={id} inputMode="decimal" value={qtd} onChange={(e) => setQtd(e.target.value)} />}</Campo>
-        </div>
-        <Campo rotulo="Custo por unidade (opcional)" ajuda="Para o lucro sair certo nos relatórios.">
-          {(id) => <Input id={id} inputMode="decimal" value={custo} onChange={(e) => setCusto(e.target.value)} />}
-        </Campo>
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
-      </div>
-    </Dialogo>
-  );
-}
-
 // Quantidade digitada: vale ao sair do campo (ou Enter), para que diminuir
 // peça a senha uma vez só e não a cada tecla.
 function QuantidadeItem({ item, aoMudar }: { item: ItemCarrinho; aoMudar: (q: number) => void }) {
