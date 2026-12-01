@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Ban, Check, Pencil, Plus, Receipt, Settings2, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, Minus, Pencil, Plus, Receipt, Settings2, Trash2, Users, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -213,26 +213,30 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
             <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto para lançar (como no PDV).</p>
           ) : (
             <ul className="divide-y divide-linha">
-              {c.itens.map((i) => (
-                <li key={i.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="font-semibold text-verde">
-                      {numero(i.quantidade)} × {i.descricao}
+              {agruparItensComanda(c.itens).map((g) => {
+                const i = g.item;
+                const ultima = g.linhas[0];
+                return (
+                  <li key={g.chave} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-verde">
+                        {numero(g.quantidade)} × {i.descricao}
+                      </span>
+                      <span className="block text-xs text-texto-suave">
+                        {moeda(i.preco_unitario)} cada · último {dataHoraBR(ultima.lancado_em).slice(-5)}
+                        {ultima.lancado_por ? ` · ${ultima.lancado_por}` : ""}
+                      </span>
                     </span>
-                    <span className="block text-xs text-texto-suave">
-                      {moeda(i.preco_unitario)} cada · {dataHoraBR(i.lancado_em).slice(-5)}
-                      {i.lancado_por ? ` · ${i.lancado_por}` : ""}
-                    </span>
-                  </span>
-                  <span className="font-semibold tabular-nums">{moeda(Number(i.quantidade) * Number(i.preco_unitario))}</span>
-                  <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
-                    <Plus className="size-4" />
-                  </button>
-                  <button type="button" aria-label={`Tirar ${i.descricao}`} onClick={() => void remover(i.id, i.descricao)} className="flex size-9 items-center justify-center rounded-lg text-texto-suave hover:bg-offwhite">
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              ))}
+                    <span className="font-semibold tabular-nums">{moeda(g.quantidade * Number(i.preco_unitario))}</span>
+                    <button type="button" aria-label={`Tirar um ${i.descricao}`} title={g.linhas.length > 1 ? "Tirar o último lançado" : "Tirar"} onClick={() => void remover(ultima.id, i.descricao)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-texto-suave hover:bg-offwhite">
+                      {g.linhas.length > 1 ? <Minus className="size-4" /> : <Trash2 className="size-4" />}
+                    </button>
+                    <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
+                      <Plus className="size-4" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="flex items-baseline justify-between border-t border-linha bg-offwhite/60 px-4 py-3">

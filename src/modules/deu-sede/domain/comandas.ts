@@ -75,3 +75,24 @@ export function comandaParaCarrinho(c: Comanda, produtos: ProdutoPdv[]): ItemCar
   }
   return r;
 }
+
+/** Linhas iguais da comanda juntas (como no carrinho do PDV: "2 × gelo"). Só para mostrar. */
+export interface GrupoComanda {
+  chave: string;
+  item: ItemComanda;
+  quantidade: number;
+  /** linhas do banco, da mais nova para a mais antiga (tirar = a mais nova) */
+  linhas: ItemComanda[];
+}
+export function agruparItensComanda(itens: ItemComanda[]): GrupoComanda[] {
+  const m = new Map<string, GrupoComanda>();
+  for (const i of itens) {
+    const chave = [i.produto_id ?? "", i.combo_id ?? "", i.produto_id || i.combo_id ? "" : i.descricao.trim().toLowerCase(), i.unidade_venda, Number(i.preco_unitario)].join("|");
+    const g = m.get(chave);
+    if (g) {
+      g.quantidade += Number(i.quantidade);
+      g.linhas.unshift(i);
+    } else m.set(chave, { chave, item: i, quantidade: Number(i.quantidade), linhas: [i] });
+  }
+  return [...m.values()];
+}
