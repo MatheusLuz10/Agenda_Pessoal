@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -37,7 +38,9 @@ export function Dialogo({
   }, [aberto]);
 
   if (!aberto) return null;
-  return (
+  // abre por cima de tudo (no fim da página): um cabeçalho ou painel da tela
+  // de onde foi chamada não consegue ficar na frente (ex.: trocar a pessoa no PDV)
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={titulo}>
       <button type="button" className="absolute inset-0 bg-verde/50" aria-label="Fechar" onClick={aoFechar} />
       <div
@@ -62,7 +65,8 @@ export function Dialogo({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

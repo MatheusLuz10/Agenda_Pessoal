@@ -53,9 +53,10 @@ export function BuscaProdutoPdv({
 
   return (
     <>
-      {/* celular e coluna da direita (lg, no PDV e na comanda): a pesquisa fica com a
-          linha inteira e os botões vão embaixo (senão a pesquisa some espremida);
-          no tablet, tudo numa linha */}
+      {/* celular: pesquisa larga e os botões só com o ícone, numa linha; tablet: tudo
+          numa linha com os nomes; coluna da direita (lg, no PDV e na comanda): a
+          pesquisa fica com a linha inteira e os botões com nome vão embaixo (senão
+          a pesquisa some espremida) */}
       <div
         className="flex flex-wrap gap-2"
         onKeyDown={(e) => {
@@ -63,12 +64,12 @@ export function BuscaProdutoPdv({
           else aoTeclarBusca(e);
         }}
       >
-        <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 basis-full sm:flex-1 sm:basis-0 lg:basis-full" />
-        <Button variant="contorno" className="flex-1 sm:flex-none lg:flex-1" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)">
-          <Flame className="size-4" /> Churrasquinho
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1 lg:basis-full" />
+        <Button variant="contorno" className="shrink-0 lg:flex-1" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)" aria-label="Churrasquinho">
+          <Flame className="size-4" /> <span className="hidden sm:inline">Churrasquinho</span>
         </Button>
-        <Button variant="contorno" className="flex-1 sm:flex-none lg:flex-1" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque">
-          <PackagePlus className="size-4" /> Outro
+        <Button variant="contorno" className="shrink-0 lg:flex-1" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque" aria-label="Outro">
+          <PackagePlus className="size-4" /> <span className="hidden sm:inline">Outro</span>
         </Button>
       </div>
       {busca.trim() !== "" && (
