@@ -61,11 +61,11 @@ export function BuscaProdutoPdv({
         }}
       >
         <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1" />
-        <Button variant="contorno" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)">
-          <Flame className="size-4" /> Churrasquinho
+        <Button variant="contorno" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)" aria-label="Churrasquinho">
+          <Flame className="size-4" /> <span className="hidden sm:inline">Churrasquinho</span>
         </Button>
-        <Button variant="contorno" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque">
-          <PackagePlus className="size-4" /> Outro
+        <Button variant="contorno" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque" aria-label="Outro">
+          <PackagePlus className="size-4" /> <span className="hidden sm:inline">Outro</span>
         </Button>
       </div>
       {busca.trim() !== "" && (

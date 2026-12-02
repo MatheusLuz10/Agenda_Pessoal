@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, Flame, LayoutDashboard, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
@@ -20,6 +20,8 @@ import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valo
 import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { veBraseiro } from "@/modules/deu-sede/soMatheus";
+import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
@@ -31,6 +33,7 @@ import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-
 
 export function PdvPage() {
   const [aba, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  const { operador } = useSenha();
   const produtosPdv = useConsulta<ProdutoPdv[]>("pdv_produtos");
   // "Fechar e receber" da comanda: os itens vão para o carrinho do PDV
   function receberComanda(c: Comanda) {
@@ -75,6 +78,15 @@ export function PdvPage() {
         </div>
         <div className="flex items-center gap-2">
           <PessoaAtual />
+          {/* atalhos (só ícones): ADM da DEU SEDE! e BRASEIRO (este só para quem vê o Braseiro) */}
+          <Link to={DEU_SEDE_BASE} aria-label="ADM da DEU SEDE!" title="ADM da DEU SEDE!" className="flex size-10 items-center justify-center rounded-xl border border-linha bg-superficie text-verde hover:bg-offwhite">
+            <LayoutDashboard className="size-5" />
+          </Link>
+          {veBraseiro(operador?.nome) && (
+            <Link to="/braseiro" aria-label="BRASEIRO" title="BRASEIRO" className="flex size-10 items-center justify-center rounded-xl bg-[#0b0b0b] text-[#f97316] hover:opacity-90">
+              <Flame className="size-5" />
+            </Link>
+          )}
         </div>
         <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
           {([
