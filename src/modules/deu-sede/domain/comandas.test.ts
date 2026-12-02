@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, comandaParaCarrinho, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { itemOutro } from "@/modules/deu-sede/domain/pdv";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -29,5 +30,23 @@ describe("comanda agrupada", () => {
   it("junta linhas iguais e tirar leva a mais nova", () => {
     const g = agruparItensComanda([it0("a", {}), it0("b", { produto_id: "p1", descricao: "Cachaça" }), it0("c", { descricao: "Gelo " }), it0("d", { preco_unitario: 6 })]);
     expect(g.map((x) => [x.item.descricao, x.quantidade, x.linhas[0].id])).toEqual([["gelo", 2, "c"], ["Cachaça", 1, "b"], ["gelo", 1, "d"]]);
+  });
+});
+
+describe("venda vira comanda", () => {
+  it("leva produto (com o desconto do item), combo e Outro; sem preço fica de fora", () => {
+    const base = { chave: "k", unidade_venda: "unidade" as const, preco_manual: null, desconto: 0, desconto_tipo: "valor" as const };
+    const r = carrinhoParaComanda([
+      { ...base, produto: prod("p1", 10), quantidade: 2, desconto: 1 },
+      { ...base, produto: { ...prod("c1", 30), combo: true }, quantidade: 1 },
+      itemOutro("gelo", 5, 3, null),
+      { ...base, produto: { ...prod("p2", 0), preco_venda: null }, quantidade: 1 },
+    ]);
+    expect(r.itens).toEqual([
+      { produto_id: "p1", unidade_venda: "unidade", quantidade: 2, preco_unitario: 9 },
+      { combo_id: "c1", quantidade: 1, preco_unitario: 30 },
+      { descricao: "gelo", quantidade: 3, preco_unitario: 5 },
+    ]);
+    expect(r.semPreco).toEqual(["p2"]);
   });
 });

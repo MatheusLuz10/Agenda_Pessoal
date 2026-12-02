@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Flame, LayoutDashboard, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, ClipboardList, Flame, LayoutDashboard, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
@@ -28,6 +28,7 @@ import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv"
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
+import { VirarComandaDialogo } from "@/modules/deu-sede/pages/VirarComanda";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
 
 
@@ -114,7 +115,7 @@ export function PdvPage() {
         <StatusOffline />
       </div>
       {aba === "vender" ? (
-        <Vender />
+        <Vender aoIrParaComandas={() => setAba("comandas")} />
       ) : (
         <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{aba === "comandas" ? <ComandasPainel aoReceber={receberComanda} /> : <Vendas />}</div>
       )}
@@ -125,7 +126,7 @@ export function PdvPage() {
 /** Cigarro cadastrado em cigarros (carteira c/ 20): no PDV vende só a carteira fechada.
  *  Só com 20: cigarro com "carteira c/ 10" é a unidade = 1 carteira (ex.: Dunhil a R$ 22), vende normal. */
 
-function Vender() {
+function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const { dados: produtos, erro: erroProdutos } = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const { pedirSenha, confirmarComSenha } = useSenha();
   // venda em andamento guardada no aparelho (volta ao abrir o PDV de novo)
@@ -147,6 +148,7 @@ function Vender() {
   }, [carrinhoGuardado, produtos]);
   const [finalizando, setFinalizando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [virando, setVirando] = useState(false);
   const [comprovante, setComprovante] = useState<Venda | null>(null);
   const [editandoPreco, setEditandoPreco] = useState<ItemCarrinho | null>(null);
   const [editandoDesconto, setEditandoDesconto] = useState<ItemCarrinho | null>(null);
@@ -414,6 +416,11 @@ function Vender() {
                   onClick={async () => (await confirmarComSenha("Cancelar a venda em andamento (o carrinho é esvaziado)")) && limparVenda()}
                 >
                   <X className="size-4" /> Cancelar venda
+                </Button>
+              )}
+              {carrinho.length > 0 && !comanda && (
+                <Button variant="contorno" size="sm" onClick={() => setVirando(true)} title="Mandar os itens do carrinho para uma mesa ou comanda">
+                  <ClipboardList className="size-4" /> Virar comanda
                 </Button>
               )}
             </div>
@@ -758,6 +765,21 @@ function Vender() {
       )}
       {editandoDesconto && <DescontoItem item={editandoDesconto} aoFechar={() => setEditandoDesconto(null)} aoSalvar={(valor, tipo) => { mudar(editandoDesconto.chave, { desconto: valor, desconto_tipo: tipo }); setEditandoDesconto(null); }} />}
       {comprovante && <Comprovante venda={comprovante} aoAtualizar={setComprovante} aoFechar={() => setComprovante(null)} />}
+      {virando && (
+        <VirarComandaDialogo
+          carrinho={carrinho}
+          avisos={[
+            ...(descontoManual > 0 ? [`O desconto da venda (${moeda(descontoManual)}) não vai para a comanda: dê na hora de receber.`] : []),
+            ...(valorFrete > 0 ? [`O frete (${moeda(valorFrete)}) não vai para a comanda.`] : []),
+          ]}
+          aoFechar={() => setVirando(false)}
+          aoVirar={() => {
+            setVirando(false);
+            limparVenda();
+            aoIrParaComandas();
+          }}
+        />
+      )}
       {churrasAberto && (
         <ChurrasquinhoDialogo
           aoFechar={() => setChurrasAberto(false)}

@@ -1,7 +1,7 @@
 // COMANDAS POR MESA (0071): tipos e a passagem da comanda para o carrinho
 // do PDV (ao fechar, a comanda vira uma venda normal).
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { itemOutro, precoTabela, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
+import { itemOutro, precoItem, precoTabela, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 
 export interface ItemComanda {
   id: string;
@@ -95,4 +95,21 @@ export function agruparItensComanda(itens: ItemComanda[]): GrupoComanda[] {
     } else m.set(chave, { chave, item: i, quantidade: Number(i.quantidade), linhas: [i] });
   }
   return [...m.values()];
+}
+
+/** Itens do carrinho do PDV no formato da comanda (venda que vira comanda). Sem preço: fica de fora (avisa). */
+export function carrinhoParaComanda(carrinho: ItemCarrinho[]): { itens: object[]; semPreco: string[] } {
+  const itens: object[] = [];
+  const semPreco: string[] = [];
+  for (const i of carrinho) {
+    const preco = precoItem(i);
+    if (preco === null) {
+      semPreco.push(i.produto.nome);
+      continue;
+    }
+    if (i.avulso) itens.push({ descricao: i.produto.nome, quantidade: i.quantidade, preco_unitario: preco });
+    else if (i.produto.combo) itens.push({ combo_id: i.produto.produto_id, quantidade: i.quantidade, preco_unitario: preco });
+    else itens.push({ produto_id: i.produto.produto_id, unidade_venda: i.unidade_venda, quantidade: i.quantidade, preco_unitario: preco });
+  }
+  return { itens, semPreco };
 }
