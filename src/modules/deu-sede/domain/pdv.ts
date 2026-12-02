@@ -154,3 +154,7 @@ export function descreverRegra(r: Pick<RegraDesconto, "condicao" | "minimo" | "d
   const desc = r.desconto_tipo === "porcentagem" ? `${Number(r.desconto).toString().replace(".", ",")}%` : `R$ ${Number(r.desconto).toFixed(2).replace(".", ",")}`;
   return `${cond}: ${desc} de desconto`;
 }
+
+/** cigarro: só a carteira fechada (não vende cigarro solto) */
+export const soCarteira = (p: Pick<ProdutoPdv, "tipo_embalagem" | "unidades_por_embalagem" | "combo">) =>
+  !p.combo && p.tipo_embalagem === "carteira" && Number(p.unidades_por_embalagem) === 20;

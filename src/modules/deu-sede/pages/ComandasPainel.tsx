@@ -3,15 +3,18 @@ import { ArrowLeft, Ban, Check, Minus, Pencil, Plus, Receipt, Settings2, Trash2,
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
-import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
-import { contemBusca, dataHoraBR, descreverEmbalagem, descreverQuantidade, lerDecimal, moeda, numero } from "@/modules/deu-sede/domain/formatos";
+import { agruparItensComanda, rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
+import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
+import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
+import { precoItem, soCarteira, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 
 // COMANDAS POR MESA (0072): mesas numeradas e comandas com nome livre.
 // Lançar itens não mexe no estoque nem no caixa; "Fechar e receber" leva os
@@ -147,25 +150,36 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
 function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; aoVoltar: () => void; aoReceber: () => void }) {
   const produtos = useConsulta<ProdutoPdv[]>("pdv_produtos");
   const { operador, confirmarComSenha } = useSenha();
-  const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [outro, setOutro] = useState(false);
-  const encontrados = useMemo(
-    () => (busca.trim() ? (produtos.dados ?? []).filter((p) => contemBusca(busca, p.nome, p.codigo, p.marca)).slice(0, 12) : []),
-    [busca, produtos.dados],
-  );
+  const [churras, setChurras] = useState(false);
 
   async function lancar(itens: object[]) {
     setErro(null);
     try {
       await executar("comanda_adicionar_itens", { comanda_id: c.id, quem: operador?.nome, itens: itens.map((i) => ({ chave: crypto.randomUUID(), ...i })) });
-      setBusca("");
+      return true;
     } catch (e) {
       setErro((e as Error).message);
+      return false;
     }
   }
-  function adicionar(p: ProdutoPdv, unidade: "unidade" | "embalagem") {
+  // Churrasquinho e Outro: os mesmos do PDV (item sem estoque, com nome e preço)
+  const lancarAvulso = (i: ItemCarrinho) => lancar([{ descricao: i.produto.nome, quantidade: i.quantidade, preco_unitario: precoItem(i) }]);
+  // mais um igual (como o + do carrinho do PDV)
+  const maisUm = (i: ItemComanda) =>
+    void lancar([
+      i.combo_id
+        ? { combo_id: i.combo_id, quantidade: 1, preco_unitario: i.preco_unitario }
+        : i.produto_id
+          ? { produto_id: i.produto_id, unidade_venda: i.unidade_venda, quantidade: 1, preco_unitario: i.preco_unitario }
+          : { descricao: i.descricao, quantidade: 1, preco_unitario: i.preco_unitario },
+    ]);
+  function adicionar(p: ProdutoPdv, unidadePedida: "unidade" | "embalagem") {
+    setErro(null);
+    // cigarro: só a carteira fechada (igual ao PDV)
+    const unidade = soCarteira(p) ? "embalagem" : unidadePedida;
     const preco = precoTabela(p, unidade);
     if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
     void lancar([p.combo ? { combo_id: p.produto_id, quantidade: 1, preco_unitario: preco } : { produto_id: p.produto_id, unidade_venda: unidade, quantidade: 1, preco_unitario: preco }]);
@@ -194,28 +208,36 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section className="rounded-2xl border border-linha bg-superficie" aria-label="Itens da comanda">
+        <section className="self-start rounded-2xl border border-linha bg-superficie" aria-label="Itens da comanda">
           {c.itens.length === 0 ? (
-            <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto ao lado para lançar.</p>
+            <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto para lançar (como no PDV).</p>
           ) : (
             <ul className="divide-y divide-linha">
-              {c.itens.map((i) => (
-                <li key={i.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="font-semibold text-verde">
-                      {numero(i.quantidade)} × {i.descricao}
+              {agruparItensComanda(c.itens).map((g) => {
+                const i = g.item;
+                const ultima = g.linhas[0];
+                return (
+                  <li key={g.chave} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-verde">
+                        {numero(g.quantidade)} × {i.descricao}
+                      </span>
+                      <span className="block text-xs text-texto-suave">
+                        {moeda(i.preco_unitario)} cada · último {dataHoraBR(ultima.lancado_em).slice(-5)}
+                        {ultima.lancado_por ? ` · ${ultima.lancado_por}` : ""}
+                      </span>
                     </span>
-                    <span className="block text-xs text-texto-suave">
-                      {moeda(i.preco_unitario)} cada · {dataHoraBR(i.lancado_em).slice(-5)}
-                      {i.lancado_por ? ` · ${i.lancado_por}` : ""}
-                    </span>
-                  </span>
-                  <span className="font-semibold tabular-nums">{moeda(Number(i.quantidade) * Number(i.preco_unitario))}</span>
-                  <button type="button" aria-label={`Tirar ${i.descricao}`} onClick={() => void remover(i.id, i.descricao)} className="flex size-9 items-center justify-center rounded-lg text-texto-suave hover:bg-offwhite">
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              ))}
+                    <span className="font-semibold tabular-nums">{moeda(g.quantidade * Number(i.preco_unitario))}</span>
+                    {/* tira a linha lançada por último inteira (um churrasquinho ou "Outro" pode ter vindo com quantidade > 1) */}
+                    <button type="button" aria-label={Number(ultima.quantidade) === 1 ? `Tirar um ${i.descricao}` : `Tirar ${numero(ultima.quantidade)} × ${i.descricao}`} title={g.linhas.length > 1 ? "Tirar o último lançado" : "Tirar"} onClick={() => void remover(ultima.id, Number(ultima.quantidade) === 1 ? i.descricao : `${numero(ultima.quantidade)} × ${i.descricao}`)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-texto-suave hover:bg-offwhite">
+                      {g.linhas.length > 1 ? <Minus className="size-4" /> : <Trash2 className="size-4" />}
+                    </button>
+                    <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
+                      <Plus className="size-4" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="flex items-baseline justify-between border-t border-linha bg-offwhite/60 px-4 py-3">
@@ -225,42 +247,10 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
         </section>
 
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
-          <div className="flex gap-2">
-            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Pesquisar produto para lançar" className="min-w-0 flex-1" />
-            <Button variant="contorno" onClick={() => setOutro(true)}>
-              Outro
-            </Button>
+          {/* a mesma pesquisa do PDV: Enter adiciona, Esc limpa, Churrasquinho e Outro */}
+          <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
+            <BuscaProdutoPdv produtos={produtos.dados} aoAdicionar={adicionar} aoChurrasquinho={() => setChurras(true)} aoOutro={() => setOutro(true)} placeholder="Pesquisar produto ou código (Enter lança)" />
           </div>
-          {busca.trim() !== "" && (
-            <ul className="divide-y divide-linha rounded-xl border border-linha bg-superficie" aria-label="Produtos para lançar">
-              {encontrados.length === 0 && <li className="px-3 py-2 text-sm text-texto-suave">Nenhum produto encontrado.</li>}
-              {encontrados.map((p) => {
-                const pu = precoTabela(p, "unidade");
-                const carteira = p.tipo_embalagem === "carteira" && p.unidades_por_embalagem > 1;
-                const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
-                return (
-                  <li key={p.produto_id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                    <span className="min-w-[8rem] flex-1 text-sm">
-                      <span className="font-semibold text-verde">{p.nome}</span>
-                      <span className="block text-xs text-texto-suave">
-                        {p.combo ? `Combo · dá para montar ${numero(p.saldo_unidades)}` : `Estoque: ${descreverQuantidade(p.saldo_unidades, p.unidades_por_embalagem, p.tipo_embalagem)}`}
-                      </span>
-                    </span>
-                    {!carteira && (
-                      <Button size="sm" onClick={() => adicionar(p, "unidade")}>
-                        <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
-                      </Button>
-                    )}
-                    {p.unidades_por_embalagem > 1 && (
-                      <Button size="sm" variant={carteira ? "primario" : "contorno"} onClick={() => adicionar(p, "embalagem")}>
-                        <Plus className="size-3.5" /> {carteira ? "1 carteira" : descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
           <Button size="lg" disabled={c.itens.length === 0} onClick={aoReceber}>
             <Receipt className="size-5" /> Fechar e receber · {moeda(c.total)}
           </Button>
@@ -285,47 +275,9 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
           aoVoltar();
         }}
       />
-      {outro && <OutroNaComanda aoFechar={() => setOutro(false)} aoLancar={(descricao, preco, qtd) => void lancar([{ descricao, quantidade: qtd, preco_unitario: preco }]).then(() => setOutro(false))} />}
+      {outro && <ItemOutroDialogo comCusto={false} textoBotao="Lançar na comanda" aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
+      {churras && <ChurrasquinhoDialogo aoFechar={() => setChurras(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setChurras(false))} />}
     </div>
-  );
-}
-
-function OutroNaComanda({ aoFechar, aoLancar }: { aoFechar: () => void; aoLancar: (descricao: string, preco: number, qtd: number) => void }) {
-  const [descricao, setDescricao] = useState("");
-  const [preco, setPreco] = useState("");
-  const [qtd, setQtd] = useState("1");
-  const [erro, setErro] = useState<string | null>(null);
-  function confirmar() {
-    const p = lerDecimal(preco);
-    const q = lerDecimal(qtd);
-    if (descricao.trim().length < 2) return setErro("Escreva o que é.");
-    if (p === null || Number.isNaN(p) || p < 0) return setErro("Informe o preço.");
-    if (q === null || Number.isNaN(q) || q <= 0) return setErro("Informe a quantidade.");
-    aoLancar(descricao.trim(), p, q);
-  }
-  return (
-    <Dialogo aberto titulo="Lançar outro item" aoFechar={aoFechar} rodape={<><Button variant="contorno" onClick={aoFechar}>Cancelar</Button><Button data-principal onClick={confirmar}>Lançar</Button></>}>
-      <div className="grid gap-3">
-        <Campo rotulo="O que é">{(id) => <Input id={id} autoFocus maxLength={80} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: porção de amendoim" />}</Campo>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Preço (R$)">{(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}</Campo>
-          <Campo rotulo="Quantidade">
-            {(id) => (
-              <div className="flex items-center gap-1">
-                <Button variant="contorno" size="sm" aria-label="Menos" onClick={() => setQtd(String(Math.max(1, (lerDecimal(qtd) ?? 1) - 1)))}>
-                  <Minus className="size-4" />
-                </Button>
-                <Input id={id} inputMode="decimal" value={qtd} onChange={(e) => setQtd(e.target.value)} className="text-center" />
-                <Button variant="contorno" size="sm" aria-label="Mais" onClick={() => setQtd(String((lerDecimal(qtd) ?? 0) + 1))}>
-                  <Plus className="size-4" />
-                </Button>
-              </div>
-            )}
-          </Campo>
-        </div>
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
-      </div>
-    </Dialogo>
   );
 }
 

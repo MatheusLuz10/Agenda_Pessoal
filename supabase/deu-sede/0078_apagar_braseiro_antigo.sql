@@ -219,13 +219,17 @@ returns text[] language sql immutable as $$
 $$;
 
 -- 2) As funções do Braseiro antigo (antes das tabelas: algumas recebem uma
---    linha de tabela do Braseiro). Fica só a braseiro_vendas_churrasquinho.
+--    linha de tabela do Braseiro). Ficam as do BRASEIRO novo: a
+--    braseiro_vendas_churrasquinho (0077) e as das notas de gastos (0081:
+--    braseiro_nota_*, braseiro_notas_*), para esta migração poder rodar de
+--    novo sem apagar o que veio depois.
 do $$
 declare f record;
 begin
   for f in
     select p.oid::regprocedure as assinatura from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname in ('deusede', 'public') and p.proname like 'braseiro\_%' and p.proname <> 'braseiro_vendas_churrasquinho'
+     where n.nspname in ('deusede', 'public') and p.proname like 'braseiro\_%'
+       and p.proname !~ '^braseiro_(vendas_churrasquinho$|notas?_)'
   loop
     execute format('drop function %s', f.assinatura);
   end loop;

@@ -102,6 +102,8 @@ export type FuncaoRPC =
   | "churrasquinho_catalogo"
   | "churrasquinho_salvar"
   | "braseiro_vendas_churrasquinho"
+  | "braseiro_nota_lancar"
+  | "braseiro_nota_cancelar"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -180,6 +182,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   churrasquinho_catalogo: "0077_churrasquinho.sql",
   churrasquinho_salvar: "0077_churrasquinho.sql",
   braseiro_vendas_churrasquinho: "0077_churrasquinho.sql",
+  braseiro_nota_lancar: "0081_braseiro_notas_gasto.sql",
+  braseiro_nota_cancelar: "0081_braseiro_notas_gasto.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -386,6 +390,9 @@ const ESCRITAS = new Set<string>([
   "comanda_renomear",
   "caixa_fechar",
   "churrasquinho_salvar",
+  // notas de gastos do BRASEIRO (0081): só com internet
+  "braseiro_nota_lancar",
+  "braseiro_nota_cancelar",
   "salvar_desconto_automatico",
   "excluir_desconto_automatico",
   "excluir_venda",

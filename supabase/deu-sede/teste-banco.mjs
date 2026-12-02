@@ -2094,8 +2094,8 @@ await asSuper();
 console.log("\n82) BRASEIRO ANTIGO APAGADO (0078)");
 await asSuper();
 const sobra82 = await one(`select
-  (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'deusede' and c.relkind = 'r' and c.relname like 'braseiro%') tabelas,
-  (select coalesce(string_agg(n.nspname || '.' || p.proname, ', '), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('deusede', 'public') and p.proname like 'braseiro%') funcoes,
+  (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'deusede' and c.relkind = 'r' and c.relname like 'braseiro%' and c.relname <> 'braseiro_notas') tabelas,
+  (select coalesce(string_agg(n.nspname || '.' || p.proname, ', '), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('deusede', 'public') and p.proname like 'braseiro%' and p.proname !~ '^braseiro_notas?_') funcoes,
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('deusede', 'public') and p.prosrc ~* 'braseiro_(itens|vendas|insumos|movimentos|cardapio_info|pedidos)\\M') citam`);
 sobra82.tabelas === 0 ? pass("nenhuma tabela do Braseiro antigo") : bad("tabelas do Braseiro", sobra82.tabelas);
 sobra82.funcoes === "deusede.braseiro_vendas_churrasquinho" ? pass("das funções braseiro_* só fica a braseiro_vendas_churrasquinho (sem as públicas das entregas)") : bad("funções do Braseiro", sobra82.funcoes);
@@ -2158,6 +2158,42 @@ v84.itens.some((x) => x.nome === "Churrasquinho · Frango · Completo" && num(x.
 num(v84.vendas_com_desconto) === num(antes84.vendas_com_desconto) + 1 ? pass("conta a venda com desconto (o desconto não sai do valor)") : bad("vendas com desconto", JSON.stringify([antes84.vendas_com_desconto, v84.vendas_com_desconto]));
 await as(LEITOR);
 await rpcErr("leitor (PDV) não vê as Vendas Braseiro", "braseiro_vendas_churrasquinho", {}, /administrador/);
+await asSuper();
+
+console.log("\n85) NOTAS DE GASTOS DO BRASEIRO (0081)");
+await as(ADMIN);
+const g85a = await rpc("braseiro_vendas_churrasquinho", {});
+const n85 = await rpcOk("lança nota de R$ 150,50 (carne)", "braseiro_nota_lancar", { fornecedor: "Açougue", numero: "123", descricao: "5 kg de alcatra", valor: 150.5, quem: "Matheus", chave_idempotencia: "00000000-0000-0000-0000-00000000b085" });
+(await rpc("braseiro_nota_lancar", { descricao: "5 kg de alcatra", valor: 150.5, chave_idempotencia: "00000000-0000-0000-0000-00000000b085" })).id === n85.id ? pass("enviar 2 vezes não duplica") : bad("duplicou nota");
+const g85 = await rpc("braseiro_vendas_churrasquinho", {});
+num(g85.gastos) === num(g85a.gastos) + 150.5 && Math.abs(num(g85.ganho) - (num(g85.valor) - num(g85.gastos))) < 0.001 && num(g85.valor) > 0
+  ? pass("gastos +150,50 e ganho = vendido − notas") : bad("ganho", JSON.stringify({ v: g85.valor, g: g85.gastos, ganho: g85.ganho }));
+g85.notas.some((x) => x.id === n85.id && x.quem === "Matheus") ? pass("nota aparece com quem lançou") : bad("lista notas");
+num(g85.total) === num(g85a.total) && num(g85.valor) === num(g85a.valor) && "vendas_com_desconto" in g85 && g85.itens.every((x) => "preco" in x) && g85.por_sabor.every((x) => "valor" in x)
+  ? pass("continua com tudo da 0080 (quantidade, valor, desconto, preço de cada venda)") : bad("perdeu campo da 0080", JSON.stringify(Object.keys(g85)));
+num(g85.por_dia.find((d) => d.dia === n85.dia)?.gastos) >= 150.5 ? pass("gastos aparecem no dia da nota") : bad("gastos do dia", JSON.stringify(g85.por_dia));
+// nota num dia sem venda de churrasquinho também aparece no "Por dia"
+const dia85 = (await one(`select (deusede.data_brasil(now()) - 20)::text d`)).d;
+const n85b = await rpcOk("nota de 20 dias atrás", "braseiro_nota_lancar", { descricao: "carvão", valor: 30, dia: dia85 });
+const d85 = (await rpc("braseiro_vendas_churrasquinho", {})).por_dia.find((d) => d.dia === dia85);
+d85 && num(d85.gastos) === 30 + num(g85a.por_dia.find((d) => d.dia === dia85)?.gastos ?? 0) ? pass("dia só com nota aparece no Por dia") : bad("dia da nota", JSON.stringify(d85));
+await rpcOk("cancela a nota antiga", "braseiro_nota_cancelar", { id: n85b.id, motivo: "teste" });
+await rpcErr("cancelar 2 vezes", "braseiro_nota_cancelar", { id: n85b.id, motivo: "de novo" }, /já foi cancelada/);
+await rpcErr("nota sem valor", "braseiro_nota_lancar", { descricao: "carvão" }, /valor final/);
+await rpcErr("nota no futuro", "braseiro_nota_lancar", { descricao: "carvão", valor: 10, dia: "2099-01-01" }, /futuro/);
+await rpcErr("cancelar sem motivo", "braseiro_nota_cancelar", { id: n85.id }, /motivo/);
+await rpcOk("cancela a nota", "braseiro_nota_cancelar", { id: n85.id, motivo: "lançada errada" });
+num((await rpc("braseiro_vendas_churrasquinho", {})).gastos) === num(g85a.gastos) ? pass("cancelada não conta no ganho") : bad("cancelada contou");
+await asSuper();
+await expectErr("nota não se apaga", "delete from deusede.braseiro_notas", /não se apaga/);
+// rodar de novo a 0078 (apaga o Braseiro antigo) e a 0081 não mexe nas notas
+await db.exec(readFileSync(new URL("0078_apagar_braseiro_antigo.sql", dir), "utf8"));
+await db.exec(readFileSync(new URL("0081_braseiro_notas_gasto.sql", dir), "utf8"));
+const sobra85 = await one(`select (select count(*)::int from deusede.braseiro_notas where id = '${n85.id}' and cancelada) nota,
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede' and p.proname in ('braseiro_nota_lancar', 'braseiro_nota_cancelar', 'braseiro_notas_sem_apagar')) funcoes`);
+sobra85.nota === 1 && sobra85.funcoes === 3 ? pass("rodar a 0078 e a 0081 de novo mantém as notas e as funções") : bad("re-rodar apagou", JSON.stringify(sobra85));
+await as(LEITOR);
+await rpcErr("leitor não lança nota", "braseiro_nota_lancar", { descricao: "x x", valor: 1 }, /administrador/);
 await asSuper();
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
