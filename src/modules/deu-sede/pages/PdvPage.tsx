@@ -539,8 +539,10 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       </div>
 
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-            <div className="grid gap-4">
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0">
+            <div className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3">
+              {/* opções: no computador cabem na coluna, sem barra de rolagem; total e Finalizar ficam presos embaixo */}
+              <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-3 lg:overflow-y-auto lg:pb-3 lg:[scrollbar-width:none] lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] lg:[&::-webkit-scrollbar]:hidden">
               {/* Entrega (frete fora do caixa) */}
               <div className="flex flex-col gap-2">
                 <button
@@ -687,12 +689,14 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                     </div>
                   </div>
                 )}
-                {!dividir && forma === "dinheiro" && (
-                  <Campo rotulo="Valor recebido (R$)" ajuda={troco !== null ? `Troco: ${moeda(troco)}` : undefined}>
-                    {(id) => <Input id={id} inputMode="decimal" value={recebido} onChange={(e) => setRecebido(e.target.value)} />}
-                  </Campo>
-                )}
-                <Campo rotulo="Cliente (opcional)">{(id) => <Input id={id} value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {!dividir && forma === "dinheiro" && (
+                    <Campo rotulo="Valor recebido (R$)" ajuda={troco !== null ? `Troco: ${moeda(troco)}` : undefined}>
+                      {(id) => <Input id={id} inputMode="decimal" value={recebido} onChange={(e) => setRecebido(e.target.value)} />}
+                    </Campo>
+                  )}
+                  <Campo rotulo="Cliente (opcional)">{(id) => <Input id={id} value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
+                </div>
                 {descontoLiberado ? (
                   <div className="grid grid-cols-[8rem_1fr] gap-2">
                     <Campo rotulo="Tipo">{(id) => <Select id={id} value={descontoTipo} onChange={(e) => setDescontoTipo(e.target.value as "valor" | "porcentagem")}><option value="valor">Valor (R$)</option><option value="porcentagem">Porcentagem (%)</option></Select>}</Campo>
@@ -725,8 +729,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   )}
                 </div>
               </div>
-              <div className="flex flex-col gap-3 xl:justify-end">
-                <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base">
+              </div>
+              <div className="flex flex-col gap-3 lg:shrink-0">
+                <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base lg:gap-1 lg:p-3">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{moeda(t.subtotal)}</dd></div>
                   {auto && descontoAuto > 0 && (
                     <div className="flex justify-between gap-2 text-sucesso">

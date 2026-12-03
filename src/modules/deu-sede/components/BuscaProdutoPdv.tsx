@@ -53,10 +53,8 @@ export function BuscaProdutoPdv({
 
   return (
     <>
-      {/* celular: pesquisa larga e os botões só com o ícone, numa linha; tablet: tudo
-          numa linha com os nomes; coluna da direita (lg, no PDV e na comanda): a
-          pesquisa fica com a linha inteira e os botões com nome vão embaixo (senão
-          a pesquisa some espremida) */}
+      {/* celular e computador (coluna da direita, no PDV e na comanda): pesquisa
+          larga e os botões só com o ícone, numa linha; tablet: os botões com o nome */}
       <div
         className="flex flex-wrap gap-2"
         onKeyDown={(e) => {
@@ -64,12 +62,12 @@ export function BuscaProdutoPdv({
           else aoTeclarBusca(e);
         }}
       >
-        <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1 lg:basis-full" />
-        <Button variant="contorno" className="shrink-0 lg:flex-1" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)" aria-label="Churrasquinho">
-          <Flame className="size-4" /> <span className="hidden sm:inline">Churrasquinho</span>
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1" />
+        <Button variant="contorno" className="shrink-0" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)" aria-label="Churrasquinho">
+          <Flame className="size-4" /> <span className="hidden sm:inline lg:hidden">Churrasquinho</span>
         </Button>
-        <Button variant="contorno" className="shrink-0 lg:flex-1" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque" aria-label="Outro">
-          <PackagePlus className="size-4" /> <span className="hidden sm:inline">Outro</span>
+        <Button variant="contorno" className="shrink-0" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque" aria-label="Outro">
+          <PackagePlus className="size-4" /> <span className="hidden sm:inline lg:hidden">Outro</span>
         </Button>
       </div>
       {busca.trim() !== "" && (
