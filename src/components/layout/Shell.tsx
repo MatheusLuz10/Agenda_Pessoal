@@ -273,7 +273,7 @@ export function Shell({
       <main className={cn(
         "mx-auto w-full max-w-6xl px-4 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-3 lg:pb-10",
         // PDV em tela cheia: fica acima da barrinha do iPhone (app instalado)
-        telaCheia && "h-dvh max-w-none overflow-hidden p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
+        telaCheia && "h-dvh max-w-none overflow-hidden p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:px-0 lg:px-0 lg:pt-[env(safe-area-inset-top)] lg:pb-[env(safe-area-inset-bottom)]",
       )}>{children}</main>
 
       {/* ---------- Celular: barra inferior ---------- */}
