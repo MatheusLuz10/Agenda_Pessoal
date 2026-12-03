@@ -13,17 +13,21 @@ export function ItemOutroDialogo({
   aoAdicionar,
   comCusto = true,
   textoBotao = "Adicionar ao carrinho",
+  inicial,
 }: {
   aoFechar: () => void;
   aoAdicionar: (i: ItemCarrinho) => void;
+  /** alterar um "Outro" já lançado: vem preenchido */
+  inicial?: ItemCarrinho;
   /** a comanda não guarda o custo */
   comCusto?: boolean;
   textoBotao?: string;
 }) {
-  const [descricao, setDescricao] = useState("");
-  const [preco, setPreco] = useState("");
-  const [qtd, setQtd] = useState("1");
-  const [custo, setCusto] = useState("");
+  const campo = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
+  const [descricao, setDescricao] = useState(inicial?.produto.nome ?? "");
+  const [preco, setPreco] = useState(campo(inicial?.produto.preco_venda));
+  const [qtd, setQtd] = useState(inicial ? campo(inicial.quantidade) : "1");
+  const [custo, setCusto] = useState(campo(inicial?.avulso?.custo));
   const [erro, setErro] = useState<string | null>(null);
   function confirmar() {
     const p = lerDecimal(preco);
@@ -38,7 +42,7 @@ export function ItemOutroDialogo({
   return (
     <Dialogo
       aberto
-      titulo="Vender outro item"
+      titulo={inicial ? "Alterar outro item" : "Vender outro item"}
       aoFechar={aoFechar}
       rodape={
         <>

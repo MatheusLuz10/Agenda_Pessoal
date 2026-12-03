@@ -151,6 +151,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [virando, setVirando] = useState(false);
   const [comprovante, setComprovante] = useState<Venda | null>(null);
   const [editandoPreco, setEditandoPreco] = useState<ItemCarrinho | null>(null);
+  const [editandoOutro, setEditandoOutro] = useState<ItemCarrinho | null>(null);
   const [editandoDesconto, setEditandoDesconto] = useState<ItemCarrinho | null>(null);
   const [pixGrande, setPixGrande] = useState(false);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
@@ -442,6 +443,17 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   <li key={i.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                     <span className="min-w-[10rem] flex-1 text-lg leading-tight font-semibold break-words text-verde">
                       {i.produto.nome} {i.avulso && <Badge tone="marrom">{lerChurrasquinho(i.produto.nome) ? "Churrasquinho" : "Outro · sem estoque"}</Badge>}
+                      {i.avulso && !lerChurrasquinho(i.produto.nome) && (
+                        <button
+                          type="button"
+                          onClick={() => setEditandoOutro(i)}
+                          aria-label={`Alterar ${i.produto.nome}`}
+                          title="Alterar o que é, o preço ou a quantidade"
+                          className="ml-1 inline-flex size-8 items-center justify-center rounded-lg border border-linha align-middle text-verde hover:bg-offwhite"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                      )}
                       {i.produto.combo && <Badge tone="amarelo">Combo</Badge>}
                     </span>
                     <div className="flex items-center gap-2">
@@ -777,6 +789,20 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
             setVirando(false);
             limparVenda();
             aoIrParaComandas();
+          }}
+        />
+      )}
+      {editandoOutro && (
+        <ItemOutroDialogo
+          inicial={editandoOutro}
+          textoBotao="Salvar alteração"
+          aoFechar={() => setEditandoOutro(null)}
+          aoAdicionar={async (novo) => {
+            const antigo = editandoOutro;
+            // diminuir o valor do item pede a senha (igual a diminuir a quantidade)
+            if (subtotalItem(novo) < subtotalItem(antigo) && !(await confirmarComSenha(`Diminuir o valor de ${antigo.produto.nome}`))) return;
+            setCarrinho((c) => c.map((x) => (x.chave === antigo.chave ? { ...novo, chave: antigo.chave } : x)));
+            setEditandoOutro(null);
           }}
         />
       )}
