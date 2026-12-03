@@ -61,32 +61,32 @@
   /* bg-offwhite (e /50, /60, hover...) vira um tom escuro: fundos creme
      translúcidos ficavam claros com texto claro em cima. Texto sobre o
      verde da marca usa text-creme, que não muda com o tema. */
-  --offwhite: #202a22;
-  --fundo: #101712;
-  --superficie: #19221b;
-  --linha: #344238;
+  --offwhite: #2a352c;
+  --fundo: #1a231c;
+  --superficie: #232d25;
+  --linha: #3e4c41;
   --texto: #e6eee7;
   --texto-suave: #aab8ad;
 
-  --background: #101712;
+  --background: #1a231c;
   --foreground: #e6eee7;
 
-  --card: #19221b;
+  --card: #232d25;
   --card-foreground: #e6eee7;
 
-  --popover: #19221b;
+  --popover: #232d25;
   --popover-foreground: #e6eee7;
 
   --primary: #fed502;
   --primary-foreground: #001f07;
 
-  --secondary: #2a362c;
+  --secondary: #334036;
   --secondary-foreground: #e6eee7;
 
-  --muted: #263129;
+  --muted: #2f3b32;
   --muted-foreground: #aab8ad;
 
-  --accent: #303d32;
+  --accent: #3a473c;
   --accent-foreground: #e6eee7;
 
   --destructive: #e26368;
@@ -96,8 +96,8 @@
   --warning: #f0cc48;
   --dado: #f0cc48;
 
-  --border: #344238;
-  --input: #415044;
+  --border: #3e4c41;
+  --input: #4a5a4d;
   --ring: #fed502;
 }
 
