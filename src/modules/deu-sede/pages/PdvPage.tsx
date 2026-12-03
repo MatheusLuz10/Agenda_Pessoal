@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ClipboardList, Flame, LayoutDashboard, Minus, Pencil, Plus, Printer, ShoppingCart, Split, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -165,6 +165,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [editandoOutro, setEditandoOutro] = useState<ItemCarrinho | null>(null);
   const [editandoDesconto, setEditandoDesconto] = useState<ItemCarrinho | null>(null);
   const [pixGrande, setPixGrande] = useState(false);
+  // janelas das opções do pagamento (para a coluna caber sem rolagem)
+  const [janela, setJanela] = useState<"dividir" | "entrega" | "desconto" | "cliente" | null>(null);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
   const [outroAberto, setOutroAberto] = useState(false);
   const [churrasAberto, setChurrasAberto] = useState(false);
@@ -189,6 +191,31 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   const [frete, setFrete] = useState(salvo?.frete ?? "");
   const carrinhoRef = useRef<HTMLDivElement>(null);
+  // carrinho SEM rolagem: no computador mostra só os itens que cabem (os mais
+  // novos); os anteriores ficam no botão "+N itens anteriores"
+  const listaRef = useRef<HTMLUListElement>(null);
+  const [escondidos, setEscondidos] = useState(0);
+  const [verTodos, setVerTodos] = useState(false);
+  useLayoutEffect(() => {
+    const ul = listaRef.current;
+    if (!ul) return;
+    const ajustar = () => {
+      const lis = [...ul.querySelectorAll<HTMLElement>(":scope > li[data-item]")];
+      const botao = ul.querySelector<HTMLElement>(":scope > li[data-anteriores]");
+      lis.forEach((li) => (li.style.display = ""));
+      if (botao) botao.style.display = "none";
+      // no celular a página inteira desce; só no computador a tela é fixa
+      if (!window.matchMedia("(min-width: 1024px)").matches || ul.scrollHeight <= ul.clientHeight + 1) return setEscondidos(0);
+      if (botao) botao.style.display = "";
+      let n = 0;
+      while (n < lis.length - 1 && ul.scrollHeight > ul.clientHeight + 1) lis[n++].style.display = "none";
+      setEscondidos(n);
+    };
+    const ro = new ResizeObserver(ajustar);
+    ro.observe(ul);
+    ajustar();
+    return () => ro.disconnect();
+  }, [carrinho, comanda]);
   const pagamentoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda });
@@ -403,7 +430,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           ref={carrinhoRef}
           role="region"
           aria-label="Carrinho"
-          className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto"
+          className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden"
         >
           {comanda && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
@@ -447,11 +474,16 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               </p>
             </div>
           ) : (
-            <ul className="flex-1 divide-y divide-linha px-4 sm:px-6">
+            <ul ref={listaRef} className="flex-1 divide-y divide-linha px-4 sm:px-6 lg:min-h-0 lg:overflow-hidden">
+              <li data-anteriores className="py-2" style={{ display: "none" }}>
+                <button type="button" onClick={() => setVerTodos(true)} className="w-full rounded-lg border border-linha bg-offwhite px-3 py-2 text-sm font-semibold text-verde hover:bg-linha/40">
+                  + {escondidos} {escondidos === 1 ? "item anterior" : "itens anteriores"} · ver todos
+                </button>
+              </li>
               {carrinho.map((i) => {
                 const preco = precoItem(i);
                 return (
-                  <li key={i.chave} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <li key={i.chave} data-item className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                     <span className="min-w-[10rem] flex-1 text-lg leading-tight font-semibold break-words text-verde">
                       {i.produto.nome} {i.avulso && <Badge tone="marrom">{lerChurrasquinho(i.produto.nome) ? "Churrasquinho" : "Outro · sem estoque"}</Badge>}
                       {i.avulso && !lerChurrasquinho(i.produto.nome) && (
@@ -529,6 +561,30 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
             </ul>
           )}
 
+          {verTodos && (
+            <Dialogo aberto titulo={`Carrinho (${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"})`} aoFechar={() => setVerTodos(false)} rodape={<Button data-principal onClick={() => setVerTodos(false)}>Fechar</Button>}>
+              <ul className="divide-y divide-linha">
+                {carrinho.map((i) => (
+                  <li key={i.chave} className="flex items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1 text-sm font-semibold break-words text-verde">{i.produto.nome}</span>
+                    <div className="flex items-center rounded-lg border border-linha">
+                      <button type="button" aria-label="Menos" className="flex size-9 items-center justify-center" onClick={() => i.quantidade > 1 && void mudarItem(i, { quantidade: i.quantidade - 1 })}>
+                        <Minus className="size-4" />
+                      </button>
+                      <span className="w-8 text-center text-sm font-semibold tabular-nums">{i.quantidade}</span>
+                      <button type="button" aria-label="Mais" className="flex size-9 items-center justify-center" onClick={() => mudar(i.chave, { quantidade: i.quantidade + 1 })}>
+                        <Plus className="size-4" />
+                      </button>
+                    </div>
+                    <span className="w-24 text-right text-sm font-bold tabular-nums text-verde">{precoItem(i) === null ? "—" : moeda(subtotalItem(i))}</span>
+                    <button type="button" aria-label={`Cancelar ${i.produto.nome} (pede senha)`} className="flex size-9 items-center justify-center rounded-lg text-texto-suave hover:text-perigo" onClick={() => void cancelarItem(i)}>
+                      <Trash2 className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Dialogo>
+          )}
           {carrinho.length > 0 && (
             <div className="sticky bottom-0 mt-auto hidden items-baseline justify-between gap-3 border-t border-linha bg-offwhite px-6 py-4 lg:flex">
               <span className="text-lg font-semibold text-verde">{valorFrete > 0 ? "Total a cobrar (com frete)" : "Total"}</span>
@@ -539,34 +595,10 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       </div>
 
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0">
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0">
             <div className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3">
-              {/* opções: no computador cabem na coluna, sem barra de rolagem; total e Finalizar ficam presos embaixo */}
-              <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-3 lg:overflow-y-auto lg:pb-3 lg:[scrollbar-width:none] lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.25rem),transparent)] lg:[&::-webkit-scrollbar]:hidden">
-              {/* Entrega (frete fora do caixa) */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  aria-pressed={entrega}
-                  onClick={() => setEntrega((e) => !e)}
-                  className={cn(
-                    "flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium",
-                    entrega ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
-                  )}
-                >
-                  <Truck className="size-4" /> {entrega ? "Entrega (ligada)" : "Entrega"}
-                </button>
-          {entrega && (
-            <div className="flex flex-col gap-2 rounded-xl bg-offwhite/60 p-3 sm:flex-row sm:items-end">
-              <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
-                {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} className="sm:w-40" />}
-              </Campo>
-              <Button variant="fantasma" onClick={() => { setEntrega(false); setFrete(""); }}>Tirar entrega</Button>
-            </div>
-          )}
-
-              </div>
-              <div className="flex flex-col gap-3">
+              {/* opções: tudo cabe na coluna (sem rolagem); o que é raro abre numa janela */}
+              <div className="flex flex-col gap-2.5 lg:shrink-0">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
                   {FORMAS_PAGAMENTO.map((f) => (
                     <button
@@ -579,7 +611,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                         setForma(f.valor);
                       }}
                       className={cn(
-                        "h-11 rounded-xl border text-sm font-medium",
+                        "h-10 rounded-xl border text-sm font-medium",
                         !dividir && forma === f.valor ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
                       )}
                     >
@@ -590,18 +622,112 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                     type="button"
                     role="radio"
                     aria-checked={dividir}
-                    onClick={() => (dividir ? undefined : ligarDividir())}
+                    onClick={() => {
+                      if (!dividir) ligarDividir();
+                      setJanela("dividir");
+                    }}
                     className={cn(
-                      "flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium",
+                      "flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium",
                       dividir ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
                     )}
                   >
                     <Split className="size-4" /> Dividir
                   </button>
                 </div>
-                {dividir && (
-                  <div className="flex flex-col gap-2 rounded-xl border border-linha p-3" aria-label="Partes do pagamento">
-                    <p className="text-sm font-semibold text-verde">Pagamento dividido{valorFrete > 0 ? " (dos produtos)" : ""}</p>
+                {/* o que depende da forma: uma linha só */}
+                {dividir ? (
+                  <button type="button" onClick={() => setJanela("dividir")} className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 text-left text-sm">
+                    <span className="min-w-0 truncate">
+                      {partes.map((x) => `${ROTULO_FORMA[x.forma]} ${lerDecimal(x.valor) ? moeda(lerDecimal(x.valor) ?? 0) : "?"}`).join(" + ")}
+                    </span>
+                    <span className={cn("shrink-0 font-semibold", Math.abs(cp.falta) <= 0.005 ? "text-sucesso" : "text-perigo")}>
+                      {Math.abs(cp.falta) <= 0.005 ? "fechou" : cp.falta > 0 ? `falta ${moeda(cp.falta)}` : `passou ${moeda(-cp.falta)}`} · editar
+                    </span>
+                  </button>
+                ) : forma === "dinheiro" ? (
+                  <label className="flex items-center gap-2 text-sm text-verde">
+                    <span className="shrink-0 font-medium">Recebido R$</span>
+                    <Input inputMode="decimal" value={recebido} onChange={(e) => setRecebido(e.target.value)} aria-label="Valor recebido (R$)" className="h-10 min-w-0 flex-1" />
+                    {troco !== null && <span className="shrink-0 font-semibold text-sucesso tabular-nums">troco {moeda(troco)}</span>}
+                  </label>
+                ) : forma === "pix" ? (
+                  <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 text-sm">
+                    <span className="text-verde">PIX: o cliente lê o QR code</span>
+                    <button type="button" className="font-semibold text-marrom underline" onClick={() => setPixGrande(true)}>
+                      Mostrar QR code
+                    </button>
+                  </div>
+                ) : null}
+                {taxa > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-sm" role="radiogroup" aria-label="Quem paga a taxa do cartão">
+                    <span className="min-w-0 truncate text-verde">
+                      Taxa {numero(pctTaxa, 2)}% = {moeda(taxa)}
+                    </span>
+                    <div className="flex shrink-0 gap-1">
+                      {(
+                        [
+                          ["cliente", "Cliente paga"],
+                          ["loja", "Loja paga"],
+                        ] as const
+                      ).map(([v, r]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={quemPagaTaxa === v}
+                          onClick={() => setQuemPagaTaxa(v)}
+                          className={cn("h-9 rounded-lg border px-2.5 text-xs font-medium", quemPagaTaxa === v ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {/* o que é mais raro: botões pequenos (abrem uma janela) */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  <BotaoOpcao ativo={entrega} onClick={() => (entrega ? setJanela("entrega") : (setEntrega(true), setJanela("entrega")))}>
+                    <Truck className="size-3.5" /> {entrega && valorFrete > 0 ? `Frete ${moeda(valorFrete)}` : "Entrega"}
+                  </BotaoOpcao>
+                  <BotaoOpcao ativo={descontoManual > 0} onClick={async () => (descontoLiberado || (await pedirSenha("pdv_desconto"))) && (setDescontoLiberado(true), setJanela("desconto"))}>
+                    {descontoManual > 0 ? `Desc. ${moeda(descontoManual)}` : "Desconto"}
+                  </BotaoOpcao>
+                  <BotaoOpcao ativo={!!cliente.trim()} onClick={() => setJanela("cliente")}>
+                    <span className="truncate">{cliente.trim() || "Cliente"}</span>
+                  </BotaoOpcao>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                  <button type="button" className="font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setRegrasAbertas(true)}>
+                    Desconto automático{Array.isArray(regras.dados) && regras.dados.length ? ` (${regras.dados.length})` : ""}
+                  </button>
+                  <button type="button" className="font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setTaxasAbertas(true)}>
+                    Taxa da maquininha
+                  </button>
+                  {semAutomatico && (
+                    <button type="button" className="font-medium text-marrom underline" onClick={() => setSemAutomatico(false)}>
+                      Voltar o desconto automático
+                    </button>
+                  )}
+                </div>
+              </div>
+              {/* janelas das opções */}
+              {janela === "dividir" && dividir && (
+                <Dialogo
+                  aberto
+                  titulo={`Pagamento dividido${valorFrete > 0 ? " (dos produtos)" : ""}`}
+                  aoFechar={() => setJanela(null)}
+                  rodape={
+                    <>
+                      <Button variant="contorno" onClick={() => (setDividir(false), setJanela(null))}>
+                        Não dividir
+                      </Button>
+                      <Button data-principal onClick={() => setJanela(null)}>
+                        Pronto
+                      </Button>
+                    </>
+                  }
+                >
+                  <div className="flex flex-col gap-2">
                     {valorFrete > 0 && <p className="text-xs text-texto-suave">As partes somam o total dos produtos. O frete ({moeda(valorFrete)}) é cobrado à parte e não entra no caixa.</p>}
                     {partes.map((x, n) => (
                       <div key={n} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2">
@@ -641,102 +767,79 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                       {Math.abs(cp.falta) <= 0.005 ? `Fechou: ${moeda(cp.soma)}` : cp.falta > 0 ? `Falta ${moeda(cp.falta)}` : `Passou ${moeda(-cp.falta)} do total`}
                     </p>
                   </div>
-                )}
-                {/* PIX: QR code da distribuidora para o cliente ler */}
-                {/* só com algo a cobrar (carrinho vazio não mostra "= R$ 0,00") */}
-                {taxa > 0 && (
-                  <div className="flex flex-col gap-2 rounded-xl border border-linha p-3" role="radiogroup" aria-label="Quem paga a taxa do cartão">
-                    <p className="text-sm font-semibold text-verde">
-                      Taxa da maquininha: {numero(pctTaxa, 2)}% = {moeda(taxa)}
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(
-                        [
-                          ["cliente", "Cobrar do cliente"],
-                          ["loja", "A loja paga"],
-                        ] as const
-                      ).map(([v, r]) => (
-                        <button
-                          key={v}
-                          type="button"
-                          role="radio"
-                          aria-checked={quemPagaTaxa === v}
-                          onClick={() => setQuemPagaTaxa(v)}
-                          className={cn("h-10 rounded-xl border text-sm font-medium", quemPagaTaxa === v ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
-                        >
-                          {r}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-texto-suave">
-                      {quemPagaTaxa === "cliente" ? "A taxa entra a mais no total da venda." : "O cliente paga o preço normal; a taxa sai do ganho da venda."}
-                    </p>
-                  </div>
-                )}
-                {!dividir && forma === "pix" && (
-                  <div className="flex items-center gap-3 rounded-xl border border-linha p-3">
-                    <span className="shrink-0 rounded-lg bg-white p-1.5">
-                      <img src="/pix-qrcode-deusede.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-32" />
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-1 text-sm">
-                      <p className="font-semibold text-verde">Pague com PIX</p>
-                      <p className="text-texto">
-                        Leia o QR code e pague <strong className="tabular-nums">{moeda(aCobrar)}</strong>{valorFrete > 0 ? " (com o frete)" : ""}.
-                      </p>
-                      <button type="button" className="self-start text-sm font-medium text-marrom underline" onClick={() => setPixGrande(true)}>
-                        Mostrar grande
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {!dividir && forma === "dinheiro" && (
-                    <Campo rotulo="Valor recebido (R$)" ajuda={troco !== null ? `Troco: ${moeda(troco)}` : undefined}>
-                      {(id) => <Input id={id} inputMode="decimal" value={recebido} onChange={(e) => setRecebido(e.target.value)} />}
+                </Dialogo>
+              )}
+              {janela === "entrega" && (
+                <Dialogo
+                  aberto
+                  titulo="Entrega"
+                  aoFechar={() => setJanela(null)}
+                  rodape={
+                    <>
+                      <Button variant="contorno" onClick={() => (setEntrega(false), setFrete(""), setJanela(null))}>
+                        Tirar entrega
+                      </Button>
+                      <Button data-principal onClick={() => setJanela(null)}>
+                        Pronto
+                      </Button>
+                    </>
+                  }
+                >
+                  <Campo rotulo="Taxa de entrega / frete (R$)" ajuda="O cliente paga junto, mas o frete não entra no caixa: vai para o relatório de entregas.">
+                    {(id) => <Input id={id} inputMode="decimal" autoFocus placeholder="Ex.: 5,00" value={frete} onChange={(e) => setFrete(e.target.value)} />}
+                  </Campo>
+                </Dialogo>
+              )}
+              {janela === "desconto" && (
+                <Dialogo
+                  aberto
+                  titulo="Desconto na compra"
+                  aoFechar={() => setJanela(null)}
+                  rodape={
+                    <>
+                      <Button variant="contorno" onClick={() => (setDesconto(""), setJanela(null))}>
+                        Tirar desconto
+                      </Button>
+                      <Button data-principal onClick={() => setJanela(null)}>
+                        Pronto
+                      </Button>
+                    </>
+                  }
+                >
+                  <div className="grid grid-cols-[9rem_1fr] gap-2">
+                    <Campo rotulo="Tipo">
+                      {(id) => (
+                        <Select id={id} value={descontoTipo} onChange={(e) => setDescontoTipo(e.target.value as "valor" | "porcentagem")}>
+                          <option value="valor">Valor (R$)</option>
+                          <option value="porcentagem">Porcentagem (%)</option>
+                        </Select>
+                      )}
                     </Campo>
-                  )}
-                  <Campo rotulo="Cliente (opcional)">{(id) => <Input id={id} value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
-                </div>
-                {descontoLiberado ? (
-                  <div className="grid grid-cols-[8rem_1fr] gap-2">
-                    <Campo rotulo="Tipo">{(id) => <Select id={id} value={descontoTipo} onChange={(e) => setDescontoTipo(e.target.value as "valor" | "porcentagem")}><option value="valor">Valor (R$)</option><option value="porcentagem">Porcentagem (%)</option></Select>}</Campo>
-                    <Campo rotulo="Desconto na compra">{(id) => <Input id={id} inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value)} />}</Campo>
+                    <Campo rotulo="Desconto">{(id) => <Input id={id} autoFocus inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value)} />}</Campo>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="self-start text-sm font-medium text-marrom underline"
-                    onClick={async () => (await pedirSenha("pdv_desconto")) && setDescontoLiberado(true)}
-                  >
-                    Dar desconto
-                  </button>
-                )}
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-marrom underline"
-                    onClick={async () => (await pedirSenha("pdv_desconto")) && setRegrasAbertas(true)}
-                  >
-                    Desconto automático{Array.isArray(regras.dados) && regras.dados.length ? ` (${regras.dados.length})` : ""}
-                  </button>
-                  <button type="button" className="text-sm font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setTaxasAbertas(true)}>
-                    Taxa da maquininha{taxas.credito || taxas.debito ? ` (créd. ${numero(taxas.credito, 2)}% · déb. ${numero(taxas.debito, 2)}%)` : ""}
-                  </button>
-                  {semAutomatico && (
-                    <button type="button" className="text-sm font-medium text-marrom underline" onClick={() => setSemAutomatico(false)}>
-                      Voltar o desconto automático
-                    </button>
-                  )}
-                </div>
-              </div>
-              </div>
+                </Dialogo>
+              )}
+              {janela === "cliente" && (
+                <Dialogo
+                  aberto
+                  titulo="Cliente (opcional)"
+                  aoFechar={() => setJanela(null)}
+                  rodape={
+                    <Button data-principal onClick={() => setJanela(null)}>
+                      Pronto
+                    </Button>
+                  }
+                >
+                  <Campo rotulo="Nome do cliente">{(id) => <Input id={id} autoFocus value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
+                </Dialogo>
+              )}
               <div className="flex flex-col gap-3 lg:shrink-0">
                 <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base lg:gap-1 lg:p-3">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{moeda(t.subtotal)}</dd></div>
                   {auto && descontoAuto > 0 && (
                     <div className="flex justify-between gap-2 text-sucesso">
-                      <dt>
-                        Desconto automático <span className="text-xs text-texto-suave">({descreverRegra(auto.regra)})</span>{" "}
+                      <dt title={descreverRegra(auto.regra)}>
+                        Desconto automático <span className="text-xs text-texto-suave lg:hidden">({descreverRegra(auto.regra)})</span>{" "}
                         <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => setSemAutomatico(true)}>
                           tirar
                         </button>
@@ -754,17 +857,20 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   )}
                   {valorFrete > 0 && (
                     <>
-                      <div className="flex justify-between text-sm text-marrom"><dt>Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
-                      <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                      <div className="flex justify-between gap-2 text-sm text-marrom"><dt className="min-w-0 truncate">Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
+                      <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
                     </>
                   )}
                   {taxa > 0 && quemPagaTaxa === "cliente" && valorFrete === 0 && (
-                    <div className="flex items-baseline justify-between text-2xl font-bold text-verde sm:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                    <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
                   )}
                   {troco !== null && <div className="flex justify-between text-lg font-semibold text-sucesso"><dt>Troco</dt><dd className="tabular-nums">{moeda(troco)}</dd></div>}
                 </dl>
                 {t.semSaldo.length > 0 && (
-                  <Aviso tom="atencao">Estoque insuficiente: {t.semSaldo.map((s) => s.produto.nome).join(", ")}.</Aviso>
+                  // uma linha só (o nome de todos aparece ao passar o dedo/mouse)
+                  <p role="status" title={t.semSaldo.map((s) => s.produto.nome).join(", ")} className="truncate rounded-lg bg-amarelo/20 px-3 py-1.5 text-xs font-medium text-marrom">
+                    Estoque insuficiente ({t.semSaldo.length}): {t.semSaldo.map((s) => s.produto.nome).join(", ")}
+                  </p>
                 )}
                 {erro && <Aviso tom="erro">{erro}</Aviso>}
                 <Button size="lg" onClick={finalizar} disabled={finalizando || carrinho.length === 0}>
@@ -1447,5 +1553,21 @@ function Tile({ rotulo, valor, destaque }: { rotulo: string; valor: string; dest
       <p className={destaque ? "text-xs font-medium tracking-wide text-ouro uppercase" : "text-xs font-medium tracking-wide text-texto-suave uppercase"}>{rotulo}</p>
       <p className={destaque ? "mt-1 text-2xl font-bold text-creme tabular-nums" : "mt-1 text-xl font-bold text-verde tabular-nums"}>{valor}</p>
     </div>
+  );
+}
+
+/** botão pequeno das opções raras do pagamento (Entrega, Desconto, Cliente) */
+function BotaoOpcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-medium",
+        ativo ? "border-verde bg-verde/10 font-semibold text-verde" : "border-linha bg-superficie text-verde",
+      )}
+    >
+      {children}
+    </button>
   );
 }
