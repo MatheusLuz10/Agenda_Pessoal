@@ -14,6 +14,8 @@ export interface TipoChurrasquinho {
   produto_id?: string | null;
   produto_nome?: string | null;
   preco_proprio?: number;
+  /** 0082: custo por unidade (custo de referência do produto ligado) */
+  custo?: number | null;
 }
 export interface SaborChurrasquinho {
   id: string;

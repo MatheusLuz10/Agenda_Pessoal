@@ -30,7 +30,7 @@ export function ChurrasquinhoDialogo({ aoFechar, aoAdicionar }: { aoFechar: () =
           <Button variant="contorno" onClick={aoFechar}>
             Cancelar
           </Button>
-          <Button data-principal disabled={!pronto} onClick={() => t && sabor && aoAdicionar(itemOutro(nomeChurrasquinho(sabor, t.nome), Number(t.preco), qtd, null))}>
+          <Button data-principal disabled={!pronto} onClick={() => t && sabor && aoAdicionar(itemOutro(nomeChurrasquinho(sabor, t.nome), Number(t.preco), qtd, t.custo != null ? Number(t.custo) : null))}>
             <Plus className="size-4" /> Adicionar {pronto ? `· ${moeda(Number(t!.preco) * qtd)}` : ""}
           </Button>
         </>
