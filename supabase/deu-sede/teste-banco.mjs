@@ -2196,5 +2196,40 @@ await as(LEITOR);
 await rpcErr("leitor não lança nota", "braseiro_nota_lancar", { descricao: "x x", valor: 1 }, /administrador/);
 await asSuper();
 
+console.log("\n86) CUSTO DO CHURRASQUINHO NA VENDA (0082)");
+await as(ADMIN);
+const es86 = await rpcOk("produto Espetinho 86 (custo R$ 6,50)", "salvar_produto", { nome: "Espetinho 86", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 14, custo_referencia: 6.5 });
+await rpcOk("liga o Simples ao Espetinho 86", "churrasquinho_salvar", ligar83(await rpc("churrasquinho_catalogo", { todos: true }), "simples", es86.id));
+const s86 = (await rpc("churrasquinho_catalogo", {})).tipos.find((t) => t.codigo === "simples");
+num(s86.custo) === 6.5 ? pass("o catálogo devolve o custo do tipo (R$ 6,50)") : bad("custo no catálogo", JSON.stringify(s86));
+const v86 = await rpcOk("venda: 2 Carne Simples sem custo, 1 Frango Simples com custo R$ 4, \"espetinho 86\" digitado, 1 Completo (sem produto), 1 gelo", "registrar_venda", {
+  chave_idempotencia: "00000000-0000-0000-0000-00000000c086", forma_pagamento: "dinheiro",
+  itens: [
+    { descricao: "Churrasquinho · Carne · Simples", quantidade: 2, preco_unitario: 14 },
+    { descricao: "Churrasquinho · Frango · Simples", quantidade: 1, preco_unitario: 14, custo_unitario: 4 },
+    { descricao: "espetinho 86", quantidade: 1, preco_unitario: 14 },
+    { descricao: "Churrasquinho · Carne · Completo", quantidade: 1, preco_unitario: 25 },
+    { descricao: "Gelo", quantidade: 1, preco_unitario: 5 },
+  ] });
+await asSuper();
+const it86 = (await db.query(`select produto_nome, custo_unitario from deusede.venda_itens where venda_id = $1`, [v86.id])).rows;
+const custo86 = (nome) => it86.find((x) => x.produto_nome === nome)?.custo_unitario ?? null;
+num(custo86("Churrasquinho · Carne · Simples")) === 6.5 ? pass("churrasquinho sem custo pega o custo do produto do tipo") : bad("custo do Simples", JSON.stringify(it86));
+num(custo86("Churrasquinho · Frango · Simples")) === 4 ? pass("custo mandado pelo PDV fica como veio") : bad("custo mandado", JSON.stringify(it86));
+num(custo86("espetinho 86")) === 6.5 ? pass("nome do produto digitado à mão pega o custo") : bad("nome digitado", JSON.stringify(it86));
+custo86("Churrasquinho · Carne · Completo") === null && custo86("Gelo") === null ? pass("tipo sem produto e item Outro comum ficam sem custo") : bad("custo indevido", JSON.stringify(it86));
+num((await one(`select custo_total from deusede.vendas where id = $1`, [v86.id])).custo_total) === 23.5 ? pass("custo da venda = 2 × 6,50 + 4 + 6,50 = R$ 23,50") : bad("custo_total", JSON.stringify(await one(`select custo_total from deusede.vendas where id = $1`, [v86.id])));
+await db.exec(readFileSync(new URL("0082_churrasquinho_custo.sql", dir), "utf8"));
+const r86 = await one(`select (select count(*)::int from pg_trigger where tgname = 'venda_item_custo_churrasquinho') gatilhos,
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace, unnest(coalesce(p.proconfig, '{}'::text[])) c
+    where n.nspname = 'deusede' and p.proname = 'churrasquinho_catalogo' and c ilike 'timezone=%') fuso`);
+r86.gatilhos === 1 && r86.fuso === 1 ? pass("rodar a 0082 de novo: um gatilho só e o catálogo no horário de Brasília") : bad("re-rodar 0082", JSON.stringify(r86));
+await as(LEITOR);
+await expectErr("custo_churrasquinho não é chamada de fora", "select deusede.custo_churrasquinho('Churrasquinho · Carne · Simples')", /permission denied/i);
+await as(ADMIN);
+const c86 = await rpc("churrasquinho_catalogo", { todos: true });
+await rpcOk("tira a ligação de teste", "churrasquinho_salvar", { tipos: c86.tipos.filter((t) => t.ativo).map((t) => ({ ...t, preco: t.preco_proprio, produto_id: null })), sabores: c86.sabores.filter((x) => x.ativo) });
+await asSuper();
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

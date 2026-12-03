@@ -21,6 +21,7 @@ import { AreaProtegida, useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { SaidaCaixaDialogo } from "@/modules/deu-sede/pages/SaidaCaixa";
 import { FecharCaixaDialogo } from "@/modules/deu-sede/pages/FecharCaixa";
+import { CHAVE_COPAO, lerTiposCopao, relatorioCopao } from "@/modules/deu-sede/domain/copao";
 
 // GESTÃO DE VENDAS DO PDV (0067): filtros, ganho, quanto entrou em cada
 // forma de pagamento, resumos por dia/hora/produto/categoria/vendedor,
@@ -55,6 +56,10 @@ function GestaoVendas() {
   const rs = useMemo(() => resumirSaidas(saidas), [saidas]);
   // saldo total do caixa (0073): as saídas saem daqui, não das vendas do dia
   const saldoQ = useConsulta<{ saldo: number | null }>("saldo_caixa_pdv", {});
+  // copão (teste): ml e garrafas, lidos das vendas (sem baixar estoque)
+  const copaoCfg = useConsulta<{ dados?: unknown } | null>("obter_rascunho", { chave: CHAVE_COPAO });
+  const tiposCopao = useMemo(() => lerTiposCopao(copaoCfg.dados?.dados ?? null), [copaoCfg.dados]);
+
   const saldoTotal = saldoQ.erro || saldoQ.dados?.saldo === null || saldoQ.dados?.saldo === undefined ? null : Number(saldoQ.dados.saldo);
   const [verSaidas, setVerSaidas] = useState(false);
   const [saidaAberta, setSaidaAberta] = useState(false);
@@ -68,6 +73,11 @@ function GestaoVendas() {
   const { pedirSenha, confirmarComSenha } = useSenha();
 
   const filtrado = useMemo(() => (dados ? filtrar(dados, f) : null), [dados, f]);
+  const copoes = useMemo(() => {
+    if (!filtrado) return [];
+    const ok = new Set(filtrado.vendas.filter((v) => v.status === "concluida").map((v) => v.id));
+    return relatorioCopao(filtrado.itens.filter((i) => ok.has(i.venda_id)), tiposCopao);
+  }, [filtrado, tiposCopao]);
   const r = useMemo(() => (filtrado ? resumir(filtrado.vendas, filtrado.itens) : null), [filtrado]);
   const categorias = useMemo(() => [...new Set((dados?.itens ?? []).map((i) => i.categoria ?? "Sem categoria"))].sort((a, b) => a.localeCompare(b, "pt-BR")), [dados]);
   const vendedores = useMemo(() => [...new Set((dados?.vendas ?? []).map((v) => v.vendedor ?? "Sem nome"))].sort((a, b) => a.localeCompare(b, "pt-BR")), [dados]);
@@ -134,6 +144,15 @@ function GestaoVendas() {
           }),
           totais: ["Total (sem as desfeitas)", null, null, null, null, rs.total],
         },
+        ...(copoes.length
+          ? [
+              {
+                titulo: "Copões (ml e garrafas — sem baixar estoque)",
+                colunas: [{ titulo: "Copão" }, { titulo: "Bebida" }, { titulo: "Copões", formato: "numero" as const }, { titulo: "ml", formato: "numero" as const }, { titulo: "Garrafas", formato: "numero" as const }, { titulo: "Vendido", formato: "moeda" as const }],
+                linhas: copoes.map((c) => [c.tipo, c.bebida, c.copoes, c.ml, c.garrafas, c.valor]),
+              },
+            ]
+          : []),
         tab("Por produto", "Produto", r.porProduto, "Unidades"),
         tab("Por categoria", "Categoria", r.porCategoria, "Unidades"),
         tab("Por vendedor", "Vendedor", r.porVendedor, "Vendas"),
@@ -303,6 +322,31 @@ function GestaoVendas() {
               </p>
               {r.semCusto > 0 && <p className="mt-1 text-xs text-marrom">{r.semCusto} item(ns) vendido(s) sem custo cadastrado: o ganho deles aparece maior do que é.</p>}
             </Card>
+
+            {copoes.length > 0 && (
+              <Card className="p-4">
+                <p className="text-sm font-semibold text-verde">Copões: quanto de bebida saiu</p>
+                <p className="mb-3 text-xs text-texto-suave">Conta os ml de cada copão vendido no período e quantas garrafas isso dá. É só a conta: o estoque das garrafas não muda. Tipos e ml em Produtos → Copão.</p>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {copoes.map((c) => (
+                    <div key={c.tipo} className="rounded-xl border border-linha p-3">
+                      <p className="flex justify-between gap-2 text-sm font-semibold text-verde">
+                        <span>Copão {c.tipo}</span>
+                        <span className="tabular-nums">{numero(c.copoes)} vendidos</span>
+                      </p>
+                      <p className="text-xs text-texto-suave">{c.bebida}</p>
+                      <p className="mt-1 text-xl font-black text-verde tabular-nums">
+                        {numero(c.ml)} ml{c.garrafas !== null && <span className="text-base font-bold"> = {numero(c.garrafas, 2)} garrafas</span>}
+                      </p>
+                      <p className="text-xs text-texto-suave">
+                        vendido {moeda(c.valor)}
+                        {c.semMl > 0 && ` · ${numero(c.semMl)} lançados do jeito antigo (sem ml, fora da conta)`}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             <Segmentado<Visao>
               rotulo="Ver"

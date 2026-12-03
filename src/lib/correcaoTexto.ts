@@ -55,6 +55,22 @@ const CORRECOES: Record<string, string> = {
   "devolucoes": "devoluções", "reposicao": "reposição", "condicao": "condição", "condicoes": "condições",
   "comercio": "comércio", "minimo": "mínimo", "maximo": "máximo", "medio": "médio",
   "periodo": "período",   "orcamento": "orçamento", "orcamentos": "orçamentos", "almoco": "almoço", "almocos": "almoços",   "familia": "família", "saude": "saúde", "farmacia": "farmácia", "remedio": "remédio", "remedios": "remédios",
+  // --- mais palavras que sempre levam acento
+  "acao": "ação", "acoes": "ações", "acougue": "açougue", "acougues": "açougues", "balcao": "balcão", "balcoes": "balcões", "ate": "até", "alem": "além",
+  "porem": "porém", "alguem": "alguém", "ninguem": "ninguém", "atras": "atrás", "sao": "são", "mae": "mãe", "maes": "mães",
+  "irmao": "irmão", "irmaos": "irmãos", "irma": "irmã", "irmas": "irmãs", "cha": "chá", "chas": "chás", "pacoca": "paçoca",
+  "pessego": "pêssego", "pessegos": "pêssegos", "parabens": "parabéns",
+  "historico": "histórico", "relatorio": "relatório", "relatorios": "relatórios", "deposito": "depósito", "depositos": "depósitos",
+  "conteudo": "conteúdo", "garcom": "garçom", "garcons": "garçons",
+  "lagrima": "lágrima", "musica": "música", "musicas": "músicas", "copao": "copão", "copoes": "copões",
+ 
+  // --- nomes próprios que sempre levam acento
+  "jose": "josé", "joao": "joão", "andre": "andré", "antonio": "antônio", "marcia": "márcia", "patricia": "patrícia",
+  "lucia": "lúcia", "julia": "júlia", "fabio": "fábio", "flavio": "flávio", "otavio": "otávio", "claudio": "cláudio",
+  "sergio": "sérgio", "rogerio": "rogério", "vinicius": "vinícius", "monica": "mônica", "debora": "débora",
+  "barbara": "bárbara", "vitoria": "vitória", "sebastiao": "sebastião", "simao": "simão", "estevao": "estêvão",
+  "conceicao": "conceição", "assuncao": "assunção", "araujo": "araújo", "brasilia": "brasília", "belem": "belém",
+  "maranhao": "maranhão",
   };
 
 const LETRA = "A-Za-zÀ-ÖØ-öø-ÿ";
@@ -66,12 +82,32 @@ function mesmaCaixa(original: string, certa: string): string {
   return certa;
 }
 
+/**
+ * Finais que SEMPRE levam acento no português do Brasil (palavras que não
+ * estão na lista): vogal + "cao/coes" → "ção/ções" (educacao → educação),
+ * "avel/aveis" → "ável/áveis", "ivel/iveis" → "ível/íveis", "encia/encias"
+ * → "ência/ências". Só palavras com pelo menos 5 letras.
+ */
+function pelaRegra(p: string): string | undefined {
+  if (p.length < 5) return undefined;
+  if (/[aeiou]cao$/.test(p)) return p.replace(/cao$/, "ção");
+  if (/[aeiou]coes$/.test(p)) return p.replace(/coes$/, "ções");
+  if (/avel$/.test(p)) return p.replace(/avel$/, "ável");
+  if (/aveis$/.test(p)) return p.replace(/aveis$/, "áveis");
+  if (/[^a]ivel$/.test(p)) return p.replace(/ivel$/, "ível");
+  if (/iveis$/.test(p)) return p.replace(/iveis$/, "íveis");
+  if (/[^ê]encia$/.test(p)) return p.replace(/encia$/, "ência");
+  if (/[^ê]encias$/.test(p)) return p.replace(/encias$/, "ências");
+  return undefined;
+}
+
 /** Corrige uma palavra (ou devolve igual). */
 export function corrigirPalavra(palavra: string): string {
   const minuscula = palavra.toLowerCase();
-  let certa = CORRECOES[minuscula];
+  let certa: string | undefined = CORRECOES[minuscula];
   // trema foi abolido: güe/güi/qüe/qüi → gue/gui/que/qui
   if (!certa && /[gq]ü[eiéí]/i.test(minuscula)) certa = minuscula.replace(/([gq])ü/gi, "$1u");
+  if (!certa) certa = pelaRegra(minuscula);
   if (!certa || certa === minuscula) return palavra;
   return mesmaCaixa(palavra, certa);
 }

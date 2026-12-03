@@ -33,4 +33,12 @@ describe("correção automática da escrita", () => {
     expect(corrigirAoDigitar("agu", 3)).toBeNull();
     expect(corrigirAoDigitar("gelo ", 5)).toBeNull();
   });
+  it("finais que sempre levam acento (regra), sem estragar o que já está certo", () => {
+    expect(corrigirTexto("educacao alimentacao informacoes")).toBe("educação alimentação informações");
+    expect(corrigirTexto("agradavel nivel responsaveis possiveis")).toBe("agradável nível responsáveis possíveis");
+    expect(corrigirTexto("experiencia frequencias")).toBe("experiência frequências");
+    expect(corrigirTexto("balcao Acougue Sao Paulo jose")).toBe("balcão Açougue São Paulo josé");
+    expect(corrigirTexto("pastel coca cola cerveja gelada")).toBe("pastel coca cola cerveja gelada");
+    expect(corrigirTexto("ACAO")).toBe("AÇÃO");
+  });
 });
