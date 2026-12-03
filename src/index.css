@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* PDV em tela baixa (notebook): tudo um pouco mais compacto para caber sem rolagem */
+@custom-variant baixa (@media (min-width: 1024px) and (max-height: 720px));
 
 /* ===================================================================
    Identidade visual do app inteiro: DEU SEDE!

@@ -61,7 +61,7 @@ export function PdvPage() {
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-fundo">
       <MarcaDagua />
-      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-3 sm:px-6">
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-3 sm:px-6 baixa:py-1.5">
         <div className="flex min-w-0 items-center gap-3">
           {/* Voltar leva à página inicial do app (promoções) */}
           <Link
@@ -185,6 +185,25 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const listaRef = useRef<HTMLUListElement>(null);
   const [escondidos, setEscondidos] = useState(0);
   const [verTodos, setVerTodos] = useState(false);
+  // pagamento SEM rolagem: se mesmo compacto não couber (tela muito baixa),
+  // a coluna encolhe só o necessário (como o zoom do navegador, mas só nela)
+  const pagamentoMioloRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const col = pagamentoRef.current;
+    const miolo = pagamentoMioloRef.current;
+    if (!col || !miolo) return;
+    const ajustar = () => {
+      miolo.style.zoom = "";
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      const livre = col.clientHeight - parseFloat(getComputedStyle(col).paddingTop) - parseFloat(getComputedStyle(col).paddingBottom);
+      const precisa = miolo.scrollHeight;
+      if (precisa > livre + 1) miolo.style.zoom = String(Math.max(0.7, Math.floor((livre / precisa) * 100) / 100));
+    };
+    const ro = new ResizeObserver(ajustar);
+    ro.observe(col);
+    ajustar();
+    return () => ro.disconnect();
+  });
   useLayoutEffect(() => {
     const ul = listaRef.current;
     if (!ul) return;
@@ -409,7 +428,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
     <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
-      <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l">
+      <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l baixa:py-2">
         <BuscaProdutoPdv produtos={produtos} aoAdicionar={adicionar} aoChurrasquinho={() => setChurrasAberto(true)} aoOutro={() => setOutroAberto(true)} />
       </section>
 
@@ -584,10 +603,10 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       </div>
 
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0">
-            <div className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3">
+          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0 baixa:py-2">
+            <div ref={pagamentoMioloRef} className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 baixa:gap-2">
               {/* opções: tudo cabe na coluna (sem rolagem); o que é raro abre numa janela */}
-              <div className="flex flex-col gap-2.5 lg:shrink-0">
+              <div className="flex flex-col gap-2.5 lg:shrink-0 baixa:gap-2">
                 <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Forma de pagamento">
                   {FORMAS_PAGAMENTO.map((f) => (
                     <button
@@ -600,7 +619,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                         setForma(f.valor);
                       }}
                       className={cn(
-                        "h-10 rounded-xl border text-sm font-medium",
+                        "h-10 rounded-xl border text-sm font-medium baixa:h-9",
                         !dividir && forma === f.valor ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
                       )}
                     >
@@ -616,7 +635,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                       setJanela("dividir");
                     }}
                     className={cn(
-                      "flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium",
+                      "flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium baixa:h-9",
                       dividir ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde",
                     )}
                   >
@@ -625,7 +644,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                 </div>
                 {/* o que depende da forma: uma linha só */}
                 {dividir ? (
-                  <button type="button" onClick={() => setJanela("dividir")} className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 text-left text-sm">
+                  <button type="button" onClick={() => setJanela("dividir")} className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 baixa:min-h-9 text-left text-sm">
                     <span className="min-w-0 truncate">
                       {partes.map((x) => `${ROTULO_FORMA[x.forma]} ${lerDecimal(x.valor) ? moeda(lerDecimal(x.valor) ?? 0) : "?"}`).join(" + ")}
                     </span>
@@ -640,7 +659,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                     {troco !== null && <span className="shrink-0 font-semibold text-sucesso tabular-nums">troco {moeda(troco)}</span>}
                   </label>
                 ) : forma === "pix" ? (
-                  <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 text-sm">
+                  <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 baixa:min-h-9 text-sm">
                     <span className="text-verde">PIX: o cliente lê o QR code</span>
                     <button type="button" className="font-semibold text-marrom underline" onClick={() => setPixGrande(true)}>
                       Mostrar QR code
@@ -822,8 +841,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   <Campo rotulo="Nome do cliente">{(id) => <Input id={id} autoFocus value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
                 </Dialogo>
               )}
-              <div className="flex flex-col gap-3 lg:shrink-0">
-                <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base lg:gap-1 lg:p-3">
+              <div className="flex flex-col gap-3 lg:shrink-0 baixa:gap-2">
+                <dl className="grid gap-1.5 rounded-xl bg-offwhite/60 p-4 text-base lg:gap-1 lg:p-3 baixa:gap-0 baixa:py-2 baixa:text-sm">
                   <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{moeda(t.subtotal)}</dd></div>
                   {auto && descontoAuto > 0 && (
                     <div className="flex justify-between gap-2 text-sucesso">
@@ -837,7 +856,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                     </div>
                   )}
                   {t.desconto - descontoAuto > 0.005 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto - descontoAuto)}</dd></div>}
-                  <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg" : "text-2xl sm:text-3xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg baixa:text-base" : "text-2xl sm:text-3xl baixa:text-xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
                   {taxa > 0 && (
                     <div className="flex justify-between text-sm text-marrom">
                       <dt>{quemPagaTaxa === "cliente" ? `Taxa do cartão (${numero(pctTaxa, 2)}%)` : `Taxa do cartão paga pela loja (sai do ganho)`}</dt>
@@ -847,11 +866,11 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   {valorFrete > 0 && (
                     <>
                       <div className="flex justify-between gap-2 text-sm text-marrom"><dt className="min-w-0 truncate">Entrega (frete) · não entra no caixa</dt><dd className="tabular-nums">+ {moeda(valorFrete)}</dd></div>
-                      <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                      <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl baixa:text-xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
                     </>
                   )}
                   {taxa > 0 && quemPagaTaxa === "cliente" && valorFrete === 0 && (
-                    <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                    <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl baixa:text-xl"><dt>Total a cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
                   )}
                   {troco !== null && <div className="flex justify-between text-lg font-semibold text-sucesso"><dt>Troco</dt><dd className="tabular-nums">{moeda(troco)}</dd></div>}
                 </dl>
@@ -862,7 +881,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   </p>
                 )}
                 {erro && <Aviso tom="erro">{erro}</Aviso>}
-                <Button size="lg" onClick={finalizar} disabled={finalizando || carrinho.length === 0}>
+                <Button size="lg" className="baixa:h-11" onClick={finalizar} disabled={finalizando || carrinho.length === 0}>
                   {finalizando ? "Finalizando…" : `Finalizar venda · ${moeda(aCobrar)}`}
                 </Button>
               </div>
