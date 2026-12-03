@@ -104,7 +104,7 @@ function pelaRegra(p: string): string | undefined {
 /** Corrige uma palavra (ou devolve igual). */
 export function corrigirPalavra(palavra: string): string {
   const minuscula = palavra.toLowerCase();
-  let certa = CORRECOES[minuscula];
+  let certa: string | undefined = CORRECOES[minuscula];
   // trema foi abolido: güe/güi/qüe/qüi → gue/gui/que/qui
   if (!certa && /[gq]ü[eiéí]/i.test(minuscula)) certa = minuscula.replace(/([gq])ü/gi, "$1u");
   if (!certa) certa = pelaRegra(minuscula);
