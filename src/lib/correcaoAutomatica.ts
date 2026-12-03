@@ -4,7 +4,8 @@ import { corrigirAoDigitar, corrigirTexto } from "@/lib/correcaoTexto";
 // (inclusive os que forem criados depois), sem mexer em cada tela:
 //   * ao terminar uma palavra (espaço ou pontuação), corrige essa palavra;
 //   * ao sair do campo, corrige o texto todo e tira espaços sobrando;
-//   * liga a verificação ortográfica do navegador/teclado em português.
+//   * liga a verificação ortográfica do navegador/teclado em português e a
+//     letra maiúscula no começo da frase (teclado do celular).
 // Fica de fora: senha, e-mail, telefone, números, datas, busca, códigos
 // (campo com inputMode numérico) e qualquer campo com data-sem-correcao.
 
@@ -43,6 +44,8 @@ export function ligarCorrecaoAutomatica() {
     el.spellcheck = true;
     if (!el.lang) el.lang = "pt-BR";
     if (!el.hasAttribute("autocorrect")) el.setAttribute("autocorrect", "on");
+    // teclado do celular começa a frase com letra maiúscula
+    if (!el.hasAttribute("autocapitalize")) el.setAttribute("autocapitalize", "sentences");
   });
 
   document.addEventListener("input", (e) => {
