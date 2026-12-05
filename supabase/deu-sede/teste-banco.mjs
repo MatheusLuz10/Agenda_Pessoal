@@ -2574,5 +2574,15 @@ await as(LEITOR);
 await rpcErr("leitor não lança nota", "braseiro_nota_lancar", { descricao: "x x", valor: 1 }, /administrador/);
 await asSuper();
 
+console.log("\n83) NENHUMA FUNÇÃO COM UPDATE/DELETE SEM WHERE (o Supabase recusa) (0080)");
+{
+  const fns = (await db.query("select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede'")).rows;
+  const ruins = [];
+  for (const f of fns)
+    for (const m of f.prosrc.matchAll(/\b(update\s+[\w."]+(?:\s+\w+)?\s+set\b|delete\s+from\s+[\w."]+)[^;]*;/gis))
+      if (!/\bwhere\b/i.test(m[0]) && !/do\s*$/i.test(f.prosrc.slice(Math.max(0, m.index - 10), m.index))) ruins.push(`${f.proname}: ${m[0].replace(/\s+/g, " ").slice(0, 80)}`);
+  ruins.length === 0 ? pass("todas as funções têm WHERE no UPDATE/DELETE") : bad("UPDATE/DELETE sem WHERE", ruins.join(" | "));
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

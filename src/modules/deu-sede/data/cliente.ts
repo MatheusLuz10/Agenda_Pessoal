@@ -222,7 +222,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
   churrasquinho_catalogo: "0077_churrasquinho.sql",
-  churrasquinho_salvar: "0077_churrasquinho.sql",
+  churrasquinho_salvar: "0080_churrasquinho_salvar_where.sql",
   braseiro_vendas_churrasquinho: "0077_churrasquinho.sql",
   braseiro_nota_lancar: "0079_braseiro_notas_gasto.sql",
   braseiro_nota_cancelar: "0079_braseiro_notas_gasto.sql",
