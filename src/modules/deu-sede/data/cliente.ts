@@ -109,6 +109,9 @@ export type FuncaoRPC =
   | "listar_descontos_automaticos"
   | "salvar_desconto_automatico"
   | "excluir_desconto_automatico"
+  | "listar_promocoes_produto"
+  | "salvar_promocao_produto"
+  | "excluir_promocao_produto"
   | "excluir_venda"
   | "excluir_pedidos"
   | "excluir_entrada_nota"
@@ -187,6 +190,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
+  listar_promocoes_produto: "0083_promocao_produto.sql",
+  salvar_promocao_produto: "0083_promocao_produto.sql",
+  excluir_promocao_produto: "0083_promocao_produto.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0048_documentos.sql",
   documento_registrar: "0048_documentos.sql",
@@ -395,6 +401,8 @@ const ESCRITAS = new Set<string>([
   "braseiro_nota_cancelar",
   "salvar_desconto_automatico",
   "excluir_desconto_automatico",
+  "salvar_promocao_produto",
+  "excluir_promocao_produto",
   "excluir_venda",
   "excluir_pedidos",
   "excluir_entrada_nota",

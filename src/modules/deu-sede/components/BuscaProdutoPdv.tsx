@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Flame, PackagePlus, Plus, ScanBarcode } from "lucide-react";
+import { Flame, PackagePlus, Plus, ScanBarcode, Tag } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { contemBusca, descreverEmbalagem, descreverQuantidade, moeda, numero } from "@/modules/deu-sede/domain/formatos";
-import { precoTabela, soCarteira } from "@/modules/deu-sede/domain/pdv";
+import { descreverPromocao, precoTabela, soCarteira, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 import { cn } from "@/lib/utils";
 
 // PESQUISAR E ADICIONAR PRODUTO — o mesmo no PDV e na comanda:
@@ -19,12 +19,18 @@ export function BuscaProdutoPdv({
   aoChurrasquinho,
   aoOutro,
   placeholder = "Pesquisar produto ou código (Enter adiciona)",
+  promocoes,
+  aoAdicionarPromocao,
 }: {
   produtos: ProdutoPdv[] | undefined;
   aoAdicionar: (p: ProdutoPdv, unidade: "unidade" | "embalagem") => void;
   aoChurrasquinho: () => void;
   aoOutro: () => void;
   placeholder?: string;
+  /** promoção por produto (0083): mostra o botão "3 por R$ 10" embaixo do produto */
+  promocoes?: PromocaoProduto[];
+  /** adiciona de uma vez a quantidade da promoção (unidades avulsas) */
+  aoAdicionarPromocao?: (p: ProdutoPdv, quantidade: number) => void;
 }) {
   const [busca, setBusca] = useState("");
   const encontrados = useMemo(
@@ -83,6 +89,7 @@ export function BuscaProdutoPdv({
                 const pe = p.unidades_por_embalagem > 1 ? precoTabela(p, "embalagem") : null;
                 const carteira = soCarteira(p);
                 const semSaldo = carteira ? Number(p.saldo_unidades) < p.unidades_por_embalagem : Number(p.saldo_unidades) <= 0;
+                const promo = !p.combo && !carteira && aoAdicionarPromocao ? promocoes?.find((x) => x.ativo && x.produto_id === p.produto_id) : undefined;
                 const escolher = (u: "unidade" | "embalagem") => {
                   aoAdicionar(p, u);
                   setBusca("");
@@ -104,6 +111,21 @@ export function BuscaProdutoPdv({
                       ) : (
                         <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
                           <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
+                        </Button>
+                      )}
+                      {promo && (
+                        <Button
+                          size="sm"
+                          variant="contorno"
+                          className="border-sucesso text-sucesso"
+                          title={`Promoção: ${descreverPromocao(promo)} (o desconto entra sozinho no total)`}
+                          disabled={Number(p.saldo_unidades) < Number(promo.quantidade)}
+                          onClick={() => {
+                            aoAdicionarPromocao?.(p, Number(promo.quantidade));
+                            setBusca("");
+                          }}
+                        >
+                          <Tag className="size-3.5" /> Promo {descreverPromocao(promo)}
                         </Button>
                       )}
                       {p.unidades_por_embalagem > 1 && !carteira && (
