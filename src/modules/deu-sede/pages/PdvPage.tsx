@@ -1167,6 +1167,7 @@ function PromocoesProduto() {
   const [produtoId, setProdutoId] = useState("");
   const [quantidade, setQuantidade] = useState("3");
   const [preco, setPreco] = useState("");
+  const [ativa, setAtiva] = useState(true);
   const [falha, setFalha] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const promocoes = Array.isArray(dados) ? dados : [];
@@ -1197,7 +1198,7 @@ function PromocoesProduto() {
     if (!Number.isInteger(qtd) || qtd < 2) return setFalha("A quantidade da promoção é de 2 para cima.");
     if (!v || v <= 0) return setFalha("Informe o preço da promoção.");
     if (normal !== null && v >= normal) return setFalha(`O preço precisa ser menor que ${moeda(normal)} (${qtd} no preço normal).`);
-    if (await acao(() => executar("salvar_promocao_produto", { produto_id: produtoId, quantidade: qtd, preco: v }))) {
+    if (await acao(() => executar("salvar_promocao_produto", { produto_id: produtoId, quantidade: qtd, preco: v, ativo: ativa }))) {
       setProdutoId("");
       setPreco("");
     }
@@ -1207,7 +1208,7 @@ function PromocoesProduto() {
     <div className="grid gap-3 border-t border-linha pt-4">
       <p className="text-base font-bold text-verde">Promoção por produto</p>
       <p className="text-sm text-texto-suave">
-        Ex.: 3 Brahma por R$ 10. A cada 3 unidades, o desconto entra sozinho na venda e no total da comanda. O que sobrar fica no preço normal.
+        Ex.: 3 Brahma por R$ 10. A cada 3 unidades, o desconto entra sozinho na venda e no total da comanda. O que sobrar fica no preço normal. Marque para ativar, desmarque para desativar.
       </p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {promocoes.length === 0 && dados && <p className="text-sm text-texto-suave">Nenhuma promoção ainda.</p>}
@@ -1217,7 +1218,17 @@ function PromocoesProduto() {
             <span className="min-w-0 flex-1">
               <strong>{x.produto_nome}</strong>: {descreverPromocao(x)}
             </span>
-            <Interruptor rotulo={x.ativo ? "Ligada" : "Desligada"} ligado={x.ativo} aoMudar={(v) => void acao(() => executar("salvar_promocao_produto", { ...x, ativo: v }))} />
+            {/* marcada = promoção ativa; desmarcada = não vale (fica guardada para ligar de novo) */}
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium hover:bg-offwhite">
+              <input
+                type="checkbox"
+                className="size-5 cursor-pointer accent-amarelo"
+                checked={x.ativo}
+                disabled={salvando}
+                onChange={(e) => void acao(() => executar("salvar_promocao_produto", { ...x, ativo: e.target.checked }))}
+              />
+              <span className={x.ativo ? "text-sucesso" : "text-texto-suave"}>{x.ativo ? "Ativa" : "Desativada"}</span>
+            </label>
             <button
               type="button"
               aria-label={`Apagar a promoção de ${x.produto_nome}`}
@@ -1250,6 +1261,10 @@ function PromocoesProduto() {
           <Campo rotulo="Por (R$)">{(id) => <Input id={id} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} placeholder="Ex.: 10,00" />}</Campo>
         </div>
         {normal !== null && <p className="text-xs text-texto-suave">No preço normal, {qtd} sai por {moeda(normal)}.</p>}
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-verde">
+          <input type="checkbox" className="size-5 cursor-pointer accent-amarelo" checked={ativa} onChange={(e) => setAtiva(e.target.checked)} />
+          Promoção ativa (marcada vale na hora; desmarcada fica guardada sem valer)
+        </label>
         <Button onClick={() => void adicionar()} disabled={salvando} className="justify-self-end">
           <Plus className="size-4" /> Adicionar promoção
         </Button>
