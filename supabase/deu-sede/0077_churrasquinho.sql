@@ -71,7 +71,7 @@ declare x jsonb; n int := 0; v_cod text;
 begin
   if not deusede.pode_editar() then raise exception 'Só administrador ou comprador muda o churrasquinho.'; end if;
   if jsonb_typeof(p -> 'tipos') <> 'array' or jsonb_typeof(p -> 'sabores') <> 'array' then raise exception 'Dados inválidos.'; end if;
-  update deusede.churrasquinho_tipos set ativo = false;
+  update deusede.churrasquinho_tipos set ativo = false where ativo;
   for x in select * from jsonb_array_elements(p -> 'tipos') loop
     n := n + 1;
     -- (as duas listas do translate têm o mesmo tamanho: cada letra com acento vira a sua sem acento)
@@ -86,7 +86,7 @@ begin
     values (v_cod, btrim(x ->> 'nome'), round((x ->> 'preco')::numeric, 2), left(btrim(coalesce(x ->> 'descricao', '')), 120), n, coalesce((x ->> 'ativo')::boolean, true))
     on conflict (codigo) do update set nome = excluded.nome, preco = excluded.preco, descricao = excluded.descricao, ordem = excluded.ordem, ativo = excluded.ativo;
   end loop;
-  update deusede.churrasquinho_sabores set ativo = false;
+  update deusede.churrasquinho_sabores set ativo = false where ativo;
   n := 0;
   for x in select * from jsonb_array_elements(p -> 'sabores') loop
     n := n + 1;
