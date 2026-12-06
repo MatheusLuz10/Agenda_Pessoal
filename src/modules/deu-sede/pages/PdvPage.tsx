@@ -471,7 +471,17 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               <span>
                 Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
               </span>
-              <button type="button" className="font-medium text-marrom underline" onClick={() => setComanda(null)}>
+              {/* a comanda continua aberta na mesa, com os itens dela: só esvazia o
+                  carrinho e volta para as comandas (antes os itens ficavam no carrinho
+                  e o "Virar comanda" criava uma segunda comanda repetida) */}
+              <button
+                type="button"
+                className="font-medium text-marrom underline"
+                onClick={() => {
+                  limparVenda();
+                  aoIrParaComandas();
+                }}
+              >
                 Não fechar a comanda
               </button>
             </div>
