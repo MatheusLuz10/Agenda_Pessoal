@@ -418,8 +418,55 @@ function EntradaSenha({
   const [bloqueadoAte, setBloqueadoAte] = useState(0);
   const [verificando, setVerificando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  // a última versão de digitar/apagar (para o teclado do computador, abaixo)
+  const teclas = useRef<{ digitar: (d: string) => void; apagar: () => void }>({ digitar: () => undefined, apagar: () => undefined });
 
-  useEffect(() => campo.current?.focus(), []);
+  // FOCO SEMPRE NA SENHA: ao abrir já dá para digitar, e volta para a senha
+  // depois de qualquer clique (nas teclas da tela, nas bolinhas, no fundo da
+  // janela) ou ao voltar para o aplicativo. Só não puxa de volta se a pessoa
+  // foi para outro campo de digitar.
+  const focar = useCallback(() => {
+    const el = campo.current;
+    if (!el || document.activeElement === el) return;
+    const ativo = document.activeElement as HTMLElement | null;
+    if (ativo && ativo !== document.body && !caixa.current?.contains(ativo) && ativo.matches("input, textarea, select, [contenteditable='true']")) return;
+    el.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    focar();
+    // a janela pode pegar o foco logo depois de abrir: confere de novo
+    const t1 = window.setTimeout(focar, 0);
+    const t2 = window.setTimeout(focar, 150);
+    const aoVoltar = () => window.setTimeout(focar, 0);
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("click", aoVoltar, true);
+    // se mesmo assim o foco estiver fora, os números do teclado ainda contam
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (document.activeElement === campo.current || e.ctrlKey || e.metaKey || e.altKey) return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo?.matches?.("input, textarea, select, [contenteditable='true']")) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        teclas.current.digitar(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        teclas.current.apagar();
+      } else return;
+      focar();
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("focus", aoVoltar);
+      document.removeEventListener("click", aoVoltar, true);
+      document.removeEventListener("keydown", aoTeclar);
+    };
+  }, [focar]);
+  useEffect(() => {
+    teclas.current = { digitar, apagar: () => !verificando && setPin((p) => p.slice(0, -1)) };
+  });
 
   if (modo === "legado" && config && !config.definida) return <CriarSenha aoCriar={() => aoLiberar?.(null)} admin={acesso?.papel === "admin"} />;
 
@@ -469,7 +516,7 @@ function EntradaSenha({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-4" data-area={area}>
+    <div ref={caixa} className="flex w-full flex-col items-center gap-4" data-area={area} onClick={focar}>
       <input
         ref={campo}
         aria-label="Senha de 4 dígitos"
@@ -483,6 +530,7 @@ function EntradaSenha({
           setPin(v);
           if (v.length === 4) void conferir(v);
         }}
+        onBlur={() => window.setTimeout(focar, 0)}
         className="sr-only"
       />
       <div className="flex gap-3" aria-hidden onClick={() => campo.current?.focus()}>
@@ -512,6 +560,8 @@ function TeclaSenha({ children, onClick, ...rest }: { children: ReactNode; onCli
     <button
       type="button"
       onClick={onClick}
+      // não tira o foco da senha ao tocar na tecla (o teclado do computador continua valendo)
+      onMouseDown={(e) => e.preventDefault()}
       className="flex h-14 items-center justify-center rounded-xl bg-offwhite text-xl font-bold text-verde hover:bg-amarelo/30 active:bg-amarelo"
       {...rest}
     >

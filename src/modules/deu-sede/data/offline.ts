@@ -49,6 +49,8 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["movimentos_estoque", { limite: 200 }],
   // PDV: regras do desconto automático (0064) e combos (o que vai dentro) valem também sem internet
   ["listar_descontos_automaticos", { so_ativos: true }],
+  // promoção por produto (0083): "3 por R$ 10" vale também sem internet
+  ["listar_promocoes_produto", { so_ativos: true }],
   ["listar_combos", {}],
   ["comandas_listar", {}],
 ];

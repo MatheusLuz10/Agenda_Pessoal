@@ -1,7 +1,7 @@
 // COMANDAS POR MESA (0072): tipos e a passagem da comanda para o carrinho
 // do PDV (ao fechar, a comanda vira uma venda normal).
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { itemOutro, precoItem, precoTabela, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
+import { itemOutro, precoItem, precoTabela, type ItemCarrinho, type LinhaPromocao } from "@/modules/deu-sede/domain/pdv";
 
 export interface ItemComanda {
   id: string;
@@ -72,6 +72,24 @@ export function comandaParaCarrinho(c: Comanda, produtos: ProdutoPdv[]): ItemCar
     };
     juntos.set(chave, item);
     r.push(item);
+  }
+  return r;
+}
+
+/**
+ * Itens da comanda que entram na promoção (0083): unidade avulsa lançada no
+ * preço normal de agora. Os itens continuam como foram lançados; a promoção
+ * só aparece no total e entra como desconto quando a comanda é recebida.
+ */
+export function linhasPromocaoComanda(c: Pick<Comanda, "itens">, produtos: ProdutoPdv[]): LinhaPromocao[] {
+  const porId = new Map(produtos.map((p) => [p.produto_id, p]));
+  const r: LinhaPromocao[] = [];
+  for (const i of c.itens) {
+    const p = i.produto_id ? porId.get(i.produto_id) : undefined;
+    if (!p || p.combo || i.unidade_venda !== "unidade") continue;
+    const normal = precoTabela(p, "unidade");
+    if (normal === null || Math.abs(normal - Number(i.preco_unitario)) >= 0.005) continue;
+    r.push({ produto_id: p.produto_id, quantidade: Number(i.quantidade), preco_normal: normal });
   }
   return r;
 }

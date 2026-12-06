@@ -155,6 +155,68 @@ export function descreverRegra(r: Pick<RegraDesconto, "condicao" | "minimo" | "d
   return `${cond}: ${desc} de desconto`;
 }
 
+/** Promoção por produto (0083): "leve N por R$ X" (ex.: 3 Brahma lata por R$ 10). */
+export interface PromocaoProduto {
+  id: string;
+  produto_id: string;
+  produto_nome?: string;
+  quantidade: number;
+  preco: number;
+  ativo: boolean;
+}
+
+/** Linha que pode entrar na promoção: só a unidade avulsa no preço normal da tabela. */
+export interface LinhaPromocao {
+  produto_id: string;
+  quantidade: number;
+  /** preço normal da unidade (tabela de agora) */
+  preco_normal: number;
+}
+
+export interface AplicacaoPromocao {
+  promocao: PromocaoProduto;
+  /** quantas vezes a promoção fechou (ex.: 7 Brahma em "3 por 10" = 2) */
+  vezes: number;
+  /** quanto a promoção tira do total */
+  valor: number;
+}
+
+/**
+ * A cada N unidades do produto, cobra R$ X em vez de N × preço normal.
+ * O que sobra (ex.: a 7ª Brahma) fica no preço normal.
+ */
+export function aplicarPromocoes(linhas: LinhaPromocao[], promocoes: PromocaoProduto[]): AplicacaoPromocao[] {
+  const r: AplicacaoPromocao[] = [];
+  for (const promo of promocoes) {
+    const n = Number(promo.quantidade);
+    if (!promo.ativo || !(n >= 2)) continue;
+    const doProduto = linhas.filter((l) => l.produto_id === promo.produto_id);
+    const qtd = doProduto.reduce((s, l) => s + l.quantidade, 0);
+    const vezes = Math.floor(qtd / n + 1e-9);
+    if (vezes < 1) continue;
+    const normal = Math.max(...doProduto.map((l) => l.preco_normal));
+    const valor = arredondar(vezes * (n * normal - Number(promo.preco)));
+    if (valor > 0) r.push({ promocao: promo, vezes, valor });
+  }
+  return r;
+}
+
+/** Itens do carrinho que entram na promoção (sem preço digitado nem desconto no item). */
+export function linhasPromocaoCarrinho(itens: ItemCarrinho[]): LinhaPromocao[] {
+  const r: LinhaPromocao[] = [];
+  for (const i of itens) {
+    if (i.avulso || i.produto.combo || i.unidade_venda !== "unidade" || i.preco_manual !== null || (i.desconto ?? 0) > 0) continue;
+    const normal = precoTabela(i.produto, "unidade");
+    if (normal !== null) r.push({ produto_id: i.produto.produto_id, quantidade: i.quantidade, preco_normal: normal });
+  }
+  return r;
+}
+
+/** "3 por R$ 10,00" */
+export function descreverPromocao(p: Pick<PromocaoProduto, "quantidade" | "preco">): string {
+  return `${Number(p.quantidade)} por R$ ${Number(p.preco).toFixed(2).replace(".", ",")}`;
+}
+
 /** cigarro: só a carteira fechada (não vende cigarro solto) */
 export const soCarteira = (p: Pick<ProdutoPdv, "tipo_embalagem" | "unidades_por_embalagem" | "combo">) =>
   !p.combo && p.tipo_embalagem === "carteira" && Number(p.unidades_por_embalagem) === 20;

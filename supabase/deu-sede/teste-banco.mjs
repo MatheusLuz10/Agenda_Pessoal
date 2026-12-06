@@ -1843,6 +1843,21 @@ const d68 = await rpcOk("desconto automático", "salvar_desconto_automatico", { 
 await rpcErr("desconto maior que o mínimo", "salvar_desconto_automatico", { condicao: "valor", minimo: 10, desconto: 20, desconto_tipo: "valor" }, /menor que o valor/);
 (await rpc("listar_descontos_automaticos", {})).some((x) => x.id === d68.id) ? pass("regra de desconto salva e listada") : bad("listar descontos");
 await rpcOk("apagar desconto", "excluir_desconto_automatico", { id: d68.id });
+// promoção por produto (0083): "3 Baly por R$ 40" (normal R$ 45)
+const pr83 = await rpcOk("promoção 3 por R$ 40", "salvar_promocao_produto", { produto_id: e68.id, quantidade: 3, preco: 40 });
+await rpcErr("promoção mais cara que o normal", "salvar_promocao_produto", { produto_id: e68.id, quantidade: 3, preco: 45 }, /menor que 3 unidades/);
+await rpcErr("promoção de 1 unidade", "salvar_promocao_produto", { produto_id: e68.id, quantidade: 1, preco: 4 }, /de 2 a 100/);
+const pr83b = await rpcOk("salvar de novo troca a do mesmo produto", "salvar_promocao_produto", { produto_id: e68.id, quantidade: 3, preco: 42 });
+pr83b?.id === pr83?.id && num(pr83b?.preco) === 42 ? pass("uma promoção por produto (atualiza)") : bad("promoção duplicou", JSON.stringify(pr83b));
+const lp83 = await rpc("listar_promocoes_produto", { so_ativos: true });
+lp83.some((x) => x.id === pr83.id && x.produto_nome === "Baly Teste 68 2L") ? pass("promoção listada com o nome do produto") : bad("listar promoções", JSON.stringify(lp83));
+await rpcOk("desligar promoção", "salvar_promocao_produto", { ...pr83b, ativo: false });
+(await rpc("listar_promocoes_produto", { so_ativos: true })).some((x) => x.id === pr83.id) ? bad("promoção desligada listada") : pass("promoção desligada sai da lista do PDV");
+// a venda com a promoção é uma venda normal com desconto (nada muda no registrar_venda)
+const vp83 = await rpcOk("venda de 3 Baly com a promoção como desconto", "registrar_venda", { forma_pagamento: "pix", desconto: 3, itens: [{ produto_id: e68.id, quantidade: 3 }] });
+num(vp83?.subtotal) === 45 && num(vp83?.total) === 42 ? pass("venda: subtotal R$ 45, total R$ 42") : bad("venda promoção", JSON.stringify(vp83));
+await rpcOk("cancelar venda da promoção", "cancelar_venda", { id: vp83.id, motivo: "teste promoção" });
+await rpcOk("apagar promoção", "excluir_promocao_produto", { id: pr83.id });
 const x68 = await rpcOk("apagar combo já vendido", "excluir_combo", { id: c68.id });
 x68?.desativado === true ? pass("combo já vendido fica só desativado") : bad("excluir combo", JSON.stringify(x68));
 (await rpc("pdv_produtos", {})).some((x) => x.produto_id === c68.id) ? bad("combo desativado no PDV") : pass("combo desativado sai do PDV");

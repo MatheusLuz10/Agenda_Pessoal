@@ -6,7 +6,7 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, linhasPromocaoComanda, rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -14,7 +14,26 @@ import { cn } from "@/lib/utils";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
-import { precoItem, soCarteira, type ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
+import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
+
+// Promoção por produto (0083): o total da comanda já mostra o desconto
+// ("3 Brahma por R$ 10"). Os itens ficam como foram lançados; o desconto
+// entra sozinho quando a comanda é recebida no PDV.
+function usePromocoes() {
+  const promocoes = useConsulta<PromocaoProduto[]>("listar_promocoes_produto", { so_ativos: true });
+  const produtos = useConsulta<ProdutoPdv[]>("pdv_produtos");
+  const lista = Array.isArray(promocoes.dados) ? promocoes.dados : [];
+  const prods = Array.isArray(produtos.dados) ? produtos.dados : [];
+  return {
+    promocoes: lista,
+    produtos: produtos.dados,
+    calcular(c: Comanda) {
+      const aplicadas = lista.length && prods.length ? aplicarPromocoes(linhasPromocaoComanda(c, prods), lista) : [];
+      const desconto = Math.min(Number(c.total), Math.round(aplicadas.reduce((s, x) => s + x.valor, 0) * 100) / 100);
+      return { aplicadas, desconto, total: Math.round((Number(c.total) - desconto) * 100) / 100 };
+    },
+  };
+}
 
 // COMANDAS POR MESA (0072): mesas numeradas e comandas com nome livre.
 // Lançar itens não mexe no estoque nem no caixa; "Fechar e receber" leva os
@@ -25,6 +44,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void 
   // ao vivo: o que outro aparelho lança aparece aqui na hora (e confere a cada 5 s)
   useAoVivo("comandas", 5);
   const { operador, pedirSenha } = useSenha();
+  const promo = usePromocoes();
   const [abertaId, setAbertaId] = useState<string | null>(null);
   const [nomeNovo, setNomeNovo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -77,7 +97,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void 
                   )}
                 >
                   <span className="text-lg font-black">Mesa {m}</span>
-                  <span className="text-xs font-medium">{c ? moeda(c.total) : "livre"}</span>
+                  <span className="text-xs font-medium">{c ? moeda(promo.calcular(c).total) : "livre"}</span>
                   {c && c.nome && <span className="w-full truncate text-xs">{c.nome}</span>}
                 </button>
               );
@@ -114,7 +134,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void 
                         {c.itens.length} {c.itens.length === 1 ? "item" : "itens"} · desde {dataHoraBR(c.aberta_em).slice(-5)}
                       </span>
                     </span>
-                    <span className="font-bold text-verde tabular-nums">{moeda(c.total)}</span>
+                    <span className="font-bold text-verde tabular-nums">{moeda(promo.calcular(c).total)}</span>
                   </button>
                 </li>
               ))}
@@ -148,7 +168,9 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
 }
 
 function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; aoVoltar: () => void; aoReceber: () => void }) {
-  const produtos = useConsulta<ProdutoPdv[]>("pdv_produtos");
+  const promo = usePromocoes();
+  const produtos = { dados: promo.produtos };
+  const contas = promo.calcular(c);
   const { operador, confirmarComSenha } = useSenha();
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
@@ -183,6 +205,13 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
     const preco = precoTabela(p, unidade);
     if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
     void lancar([p.combo ? { combo_id: p.produto_id, quantidade: 1, preco_unitario: preco } : { produto_id: p.produto_id, unidade_venda: unidade, quantidade: 1, preco_unitario: preco }]);
+  }
+  // botão da promoção na pesquisa: lança as N unidades de uma vez, no preço normal
+  function adicionarPromocao(p: ProdutoPdv, quantidade: number) {
+    setErro(null);
+    const preco = precoTabela(p, "unidade");
+    if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
+    void lancar([{ produto_id: p.produto_id, unidade_venda: "unidade", quantidade, preco_unitario: preco }]);
   }
   async function remover(id: string, nome: string) {
     if (!(await confirmarComSenha(`Tirar "${nome}" da comanda`))) return;
@@ -240,19 +269,44 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
               })}
             </ul>
           )}
+          {contas.desconto > 0 && (
+            <div className="grid gap-1 border-t border-linha px-4 py-2 text-sm">
+              <div className="flex justify-between text-texto-suave">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{moeda(c.total)}</span>
+              </div>
+              {contas.aplicadas.map((x) => (
+                <div key={x.promocao.id} className="flex justify-between gap-2 text-sucesso">
+                  <span className="min-w-0">
+                    Promoção {x.promocao.produto_nome ?? ""} {descreverPromocao(x.promocao)}
+                    {x.vezes > 1 ? ` (${x.vezes}×)` : ""}
+                  </span>
+                  <span className="shrink-0 tabular-nums">− {moeda(x.valor)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-baseline justify-between border-t border-linha bg-offwhite/60 px-4 py-3">
             <span className="font-semibold text-verde">Total da comanda</span>
-            <span className="text-3xl font-black text-verde tabular-nums">{moeda(c.total)}</span>
+            <span className="text-3xl font-black text-verde tabular-nums">{moeda(contas.total)}</span>
           </div>
         </section>
 
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
           {/* a mesma pesquisa do PDV: Enter adiciona, Esc limpa, Churrasquinho e Outro */}
           <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
-            <BuscaProdutoPdv produtos={produtos.dados} aoAdicionar={adicionar} aoChurrasquinho={() => setChurras(true)} aoOutro={() => setOutro(true)} placeholder="Pesquisar produto ou código (Enter lança)" />
+            <BuscaProdutoPdv
+              produtos={produtos.dados}
+              aoAdicionar={adicionar}
+              aoChurrasquinho={() => setChurras(true)}
+              aoOutro={() => setOutro(true)}
+              placeholder="Pesquisar produto ou código (Enter lança)"
+              promocoes={promo.promocoes}
+              aoAdicionarPromocao={adicionarPromocao}
+            />
           </div>
           <Button size="lg" disabled={c.itens.length === 0} onClick={aoReceber}>
-            <Receipt className="size-5" /> Fechar e receber · {moeda(c.total)}
+            <Receipt className="size-5" /> Fechar e receber · {moeda(contas.total)}
           </Button>
           <p className="text-xs text-texto-suave">Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.</p>
           <Button variant="fantasma" onClick={async () => (await confirmarComSenha(`Cancelar a comanda ${rotuloComanda(c)}`)) && setCancelando(true)}>
