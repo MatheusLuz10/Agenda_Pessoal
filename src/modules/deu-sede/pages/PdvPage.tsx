@@ -450,7 +450,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     // Esquerda: o que o cliente está comprando (carrinho, letra grande).
     // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
-    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
+    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
       <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-2 sm:px-6 sm:py-3 lg:col-start-2 lg:row-start-1 lg:border-l baixa:py-2">
         <BuscaProdutoPdv
           produtos={produtos}
@@ -534,8 +534,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               {carrinho.map((i) => {
                 const preco = precoItem(i);
                 return (
-                  <li key={i.chave} data-item className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 lg:gap-x-4">
-                    <span className="order-1 min-w-0 flex-1 text-base leading-tight font-semibold break-words text-verde sm:text-lg lg:min-w-[10rem]">
+                  <li key={i.chave} data-item className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 min-[1600px]:gap-x-4">
+                    <span className="order-1 min-w-0 flex-1 text-base leading-tight font-semibold break-words text-verde sm:text-lg lg:min-w-[8rem] min-[1600px]:min-w-[10rem]">
                       {i.produto.nome} {i.avulso && <Badge tone="marrom">{lerChurrasquinho(i.produto.nome) ? "Churrasquinho" : "Outro · sem estoque"}</Badge>}
                       {i.avulso && !lerChurrasquinho(i.produto.nome) && (
                         <button
@@ -570,7 +570,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                       {i.produto.unidades_por_embalagem > 1 && !soCarteira(i.produto) && (
                         <Select
                           aria-label="Vender por"
-                          className="h-10 w-24 text-sm sm:w-auto"
+                          className="h-10 w-24 text-sm sm:w-auto lg:w-24 min-[1600px]:w-auto"
                           value={i.unidade_venda}
                           onChange={(e) => void mudarItem(i, { unidade_venda: e.target.value as "unidade" | "embalagem", preco_manual: null })}
                         >
@@ -581,7 +581,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                     </div>
                       <button
                         type="button"
-                        className="order-2 shrink-0 text-right lg:order-3 lg:ml-auto lg:min-w-[7rem]"
+                        className="order-2 shrink-0 text-right lg:order-3 lg:ml-auto lg:min-w-[6rem] min-[1600px]:min-w-[7rem]"
                         onClick={async () => (await pedirSenha("pdv_desconto")) && setEditandoPreco(i)}
                         title="Alterar o preço (pede senha)"
                       >
@@ -595,8 +595,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                         )}
                       </button>
                     <div className="order-5 ml-auto flex items-center gap-2 lg:order-4 lg:ml-0 lg:gap-3">
-                      <button type="button" className="text-xs font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setEditandoDesconto(i)}>
-                        {(i.desconto ?? 0) > 0 ? "Editar desconto" : <>Desconto<span className="hidden sm:inline"> no item</span></>}
+                      <button type="button" className="text-xs font-medium text-marrom underline" title="Desconto no item" onClick={async () => (await pedirSenha("pdv_desconto")) && setEditandoDesconto(i)}>
+                        {/* computador com o carrinho em meia tela (até 1599 px): só "Desconto", para o item caber numa linha */}
+                        {(i.desconto ?? 0) > 0 ? "Editar desconto" : <>Desconto<span className="hidden sm:inline lg:hidden min-[1600px]:inline"> no item</span></>}
                       </button>
                       <button
                         type="button"
