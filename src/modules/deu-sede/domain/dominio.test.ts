@@ -5,6 +5,7 @@ import {
   contemBusca,
   dataBR,
   descreverEmbalagem,
+  descreverQuantidade,
   formatarCnpj,
   formatarTelefone,
   lerDecimal,
@@ -53,6 +54,18 @@ describe("formatos", () => {
   it("descrição de embalagem e busca sem acento", () => {
     expect(descreverEmbalagem("fardo", 15)).toBe("Fardo c/ 15");
     expect(contemBusca("agua", "Água Mineral")).toBe(true);
+  });
+});
+
+describe("quantidade em estoque", () => {
+  it("embalagens + unidades, e negativo (vende sem estoque, 0085)", () => {
+    expect(descreverQuantidade(108, 12, "pack")).toBe("9 packs c/ 12");
+    expect(descreverQuantidade(26, 12, "pack")).toBe("2 packs c/ 12 + 2 un");
+    expect(descreverQuantidade(5, 12, "pack")).toBe("5 un");
+    expect(descreverQuantidade(-4892, 12, "pack")).toBe("−407 packs c/ 12 − 8 un");
+    expect(descreverQuantidade(-12, 12, "pack")).toBe("−1 pack c/ 12");
+    expect(descreverQuantidade(-3, 12, "pack")).toBe("−3 un");
+    expect(descreverQuantidade(-3, 1, "unidade")).toBe("-3 un");
   });
 });
 

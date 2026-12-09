@@ -217,5 +217,6 @@ export function descreverQuantidade(unidades: number, porEmbalagem: number, tipo
   const partes: string[] = [];
   if (emb > 0) partes.push(`${numero(emb)} ${emb === 1 ? rotuloEmbalagem(tipo).toLowerCase() : PLURAL[tipo]} c/ ${porEmbalagem}`);
   if (resto > 0 || emb === 0) partes.push(`${numero(resto)} un`);
-  return sinal + partes.join(" + ");
+  // negativo (0085: vende sem estoque): −407 packs c/ 12 − 8 un (e não "+ 8 un", que somaria)
+  return sinal + partes.join(sinal ? " − " : " + ");
 }

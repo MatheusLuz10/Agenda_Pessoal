@@ -1069,9 +1069,10 @@ const velha = await rpcOk("envio com data de 40 dias atrás", "executar_offline"
   payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 1 }] } });
 const velhaRow = await one("select deusede.data_brasil(created_at)::text d from deusede.vendas where id = $1", [velha?.id]);
 velhaRow?.d === dataBR(new Date()) ? pass("data muito antiga (mais de 15 dias) não é aceita: fica a de hoje") : bad("data velha", JSON.stringify(velhaRow));
-await rpcErr("estoque insuficiente na hora do envio: recusado, nada gravado", "executar_offline", {
+// (até a 0085 o exemplo era "estoque insuficiente"; agora a venda sem estoque passa — seção 88)
+await rpcErr("item sem quantidade na hora do envio: recusado, nada gravado", "executar_offline", {
   chave: "77777777-7777-4777-8777-77777777777a", funcao: "registrar_venda",
-  payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 100 }] } }, /Estoque insuficiente/);
+  payload: { forma_pagamento: "pix", itens: [{ produto_id: prodOff.id, quantidade: 0 }] } }, /sem quantidade/);
 (await one("select count(*)::int n from deusede.envios_offline where chave = '77777777-7777-4777-8777-77777777777a'")).n === 0
   ? pass("envio recusado não fica marcado como recebido (pode tentar de novo)") : bad("recusado marcado");
 await rpcErr("só ações de gravação da lista", "executar_offline", { chave: "77777777-7777-4777-8777-77777777777b", funcao: "salvar_seguranca", payload: {} }, /não pode ser enviada/);
@@ -1832,7 +1833,12 @@ num(v68?.total) === 140 && num(v68?.itens?.[0]?.custo_unitario) === 61 && v68?.i
 const saldo68 = async (id) => num((await one(`select coalesce(sum(quantidade_unidades),0) s from estoque_movimentos where produto_id = '${id}'`)).s);
 (await saldo68(w68.id)) === 0 && (await saldo68(e68.id)) === 3 && (await saldo68(g68.id)) === 3
   ? pass("estoque saiu dos produtos de dentro (whisky 0, baly 3, gelo 3)") : bad("estoque combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id), await saldo68(c68.id)].join());
-await rpcErr("sem estoque para mais um combo", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c68.id, quantidade: 1 }] }, /Estoque insuficiente de "Whisky Teste 68/);
+// 0085: sem estoque o combo ainda vende e o whisky fica negativo (dentro de uma transação desfeita)
+await db.exec("begin");
+await rpcOk("sem estoque, mais um combo ainda vende (0085)", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: c68.id, quantidade: 1 }] });
+(await saldo68(w68.id)) === -1 ? pass("whisky fica negativo: 0 − 1 = −1") : bad("combo sem estoque", await saldo68(w68.id));
+await db.exec("rollback");
+(await saldo68(w68.id)) === 0 ? pass("(transação desfeita: whisky volta a 0)") : bad("rollback combo", await saldo68(w68.id));
 await rpcOk("cancelar venda do combo", "cancelar_venda", { id: v68.id, motivo: "teste de combo" });
 (await saldo68(w68.id)) === 2 && (await saldo68(e68.id)) === 5 && (await saldo68(g68.id)) === 9
   ? pass("cancelar devolve os produtos de dentro") : bad("estorno combo", [await saldo68(w68.id), await saldo68(e68.id), await saldo68(g68.id), await saldo68(c68.id)].join());
@@ -2254,6 +2260,35 @@ console.log("\n87) NENHUMA FUNÇÃO COM UPDATE/DELETE SEM WHERE (o Supabase recu
     for (const m of f.prosrc.matchAll(/\b(update\s+[\w."]+(?:\s+\w+)?\s+set\b|delete\s+from\s+[\w."]+)[^;]*;/gis))
       if (!/\bwhere\b/i.test(m[0]) && !/do\s*$/i.test(f.prosrc.slice(Math.max(0, m.index - 10), m.index))) ruins.push(`${f.proname}: ${m[0].replace(/\s+/g, " ").slice(0, 80)}`);
   ruins.length === 0 ? pass("todas as funções têm WHERE no UPDATE/DELETE") : bad("UPDATE/DELETE sem WHERE", ruins.join(" | "));
+}
+
+console.log("\n88) PDV VENDE MESMO SEM ESTOQUE: O SALDO FICA NEGATIVO (0085)");
+await as(ADMIN);
+{
+  const p88 = await rpcOk("produto com 2 unidades (R$ 4,00)", "salvar_produto", {
+    nome: "Produto Sem Estoque 88", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 4 });
+  await rpcOk("entrada de 2 unidades (custo R$ 1,50)", "registrar_movimento_estoque", { produto_id: p88.id, tipo: "entrada", quantidade: 2, custo: 1.5 });
+  const v88 = await rpcOk("vende 5 com saldo 2: não recusa", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p88.id, quantidade: 5 }] });
+  num(v88?.total) === 20 && num(v88?.custo_total) === 7.5 ? pass("venda de R$ 20,00 com o custo da última entrada (5 × 1,50)") : bad("venda 88", JSON.stringify(v88 && [v88.total, v88.custo_total]));
+  (await saldoDe(p88.id)) === -3 ? pass("estoque fica negativo: 2 − 5 = −3") : bad("saldo 88", await saldoDe(p88.id));
+  const pdv88 = (await rpc("pdv_produtos", {})).find((x) => x.produto_id === p88.id);
+  num(pdv88?.saldo_unidades) === -3 ? pass("PDV mostra o saldo −3") : bad("pdv 88", JSON.stringify(pdv88));
+  const off88 = await rpcOk("venda feita sem internet também não é recusada no envio", "executar_offline", {
+    chave: "88888888-8888-4888-8888-888888888888", funcao: "registrar_venda",
+    payload: { forma_pagamento: "pix", itens: [{ produto_id: p88.id, quantidade: 1 }] } });
+  off88?.id && (await saldoDe(p88.id)) === -4 ? pass("saldo −4") : bad("offline 88", await saldoDe(p88.id));
+  await rpcOk("cancelar a venda devolve ao estoque", "cancelar_venda", { id: v88.id, motivo: "teste 0085" });
+  (await saldoDe(p88.id)) === 1 ? pass("cancelada: −4 + 5 = 1") : bad("estorno 88", await saldoDe(p88.id));
+  await rpcErr("item sem quantidade continua recusado", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p88.id, quantidade: 0 }] }, /sem quantidade/);
+}
+await asSuper();
+{
+  const r88 = await one(`select pg_get_functiondef('deusede.registrar_venda(jsonb)'::regprocedure) d,
+    has_function_privilege('authenticated', 'deusede.registrar_venda(jsonb)', 'execute') auth`);
+  !r88.d.includes("Estoque insuficiente") && r88.d.includes("0085") ? pass("registrar_venda sem a trava de estoque") : bad("trava ainda no registrar_venda");
+  r88.auth ? pass("quem está logado continua podendo vender (permissão mantida)") : bad("permissão de registrar_venda");
+  try { await db.exec(readFileSync(new URL("0085_vender_sem_estoque.sql", dir), "utf8")); bad("0085 rodou duas vezes sem avisar"); }
+  catch (e) { /já removida/.test(e.message) ? pass("rodar só a 0085 de novo avisa que a trava já saiu") : bad("0085 de novo", e.message); }
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

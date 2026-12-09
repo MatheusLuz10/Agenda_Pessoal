@@ -115,7 +115,7 @@ export function BuscaProdutoPdv({
                   setBusca("");
                 };
                 return (
-                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3", rola ? "py-3" : "py-2", semSaldo && "opacity-60")}>
+                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3", rola ? "py-3" : "py-2", semSaldo && "bg-amarelo/10")}>
                     <div className="min-w-[10rem] flex-1">
                       <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
                       <p className="text-xs text-texto-suave">
@@ -125,11 +125,11 @@ export function BuscaProdutoPdv({
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       {carteira ? (
-                        <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("embalagem")} disabled={semSaldo}>
+                        <Button size="sm" variant="primario" onClick={() => escolher("embalagem")}>
                           <Plus className="size-3.5" /> 1 carteira {pe !== null ? `· ${moeda(pe)}` : ""}
                         </Button>
                       ) : (
-                        <Button size="sm" variant={semSaldo ? "contorno" : "primario"} onClick={() => escolher("unidade")} disabled={semSaldo}>
+                        <Button size="sm" variant="primario" onClick={() => escolher("unidade")}>
                           <Plus className="size-3.5" /> {p.combo ? "1 combo" : "1 un"} {pu !== null ? `· ${moeda(pu)}` : ""}
                         </Button>
                       )}
@@ -139,7 +139,6 @@ export function BuscaProdutoPdv({
                           variant="contorno"
                           className="border-sucesso text-sucesso"
                           title={`Promoção: ${descreverPromocao(promo)} (o desconto entra sozinho no total)`}
-                          disabled={Number(p.saldo_unidades) < Number(promo.quantidade)}
                           onClick={() => {
                             aoAdicionarPromocao?.(p, Number(promo.quantidade));
                             setBusca("");
@@ -149,7 +148,7 @@ export function BuscaProdutoPdv({
                         </Button>
                       )}
                       {p.unidades_por_embalagem > 1 && !carteira && (
-                        <Button size="sm" variant="contorno" onClick={() => escolher("embalagem")} disabled={Number(p.saldo_unidades) < p.unidades_por_embalagem}>
+                        <Button size="sm" variant="contorno" onClick={() => escolher("embalagem")}>
                           <Plus className="size-3.5" /> {descreverEmbalagem(p.tipo_embalagem, p.unidades_por_embalagem).toLowerCase()} {pe !== null ? `· ${moeda(pe)}` : ""}
                         </Button>
                       )}
