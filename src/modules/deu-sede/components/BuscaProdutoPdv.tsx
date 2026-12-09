@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Flame, PackagePlus, Plus, ScanBarcode, Tag } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 // PESQUISAR E ADICIONAR PRODUTO — o mesmo no PDV e na comanda:
 // pesquisa por nome, marca ou código; Enter adiciona (código exato ou um
 // resultado só); Esc limpa; lista do tamanho do que mostra (6 no computador,
-// 4 no celular, sem barra de rolagem); botões Churrasquinho e Outro.
+// 4 no celular, sem barra de rolagem; no PDV do celular, até 40 rolando com o
+// dedo); botões Churrasquinho e Outro.
 // Quem usa coloca dentro de um bloco "relative" (a lista abre por cima).
 
 export function BuscaProdutoPdv({
@@ -21,6 +22,7 @@ export function BuscaProdutoPdv({
   placeholder = "Pesquisar produto ou código (Enter adiciona)",
   promocoes,
   aoAdicionarPromocao,
+  listaRolavel = false,
 }: {
   produtos: ProdutoPdv[] | undefined;
   aoAdicionar: (p: ProdutoPdv, unidade: "unidade" | "embalagem") => void;
@@ -31,6 +33,8 @@ export function BuscaProdutoPdv({
   promocoes?: PromocaoProduto[];
   /** adiciona de uma vez a quantidade da promoção (unidades avulsas) */
   aoAdicionarPromocao?: (p: ProdutoPdv, quantidade: number) => void;
+  /** PDV no celular: a lista mostra mais resultados e rola com o dedo */
+  listaRolavel?: boolean;
 }) {
   const [busca, setBusca] = useState("");
   const encontrados = useMemo(
@@ -45,7 +49,23 @@ export function BuscaProdutoPdv({
     [produtos, busca],
   );
   // a lista de resultados tem o tamanho do que mostra (sem barra de rolagem)
-  const filtrados = encontrados.slice(0, typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? 6 : 4);
+  const computador = typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches;
+  const rola = listaRolavel && !computador;
+  const filtrados = encontrados.slice(0, computador ? 6 : rola ? 40 : 4);
+  // celular: a lista vai do campo até o fim da tela, seja qual for a altura do
+  // cabeçalho (em tela estreita ele quebra em duas linhas)
+  const resultadosRef = useRef<HTMLDivElement>(null);
+  const aberta = busca.trim() !== "";
+  useLayoutEffect(() => {
+    const el = resultadosRef.current;
+    if (!rola || !aberta || !el) return;
+    const medir = () => {
+      el.style.maxHeight = `${Math.max(160, window.innerHeight - el.getBoundingClientRect().top - 8)}px`;
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [rola, aberta]);
 
   function aoTeclarBusca(e: React.KeyboardEvent) {
     if (e.key !== "Enter") return;
@@ -76,8 +96,8 @@ export function BuscaProdutoPdv({
           <PackagePlus className="size-4" /> <span className="hidden sm:inline lg:hidden">Outro</span>
         </Button>
       </div>
-      {busca.trim() !== "" && (
-        <div className="absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
+      {aberta && (
+        <div ref={resultadosRef} className={cn("absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6", rola && "overflow-y-auto overscroll-contain")}>
           {filtrados.length === 0 ? (
             <p className="flex items-center gap-2 px-4 py-3 text-sm text-texto-suave">
               <ScanBarcode className="size-4" /> Nenhum produto encontrado.
@@ -95,7 +115,7 @@ export function BuscaProdutoPdv({
                   setBusca("");
                 };
                 return (
-                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", semSaldo && "opacity-60")}>
+                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3", rola ? "py-3" : "py-2", semSaldo && "opacity-60")}>
                     <div className="min-w-[10rem] flex-1">
                       <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
                       <p className="text-xs text-texto-suave">
