@@ -65,7 +65,7 @@ export function PdvPage() {
   return (
     <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-fundo">
       <MarcaDagua />
-      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-linha bg-superficie px-4 py-3 sm:px-6 baixa:py-1.5">
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha bg-superficie px-3 py-2 sm:px-6 sm:py-3 baixa:py-1.5">
         <div className="flex min-w-0 items-center gap-3">
           {/* Voltar leva à página inicial do app (promoções); a atendente fica no PDV */}
           {!atendente && (
@@ -79,8 +79,8 @@ export function PdvPage() {
             </Link>
           )}
           <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-widest text-texto-suave uppercase">DEU SEDE!</p>
-            <h1 className="truncate text-xl font-bold leading-tight text-verde">Ponto de venda</h1>
+            <p className="hidden text-xs font-semibold tracking-widest text-texto-suave uppercase sm:block">DEU SEDE!</p>
+            <h1 className="truncate text-lg font-bold leading-tight text-verde sm:text-xl">Ponto de venda</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -98,7 +98,7 @@ export function PdvPage() {
             </Link>
           )}
         </div>
-        <div className="flex shrink-0 rounded-xl bg-offwhite p-1" role="tablist" aria-label="Seções do PDV">
+        <div className="flex w-full shrink-0 rounded-xl bg-offwhite p-1 sm:w-auto" role="tablist" aria-label="Seções do PDV">
           {([
             ["vender", "Vender"],
             ["comandas", "Comandas"],
@@ -113,7 +113,7 @@ export function PdvPage() {
                 aria-selected={aba === valor}
                 onClick={() => setAba(valor)}
                 className={cn(
-                  "h-9 rounded-lg px-4 text-sm font-semibold transition-colors",
+                  "h-10 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors sm:h-9 sm:flex-none",
                   aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-texto",
                 )}
               >
@@ -165,6 +165,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [editandoOutro, setEditandoOutro] = useState<ItemCarrinho | null>(null);
   const [editandoDesconto, setEditandoDesconto] = useState<ItemCarrinho | null>(null);
   const [pixGrande, setPixGrande] = useState(false);
+  // celular: o pagamento abre numa tela própria (o carrinho fica limpo)
+  const [pagarAberto, setPagarAberto] = useState(false);
   // janelas das opções do pagamento (para a coluna caber sem rolagem)
   const [janela, setJanela] = useState<"dividir" | "entrega" | "desconto" | "cliente" | null>(null);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
@@ -239,6 +241,10 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     return () => ro.disconnect();
   }, [carrinho, comanda]);
   const pagamentoRef = useRef<HTMLDivElement>(null);
+  // carrinho vazio (venda concluída ou cancelada): a tela de pagamento fecha
+  useEffect(() => {
+    if (carrinho.length === 0) setPagarAberto(false);
+  }, [carrinho.length]);
   useEffect(() => {
     guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda });
   }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda]);
@@ -368,6 +374,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
         throw e;
       });
       setComprovante(venda);
+      setPagarAberto(false);
       // comanda recebida: fecha agora (sem internet, vai na fila logo depois da venda)
       if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       limparVenda();
@@ -444,13 +451,14 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     // Esquerda: o que o cliente está comprando (carrinho, letra grande).
     // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
-    <div className="relative z-20 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
-      <section aria-label="Pesquisar produto" className="sticky top-0 z-30 border-b border-linha bg-superficie px-3 py-3 sm:px-6 lg:col-start-2 lg:row-start-1 lg:border-l baixa:py-2">
+    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_30rem]">
+      <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-2 sm:px-6 sm:py-3 lg:col-start-2 lg:row-start-1 lg:border-l baixa:py-2">
         <BuscaProdutoPdv
           produtos={produtos}
           aoAdicionar={adicionar}
           aoChurrasquinho={() => setChurrasAberto(true)}
           aoOutro={() => setOutroAberto(true)}
+          listaRolavel
           promocoes={listaPromocoes}
           aoAdicionarPromocao={(p, qtd) => {
             for (let n = 0; n < qtd; n++) adicionar(p, "unidade");
@@ -464,7 +472,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           ref={carrinhoRef}
           role="region"
           aria-label="Carrinho"
-          className="flex min-h-[40vh] min-w-0 flex-col bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden"
         >
           {comanda && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
@@ -486,8 +494,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               </button>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-3 sm:px-6">
-            <h2 className="text-xl font-bold text-verde sm:text-2xl">Carrinho</h2>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-linha px-4 py-2 sm:px-6 sm:py-3">
+            <h2 className="text-lg font-bold text-verde sm:text-2xl">Carrinho</h2>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span className="text-sm text-texto-suave">
                 {carrinho.length ? `${carrinho.length} ${carrinho.length === 1 ? "item" : "itens"}` : "vazio"}
@@ -498,12 +506,12 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   size="sm"
                   onClick={async () => (await confirmarComSenha("Cancelar a venda em andamento (o carrinho é esvaziado)")) && limparVenda()}
                 >
-                  <X className="size-4" /> Cancelar venda
+                  <X className="size-4" /> Cancelar<span className="hidden sm:inline"> venda</span>
                 </Button>
               )}
               {carrinho.length > 0 && !comanda && (
                 <Button variant="contorno" size="sm" onClick={() => setVirando(true)} title="Mandar os itens do carrinho para uma mesa ou comanda">
-                  <ClipboardList className="size-4" /> Virar comanda
+                  <ClipboardList className="size-4" /> <span className="hidden sm:inline">Virar comanda</span><span className="sm:hidden">Comanda</span>
                 </Button>
               )}
             </div>
@@ -518,7 +526,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               </p>
             </div>
           ) : (
-            <ul ref={listaRef} className="flex-1 divide-y divide-linha px-4 sm:px-6 lg:min-h-0 lg:overflow-hidden">
+            <ul ref={listaRef} className="min-h-0 flex-1 divide-y divide-linha overflow-y-auto overscroll-contain px-4 sm:px-6 lg:overflow-hidden">
               <li data-anteriores className="py-2" style={{ display: "none" }}>
                 <button type="button" onClick={() => setVerTodos(true)} className="w-full rounded-lg border border-linha bg-offwhite px-3 py-2 text-sm font-semibold text-verde hover:bg-linha/40">
                   + {escondidos} {escondidos === 1 ? "item anterior" : "itens anteriores"} · ver todos
@@ -527,8 +535,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
               {carrinho.map((i) => {
                 const preco = precoItem(i);
                 return (
-                  <li key={i.chave} data-item className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                    <span className="min-w-[10rem] flex-1 text-lg leading-tight font-semibold break-words text-verde">
+                  <li key={i.chave} data-item className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 lg:gap-x-4">
+                    <span className="order-1 min-w-0 flex-1 text-base leading-tight font-semibold break-words text-verde sm:text-lg lg:min-w-[10rem]">
                       {i.produto.nome} {i.avulso && <Badge tone="marrom">{lerChurrasquinho(i.produto.nome) ? "Churrasquinho" : "Outro · sem estoque"}</Badge>}
                       {i.avulso && !lerChurrasquinho(i.produto.nome) && (
                         <button
@@ -543,7 +551,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                       )}
                       {i.produto.combo && <Badge tone="amarelo">Combo</Badge>}
                     </span>
-                    <div className="flex items-center gap-2">
+                    {/* celular: quebra a linha (preço ao lado do nome; quantidade embaixo) */}
+                    <span aria-hidden className="order-3 h-0 basis-full lg:hidden" />
+                    <div className="order-4 flex items-center gap-2 lg:order-2">
                       <div className="flex items-center rounded-lg border border-linha">
                         <button
                           type="button"
@@ -561,7 +571,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                       {i.produto.unidades_por_embalagem > 1 && !soCarteira(i.produto) && (
                         <Select
                           aria-label="Vender por"
-                          className="h-10 w-auto text-sm"
+                          className="h-10 w-24 text-sm sm:w-auto"
                           value={i.unidade_venda}
                           onChange={(e) => void mudarItem(i, { unidade_venda: e.target.value as "unidade" | "embalagem", preco_manual: null })}
                         >
@@ -570,14 +580,13 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                         </Select>
                       )}
                     </div>
-                    <div className="ml-auto flex items-center gap-3">
                       <button
                         type="button"
-                        className="min-w-[7rem] text-right"
+                        className="order-2 shrink-0 text-right lg:order-3 lg:ml-auto lg:min-w-[7rem]"
                         onClick={async () => (await pedirSenha("pdv_desconto")) && setEditandoPreco(i)}
                         title="Alterar o preço (pede senha)"
                       >
-                        <span className={cn("block text-xl font-bold tabular-nums", preco === null ? "text-perigo" : "text-verde")}>
+                        <span className={cn("block text-lg font-bold tabular-nums sm:text-xl", preco === null ? "text-perigo" : "text-verde")}>
                           {preco === null ? "Definir preço" : moeda(subtotalItem(i))}
                         </span>
                         {preco !== null && (
@@ -586,8 +595,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                           </span>
                         )}
                       </button>
+                    <div className="order-5 ml-auto flex items-center gap-2 lg:order-4 lg:ml-0 lg:gap-3">
                       <button type="button" className="text-xs font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setEditandoDesconto(i)}>
-                        {(i.desconto ?? 0) > 0 ? "Editar desconto" : "Desconto no item"}
+                        {(i.desconto ?? 0) > 0 ? "Editar desconto" : <>Desconto<span className="hidden sm:inline"> no item</span></>}
                       </button>
                       <button
                         type="button"
@@ -639,7 +649,17 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       </div>
 
           {/* Pagamento e total (no computador fica preso embaixo) */}
-          <div ref={pagamentoRef} className="border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0 baixa:py-2">
+          <div ref={pagamentoRef} className={cn("border-t border-linha bg-superficie px-4 pt-4 pb-4 sm:px-6 lg:static lg:z-auto lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-hidden lg:border-l lg:py-3 lg:border-t-0 baixa:py-2", pagarAberto ? "fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain border-t-0 pt-0" : "hidden")}>
+            {/* celular: topo da tela de pagamento (volta ao carrinho) */}
+            <div className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 border-b border-linha bg-superficie px-2 py-2 sm:-mx-6 lg:hidden">
+              <button type="button" onClick={() => setPagarAberto(false)} className="flex size-11 items-center justify-center rounded-xl text-verde hover:bg-offwhite" aria-label="Voltar ao carrinho">
+                <ArrowLeft className="size-5" />
+              </button>
+              <h2 className="flex-1 text-lg font-bold text-verde">Pagamento</h2>
+              <span className="pr-2 text-sm text-texto-suave">
+                {carrinho.length} {carrinho.length === 1 ? "item" : "itens"}
+              </span>
+            </div>
             <div ref={pagamentoMioloRef} className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 baixa:gap-2">
               {/* opções: tudo cabe na coluna (sem rolagem); o que é raro abre numa janela */}
               <div className="flex flex-col gap-2.5 lg:shrink-0 baixa:gap-2">
@@ -938,9 +958,16 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           </div>
           {/* Celular: total sempre à vista, embaixo; leva ao pagamento */}
           {carrinho.length > 0 && (
-            <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
-              <span className="text-lg font-bold text-verde tabular-nums">{moeda(aCobrar)}</span>
-              <Button onClick={() => pagamentoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>Pagamento</Button>
+            <div className="z-10 flex shrink-0 items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden">
+              <div className="min-w-0">
+                <p className="text-xs text-texto-suave">
+                  {carrinho.reduce((s, i) => s + i.quantidade, 0)} {carrinho.reduce((s, i) => s + i.quantidade, 0) === 1 ? "item" : "itens"} · total
+                </p>
+                <p className="text-2xl leading-tight font-black text-verde tabular-nums">{moeda(aCobrar)}</p>
+              </div>
+              <Button size="lg" className="shrink-0" onClick={() => setPagarAberto(true)}>
+                Pagamento
+              </Button>
             </div>
           )}
 

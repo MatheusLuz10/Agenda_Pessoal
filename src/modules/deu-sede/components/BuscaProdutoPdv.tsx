@@ -21,6 +21,7 @@ export function BuscaProdutoPdv({
   placeholder = "Pesquisar produto ou código (Enter adiciona)",
   promocoes,
   aoAdicionarPromocao,
+  listaRolavel = false,
 }: {
   produtos: ProdutoPdv[] | undefined;
   aoAdicionar: (p: ProdutoPdv, unidade: "unidade" | "embalagem") => void;
@@ -31,6 +32,8 @@ export function BuscaProdutoPdv({
   promocoes?: PromocaoProduto[];
   /** adiciona de uma vez a quantidade da promoção (unidades avulsas) */
   aoAdicionarPromocao?: (p: ProdutoPdv, quantidade: number) => void;
+  /** PDV no celular: a lista mostra mais resultados e rola com o dedo */
+  listaRolavel?: boolean;
 }) {
   const [busca, setBusca] = useState("");
   const encontrados = useMemo(
@@ -45,7 +48,9 @@ export function BuscaProdutoPdv({
     [produtos, busca],
   );
   // a lista de resultados tem o tamanho do que mostra (sem barra de rolagem)
-  const filtrados = encontrados.slice(0, typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? 6 : 4);
+  const computador = typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches;
+  const rola = listaRolavel && !computador;
+  const filtrados = encontrados.slice(0, computador ? 6 : rola ? 40 : 4);
 
   function aoTeclarBusca(e: React.KeyboardEvent) {
     if (e.key !== "Enter") return;
@@ -77,7 +82,7 @@ export function BuscaProdutoPdv({
         </Button>
       </div>
       {busca.trim() !== "" && (
-        <div className="absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6">
+        <div className={cn("absolute inset-x-3 top-full mt-1 overflow-hidden rounded-xl border border-linha bg-superficie shadow-lg sm:inset-x-6", rola && "max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain")}>
           {filtrados.length === 0 ? (
             <p className="flex items-center gap-2 px-4 py-3 text-sm text-texto-suave">
               <ScanBarcode className="size-4" /> Nenhum produto encontrado.
@@ -95,7 +100,7 @@ export function BuscaProdutoPdv({
                   setBusca("");
                 };
                 return (
-                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", semSaldo && "opacity-60")}>
+                  <li key={p.produto_id} className={cn("flex flex-wrap items-center gap-2 px-3", rola ? "py-3" : "py-2", semSaldo && "opacity-60")}>
                     <div className="min-w-[10rem] flex-1">
                       <p className="text-sm leading-tight font-semibold break-words text-verde">{p.nome}</p>
                       <p className="text-xs text-texto-suave">
