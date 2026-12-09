@@ -325,10 +325,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   async function finalizar() {
     if (carrinho.length === 0) return setErro("Adicione produtos ao carrinho.");
     if (t.semPreco.length) return setErro(`Sem preço de venda: ${t.semPreco.map((i) => i.produto.nome).join(", ")}. Cadastre o preço ou digite no item.`);
-    if (t.semSaldo.length)
-      return setErro(
-        `Estoque insuficiente: ${t.semSaldo.map((s) => `${s.produto.nome} (saldo ${numero(s.produto.saldo_unidades)} un)`).join(", ")}.`,
-      );
+    // sem estoque não trava: a venda sai e o estoque fica negativo
     const rec = lerDecimal(recebido);
     if (dividir) {
       const valores = partes.map((x) => lerDecimal(x.valor));
@@ -945,7 +942,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                 {t.semSaldo.length > 0 && (
                   // uma linha só (o nome de todos aparece ao passar o dedo/mouse)
                   <p role="status" title={t.semSaldo.map((s) => s.produto.nome).join(", ")} className="truncate rounded-lg bg-amarelo/20 px-3 py-1.5 text-xs font-medium text-marrom">
-                    Estoque insuficiente ({t.semSaldo.length}): {t.semSaldo.map((s) => s.produto.nome).join(", ")}
+                    Sem estoque, vai ficar negativo ({t.semSaldo.length}): {t.semSaldo.map((s) => s.produto.nome).join(", ")}
                   </p>
                 )}
                 {erro && <Aviso tom="erro">{erro}</Aviso>}
