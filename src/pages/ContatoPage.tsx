@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AtSign, ChevronRight, Clock, GlassWater, MapPin, MessageCircle, Phone, Search, Sparkles } from "lucide-react";
+import { AtSign, ChevronRight, Clock, GlassWater, MapPin, Phone, Search, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { agruparProdutosSite, infoProduto, linkMapa, linkWhatsapp, mensagemValor, type InfoSite, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
 import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
@@ -31,6 +31,18 @@ export function ContatoPage() {
     })();
     return () => {
       vivo = false;
+    };
+  }, []);
+
+  // O site tem cores próprias e fixas. O modo escuro do app (classe "dark"
+  // no <html>) trocava os cartões brancos por verde-escuro e a letra escura
+  // sumia: aqui ele fica desligado e volta ao sair da página.
+  useEffect(() => {
+    const html = document.documentElement;
+    const tinhaEscuro = html.classList.contains("dark");
+    html.classList.remove("dark");
+    return () => {
+      if (tinhaEscuro) html.classList.add("dark");
     };
   }, []);
 
@@ -68,6 +80,15 @@ function Tela({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Símbolo do WhatsApp (Simple Icons, CC0). */
+function IconeWhatsapp({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+    </svg>
+  );
+}
+
 /** Título de seção: etiqueta dourada pequena + título grande. */
 function Titulo({ id, etiqueta, children, extra }: { id: string; etiqueta: string; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
@@ -97,10 +118,10 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
   const mapa = linkMapa(info);
   const insta = info.instagram ? `https://instagram.com/${info.instagram}` : "";
   const atalhos = [
-    zap && { href: zap, rotulo: "WhatsApp", icone: <MessageCircle className="size-[22px]" />, cor: "#1faa59", fora: true },
-    tel && { href: tel, rotulo: "Ligar", icone: <Phone className="size-[22px]" />, cor: C.verde, fora: false },
-    mapa && { href: mapa, rotulo: "Mapa", icone: <MapPin className="size-[22px]" />, cor: "#d7261e", fora: true },
-    insta && { href: insta, rotulo: "Instagram", icone: <AtSign className="size-[22px]" />, cor: "#c13584", fora: true },
+    zap && { href: zap, rotulo: "WhatsApp", icone: <IconeWhatsapp className="size-7" />, cor: "#1faa59", fora: true },
+    tel && { href: tel, rotulo: "Ligar", icone: <Phone className="size-6" strokeWidth={2.25} />, cor: C.verde, fora: false },
+    mapa && { href: mapa, rotulo: "Mapa", icone: <MapPin className="size-6" strokeWidth={2.25} />, cor: "#d7261e", fora: true },
+    insta && { href: insta, rotulo: "Instagram", icone: <AtSign className="size-6" strokeWidth={2.25} />, cor: "#c13584", fora: true },
   ].filter(Boolean) as { href: string; rotulo: string; icone: React.ReactNode; cor: string; fora: boolean }[];
 
   return (
@@ -128,10 +149,10 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
                 key={a.rotulo}
                 href={a.href}
                 {...(a.fora ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl bg-white px-1 text-[12px] font-bold shadow-[0_10px_30px_-10px_rgba(0,31,7,0.35)] ring-1 transition-transform active:scale-95"
-                style={{ color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-[12px] font-bold shadow-[0_10px_30px_-10px_rgba(0,31,7,0.35)] ring-1 transition-transform active:scale-95"
+                style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
               >
-                <span className="flex size-11 items-center justify-center rounded-full text-white shadow-md" style={{ background: a.cor }}>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full text-white shadow-md" style={{ background: a.cor }}>
                   {a.icone}
                 </span>
                 {a.rotulo}
@@ -146,8 +167,8 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
               href={mapa || undefined}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
-              style={{ ["--tw-ring-color" as string]: C.linha }}
+              className="flex items-center gap-3 rounded-2xl p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
+              style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}
             >
               <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: "#fff4d6", color: "#b07d12" }}>
                 <MapPin className="size-6" />
@@ -189,8 +210,8 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Procurar bebida…"
                     enterKeyHint="search"
-                    className="h-12 w-full rounded-full bg-white pr-4 pl-12 text-base shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
-                    style={{ color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                    className="h-12 w-full rounded-full pr-4 pl-12 text-base shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
+                    style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
                   />
                 </label>
                 {categorias.length > 1 && (
@@ -249,7 +270,7 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
               className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-[17px] font-extrabold shadow-[0_12px_30px_-8px_rgba(0,31,7,0.55)] transition-transform active:scale-[0.98]"
               style={{ background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`, color: C.escuro }}
             >
-              <MessageCircle className="size-6" /> Chamar no WhatsApp
+              <IconeWhatsapp className="size-6" /> Chamar no WhatsApp
             </a>
           </div>
         )}
@@ -265,7 +286,7 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
   const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
   const detalhes = infoProduto(p, embalagem);
   return (
-    <li className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1" style={{ ["--tw-ring-color" as string]: C.linha }}>
+    <li className="flex flex-col overflow-hidden rounded-2xl shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
       {/* foto grande, quadrada (ou desenho, se ainda não tem) */}
       <div className="relative aspect-square" style={{ background: foto ? "#fff" : `linear-gradient(160deg, ${C.creme}, #efe6cf)` }}>
         {foto ? (
@@ -304,7 +325,7 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
               className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95"
               style={{ background: C.escuro, color: C.amarelo }}
             >
-              <MessageCircle className="size-4" /> Solicitar valor
+              <IconeWhatsapp className="size-4" /> Solicitar valor
             </a>
           ) : (
             <span className="text-xs" style={{ color: C.suave }}>Consulte</span>
