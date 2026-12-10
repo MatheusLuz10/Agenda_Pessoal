@@ -2584,5 +2584,36 @@ console.log("\n83) NENHUMA FUNÇÃO COM UPDATE/DELETE SEM WHERE (o Supabase recu
   ruins.length === 0 ? pass("todas as funções têm WHERE no UPDATE/DELETE") : bad("UPDATE/DELETE sem WHERE", ruins.join(" | "));
 }
 
+console.log("\n84) SITE PARA OS CLIENTES (0081)");
+{
+  const site = async () => (await db.query("select public.deusede_site_cliente() as r")).rows[0].r;
+  await as(null);
+  (await site()).publicado === false ? pass("visitante: site desligado não mostra nada") : bad("site desligado mostrou");
+  await expectErr("visitante não lê a configuração", "select deusede.site_config('{}'::jsonb)", /permission denied/);
+  await as(LEITOR);
+  await rpcErr("leitor não muda o site", "site_salvar", { nome: "X Loja" }, /administrador/);
+  await as(ADMIN);
+  const cfg = await rpcOk("ADM lê a configuração", "site_config", {});
+  Array.isArray(cfg?.categorias) && cfg.categorias.length > 0 ? pass("configuração traz as categorias") : bad("categorias");
+  await rpcErr("link do mapa sem https barrado", "site_salvar", { nome: "DEU SEDE!", mapa_link: "javascript:alert(1)" }, /https/);
+  const pv = (await one("select pr.id, pr.categoria_id, pr.preco_venda from produtos pr where pr.ativo and pr.preco_venda is not null order by pr.nome limit 1"));
+  const outraCat = cfg.categorias.find((c) => c.id !== pv.categoria_id && c.produtos > 0);
+  await rpcOk("publica sem preço", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(11) 99999-0000", instagram: "@deusede", mostrar_precos: false, categorias_ocultas: outraCat ? [outraCat.id] : [] });
+  await as(null);
+  let s1 = await site();
+  s1.publicado && s1.info.whatsapp === "11999990000" && s1.info.instagram === "deusede" ? pass("visitante vê o site (WhatsApp só números, Instagram sem @)") : bad("site publicado", JSON.stringify(s1.info));
+  s1.produtos.length > 0 && s1.produtos.every((x) => x.preco === null && x.preco_embalagem === null) ? pass("preço desligado: nenhum preço sai do banco") : bad("preço vazou", JSON.stringify(s1.produtos[0]));
+  !outraCat || !s1.produtos.some((x) => x.categoria === outraCat.nome) ? pass("categoria escondida não aparece") : bad("categoria escondida apareceu");
+  await as(ADMIN);
+  await rpcOk("liga os preços", "site_salvar", { publicado: true, nome: "DEU SEDE!", mostrar_precos: true });
+  await as(null);
+  s1 = await site();
+  s1.produtos.some((x) => x.id === pv.id && num(x.preco) === num(pv.preco_venda)) ? pass("preço ligado: mostra o preço do PDV") : bad("preço ligado");
+  await expectErr("visitante não lê a tabela do site", "select * from deusede.site_info", /permission denied/);
+  await as(ADMIN);
+  await rpcOk("desliga o site de novo", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

@@ -2,6 +2,7 @@ import {
   ChartColumn,
   CreditCard,
   FolderOpen,
+  Globe,
   LayoutDashboard,
   Scale,
   Megaphone,
@@ -51,6 +52,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false, oculto: true },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
+  { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },

@@ -27,6 +27,7 @@ const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Rel
 const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/CompararPrecosPage"), "CompararPrecosPage");
 const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/DocumentosPage"), "DocumentosPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
+const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
 // Rotas da seção DEU SEDE!. Entram no App.tsx dentro do
@@ -68,6 +69,7 @@ export const deuSedeRoutes = (
     <Route path="contas-pessoais" element={<Navigate to={`${rota("contas")}?parte=pessoais`} replace />} />
     <Route path="documentos" element={<DocumentosPage />} />
     <Route path="avisos" element={<AvisosAdmPage />} />
+    <Route path="site" element={<SitePage />} />
     {/* Registros agora ficam dentro de Configurações */}
     <Route path="registros" element={<Navigate to={`${rota("configuracoes")}?aba=registros`} replace />} />
     <Route path="configuracoes" element={<SettingsPage />} />
