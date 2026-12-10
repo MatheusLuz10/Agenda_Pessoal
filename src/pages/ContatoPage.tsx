@@ -35,21 +35,24 @@ export function ContatoPage() {
     if (dados?.publicado) document.title = `${dados.info.nome} · Contato`;
   }, [dados]);
 
-  if (erro) return <Tela><p className="text-center text-texto-suave">Não foi possível abrir a página agora. Tente de novo em instantes.</p></Tela>;
-  if (!dados) return <Tela><p className="text-center text-texto-suave">Carregando…</p></Tela>;
-  if (!dados.publicado) return <Tela><p className="text-center text-lg font-semibold text-verde">Página em construção. Volte em breve!</p></Tela>;
+  if (erro) return <Tela><p className="text-center text-creme/85">Não foi possível abrir a página agora. Tente de novo em instantes.</p></Tela>;
+  if (!dados) return <Tela><p className="text-center text-creme/85">Carregando…</p></Tela>;
+  if (!dados.publicado) return <Tela><p className="text-center text-lg font-semibold">Página em construção. Volte em breve!</p></Tela>;
   return <Site info={dados.info} produtos={dados.produtos} />;
 }
 
 function Tela({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-fundo p-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-verde p-6 text-creme">
       <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-24 w-auto" />
       {children}
     </div>
   );
 }
 
+// Feita para o CELULAR: uma coluna só (no computador fica no meio, do
+// tamanho de um celular), botões grandes para o dedo, busca e categorias
+// grudadas no topo da lista e o WhatsApp sempre à mão embaixo.
 function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -57,148 +60,133 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
   const categorias = useMemo(() => agruparProdutosSite(produtos).map((g) => g.categoria), [produtos]);
   const visiveis = categoria ? grupos.filter((g) => g.categoria === categoria) : grupos;
   const zap = linkWhatsapp(info.whatsapp, `Olá! Vim pelo site da ${info.nome}.`);
+  const tel = info.telefone ? `tel:${info.telefone.replace(/[^\d+]/g, "")}` : "";
   const mapa = linkMapa(info);
   const insta = info.instagram ? `https://instagram.com/${info.instagram}` : "";
+  const atalhos = [
+    zap && { href: zap, rotulo: "WhatsApp", icone: <MessageCircle className="size-6" />, fora: true },
+    tel && { href: tel, rotulo: "Ligar", icone: <Phone className="size-6" />, fora: false },
+    mapa && { href: mapa, rotulo: "Mapa", icone: <MapPin className="size-6" />, fora: true },
+    insta && { href: insta, rotulo: "Instagram", icone: <AtSign className="size-6" />, fora: true },
+  ].filter(Boolean) as { href: string; rotulo: string; icone: React.ReactNode; fora: boolean }[];
 
   return (
-    <div className="min-h-dvh bg-fundo text-texto">
-      {/* ---------- topo ---------- */}
-      <header className="bg-verde text-creme">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-10 text-center sm:py-14">
-          <img src="/logo-deu-sede.webp" alt={info.nome} className="h-24 w-auto sm:h-28" />
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{info.nome}</h1>
-          {info.slogan && <p className="max-w-xl text-base text-creme/85 sm:text-lg">{info.slogan}</p>}
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {zap && (
-              <a href={zap} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-xl bg-amarelo px-5 font-bold text-verde shadow-sm hover:brightness-95">
-                <MessageCircle className="size-5" /> Chamar no WhatsApp
-              </a>
-            )}
-            {info.telefone && (
-              <a href={`tel:${info.telefone.replace(/[^\d+]/g, "")}`} className="inline-flex h-12 items-center gap-2 rounded-xl border border-creme/40 px-5 font-semibold hover:bg-creme/10">
-                <Phone className="size-5" /> Ligar
-              </a>
-            )}
-            {mapa && (
-              <a href={mapa} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-xl border border-creme/40 px-5 font-semibold hover:bg-creme/10">
-                <MapPin className="size-5" /> Como chegar
-              </a>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:py-10">
-        {/* ---------- contato ---------- */}
-        <section aria-label="Contato" className="grid gap-3 sm:grid-cols-3">
-          {info.endereco && (
-            <CartaoInfo icone={<MapPin className="size-5" />} titulo="Endereço" link={mapa}>
-              {info.endereco}
-            </CartaoInfo>
-          )}
+    <div className="min-h-dvh bg-[#0f1712]">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-fundo text-texto shadow-2xl">
+        {/* ---------- topo ---------- */}
+        <header className="bg-verde px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-6 text-center text-creme">
+          <img src="/logo-deu-sede.webp" alt={info.nome} className="mx-auto h-20 w-auto" />
+          <h1 className="sr-only">{info.nome}</h1>
+          {info.slogan && <p className="mt-3 text-base text-creme/90">{info.slogan}</p>}
           {info.horario && (
-            <CartaoInfo icone={<Clock className="size-5" />} titulo="Horário">
-              {info.horario}
-            </CartaoInfo>
+            <p className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-creme/10 px-3 py-1 text-sm">
+              <Clock className="size-4" /> {info.horario}
+            </p>
           )}
-          {(info.whatsapp || info.telefone || insta) && (
-            <CartaoInfo icone={<MessageCircle className="size-5" />} titulo="Fale com a gente">
-              <span className="grid gap-1">
-                {info.whatsapp && zap && (
-                  <a href={zap} target="_blank" rel="noopener noreferrer" className="font-semibold text-verde underline">
-                    WhatsApp
-                  </a>
-                )}
-                {info.telefone && <a href={`tel:${info.telefone.replace(/[^\d+]/g, "")}`} className="text-verde underline">{info.telefone}</a>}
-                {insta && (
-                  <a href={insta} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-verde underline">
-                    <AtSign className="size-4" /> {info.instagram}
-                  </a>
-                )}
-              </span>
-            </CartaoInfo>
-          )}
-        </section>
+        </header>
 
-        {info.sobre && (
-          <section aria-labelledby="sobre" className="rounded-2xl border border-linha bg-superficie p-5 sm:p-6">
-            <h2 id="sobre" className="mb-2 text-xl font-bold text-verde">Quem somos</h2>
-            <p className="whitespace-pre-line text-texto-suave">{info.sobre}</p>
-          </section>
+        {/* ---------- atalhos: botões grandes para o dedo ---------- */}
+        {atalhos.length > 0 && (
+          <nav aria-label="Contato" className={cn("-mt-px grid gap-2 bg-verde px-4 pb-5", atalhos.length >= 4 ? "grid-cols-4" : atalhos.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+            {atalhos.map((a) => (
+              <a
+                key={a.rotulo}
+                href={a.href}
+                {...(a.fora ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl bg-creme/10 px-1 text-xs font-semibold text-creme active:bg-creme/20"
+              >
+                <span className="flex size-10 items-center justify-center rounded-full bg-amarelo text-verde">{a.icone}</span>
+                {a.rotulo}
+              </a>
+            ))}
+          </nav>
         )}
 
-        {/* ---------- produtos ---------- */}
-        {info.mostrar_produtos && produtos.length > 0 && (
-          <section aria-labelledby="produtos" className="grid gap-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <main className="flex flex-1 flex-col gap-5 px-4 py-5 pb-28">
+          {info.endereco && (
+            <a href={mapa || undefined} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl border border-linha bg-superficie p-4 active:bg-offwhite">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amarelo/25 text-verde">
+                <MapPin className="size-5" />
+              </span>
+              <span className="min-w-0 text-sm">
+                <span className="block font-bold text-verde">Endereço</span>
+                <span className="block text-texto-suave">{info.endereco}</span>
+              </span>
+            </a>
+          )}
+
+          {info.sobre && (
+            <section aria-labelledby="sobre" className="rounded-2xl border border-linha bg-superficie p-4">
+              <h2 id="sobre" className="mb-1 text-lg font-bold text-verde">Quem somos</h2>
+              <p className="text-[15px] whitespace-pre-line text-texto-suave">{info.sobre}</p>
+            </section>
+          )}
+
+          {/* ---------- produtos ---------- */}
+          {info.mostrar_produtos && produtos.length > 0 && (
+            <section aria-labelledby="produtos" className="flex flex-col gap-3">
               <div>
                 <h2 id="produtos" className="text-2xl font-bold text-verde">Nossos produtos</h2>
                 {!info.mostrar_precos && <p className="text-sm text-texto-suave">Toque em “Solicitar valor” e a gente responde no WhatsApp.</p>}
               </div>
-              <label className="relative sm:w-72">
-                <span className="sr-only">Procurar produto</span>
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-texto-suave" />
-                <input
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Procurar produto"
-                  className="h-11 w-full rounded-xl border border-linha bg-superficie pr-3 pl-9 text-base outline-none focus:border-verde"
-                />
-              </label>
-            </div>
-            {categorias.length > 1 && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Categorias">
-                {[null, ...categorias].map((c) => (
-                  <button
-                    key={c ?? "todas"}
-                    type="button"
-                    aria-pressed={categoria === c}
-                    onClick={() => setCategoria(c)}
-                    className={cn("h-9 rounded-full border px-4 text-sm font-medium", categoria === c ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde hover:bg-offwhite")}
-                  >
-                    {c ?? "Todas"}
-                  </button>
-                ))}
+              {/* busca e categorias grudam no topo enquanto desce a lista */}
+              <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 bg-fundo/95 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 backdrop-blur">
+                <label className="relative">
+                  <span className="sr-only">Procurar produto</span>
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-texto-suave" />
+                  <input
+                    type="search"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Procurar produto"
+                    enterKeyHint="search"
+                    className="h-12 w-full rounded-xl border border-linha bg-superficie pr-3 pl-10 text-base outline-none focus:border-verde"
+                  />
+                </label>
+                {categorias.length > 1 && (
+                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Categorias">
+                    {[null, ...categorias].map((c) => (
+                      <button
+                        key={c ?? "todas"}
+                        type="button"
+                        aria-pressed={categoria === c}
+                        onClick={() => setCategoria(c)}
+                        className={cn("h-10 shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap", categoria === c ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+                      >
+                        {c ?? "Todas"}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            {visiveis.length === 0 && <p className="text-texto-suave">Nenhum produto encontrado.</p>}
-            {visiveis.map((g) => (
-              <div key={g.categoria} className="grid gap-2">
-                <h3 className="text-sm font-bold tracking-wider text-marrom uppercase">{g.categoria}</h3>
-                <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {g.produtos.map((p) => (
-                    <ItemProduto key={p.id} p={p} info={info} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
-        )}
-      </main>
+              {visiveis.length === 0 && <p className="py-6 text-center text-texto-suave">Nenhum produto encontrado.</p>}
+              {visiveis.map((g) => (
+                <div key={g.categoria} className="flex flex-col gap-2">
+                  <h3 className="text-xs font-bold tracking-wider text-marrom uppercase">{g.categoria}</h3>
+                  <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie">
+                    {g.produtos.map((p) => (
+                      <ItemProduto key={p.id} p={p} info={info} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
 
-      <footer className="border-t border-linha bg-superficie">
-        <div className="mx-auto grid max-w-5xl gap-1 px-4 py-6 text-center text-xs text-texto-suave">
-          <p className="font-semibold">Venda de bebidas alcoólicas proibida para menores de 18 anos. Beba com moderação.</p>
-          {info.mostrar_precos && <p>Preços sujeitos a alteração sem aviso.</p>}
-          <p>© {new Date().getFullYear()} {info.nome}</p>
-        </div>
-      </footer>
-    </div>
-  );
-}
+          <footer className="mt-auto pt-4 text-center text-xs text-texto-suave">
+            <p className="font-semibold">Venda de bebidas alcoólicas proibida para menores de 18 anos. Beba com moderação.</p>
+            {info.mostrar_precos && <p className="mt-1">Preços sujeitos a alteração sem aviso.</p>}
+            <p className="mt-1">© {new Date().getFullYear()} {info.nome}</p>
+          </footer>
+        </main>
 
-function CartaoInfo({ icone, titulo, link, children }: { icone: React.ReactNode; titulo: string; link?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-3 rounded-2xl border border-linha bg-superficie p-4">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amarelo/25 text-verde">{icone}</span>
-      <div className="min-w-0 text-sm">
-        <p className="font-bold text-verde">{titulo}</p>
-        {link ? (
-          <a href={link} target="_blank" rel="noopener noreferrer" className="whitespace-pre-line text-texto-suave underline">
-            {children}
-          </a>
-        ) : (
-          <div className="whitespace-pre-line text-texto-suave">{children}</div>
+        {/* ---------- WhatsApp sempre à mão ---------- */}
+        {zap && (
+          <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md bg-gradient-to-t from-fundo via-fundo/95 to-transparent px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+            <a href={zap} target="_blank" rel="noopener noreferrer" className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-amarelo text-lg font-bold text-verde shadow-lg active:brightness-95">
+              <MessageCircle className="size-6" /> Chamar no WhatsApp
+            </a>
+          </div>
         )}
       </div>
     </div>
@@ -209,10 +197,10 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
   const temPreco = info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
   const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-linha bg-superficie p-3">
+    <li className="flex min-h-16 items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
-        <p className="font-semibold leading-tight text-verde">{p.nome}</p>
-        {!p.disponivel && <p className="text-xs font-medium text-perigo">Em falta no momento</p>}
+        <p className="text-[15px] leading-tight font-semibold text-verde">{p.nome}</p>
+        {!p.disponivel && <p className="mt-0.5 text-xs font-medium text-perigo">Em falta no momento</p>}
       </div>
       {temPreco ? (
         <div className="shrink-0 text-right">
@@ -224,7 +212,13 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
           )}
         </div>
       ) : pedir ? (
-        <a href={pedir} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-verde px-3 text-sm font-semibold text-creme hover:opacity-90">
+        <a
+          href={pedir}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Solicitar valor de ${p.nome}`}
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-verde px-3 text-sm font-semibold text-creme active:opacity-90"
+        >
           <MessageCircle className="size-4" /> Solicitar valor
         </a>
       ) : (
