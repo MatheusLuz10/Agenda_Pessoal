@@ -51,6 +51,9 @@ function Editor({ inicial }: { inicial: Config }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // o que está gravado no banco: a barra "Salvar" aparece quando a tela difere
+  const [salvo, setSalvo] = useState<Config>(inicial);
+  const mudou = JSON.stringify({ ...c, categorias: null }) !== JSON.stringify({ ...salvo, categorias: null });
   const [qr, setQr] = useState("");
   const [copiado, setCopiado] = useState(false);
   const url = `${window.location.origin}/contato`;
@@ -68,6 +71,7 @@ function Editor({ inicial }: { inicial: Config }) {
     setSalvando(true);
     try {
       await executar("site_salvar", { ...c, categorias: undefined, quem: operador?.nome });
+      setSalvo(c);
       setAviso(c.publicado ? "Site salvo e no ar." : "Salvo. O site está desligado (o cliente vê “Página em construção”).");
     } catch (e) {
       setErro((e as Error).message);
@@ -127,13 +131,20 @@ function Editor({ inicial }: { inicial: Config }) {
           </Card>
         )}
 
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
-        {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void salvar()} disabled={salvando}>
-            <Save className="size-4" /> {salvando ? "Salvando…" : "Salvar site"}
-          </Button>
-          {inicial.atualizado_por && <span className="text-xs text-texto-suave">Última mudança: {inicial.atualizado_por}, {dataHoraBR(inicial.atualizado_em ?? "")}</span>}
+        {/* barra que gruda embaixo da tela enquanto houver mudança sem salvar */}
+        <div className={`grid gap-2 ${mudou || erro ? "sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-1 rounded-2xl border-2 border-ouro bg-superficie p-3 shadow-lg lg:bottom-4" : ""}`}>
+          {erro && <Aviso tom="erro">{erro}</Aviso>}
+          {aviso && !mudou && <Aviso tom="sucesso">{aviso}</Aviso>}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={() => void salvar()} disabled={salvando}>
+              <Save className="size-4" /> {salvando ? "Salvando…" : "Salvar site"}
+            </Button>
+            {mudou ? (
+              <span className="text-sm font-semibold text-marrom">Mudanças ainda não salvas: aperte “Salvar site”.</span>
+            ) : (
+              inicial.atualizado_por && <span className="text-xs text-texto-suave">Última mudança: {inicial.atualizado_por}, {dataHoraBR(inicial.atualizado_em ?? "")}</span>
+            )}
+          </div>
         </div>
         {c.mostrar_produtos && <FotosProdutos />}
       </div>
@@ -171,7 +182,7 @@ function Editor({ inicial }: { inicial: Config }) {
             </a>
           </>
         )}
-        <p className="text-xs text-texto-suave">Salve antes de abrir o site para ver as mudanças.</p>
+        <p className={`text-xs ${mudou ? "font-semibold text-marrom" : "text-texto-suave"}`}>{mudou ? "Há mudanças sem salvar: o site ainda mostra a versão antiga." : salvo.publicado ? "O site está no ar." : "O site está desligado: o cliente vê “Página em construção”."}</p>
       </Card>
     </div>
   );
