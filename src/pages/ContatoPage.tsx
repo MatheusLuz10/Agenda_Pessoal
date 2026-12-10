@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { AtSign, Clock, MapPin, MessageCircle, Phone, Search } from "lucide-react";
+import { AtSign, Clock, GlassWater, MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
-import { agruparProdutosSite, linkMapa, linkWhatsapp, mensagemValor, type InfoSite, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
+import { agruparProdutosSite, infoProduto, linkMapa, linkWhatsapp, mensagemValor, type InfoSite, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
 import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 
@@ -197,34 +198,49 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
 function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
   const temPreco = info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
   const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
+  const foto = urlFotoSite(p.foto);
+  const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
+  const detalhes = infoProduto(p, embalagem);
   return (
-    <li className="flex min-h-16 items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-[15px] leading-tight font-semibold text-verde">{p.nome}</p>
-        {!p.disponivel && <p className="mt-0.5 text-xs font-medium text-perigo">Em falta no momento</p>}
-      </div>
-      {temPreco ? (
-        <div className="shrink-0 text-right">
-          {p.preco !== null && <p className="text-lg font-black text-verde tabular-nums">{moeda(p.preco)}</p>}
-          {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
-            <p className="text-xs text-texto-suave tabular-nums">
-              {descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem)}: {moeda(p.preco_embalagem)}
-            </p>
-          )}
+    <li className="flex gap-3 p-3">
+      {/* foto do produto (ou um desenho, se ainda não tem) */}
+      <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-linha bg-white">
+        {foto ? (
+          <img src={foto} alt={p.nome} loading="lazy" decoding="async" className="size-full object-contain" />
+        ) : (
+          <GlassWater className="size-8 text-linha" aria-hidden />
+        )}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[15px] leading-tight font-semibold text-verde">{p.nome}</p>
+          {detalhes && <p className="mt-0.5 text-xs text-texto-suave">{detalhes}</p>}
+          {p.info && <p className="mt-0.5 text-xs text-texto-suave">{p.info}</p>}
+          {!p.disponivel && <p className="mt-0.5 text-xs font-medium text-perigo">Em falta no momento</p>}
         </div>
-      ) : pedir ? (
-        <a
-          href={pedir}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Solicitar valor de ${p.nome}`}
-          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-verde px-3 text-sm font-semibold text-creme active:opacity-90"
-        >
-          <MessageCircle className="size-4" /> Solicitar valor
-        </a>
-      ) : (
-        <span className="shrink-0 text-xs text-texto-suave">Consulte</span>
-      )}
+        {temPreco ? (
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            {p.preco !== null && <span className="text-lg font-black text-verde tabular-nums">{moeda(p.preco)}</span>}
+            {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
+              <span className="text-xs text-texto-suave tabular-nums">
+                {embalagem}: {moeda(p.preco_embalagem)}
+              </span>
+            )}
+          </div>
+        ) : pedir ? (
+          <a
+            href={pedir}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Solicitar valor de ${p.nome}`}
+            className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl bg-verde px-3 text-sm font-semibold text-creme active:opacity-90"
+          >
+            <MessageCircle className="size-4" /> Solicitar valor
+          </a>
+        ) : (
+          <span className="text-xs text-texto-suave">Consulte</span>
+        )}
+      </div>
     </li>
   );
 }

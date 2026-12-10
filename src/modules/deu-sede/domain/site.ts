@@ -25,7 +25,29 @@ export interface ProdutoSite {
   tipo_embalagem: string;
   unidades_por_embalagem: number;
   disponivel: boolean;
+  /** 0082: foto (caminho na pasta pública), texto curto, marca e volume */
+  foto?: string | null;
+  info?: string | null;
+  marca?: string | null;
+  volume?: number | null;
+  unidade_medida?: string | null;
 }
+
+/** Linha de informações do produto: "Skol · 350 ml · Caixa c/ 12". */
+export function infoProduto(p: Pick<ProdutoSite, "nome" | "marca" | "volume" | "unidade_medida">, embalagem?: string): string {
+  const partes: string[] = [];
+  if (p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase())) partes.push(p.marca);
+  if (p.volume && p.unidade_medida && p.unidade_medida !== "un") {
+    const v = `${String(Number(p.volume)).replace(".", ",")} ${p.unidade_medida === "l" ? "L" : p.unidade_medida}`;
+    if (!p.nome.toLowerCase().replace(/\s+/g, "").includes(v.toLowerCase().replace(/\s+/g, ""))) partes.push(v);
+  }
+  if (embalagem) partes.push(embalagem);
+  return partes.join(" · ");
+}
+
+/** Busca de imagens do produto (para o ADM achar uma foto de referência). */
+export const linkProcurarFoto = (p: { nome: string; marca?: string | null }) =>
+  `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([p.nome, p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase()) ? p.marca : ""].filter(Boolean).join(" "))}`;
 
 export type RespostaSite = { publicado: false } | { publicado: true; info: InfoSite; produtos: ProdutoSite[] };
 

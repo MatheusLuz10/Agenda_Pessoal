@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparProdutosSite, linkMapa, linkWhatsapp, numeroWhatsapp, type ProdutoSite } from "@/modules/deu-sede/domain/site";
+import { agruparProdutosSite, infoProduto, linkMapa, linkProcurarFoto, linkWhatsapp, numeroWhatsapp, type ProdutoSite } from "@/modules/deu-sede/domain/site";
 
 const p = (nome: string, categoria: string): ProdutoSite => ({ id: nome, nome, categoria, preco: null, preco_embalagem: null, tipo_embalagem: "caixa", unidades_por_embalagem: 1, disponivel: true });
 
@@ -19,5 +19,11 @@ describe("site para os clientes", () => {
     const g = agruparProdutosSite([p("Água Mineral", "Águas"), p("Cerveja Lata", "Cervejas"), p("Água com gás", "Águas")]);
     expect(g.map((x) => [x.categoria, x.produtos.length])).toEqual([["Águas", 2], ["Cervejas", 1]]);
     expect(agruparProdutosSite([p("Água Mineral", "Águas"), p("Cerveja Lata", "Cervejas")], "agua")[0].produtos[0].nome).toBe("Água Mineral");
+  });
+  it("informações do produto sem repetir o nome", () => {
+    expect(infoProduto({ nome: "Cerveja Lata", marca: "Skol", volume: 350, unidade_medida: "ml" }, "Caixa c/ 12")).toBe("Skol · 350 ml · Caixa c/ 12");
+    expect(infoProduto({ nome: "Skol Lata 350 ml", marca: "Skol", volume: 350, unidade_medida: "ml" })).toBe("");
+    expect(infoProduto({ nome: "Água", marca: null, volume: 1.5, unidade_medida: "l" })).toBe("1,5 L");
+    expect(linkProcurarFoto({ nome: "Cerveja Lata", marca: "Skol" })).toContain("q=Cerveja%20Lata%20Skol");
   });
 });

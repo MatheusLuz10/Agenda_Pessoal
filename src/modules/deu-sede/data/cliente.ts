@@ -140,6 +140,8 @@ export type FuncaoRPC =
   | "braseiro_nota_cancelar"
   | "site_config"
   | "site_salvar"
+  | "site_produtos_listar"
+  | "site_produto_salvar"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -230,6 +232,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_nota_cancelar: "0079_braseiro_notas_gasto.sql",
   site_config: "0081_site_clientes.sql",
   site_salvar: "0081_site_clientes.sql",
+  site_produtos_listar: "0082_site_fotos_produtos.sql",
+  site_produto_salvar: "0082_site_fotos_produtos.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -435,6 +439,7 @@ function lerOperadoresOffline(): Record<string, unknown> {
 const ESCRITAS = new Set<string>([
   // site para os clientes (0081): grava só com internet
   "site_salvar",
+  "site_produto_salvar",
   // contas pessoais (0044): nunca ficam guardadas no aparelho (nem a leitura)
   "cpe_dados",
   "cpe_salvar_lancamento",

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Copy, ExternalLink, Globe, Save } from "lucide-react";
+import { Camera, Copy, ExternalLink, GlassWater, Globe, ImageOff, Save, Search } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Campo, Input, Interruptor } from "@/modules/deu-sede/components/ui/input";
-import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
+import { executar, recarregarConsulta, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { infoProduto, linkProcurarFoto, linkWhatsapp } from "@/modules/deu-sede/domain/site";
+import { apagarFotoSite, enviarFotoSite, urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
+import { descreverEmbalagem } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { dataHoraBR } from "@/modules/deu-sede/domain/formatos";
 
@@ -133,6 +135,7 @@ function Editor({ inicial }: { inicial: Config }) {
           </Button>
           {inicial.atualizado_por && <span className="text-xs text-texto-suave">Última mudança: {inicial.atualizado_por}, {dataHoraBR(inicial.atualizado_em ?? "")}</span>}
         </div>
+        {c.mostrar_produtos && <FotosProdutos />}
       </div>
 
       <Card className="grid gap-3 p-4 lg:sticky lg:top-4">
@@ -171,5 +174,143 @@ function Editor({ inicial }: { inicial: Config }) {
         <p className="text-xs text-texto-suave">Salve antes de abrir o site para ver as mudanças.</p>
       </Card>
     </div>
+  );
+}
+
+// ---------- FOTOS E INFORMAÇÕES DOS PRODUTOS (0082)
+interface ProdutoDoSite {
+  produto_id: string;
+  nome: string;
+  categoria: string;
+  marca: string | null;
+  volume: number | null;
+  unidade_medida: string | null;
+  tipo_embalagem: string;
+  unidades_por_embalagem: number;
+  foto: string | null;
+  info: string;
+  no_site: boolean;
+}
+
+function FotosProdutos() {
+  const { dados, erro } = useConsulta<ProdutoDoSite[]>("site_produtos_listar", {});
+  const [busca, setBusca] = useState("");
+  const [semFoto, setSemFoto] = useState(false);
+  if (erro) return <Aviso tom="erro">{erro}</Aviso>;
+  if (!dados) return <Carregando />;
+  const doSite = dados.filter((p) => p.no_site);
+  const b = busca.trim().toLowerCase();
+  const lista = doSite.filter((p) => (!semFoto || !p.foto) && (!b || `${p.nome} ${p.marca ?? ""} ${p.categoria}`.toLowerCase().includes(b)));
+  const comFoto = doSite.filter((p) => p.foto).length;
+  return (
+    <Card className="grid gap-3 p-4">
+      <div>
+        <p className="font-semibold text-verde">Fotos e informações dos produtos</p>
+        <p className="text-sm text-texto-suave">
+          {comFoto} de {doSite.length} com foto. “Procurar foto” abre a busca de imagens do produto: salve a foto no aparelho e toque em “Enviar foto”. Use foto sua, do fornecedor ou do fabricante.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar produto" aria-label="Procurar produto" className="h-10 max-w-xs" />
+        <Interruptor ligado={semFoto} aoMudar={setSemFoto} rotulo="Só os sem foto" />
+      </div>
+      <ul className="grid gap-2">
+        {lista.map((p) => (
+          <LinhaFoto key={p.produto_id} p={p} />
+        ))}
+        {lista.length === 0 && <li className="text-sm text-texto-suave">Nenhum produto.</li>}
+      </ul>
+    </Card>
+  );
+}
+
+function LinhaFoto({ p }: { p: ProdutoDoSite }) {
+  const { operador } = useSenha();
+  const [info, setInfo] = useState(p.info);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
+  const detalhes = infoProduto(p, embalagem);
+  const foto = urlFotoSite(p.foto);
+
+  async function salvar(mudanca: { foto?: string | null; info?: string }, rotulo: string) {
+    setErro(null);
+    setOcupado(rotulo);
+    try {
+      const r = await executar<{ anterior: string | null }>("site_produto_salvar", { produto_id: p.produto_id, quem: operador?.nome, ...mudanca });
+      await apagarFotoSite(r?.anterior);
+      recarregarConsulta("site_produtos_listar");
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function enviar(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setErro(null);
+    setOcupado("Enviando foto…");
+    let caminho: string;
+    try {
+      caminho = await enviarFotoSite(arquivo);
+    } catch (e) {
+      setOcupado(null);
+      return setErro((e as Error).message);
+    }
+    await salvar({ foto: caminho }, "Enviando foto…");
+  }
+
+  return (
+    <li className="flex flex-col gap-3 rounded-xl border border-linha p-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-linha bg-white">
+          {foto ? <img src={foto} alt={p.nome} className="size-full object-contain" loading="lazy" /> : <GlassWater className="size-7 text-linha" aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-tight text-verde">{p.nome}</p>
+          <p className="text-xs text-texto-suave">{[p.categoria, detalhes].filter(Boolean).join(" · ")}</p>
+          <Input
+            value={info}
+            maxLength={200}
+            onChange={(e) => setInfo(e.target.value)}
+            onBlur={() => info.trim() !== p.info && void salvar({ info }, "Salvando…")}
+            placeholder="Informações no site (opcional). Ex.: Gelada, pronta para beber"
+            aria-label={`Informações de ${p.nome} no site`}
+            className="mt-1.5 h-9 text-sm"
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 sm:w-44 sm:flex-col">
+        <a
+          href={linkProcurarFoto(p)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-linha px-3 text-sm font-medium text-verde hover:bg-offwhite"
+        >
+          <Search className="size-4" /> Procurar foto
+        </a>
+        <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-verde px-3 text-sm font-medium text-creme hover:opacity-90 has-[:disabled]:opacity-50">
+          <Camera className="size-4" /> {ocupado ?? (p.foto ? "Trocar foto" : "Enviar foto")}
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={!!ocupado}
+            aria-label={`Enviar foto de ${p.nome}`}
+            onChange={(e) => {
+              void enviar(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {p.foto && (
+          <button type="button" disabled={!!ocupado} onClick={() => void salvar({ foto: null }, "Tirando…")} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium text-texto-suave hover:text-perigo">
+            <ImageOff className="size-4" /> Tirar foto
+          </button>
+        )}
+      </div>
+      {erro && <p className="text-sm text-perigo sm:basis-full">{erro}</p>}
+    </li>
   );
 }

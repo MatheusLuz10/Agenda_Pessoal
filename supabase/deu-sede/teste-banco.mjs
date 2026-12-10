@@ -2615,5 +2615,35 @@ console.log("\n84) SITE PARA OS CLIENTES (0081)");
   await asSuper();
 }
 
+console.log("\n85) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0082)");
+{
+  const site = async () => (await db.query("select public.deusede_site_cliente() as r")).rows[0].r;
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: false, categorias_ocultas: [] });
+  const lista = await rpcOk("ADM lista os produtos do site", "site_produtos_listar", {});
+  const alvo = lista?.find((x) => x.no_site);
+  alvo ? pass("lista traz produto que vai para o site") : bad("lista sem produto");
+  const antes = await one("select count(*)::int n, sum(length(nome))::int t from produtos");
+  const r1 = await rpcOk("põe foto e informação", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "abc-123/foto.webp", info: "Gelada, pronta para beber", quem: "Matheus" });
+  r1?.anterior == null ? pass("primeira foto: nada para apagar") : bad("anterior", JSON.stringify(r1));
+  const r2 = await rpcOk("troca a foto", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "def-456/nova.webp" });
+  r2?.anterior === "abc-123/foto.webp" && r2.info === "Gelada, pronta para beber" ? pass("troca devolve a foto antiga e mantém a informação") : bad("troca", JSON.stringify(r2));
+  await rpcErr("foto com caminho estranho barrada", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "../../x.png" }, /Foto inválida/);
+  const depois = await one("select count(*)::int n, sum(length(nome))::int t from produtos");
+  antes.n === depois.n && antes.t === depois.t ? pass("cadastro de produtos intacto") : bad("produtos mudaram");
+  await as(LEITOR);
+  await rpcErr("leitor não põe foto", "site_produto_salvar", { produto_id: alvo.produto_id, info: "x" }, /administrador/);
+  await as(null);
+  const s1 = await site();
+  const vis = s1.produtos.find((x) => x.id === alvo.produto_id);
+  vis?.foto === "def-456/nova.webp" && vis.info === "Gelada, pronta para beber" && "marca" in vis && "volume" in vis ? pass("visitante vê foto, informação, marca e volume") : bad("site sem foto", JSON.stringify(vis));
+  await expectErr("visitante não lê a tabela das fotos", "select * from deusede.site_produtos", /permission denied/);
+  await as(ADMIN);
+  const r3 = await rpcOk("tira a foto", "site_produto_salvar", { produto_id: alvo.produto_id, foto: null });
+  r3?.anterior === "def-456/nova.webp" && r3.foto === null ? pass("tirar devolve a foto para apagar") : bad("tirar", JSON.stringify(r3));
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
