@@ -1,0 +1,316 @@
+import { useEffect, useMemo, useState } from "react";
+import { AtSign, ChevronRight, Clock, GlassWater, MapPin, MessageCircle, Phone, Search, Sparkles } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
+import { agruparProdutosSite, infoProduto, linkMapa, linkWhatsapp, mensagemValor, type InfoSite, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
+import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
+import { cn } from "@/lib/utils";
+import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
+import { Vitrine } from "@/modules/promocoes/Vitrine";
+import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
+
+// SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
+// Os dados vêm de public.deusede_site_cliente(); o ADM edita em
+// DEU SEDE! → Site para clientes. Sem preço, cada produto tem o botão
+// "Solicitar valor" (abre o WhatsApp com a mensagem pronta).
+
+export function ContatoPage() {
+  const [dados, setDados] = useState<RespostaSite | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        if (!supabase) throw new Error("O site só funciona com o banco on-line.");
+        const { data, error } = await supabase.rpc("deusede_site_cliente");
+        if (error) throw new Error(error.message);
+        if (vivo) setDados((data ?? { publicado: false }) as RespostaSite);
+      } catch (e) {
+        if (vivo) setErro((e as Error).message);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (dados?.publicado) document.title = `${dados.info.nome} · Contato`;
+  }, [dados]);
+
+  if (erro) return <Tela><p className="text-center opacity-85">Não foi possível abrir a página agora. Tente de novo em instantes.</p></Tela>;
+  if (!dados) return <Tela><p className="text-center opacity-85">Carregando…</p></Tela>;
+  if (!dados.publicado) return <Tela><p className="text-center text-lg font-semibold">Página em construção. Volte em breve!</p></Tela>;
+  return <Site info={dados.info} produtos={dados.produtos} />;
+}
+
+// Cores fixas do site (não seguem o modo escuro do aparelho): o verde
+// escuro e o dourado das artes de promoção da DEU SEDE!.
+const C = {
+  escuro: "#001f07",
+  verde: "#0b3d17",
+  ouro: "#f0b43c",
+  amarelo: "#ffd23f",
+  creme: "#fbf6ea",
+  papel: "#f6f1e4",
+  tinta: "#13241a",
+  suave: "#5f6b62",
+  linha: "#e6dfcd",
+};
+const HEROI = `radial-gradient(120% 80% at 85% 0%, rgba(240,180,60,0.38), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(240,180,60,0.16), transparent 60%), ${C.escuro}`;
+
+function Tela({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center" style={{ background: HEROI, color: C.creme }}>
+      <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-28 w-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
+      {children}
+    </div>
+  );
+}
+
+/** Título de seção: etiqueta dourada pequena + título grande. */
+function Titulo({ id, etiqueta, children, extra }: { id: string; etiqueta: string; children: React.ReactNode; extra?: React.ReactNode }) {
+  return (
+    <div className="px-1">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: "#b07d12" }}>
+        <Sparkles className="size-3.5" /> {etiqueta}
+      </p>
+      <h2 id={id} className="mt-0.5 text-[26px] leading-tight font-black tracking-tight" style={{ color: C.tinta }}>
+        {children}
+      </h2>
+      {extra}
+    </div>
+  );
+}
+
+// Feita para o CELULAR: uma coluna só (no computador fica no meio, do
+// tamanho de um celular), botões grandes para o dedo, busca e categorias
+// grudadas no topo da lista e o WhatsApp sempre à mão embaixo.
+function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
+  const [busca, setBusca] = useState("");
+  const [categoria, setCategoria] = useState<string | null>(null);
+  const grupos = useMemo(() => agruparProdutosSite(produtos, busca), [produtos, busca]);
+  const categorias = useMemo(() => agruparProdutosSite(produtos).map((g) => g.categoria), [produtos]);
+  const visiveis = categoria ? grupos.filter((g) => g.categoria === categoria) : grupos;
+  const zap = linkWhatsapp(info.whatsapp, `Olá! Vim pelo site da ${info.nome}.`);
+  const tel = info.telefone ? `tel:${info.telefone.replace(/[^\d+]/g, "")}` : "";
+  const mapa = linkMapa(info);
+  const insta = info.instagram ? `https://instagram.com/${info.instagram}` : "";
+  const atalhos = [
+    zap && { href: zap, rotulo: "WhatsApp", icone: <MessageCircle className="size-[22px]" />, cor: "#1faa59", fora: true },
+    tel && { href: tel, rotulo: "Ligar", icone: <Phone className="size-[22px]" />, cor: C.verde, fora: false },
+    mapa && { href: mapa, rotulo: "Mapa", icone: <MapPin className="size-[22px]" />, cor: "#d7261e", fora: true },
+    insta && { href: insta, rotulo: "Instagram", icone: <AtSign className="size-[22px]" />, cor: "#c13584", fora: true },
+  ].filter(Boolean) as { href: string; rotulo: string; icone: React.ReactNode; cor: string; fora: boolean }[];
+
+  return (
+    <div className="min-h-dvh" style={{ background: "#0b120d" }}>
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col shadow-2xl" style={{ background: C.papel, color: C.tinta }}>
+        {/* ---------- topo ---------- */}
+        <header className="relative overflow-hidden rounded-b-[2.25rem] px-6 pt-[calc(env(safe-area-inset-top)+2rem)] pb-16 text-center" style={{ background: HEROI, color: C.creme }}>
+          {/* brilhos dourados de enfeite */}
+          <span aria-hidden className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl" style={{ background: C.ouro }} />
+          <img src="/logo-deu-sede.webp" alt={info.nome} className="relative mx-auto h-24 w-auto drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]" />
+          <h1 className="sr-only">{info.nome}</h1>
+          {info.slogan && <p className="relative mx-auto mt-4 max-w-xs text-lg leading-snug font-semibold">{info.slogan}</p>}
+          {info.horario && (
+            <p className="relative mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium backdrop-blur" style={{ borderColor: "rgba(240,180,60,0.45)", background: "rgba(255,255,255,0.06)" }}>
+              <Clock className="size-4" style={{ color: C.ouro }} /> {info.horario}
+            </p>
+          )}
+        </header>
+
+        {/* ---------- atalhos: cartões brancos flutuando sobre o topo ---------- */}
+        {atalhos.length > 0 && (
+          <nav aria-label="Contato" className={cn("relative z-10 -mt-11 grid gap-2.5 px-4", atalhos.length >= 4 ? "grid-cols-4" : atalhos.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+            {atalhos.map((a) => (
+              <a
+                key={a.rotulo}
+                href={a.href}
+                {...(a.fora ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl bg-white px-1 text-[12px] font-bold shadow-[0_10px_30px_-10px_rgba(0,31,7,0.35)] ring-1 transition-transform active:scale-95"
+                style={{ color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+              >
+                <span className="flex size-11 items-center justify-center rounded-full text-white shadow-md" style={{ background: a.cor }}>
+                  {a.icone}
+                </span>
+                {a.rotulo}
+              </a>
+            ))}
+          </nav>
+        )}
+
+        <main className="flex flex-1 flex-col gap-7 px-4 pt-5 pb-28">
+          {info.endereco && (
+            <a
+              href={mapa || undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
+              style={{ ["--tw-ring-color" as string]: C.linha }}
+            >
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: "#fff4d6", color: "#b07d12" }}>
+                <MapPin className="size-6" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>Onde estamos</span>
+                <span className="block text-[15px] leading-snug font-semibold" style={{ color: C.tinta }}>{info.endereco}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0" style={{ color: C.suave }} />
+            </a>
+          )}
+
+          {/* promoções: a mesma vitrine do Início do app */}
+          <section aria-labelledby="promocoes" className="-mx-4 flex flex-col gap-3">
+            <div className="px-4">
+              <Titulo id="promocoes" etiqueta="Ofertas">Combos da semana</Titulo>
+            </div>
+            <Vitrine artes={ARTES_DEU_SEDE} celular />
+          </section>
+
+          {/* ---------- produtos ---------- */}
+          {info.mostrar_produtos && produtos.length > 0 && (
+            <section aria-labelledby="produtos" className="flex flex-col gap-3">
+              <Titulo
+                id="produtos"
+                etiqueta="Cardápio de bebidas"
+                extra={!info.mostrar_precos && <p className="mt-1 text-sm" style={{ color: C.suave }}>Toque em “Solicitar valor” e a gente responde no WhatsApp.</p>}
+              >
+                Nossos produtos
+              </Titulo>
+              {/* busca e categorias grudam no topo enquanto desce a lista */}
+              <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+0.6rem)] pb-2.5 backdrop-blur-md" style={{ background: "rgba(246,241,228,0.92)" }}>
+                <label className="relative">
+                  <span className="sr-only">Procurar produto</span>
+                  <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2" style={{ color: C.suave }} />
+                  <input
+                    type="search"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Procurar bebida…"
+                    enterKeyHint="search"
+                    className="h-12 w-full rounded-full bg-white pr-4 pl-12 text-base shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
+                    style={{ color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                  />
+                </label>
+                {categorias.length > 1 && (
+                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Categorias">
+                    {[null, ...categorias].map((c) => {
+                      const ativo = categoria === c;
+                      return (
+                        <button
+                          key={c ?? "todas"}
+                          type="button"
+                          aria-pressed={ativo}
+                          onClick={() => setCategoria(c)}
+                          className="h-10 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap ring-1 transition-colors"
+                          style={ativo ? { background: C.escuro, color: C.amarelo, ["--tw-ring-color" as string]: C.escuro } : { background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                        >
+                          {c ?? "Todas"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {visiveis.length === 0 && <p className="py-8 text-center" style={{ color: C.suave }}>Nenhum produto encontrado.</p>}
+              {visiveis.map((g) => (
+                <div key={g.categoria} className="flex flex-col gap-2.5">
+                  <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide" style={{ color: C.tinta }}>
+                    <span className="h-4 w-1 rounded-full" style={{ background: C.ouro }} />
+                    {g.categoria}
+                    <span className="text-xs font-medium" style={{ color: C.suave }}>({g.produtos.length})</span>
+                  </h3>
+                  <ul className="grid grid-cols-2 gap-3">
+                    {g.produtos.map((p) => (
+                      <ItemProduto key={p.id} p={p} info={info} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
+        </main>
+
+        <footer className="px-6 pt-8 pb-[calc(env(safe-area-inset-bottom)+7rem)] text-center text-xs" style={{ background: C.escuro, color: "rgba(251,246,234,0.7)" }}>
+          <img src="/logo-deu-sede.webp" alt="" className="mx-auto mb-3 h-12 w-auto opacity-90" />
+          <p className="font-semibold" style={{ color: C.creme }}>Venda de bebidas alcoólicas proibida para menores de 18 anos.</p>
+          <p className="mt-0.5">Beba com moderação.{info.mostrar_precos && " Preços sujeitos a alteração."}</p>
+          <p className="mt-3">© {new Date().getFullYear()} {info.nome}</p>
+        </footer>
+
+        {/* ---------- WhatsApp sempre à mão ---------- */}
+        {zap && (
+          <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]" style={{ background: "linear-gradient(to top, rgba(246,241,228,1) 40%, rgba(246,241,228,0))" }}>
+            <a
+              href={zap}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-[17px] font-extrabold shadow-[0_12px_30px_-8px_rgba(0,31,7,0.55)] transition-transform active:scale-[0.98]"
+              style={{ background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`, color: C.escuro }}
+            >
+              <MessageCircle className="size-6" /> Chamar no WhatsApp
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
+  const temPreco = info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
+  const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
+  const foto = urlFotoSite(p.foto);
+  const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
+  const detalhes = infoProduto(p, embalagem);
+  return (
+    <li className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1" style={{ ["--tw-ring-color" as string]: C.linha }}>
+      {/* foto grande, quadrada (ou desenho, se ainda não tem) */}
+      <div className="relative aspect-square" style={{ background: foto ? "#fff" : `linear-gradient(160deg, ${C.creme}, #efe6cf)` }}>
+        {foto ? (
+          <img src={foto} alt={p.nome} loading="lazy" decoding="async" className="size-full object-contain p-2.5" />
+        ) : (
+          <span className="flex size-full items-center justify-center">
+            <GlassWater className="size-12" style={{ color: "#d9cba4" }} aria-hidden />
+          </span>
+        )}
+        {!p.disponivel && (
+          <span className="absolute top-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow" style={{ background: "#b3261e" }}>
+            Em falta
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-3 pt-2.5">
+        <p className="line-clamp-2 text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{p.nome}</p>
+        {detalhes && <p className="line-clamp-1 text-[11.5px]" style={{ color: C.suave }}>{detalhes}</p>}
+        {p.info && <p className="line-clamp-2 text-[11.5px] italic" style={{ color: C.suave }}>{p.info}</p>}
+        <div className="mt-auto pt-2">
+          {temPreco ? (
+            <div>
+              {p.preco !== null && <p className="text-xl font-black tabular-nums" style={{ color: C.verde }}>{moeda(p.preco)}</p>}
+              {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
+                <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: "#b07d12" }}>
+                  {embalagem}: {moeda(p.preco_embalagem)}
+                </p>
+              )}
+            </div>
+          ) : pedir ? (
+            <a
+              href={pedir}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Solicitar valor de ${p.nome}`}
+              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95"
+              style={{ background: C.escuro, color: C.amarelo }}
+            >
+              <MessageCircle className="size-4" /> Solicitar valor
+            </a>
+          ) : (
+            <span className="text-xs" style={{ color: C.suave }}>Consulte</span>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}

@@ -2291,5 +2291,66 @@ await asSuper();
   catch (e) { /já removida/.test(e.message) ? pass("rodar só a 0085 de novo avisa que a trava já saiu") : bad("0085 de novo", e.message); }
 }
 
+console.log("\n89) SITE PARA OS CLIENTES (0086)");
+{
+  const site = async () => (await db.query("select public.deusede_site_cliente() as r")).rows[0].r;
+  await as(null);
+  (await site()).publicado === false ? pass("visitante: site desligado não mostra nada") : bad("site desligado mostrou");
+  await expectErr("visitante não lê a configuração", "select deusede.site_config('{}'::jsonb)", /permission denied/);
+  await as(LEITOR);
+  await rpcErr("leitor não muda o site", "site_salvar", { nome: "X Loja" }, /administrador/);
+  await as(ADMIN);
+  const cfg = await rpcOk("ADM lê a configuração", "site_config", {});
+  Array.isArray(cfg?.categorias) && cfg.categorias.length > 0 ? pass("configuração traz as categorias") : bad("categorias");
+  await rpcErr("link do mapa sem https barrado", "site_salvar", { nome: "DEU SEDE!", mapa_link: "javascript:alert(1)" }, /https/);
+  const pv = (await one("select pr.id, pr.categoria_id, pr.preco_venda from produtos pr where pr.ativo and pr.preco_venda is not null order by pr.nome limit 1"));
+  const outraCat = cfg.categorias.find((c) => c.id !== pv.categoria_id && c.produtos > 0);
+  await rpcOk("publica sem preço", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(11) 99999-0000", instagram: "@deusede", mostrar_precos: false, categorias_ocultas: outraCat ? [outraCat.id] : [] });
+  await as(null);
+  let s1 = await site();
+  s1.publicado && s1.info.whatsapp === "11999990000" && s1.info.instagram === "deusede" ? pass("visitante vê o site (WhatsApp só números, Instagram sem @)") : bad("site publicado", JSON.stringify(s1.info));
+  s1.produtos.length > 0 && s1.produtos.every((x) => x.preco === null && x.preco_embalagem === null) ? pass("preço desligado: nenhum preço sai do banco") : bad("preço vazou", JSON.stringify(s1.produtos[0]));
+  !outraCat || !s1.produtos.some((x) => x.categoria === outraCat.nome) ? pass("categoria escondida não aparece") : bad("categoria escondida apareceu");
+  await as(ADMIN);
+  await rpcOk("liga os preços", "site_salvar", { publicado: true, nome: "DEU SEDE!", mostrar_precos: true });
+  await as(null);
+  s1 = await site();
+  s1.produtos.some((x) => x.id === pv.id && num(x.preco) === num(pv.preco_venda)) ? pass("preço ligado: mostra o preço do PDV") : bad("preço ligado");
+  await expectErr("visitante não lê a tabela do site", "select * from deusede.site_info", /permission denied/);
+  await as(ADMIN);
+  await rpcOk("desliga o site de novo", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
+console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
+{
+  const site = async () => (await db.query("select public.deusede_site_cliente() as r")).rows[0].r;
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: false, categorias_ocultas: [] });
+  const lista = await rpcOk("ADM lista os produtos do site", "site_produtos_listar", {});
+  const alvo = lista?.find((x) => x.no_site);
+  alvo ? pass("lista traz produto que vai para o site") : bad("lista sem produto");
+  const antes = await one("select count(*)::int n, sum(length(nome))::int t from produtos");
+  const r1 = await rpcOk("põe foto e informação", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "abc-123/foto.webp", info: "Gelada, pronta para beber", quem: "Matheus" });
+  r1?.anterior == null ? pass("primeira foto: nada para apagar") : bad("anterior", JSON.stringify(r1));
+  const r2 = await rpcOk("troca a foto", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "def-456/nova.webp" });
+  r2?.anterior === "abc-123/foto.webp" && r2.info === "Gelada, pronta para beber" ? pass("troca devolve a foto antiga e mantém a informação") : bad("troca", JSON.stringify(r2));
+  await rpcErr("foto com caminho estranho barrada", "site_produto_salvar", { produto_id: alvo.produto_id, foto: "../../x.png" }, /Foto inválida/);
+  const depois = await one("select count(*)::int n, sum(length(nome))::int t from produtos");
+  antes.n === depois.n && antes.t === depois.t ? pass("cadastro de produtos intacto") : bad("produtos mudaram");
+  await as(LEITOR);
+  await rpcErr("leitor não põe foto", "site_produto_salvar", { produto_id: alvo.produto_id, info: "x" }, /administrador/);
+  await as(null);
+  const s1 = await site();
+  const vis = s1.produtos.find((x) => x.id === alvo.produto_id);
+  vis?.foto === "def-456/nova.webp" && vis.info === "Gelada, pronta para beber" && "marca" in vis && "volume" in vis ? pass("visitante vê foto, informação, marca e volume") : bad("site sem foto", JSON.stringify(vis));
+  await expectErr("visitante não lê a tabela das fotos", "select * from deusede.site_produtos", /permission denied/);
+  await as(ADMIN);
+  const r3 = await rpcOk("tira a foto", "site_produto_salvar", { produto_id: alvo.produto_id, foto: null });
+  r3?.anterior === "def-456/nova.webp" && r3.foto === null ? pass("tirar devolve a foto para apagar") : bad("tirar", JSON.stringify(r3));
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

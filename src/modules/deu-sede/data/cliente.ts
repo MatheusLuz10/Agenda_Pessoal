@@ -104,6 +104,10 @@ export type FuncaoRPC =
   | "braseiro_vendas_churrasquinho"
   | "braseiro_nota_lancar"
   | "braseiro_nota_cancelar"
+  | "site_config"
+  | "site_salvar"
+  | "site_produtos_listar"
+  | "site_produto_salvar"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -187,6 +191,10 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   braseiro_vendas_churrasquinho: "0077_churrasquinho.sql",
   braseiro_nota_lancar: "0081_braseiro_notas_gasto.sql",
   braseiro_nota_cancelar: "0081_braseiro_notas_gasto.sql",
+  site_config: "0086_site_clientes.sql",
+  site_salvar: "0086_site_clientes.sql",
+  site_produtos_listar: "0087_site_fotos_produtos.sql",
+  site_produto_salvar: "0087_site_fotos_produtos.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -361,6 +369,9 @@ function lerOperadoresOffline(): Record<string, unknown> {
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
+  // site para os clientes (0086): grava só com internet
+  "site_salvar",
+  "site_produto_salvar",
   // contas pessoais (0044): nunca ficam guardadas no aparelho (nem a leitura)
   "cpe_dados",
   "cpe_salvar_lancamento",

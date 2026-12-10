@@ -14,6 +14,8 @@ import { telaSobDemanda } from "@/lib/telaSobDemanda";
 const InicioPage = telaSobDemanda(() => import("@/modules/promocoes/InicioPage"), "InicioPage");
 const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"), "PdvPage");
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
+// site para os clientes (0086): público, sem login
+const ContatoPage = telaSobDemanda(() => import("@/pages/ContatoPage"), "ContatoPage");
 
 // Abas do app: Início (promoções do BRASEIRO e da DEU SEDE!), ADM - DEU
 // SEDE! (compras, estoque, financeiro...), PDV e BRASEIRO.
@@ -44,6 +46,8 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            {/* site para os clientes (página de contato): aberto, sem login */}
+            <Route path="/contato" element={<ContatoPage />} />
             {/* o Braseiro não tem mais cardápio para o cliente: o link antigo volta ao início */}
             <Route path="/cardapio" element={<Navigate to="/" replace />} />
             {/* as entregas do Braseiro (0074) saíram do app: os links antigos voltam ao início */}

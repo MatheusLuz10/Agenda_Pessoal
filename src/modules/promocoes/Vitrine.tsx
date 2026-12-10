@@ -14,7 +14,7 @@ export interface ArteVitrine {
  * menores e mais apagadas, sem fundo. Passa sozinha; tocar numa lateral,
  * nas setas ou arrastar troca. Para ao passar o mouse ou no botão de pausa.
  */
-export function Vitrine({ artes, intervalo = 5000 }: { artes: ArteVitrine[]; intervalo?: number }) {
+export function Vitrine({ artes, intervalo = 5000, celular = false }: { artes: ArteVitrine[]; intervalo?: number; /** sempre do tamanho de celular (site para os clientes) */ celular?: boolean }) {
   const [atual, setAtual] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [sobre, setSobre] = useState(false);
@@ -43,7 +43,7 @@ export function Vitrine({ artes, intervalo = 5000 }: { artes: ArteVitrine[]; int
         toque.current = null;
       }}
     >
-      <div className="relative h-[min(66vw,360px)] overflow-hidden sm:h-[400px] lg:h-[440px]">
+      <div className={cn("relative overflow-hidden", celular ? "h-[min(66vw,290px)]" : "h-[min(66vw,360px)] sm:h-[400px] lg:h-[440px]")}>
         {artes.map((a, i) => {
           // posição em relação à do meio: -2, -1, 0, 1, 2 (dando a volta)
           let pos = i - atual;
@@ -64,7 +64,7 @@ export function Vitrine({ artes, intervalo = 5000 }: { artes: ArteVitrine[]; int
                 pos === 0 ? "cursor-default" : "cursor-pointer",
               )}
               style={{
-                transform: `translate(calc(-50% + ${pos} * min(46vw, 300px)), -50%) scale(${escala})`,
+                transform: `translate(calc(-50% + ${pos} * min(46vw, ${celular ? 190 : 300}px)), -50%) scale(${escala})`,
                 zIndex: 10 - Math.abs(pos),
                 opacity: !visivel ? 0 : pos === 0 ? 1 : Math.abs(pos) === 1 ? 0.55 : 0.25,
                 filter: pos === 0 ? "none" : "saturate(0.7)",
