@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ScanBarcode, ShoppingCart } from "lucide-react";
 import { Carrossel, type Slide } from "@/modules/promocoes/Carrossel";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
+import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 import { IconeChama } from "@/modules/braseiro/ilustracoes";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { veBraseiro } from "@/modules/deu-sede/soMatheus";
@@ -38,15 +39,8 @@ export function FotoPromocao({ src, alt }: { src: string; alt: string }) {
 // saíram). Para criar uma, siga o modelo de Promocao acima.
 const PROMOCOES: Promocao[] = [];
 
-// ARTES PRONTAS DA DEU SEDE! (combos): a foto já traz o texto e o preço, então
-// aparecem inteiras na vitrine (a do meio em destaque). Arquivos em public/promocoes/.
-const ARTES_DEU_SEDE: { id: string; rotulo: string; src: string; alt: string }[] = [
-  { id: "combo-dreher", rotulo: "Combo Dreher", src: "/promocoes/combo-dreher.webp", alt: "Combo Dreher: 1 Dreher 900 ml + 1 Baly 2 L + 3 gelos de sabor" },
-  { id: "combo-busca-brisa", rotulo: "Combo Busca Brisa", src: "/promocoes/combo-busca-brisa.webp", alt: "Combo Busca Brisa: 1 Busca Brisa 1 L + 1 Baly Tadaly 2 L + gelo azul" },
-  { id: "vodka-classica", rotulo: "Combos Vodka linha clássica", src: "/promocoes/combos-vodka-classica.webp", alt: "Combos vodka linha clássica: Rustoff ou Eternity + Baly 2 L + 3 gelos de sabor" },
-  { id: "vodka-especial", rotulo: "Combos Vodka linha especial", src: "/promocoes/combos-vodka-especial.webp", alt: "Combos vodka linha especial: Smirnoff + Baly, Monster ou Red Bull + 3 gelos de sabor" },
-  { id: "vodka-absolut", rotulo: "Combos Vodka Absolut", src: "/promocoes/combos-vodka-absolut.webp", alt: "Combos vodka linha premium: Absolut + 2 Monster ou 3 Red Bull + 3 gelos de sabor" },
-];
+// ARTES PRONTAS DA DEU SEDE! (combos): ficam em artesDeuSede.ts — a mesma
+// lista aparece aqui e no site para os clientes (/contato).
 
 
 const TEMA: Record<Marca, { fundo: string; texto: string; suave: string; preco: string; botao: string }> = {

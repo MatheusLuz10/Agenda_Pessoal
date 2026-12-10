@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { agruparProdutosSite, linkMapa, linkWhatsapp, mensagemValor, type InfoSite, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
 import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { Vitrine } from "@/modules/promocoes/Vitrine";
+import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 
 // SITE PARA OS CLIENTES (0081): página pública (sem login) em /contato.
 // Os dados vêm de public.deusede_site_cliente(); o ADM edita em
@@ -115,12 +117,11 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
             </a>
           )}
 
-          {info.sobre && (
-            <section aria-labelledby="sobre" className="rounded-2xl border border-linha bg-superficie p-4">
-              <h2 id="sobre" className="mb-1 text-lg font-bold text-verde">Quem somos</h2>
-              <p className="text-[15px] whitespace-pre-line text-texto-suave">{info.sobre}</p>
-            </section>
-          )}
+          {/* promoções: a mesma vitrine do Início do app */}
+          <section aria-labelledby="promocoes" className="-mx-4 flex flex-col gap-2">
+            <h2 id="promocoes" className="px-4 text-2xl font-bold text-verde">Promoções</h2>
+            <Vitrine artes={ARTES_DEU_SEDE} celular />
+          </section>
 
           {/* ---------- produtos ---------- */}
           {info.mostrar_produtos && produtos.length > 0 && (

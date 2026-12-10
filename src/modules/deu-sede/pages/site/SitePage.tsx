@@ -5,7 +5,7 @@ import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
-import { Campo, Input, Interruptor, Textarea } from "@/modules/deu-sede/components/ui/input";
+import { Campo, Input, Interruptor } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -101,7 +101,7 @@ function Editor({ inicial }: { inicial: Config }) {
               {(id) => <Input id={id} value={c.mapa_link} placeholder="https://maps.app.goo.gl/..." onChange={(e) => mudar({ mapa_link: e.target.value })} />}
             </Campo>
           </div>
-          <Campo rotulo="Quem somos (opcional)">{(id) => <Textarea id={id} rows={4} maxLength={1500} value={c.sobre} onChange={(e) => mudar({ sobre: e.target.value })} />}</Campo>
+          <p className="text-xs text-texto-suave">No site, abaixo do endereço, passam as mesmas artes de promoção do Início do app.</p>
         </Card>
 
         {c.mostrar_produtos && (
