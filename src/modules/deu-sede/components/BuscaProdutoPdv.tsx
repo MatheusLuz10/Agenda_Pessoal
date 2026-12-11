@@ -8,8 +8,8 @@ import { descreverPromocao, precoTabela, soCarteira, type PromocaoProduto } from
 import { cn } from "@/lib/utils";
 
 // PESQUISAR E ADICIONAR PRODUTO — o mesmo no PDV e na comanda:
-// pesquisa por nome, marca ou código; Enter adiciona (código exato ou um
-// resultado só); Esc limpa; lista do tamanho do que mostra (6 no computador,
+// pesquisa por nome, marca ou código; Enter NÃO adiciona nada (a tela acorda
+// com Enter e lançava item sem querer); adicionar só tocando no botão; Esc limpa; lista do tamanho do que mostra (6 no computador,
 // 4 no celular, sem barra de rolagem; no PDV do celular, até 40 rolando com o
 // dedo); botões Churrasquinho e Outro.
 // Quem usa coloca dentro de um bloco "relative" (a lista abre por cima).
@@ -19,7 +19,7 @@ export function BuscaProdutoPdv({
   aoAdicionar,
   aoChurrasquinho,
   aoOutro,
-  placeholder = "Pesquisar produto ou código (Enter adiciona)",
+  placeholder = "Pesquisar produto ou código",
   promocoes,
   aoAdicionarPromocao,
   listaRolavel = false,
@@ -67,16 +67,6 @@ export function BuscaProdutoPdv({
     return () => window.removeEventListener("resize", medir);
   }, [rola, aberta]);
 
-  function aoTeclarBusca(e: React.KeyboardEvent) {
-    if (e.key !== "Enter") return;
-    const codigo = (produtos ?? []).find((p) => p.codigo && p.codigo.toLowerCase() === busca.trim().toLowerCase());
-    const alvo = codigo ?? (filtrados.length === 1 ? filtrados[0] : null);
-    if (alvo) {
-      aoAdicionar(alvo, "unidade");
-      setBusca("");
-    }
-  }
-
   return (
     <>
       {/* celular e computador (coluna da direita, no PDV e na comanda): pesquisa
@@ -85,7 +75,8 @@ export function BuscaProdutoPdv({
         className="flex flex-wrap gap-2"
         onKeyDown={(e) => {
           if (e.key === "Escape") setBusca("");
-          else aoTeclarBusca(e);
+          // Enter não lança item (nem no campo, nem num botão com foco)
+          else if (e.key === "Enter") e.preventDefault();
         }}
       >
         <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1" />

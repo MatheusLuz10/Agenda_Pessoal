@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
@@ -447,7 +448,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     // Esquerda: o que o cliente está comprando (carrinho, letra grande).
     // Direita: a operação (pesquisar produto, entrega, pagamento, finalizar).
     // No celular: pesquisa, carrinho e pagamento, um embaixo do outro.
-    <div className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
+    <div onKeyDownCapture={semEnterNosBotoes} className="relative z-20 flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
       <section aria-label="Pesquisar produto" className="relative z-30 shrink-0 border-b border-linha bg-superficie px-3 py-2 sm:px-6 sm:py-3 lg:col-start-2 lg:row-start-1 lg:border-l baixa:py-2">
         <BuscaProdutoPdv
           produtos={produtos}

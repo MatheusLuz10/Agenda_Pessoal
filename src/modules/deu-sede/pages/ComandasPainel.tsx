@@ -12,6 +12,7 @@ import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
@@ -223,7 +224,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-4">
+    <div className="mx-auto grid max-w-5xl gap-4" onKeyDownCapture={semEnterNosBotoes}>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="fantasma" onClick={aoVoltar}>
           <ArrowLeft className="size-4" /> Mesas
@@ -293,14 +294,14 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
         </section>
 
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
-          {/* a mesma pesquisa do PDV: Enter adiciona, Esc limpa, Churrasquinho e Outro */}
+          {/* a mesma pesquisa do PDV: Esc limpa, Churrasquinho e Outro (Enter não lança item) */}
           <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
             <BuscaProdutoPdv
               produtos={produtos.dados}
               aoAdicionar={adicionar}
               aoChurrasquinho={() => setChurras(true)}
               aoOutro={() => setOutro(true)}
-              placeholder="Pesquisar produto ou código (Enter lança)"
+              placeholder="Pesquisar produto ou código"
               promocoes={promo.promocoes}
               aoAdicionarPromocao={adicionarPromocao}
             />
