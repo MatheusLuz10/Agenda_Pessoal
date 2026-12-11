@@ -66,8 +66,10 @@ const C = {
   creme: "#fbf6ea",
   papel: "#f6f1e4",
   tinta: "#13241a",
-  suave: "#5f6b62",
+  suave: "#4a554d",
   linha: "#e6dfcd",
+  // dourado escuro para LETRA sobre creme/branco (6:1); o "ouro" claro é só enfeite
+  dourado: "#7c5200",
 };
 const HEROI = `radial-gradient(120% 80% at 85% 0%, rgba(240,180,60,0.38), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(240,180,60,0.16), transparent 60%), ${C.escuro}`;
 
@@ -93,7 +95,7 @@ function IconeWhatsapp({ className }: { className?: string }) {
 function Titulo({ id, etiqueta, children, extra }: { id: string; etiqueta: string; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <div className="px-1">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: "#b07d12" }}>
+      <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: C.dourado }}>
         <Sparkles className="size-3.5" /> {etiqueta}
       </p>
       <h2 id={id} className="mt-0.5 text-[26px] leading-tight font-black tracking-tight" style={{ color: C.tinta }}>
@@ -170,7 +172,7 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
               className="flex items-center gap-3 rounded-2xl p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
               style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: "#fff4d6", color: "#b07d12" }}>
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: "#fff4d6", color: C.dourado }}>
                 <MapPin className="size-6" />
               </span>
               <span className="min-w-0 flex-1">
@@ -210,7 +212,7 @@ function Site({ info, produtos }: { info: InfoSite; produtos: ProdutoSite[] }) {
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Procurar bebida…"
                     enterKeyHint="search"
-                    className="h-12 w-full rounded-full pr-4 pl-12 text-base shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
+                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#5c665f] placeholder:opacity-100 shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
                     style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
                   />
                 </label>
@@ -304,14 +306,14 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 pt-2.5">
         <p className="line-clamp-2 text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{p.nome}</p>
-        {detalhes && <p className="line-clamp-1 text-[11.5px]" style={{ color: C.suave }}>{detalhes}</p>}
-        {p.info && <p className="line-clamp-2 text-[11.5px] italic" style={{ color: C.suave }}>{p.info}</p>}
+        {detalhes && <p className="line-clamp-1 text-[12.5px] font-medium" style={{ color: C.suave }}>{detalhes}</p>}
+        {p.info && <p className="line-clamp-2 text-[12.5px] italic" style={{ color: C.suave }}>{p.info}</p>}
         <div className="mt-auto pt-2">
           {temPreco ? (
             <div>
               {p.preco !== null && <p className="text-xl font-black tabular-nums" style={{ color: C.verde }}>{moeda(p.preco)}</p>}
               {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
-                <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: "#b07d12" }}>
+                <p className="text-[12.5px] font-bold tabular-nums" style={{ color: C.dourado }}>
                   {embalagem}: {moeda(p.preco_embalagem)}
                 </p>
               )}
