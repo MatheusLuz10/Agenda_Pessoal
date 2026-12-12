@@ -15,7 +15,7 @@ import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
 import { contaPartes, FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, soCarteira, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, aplicarPromocoes, linhasPromocaoCarrinho, descreverPromocao, type ItemCarrinho, type RegraDesconto, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
-import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
+import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta, type VendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
@@ -42,11 +42,12 @@ export function PdvPage() {
   const aba = atendente && abaEscolhida === "vendas" ? "vender" : abaEscolhida;
   const produtosPdv = useConsulta<ProdutoPdv[]>("pdv_produtos");
   // "Fechar e receber" da comanda: os itens vão para o carrinho do PDV
-  function receberComanda(c: Comanda) {
+  // "Receber parte": só os itens escolhidos (parte); eles saem da comanda quando a venda for concluída
+  function receberComanda(c: Comanda, parte?: { parte: { item_id: string; quantidade: number }[]; itens: Comanda["itens"] }) {
     const atual = lerVendaAberta();
     if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens da comanda?")) return;
     guardarVendaAberta({
-      carrinho: comandaParaCarrinho(c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
+      carrinho: comandaParaCarrinho(parte ? { ...c, itens: parte.itens } : c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
       desconto: "",
       descontoTipo: "valor",
       descontoLiberado: false,
@@ -59,7 +60,7 @@ export function PdvPage() {
       entrega: false,
       frete: "",
       semAutomatico: false,
-      comanda: { id: c.id, rotulo: rotuloComanda(c) },
+      comanda: { id: c.id, rotulo: rotuloComanda(c), ...(parte ? { parte: parte.parte } : {}) },
     });
     setAba("vender");
   }
@@ -152,7 +153,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [cliente, setCliente] = useState(salvo?.cliente ?? "");
   const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
   // comanda sendo recebida (fecha quando a venda for concluída)
-  const [comanda, setComanda] = useState<{ id: string; rotulo: string } | null>(salvo?.comanda ?? null);
+  const [comanda, setComanda] = useState<VendaAberta["comanda"]>(salvo?.comanda ?? null);
   // o carrinho guardado usa o preço e o estoque de agora (produto atualizado)
   const carrinho = useMemo(() => {
     const porId = new Map((produtos ?? []).map((p) => [p.produto_id, p]));
@@ -373,7 +374,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       setComprovante(venda);
       setPagarAberto(false);
       // comanda recebida: fecha agora (sem internet, vai na fila logo depois da venda)
-      if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
+      // receber parte: só tira da comanda os itens pagos (ela continua aberta com o resto)
+      if (comanda?.parte) await executar("comanda_baixar_itens", { id: comanda.id, venda_chave: chave, itens: comanda.parte }).catch(() => undefined);
+      else if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       limparVenda();
     } catch (e) {
       setErro((e as Error).message);
@@ -474,7 +477,15 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           {comanda && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
               <span>
-                Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
+                {comanda.parte ? (
+                  <>
+                    Recebendo <strong>parte</strong> da comanda <strong>{comanda.rotulo}</strong>. Ao concluir, esses itens saem da comanda e ela continua aberta com o resto.
+                  </>
+                ) : (
+                  <>
+                    Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
+                  </>
+                )}
               </span>
               {/* a comanda continua aberta na mesa, com os itens dela: só esvazia o
                   carrinho e volta para as comandas (antes os itens ficavam no carrinho
@@ -487,7 +498,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   aoIrParaComandas();
                 }}
               >
-                Não fechar a comanda
+                {comanda.parte ? "Voltar para a comanda" : "Não fechar a comanda"}
               </button>
             </div>
           )}

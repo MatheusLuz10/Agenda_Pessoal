@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Ban, Check, Minus, Pencil, Plus, Receipt, Settings2, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, HandCoins, Minus, Pencil, Plus, Receipt, Settings2, Trash2, Users, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, linhasPromocaoComanda, rotuloComanda, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, linhasPromocaoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -40,7 +40,9 @@ function usePromocoes() {
 // Lançar itens não mexe no estoque nem no caixa; "Fechar e receber" leva os
 // itens para o PDV, e a comanda fecha quando a venda for concluída.
 
-export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void }) {
+type Parte = ReturnType<typeof separarParte>;
+
+export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: Parte) => void }) {
   const lista = useConsulta<ListaComandas>("comandas_listar", {});
   // ao vivo: o que outro aparelho lança aparece aqui na hora (e confere a cada 5 s)
   useAoVivo("comandas", 5);
@@ -69,7 +71,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda) => void 
   if (lista.erro && !lista.dados) return <Aviso tom="erro">{lista.erro}</Aviso>;
   if (!lista.dados) return <Carregando />;
 
-  if (aberta) return <ComandaAberta comanda={aberta} aoVoltar={() => setAbertaId(null)} aoReceber={() => aoReceber(aberta)} />;
+  if (aberta) return <ComandaAberta comanda={aberta} aoVoltar={() => setAbertaId(null)} aoReceber={(parte) => aoReceber(aberta, parte)} />;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
@@ -168,7 +170,7 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
   );
 }
 
-function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; aoVoltar: () => void; aoReceber: () => void }) {
+function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; aoVoltar: () => void; aoReceber: (parte?: Parte) => void }) {
   const promo = usePromocoes();
   const produtos = { dados: promo.produtos };
   const contas = promo.calcular(c);
@@ -177,6 +179,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
   const [cancelando, setCancelando] = useState(false);
   const [outro, setOutro] = useState(false);
   const [churras, setChurras] = useState(false);
+  const [parte, setParte] = useState(false);
 
   async function lancar(itens: object[]) {
     setErro(null);
@@ -306,10 +309,15 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
               aoAdicionarPromocao={adicionarPromocao}
             />
           </div>
-          <Button size="lg" disabled={c.itens.length === 0} onClick={aoReceber}>
+          <Button size="lg" disabled={c.itens.length === 0} onClick={() => aoReceber()}>
             <Receipt className="size-5" /> Fechar e receber · {moeda(contas.total)}
           </Button>
           <p className="text-xs text-texto-suave">Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.</p>
+          {/* mesa que divide: cada um paga o seu e vai embora */}
+          <Button size="lg" variant="contorno" disabled={c.itens.length === 0} onClick={() => setParte(true)}>
+            <HandCoins className="size-5" /> Receber parte
+          </Button>
+          <p className="text-xs text-texto-suave">Escolha os itens que vão ser pagos agora. Eles vão para o PDV (todas as opções da venda) e, ao concluir, saem da comanda. O resto continua na mesa.</p>
           <Button variant="fantasma" onClick={async () => (await confirmarComSenha(`Cancelar a comanda ${rotuloComanda(c)}`)) && setCancelando(true)}>
             <Ban className="size-4" /> Cancelar comanda
           </Button>
@@ -330,6 +338,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
           aoVoltar();
         }}
       />
+      {parte && <ReceberParte comanda={c} aoFechar={() => setParte(false)} aoReceber={(p) => { setParte(false); aoReceber(p); }} />}
       {outro && <ItemOutroDialogo comCusto={false} textoBotao="Lançar na comanda" aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
       {churras && <ChurrasquinhoDialogo aoFechar={() => setChurras(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setChurras(false))} />}
     </div>
@@ -393,5 +402,59 @@ function NomeComanda({ comanda: c }: { comanda: Comanda }) {
       </Button>
       {erro && <p className="w-full text-sm text-perigo">{erro}</p>}
     </form>
+  );
+}
+
+// RECEBER PARTE (0088): escolhe quantos de cada item serão pagos agora.
+function ReceberParte({ comanda: c, aoFechar, aoReceber }: { comanda: Comanda; aoFechar: () => void; aoReceber: (p: Parte) => void }) {
+  const grupos = useMemo(() => agruparItensComanda(c.itens), [c.itens]);
+  const [qtd, setQtd] = useState<Map<string, number>>(new Map());
+  const mudar = (chave: string, n: number, max: number) =>
+    setQtd((m) => new Map(m).set(chave, Math.max(0, Math.min(max, n))));
+  const total = grupos.reduce((s, g) => s + (qtd.get(g.chave) ?? 0) * Number(g.item.preco_unitario), 0);
+  const algum = [...qtd.values()].some((n) => n > 0);
+  return (
+    <Dialogo
+      aberto
+      titulo="Receber parte da comanda"
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="fantasma" onClick={aoFechar}>
+            Voltar
+          </Button>
+          <Button disabled={!algum} onClick={() => aoReceber(separarParte(c, qtd))}>
+            <Receipt className="size-4" /> Receber · {moeda(total)}
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-texto-suave">Toque no + para escolher o que vai ser pago agora.</p>
+      <ul className="divide-y divide-linha">
+        {grupos.map((g) => {
+          const n = qtd.get(g.chave) ?? 0;
+          return (
+            <li key={g.chave} className={cn("flex items-center gap-2 py-2", n > 0 && "bg-sucesso/5")}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold break-words text-verde">{g.item.descricao}</span>
+                <span className="text-xs text-texto-suave">
+                  {numero(g.quantidade)} na comanda · {moeda(g.item.preco_unitario)} cada
+                </span>
+              </span>
+              <button type="button" aria-label={`Menos ${g.item.descricao}`} disabled={n === 0} onClick={() => mudar(g.chave, n - 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
+                <Minus className="size-4" />
+              </button>
+              <span className="w-8 text-center text-lg font-bold tabular-nums">{numero(n)}</span>
+              <button type="button" aria-label={`Mais ${g.item.descricao}`} disabled={n >= g.quantidade} onClick={() => mudar(g.chave, n + 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
+                <Plus className="size-4" />
+              </button>
+              <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => mudar(g.chave, g.quantidade, g.quantidade)}>
+                Todos
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Dialogo>
   );
 }

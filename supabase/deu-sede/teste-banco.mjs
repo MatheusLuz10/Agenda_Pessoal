@@ -2352,5 +2352,41 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0088: RECEBER PARTE DA COMANDA — cada um paga o seu; o resto fica na mesa
+{
+  console.log("\n88) RECEBER PARTE DA COMANDA (0088)");
+  await as(ADMIN);
+  const m8 = await rpcOk("comanda da mesa 8", "comanda_abrir", { mesa: 8 });
+  await rpcOk("lança 5 cervejas (2 + 3) e 1 porção", "comanda_adicionar_itens", { comanda_id: m8.id, itens: [{ produto_id: p74.id, quantidade: 2, preco_unitario: 8 }, { produto_id: p74.id, quantidade: 3, preco_unitario: 8 }, { descricao: "Porção 88", quantidade: 1, preco_unitario: 12 }] });
+  const lista8 = async () => (await rpc("comandas_listar", {})).comandas.find((c) => c.id === m8.id);
+  let c8 = await lista8();
+  const linha3 = c8.itens.find((i) => num(i.quantidade) === 3);
+  const linha2 = c8.itens.find((i) => num(i.quantidade) === 2);
+  const porcao = c8.itens.find((i) => i.descricao === "Porção 88");
+  const est0 = await est74();
+  const v1 = "00000000-0000-0000-0000-00000000a088";
+  await rpcOk("venda de 4 cervejas (parte)", "registrar_venda", { chave_idempotencia: v1, forma_pagamento: "dinheiro", itens: [{ produto_id: p74.id, quantidade: 4, preco_unitario: 8 }] });
+  const r1 = await rpcOk("baixa: 3 de uma linha + 1 da outra", "comanda_baixar_itens", { id: m8.id, venda_chave: v1, itens: [{ item_id: linha3.id, quantidade: 3 }, { item_id: linha2.id, quantidade: 1 }] });
+  await rpcOk("baixa de novo (fila repetida)", "comanda_baixar_itens", { id: m8.id, venda_chave: v1, itens: [{ item_id: linha3.id, quantidade: 3 }, { item_id: linha2.id, quantidade: 1 }] });
+  c8 = await lista8();
+  r1?.fechou === false && c8 && c8.itens.length === 2 && num(c8.itens.find((i) => i.id === linha2.id)?.quantidade) === 1 && !c8.itens.some((i) => i.id === linha3.id) && num(c8.total) === 20
+    ? pass("sobra 1 cerveja e a porção (R$ 20); repetir não tira de novo") : bad("baixa parcial", JSON.stringify(c8));
+  (await est74()) === est0 - 4 ? pass("estoque só pela venda (−4)") : bad("estoque baixa parcial");
+  const v2 = "00000000-0000-0000-0000-00000000b088";
+  await rpcErr("sem chave da venda", "comanda_baixar_itens", { id: m8.id, itens: [] }, /chave/);
+  const r2 = await rpcOk("baixa do resto", "comanda_baixar_itens", { id: m8.id, venda_chave: v2, itens: [{ item_id: linha2.id, quantidade: 1 }, { item_id: porcao.id, quantidade: 1 }] });
+  r2?.fechou === true && !(await lista8()) ? pass("sem itens: a comanda fecha e sai da lista") : bad("não fechou", JSON.stringify(r2));
+  await rpcOk("baixa em comanda fechada não trava a fila", "comanda_baixar_itens", { id: m8.id, venda_chave: "00000000-0000-0000-0000-00000000c088", itens: [] });
+  // (a seção 82 roda a 0078 de novo, que reescreve a lista; a 0088 roda de novo sem erro)
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0088_comanda_receber_parte.sql", dir), "utf8")); pass("0088 roda de novo sem erro"); } catch (e) { bad("0088 de novo", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  (await one(`select array_to_string(deusede.funcoes_offline(), ',') l`)).l.includes('comanda_baixar_itens') ? pass("funciona sem internet (fila)") : bad("fora da fila");
+  await as(LEITOR);
+  await rpcErr("leitor não recebe parte", "comanda_baixar_itens", { id: m8.id, venda_chave: v2, itens: [] }, /permissão/);
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
