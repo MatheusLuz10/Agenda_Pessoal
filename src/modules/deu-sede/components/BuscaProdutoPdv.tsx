@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Flame, PackagePlus, Plus, ScanBarcode, Tag } from "lucide-react";
+import { PackagePlus, Plus, ScanBarcode, Tag } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
@@ -11,13 +11,12 @@ import { cn } from "@/lib/utils";
 // pesquisa por nome, marca ou código; Enter adiciona (código exato ou um
 // resultado só); Esc limpa; lista do tamanho do que mostra (6 no computador,
 // 4 no celular, sem barra de rolagem; no PDV do celular, até 40 rolando com o
-// dedo); botões Churrasquinho e Outro.
+// dedo); botão Outro. (O botão Churrasquinho saiu em 13/12/2026: não vende mais.)
 // Quem usa coloca dentro de um bloco "relative" (a lista abre por cima).
 
 export function BuscaProdutoPdv({
   produtos,
   aoAdicionar,
-  aoChurrasquinho,
   aoOutro,
   placeholder = "Pesquisar produto ou código (Enter adiciona)",
   promocoes,
@@ -26,7 +25,6 @@ export function BuscaProdutoPdv({
 }: {
   produtos: ProdutoPdv[] | undefined;
   aoAdicionar: (p: ProdutoPdv, unidade: "unidade" | "embalagem") => void;
-  aoChurrasquinho: () => void;
   aoOutro: () => void;
   placeholder?: string;
   /** promoção por produto (0083): mostra o botão "3 por R$ 10" embaixo do produto */
@@ -89,9 +87,6 @@ export function BuscaProdutoPdv({
         }}
       >
         <CampoBusca valor={busca} aoMudar={setBusca} placeholder={placeholder} className="min-w-0 flex-1" />
-        <Button variant="contorno" className="shrink-0" onClick={aoChurrasquinho} title="Churrasquinho: escolher o tipo e o sabor (sem estoque)" aria-label="Churrasquinho">
-          <Flame className="size-4" /> <span className="hidden sm:inline lg:hidden">Churrasquinho</span>
-        </Button>
         <Button variant="contorno" className="shrink-0" onClick={aoOutro} title="Vender algo que não está cadastrado no estoque" aria-label="Outro">
           <PackagePlus className="size-4" /> <span className="hidden sm:inline lg:hidden">Outro</span>
         </Button>

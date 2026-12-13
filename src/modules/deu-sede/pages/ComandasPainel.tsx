@@ -13,7 +13,6 @@ import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
-import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 
 // Promoção por produto (0083): o total da comanda já mostra o desconto
@@ -175,7 +174,6 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [outro, setOutro] = useState(false);
-  const [churras, setChurras] = useState(false);
 
   async function lancar(itens: object[]) {
     setErro(null);
@@ -187,7 +185,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
       return false;
     }
   }
-  // Churrasquinho e Outro: os mesmos do PDV (item sem estoque, com nome e preço)
+  // Outro: o mesmo do PDV (item sem estoque, com nome e preço)
   const lancarAvulso = (i: ItemCarrinho) => lancar([{ descricao: i.produto.nome, quantidade: i.quantidade, preco_unitario: precoItem(i) }]);
   // mais um igual (como o + do carrinho do PDV)
   const maisUm = (i: ItemComanda) =>
@@ -293,12 +291,11 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
         </section>
 
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
-          {/* a mesma pesquisa do PDV: Enter adiciona, Esc limpa, Churrasquinho e Outro */}
+          {/* a mesma pesquisa do PDV: Enter adiciona, Esc limpa, Outro */}
           <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
             <BuscaProdutoPdv
               produtos={produtos.dados}
               aoAdicionar={adicionar}
-              aoChurrasquinho={() => setChurras(true)}
               aoOutro={() => setOutro(true)}
               placeholder="Pesquisar produto ou código (Enter lança)"
               promocoes={promo.promocoes}
@@ -330,7 +327,6 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
         }}
       />
       {outro && <ItemOutroDialogo comCusto={false} textoBotao="Lançar na comanda" aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
-      {churras && <ChurrasquinhoDialogo aoFechar={() => setChurras(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setChurras(false))} />}
     </div>
   );
 }

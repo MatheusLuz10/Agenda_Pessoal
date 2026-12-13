@@ -25,7 +25,6 @@ import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
-import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
@@ -171,7 +170,6 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [janela, setJanela] = useState<"dividir" | "entrega" | "desconto" | "cliente" | null>(null);
   // item "Outro" (sem cadastro) e pagamento dividido (0053)
   const [outroAberto, setOutroAberto] = useState(false);
-  const [churrasAberto, setChurrasAberto] = useState(false);
   const [dividir, setDividir] = useState(salvo?.dividir ?? false);
   const [partes, setPartes] = useState<{ forma: PartePagamento["forma"]; valor: string }[]>(salvo?.partes ?? []);
   // Entrega (0063): o frete é cobrado do cliente, mas não entra no caixa
@@ -452,7 +450,6 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
         <BuscaProdutoPdv
           produtos={produtos}
           aoAdicionar={adicionar}
-          aoChurrasquinho={() => setChurrasAberto(true)}
           aoOutro={() => setOutroAberto(true)}
           listaRolavel
           promocoes={listaPromocoes}
@@ -1008,16 +1005,6 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
             if (subtotalItem(trocado) < subtotalItem(antigo) && !(await confirmarComSenha(`Diminuir o valor de ${antigo.produto.nome}`))) return;
             setCarrinho((c) => c.map((x) => (x.chave === antigo.chave ? trocado : x)));
             setEditandoOutro(null);
-          }}
-        />
-      )}
-      {churrasAberto && (
-        <ChurrasquinhoDialogo
-          aoFechar={() => setChurrasAberto(false)}
-          aoAdicionar={(i) => {
-            setErro(null);
-            setCarrinho((c) => [...c, i]);
-            setChurrasAberto(false);
           }}
         />
       )}
