@@ -30,6 +30,8 @@ export const FUNCOES_OFFLINE = new Set([
   "registrar_saida_caixa",
   // comanda (0072): fecha junto com a venda, mesmo sem internet
   "comanda_fechar",
+  // receber parte da comanda (0088): tira os itens pagos, junto com a venda
+  "comanda_baixar_itens",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -160,6 +162,7 @@ const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
   registrar_saida_caixa: "Saída de dinheiro do caixa",
   comanda_fechar: "Comanda fechada",
+  comanda_baixar_itens: "Parte da comanda recebida",
   cancelar_venda: "Cancelamento de venda",
   alterar_pagamento_venda: "Pagamento de venda alterado",
   salvar_produto: "Cadastro de produto",

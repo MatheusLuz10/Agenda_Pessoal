@@ -23,7 +23,8 @@ export interface VendaAberta {
   frete: string;
   semAutomatico: boolean;
   /** comanda (0072) sendo recebida: fecha quando a venda for concluída */
-  comanda?: { id: string; rotulo: string } | null;
+  /** parte: só estes itens da comanda (receber parte); sem parte = a comanda toda */
+  comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[] } | null;
 }
 
 export function lerVendaAberta(): Partial<VendaAberta> | null {

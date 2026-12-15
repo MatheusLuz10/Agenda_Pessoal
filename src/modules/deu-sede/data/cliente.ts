@@ -94,6 +94,7 @@ export type FuncaoRPC =
   | "comanda_remover_item"
   | "comanda_cancelar"
   | "comanda_fechar"
+  | "comanda_baixar_itens"
   | "comanda_config_salvar"
   | "comanda_renomear"
   | "caixa_fechamento_previa"
@@ -181,6 +182,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_remover_item: "0072_comandas_mesas.sql",
   comanda_cancelar: "0072_comandas_mesas.sql",
   comanda_fechar: "0072_comandas_mesas.sql",
+  comanda_baixar_itens: "0088_comanda_receber_parte.sql",
   comanda_config_salvar: "0072_comandas_mesas.sql",
   comanda_renomear: "0075_comanda_nome.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",

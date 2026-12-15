@@ -131,3 +131,24 @@ export function carrinhoParaComanda(carrinho: ItemCarrinho[]): { itens: object[]
   }
   return { itens, semPreco };
 }
+
+/**
+ * RECEBER PARTE (0088): quantos de cada grupo serão pagos agora -> linhas da
+ * comanda e quanto tirar de cada uma (da mais nova para a mais antiga).
+ * Devolve também a "comanda só com esses itens", para montar o carrinho.
+ */
+export function separarParte(c: Comanda, escolhidos: Map<string, number>): { parte: { item_id: string; quantidade: number }[]; itens: ItemComanda[] } {
+  const parte: { item_id: string; quantidade: number }[] = [];
+  const itens: ItemComanda[] = [];
+  for (const g of agruparItensComanda(c.itens)) {
+    let falta = Math.min(escolhidos.get(g.chave) ?? 0, g.quantidade);
+    for (const linha of g.linhas) {
+      if (falta <= 0) break;
+      const q = Math.min(falta, Number(linha.quantidade));
+      parte.push({ item_id: linha.id, quantidade: q });
+      itens.push({ ...linha, quantidade: q });
+      falta -= q;
+    }
+  }
+  return { parte, itens };
+}
