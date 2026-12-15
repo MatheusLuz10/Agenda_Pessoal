@@ -28,6 +28,7 @@ import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo
 import { ChurrasquinhoDialogo } from "@/modules/deu-sede/pages/ChurrasquinhoPdv";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
+import { DescansoPromocoes } from "@/modules/deu-sede/components/DescansoPromocoes";
 import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
 import { VirarComandaDialogo } from "@/modules/deu-sede/pages/VirarComanda";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
@@ -85,6 +86,8 @@ export function PdvPage() {
         </div>
         <div className="flex items-center gap-2">
           <PessoaAtual />
+          {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}
+          <DescansoPromocoes mostrarConfig={!atendente} />
           {/* atalhos (só ícones): ADM da DEU SEDE! (não para a atendente, que fica só na
               venda) e BRASEIRO (só para quem vê o Braseiro: administradores ou autorizado) */}
           {!atendente && (

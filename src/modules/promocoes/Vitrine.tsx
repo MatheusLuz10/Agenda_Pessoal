@@ -14,7 +14,22 @@ export interface ArteVitrine {
  * menores e mais apagadas, sem fundo. Passa sozinha; tocar numa lateral,
  * nas setas ou arrastar troca. Para ao passar o mouse ou no botão de pausa.
  */
-export function Vitrine({ artes, intervalo = 5000, celular = false }: { artes: ArteVitrine[]; intervalo?: number; /** sempre do tamanho de celular (site para os clientes) */ celular?: boolean }) {
+export function Vitrine({
+  artes,
+  intervalo = 5000,
+  celular = false,
+  tela = false,
+  semControles = false,
+}: {
+  artes: ArteVitrine[];
+  intervalo?: number;
+  /** sempre do tamanho de celular (site para os clientes) */
+  celular?: boolean;
+  /** tela cheia (promoções no PDV parado): artes bem grandes */
+  tela?: boolean;
+  /** sem setas, bolinhas e pausa */
+  semControles?: boolean;
+}) {
   const [atual, setAtual] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [sobre, setSobre] = useState(false);
@@ -43,7 +58,7 @@ export function Vitrine({ artes, intervalo = 5000, celular = false }: { artes: A
         toque.current = null;
       }}
     >
-      <div className={cn("relative overflow-hidden", celular ? "h-[min(66vw,290px)]" : "h-[min(66vw,360px)] sm:h-[400px] lg:h-[440px]")}>
+      <div className={cn("relative overflow-hidden", tela ? "h-[min(110vw,72dvh)]" : celular ? "h-[min(66vw,290px)]" : "h-[min(66vw,360px)] sm:h-[400px] lg:h-[440px]")}>
         {artes.map((a, i) => {
           // posição em relação à do meio: -2, -1, 0, 1, 2 (dando a volta)
           let pos = i - atual;
@@ -64,7 +79,7 @@ export function Vitrine({ artes, intervalo = 5000, celular = false }: { artes: A
                 pos === 0 ? "cursor-default" : "cursor-pointer",
               )}
               style={{
-                transform: `translate(calc(-50% + ${pos} * min(46vw, ${celular ? 190 : 300}px)), -50%) scale(${escala})`,
+                transform: `translate(calc(-50% + ${pos} * ${tela ? "min(46vw, 62dvh)" : `min(46vw, ${celular ? 190 : 300}px)`}), -50%) scale(${escala})`,
                 zIndex: 10 - Math.abs(pos),
                 opacity: !visivel ? 0 : pos === 0 ? 1 : Math.abs(pos) === 1 ? 0.55 : 0.25,
                 filter: pos === 0 ? "none" : "saturate(0.7)",
@@ -83,7 +98,7 @@ export function Vitrine({ artes, intervalo = 5000, celular = false }: { artes: A
           );
         })}
       </div>
-      {n > 1 && (
+      {n > 1 && !semControles && (
         <div className="mt-3 flex items-center justify-center gap-2">
           <button type="button" aria-label="Anterior" onClick={() => ir(atual - 1)} className="mr-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto">
             <ChevronLeft className="size-5" />
