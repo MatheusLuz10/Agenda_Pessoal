@@ -20,9 +20,9 @@ export interface TipoCopao {
 
 export const CHAVE_COPAO = "config:copao";
 
-/** Para começar (preços das vendas já feitas; ml e garrafa para você ajustar). */
+/** Para começar (preços desde 13/12/2026: Gin R$ 12, Dreher R$ 10, Busca Brisa R$ 15). */
 export const COPAO_PADRAO: TipoCopao[] = [
-  { id: "gin", nome: "Gin", preco: 10, bebida: "Gin", ml: 100, garrafa_ml: 1000 },
+  { id: "gin", nome: "Gin", preco: 12, bebida: "Gin", ml: 100, garrafa_ml: 1000 },
   { id: "dreher", nome: "Dreher", preco: 10, bebida: "Conhaque Dreher", ml: 100, garrafa_ml: 900 },
   { id: "busca_brisa", nome: "Busca Brisa", preco: 15, bebida: "Busca Brisa", ml: 100, garrafa_ml: 1000 },
 ];
