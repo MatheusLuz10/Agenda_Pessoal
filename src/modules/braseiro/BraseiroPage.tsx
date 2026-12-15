@@ -17,7 +17,7 @@ function BraseiroFechado({ pedirSenha }: { pedirSenha: () => void }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-fundo p-6 text-center">
       <p className="text-lg font-semibold text-verde">O BRASEIRO é só dos administradores.</p>
-      {/* administrador 10 min sem usar: o app volta para a atendente; a senha de um administrador abre de novo */}
+      {/* administrador 20 min sem usar: o app volta para a atendente; a senha de um administrador abre de novo */}
       <p className="max-w-sm text-sm text-texto-suave">Se você é administrador (ou ficou um tempo sem usar o app), digite a sua senha.</p>
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" onClick={pedirSenha} className="rounded-xl border border-linha bg-superficie px-4 py-2 font-semibold text-verde">

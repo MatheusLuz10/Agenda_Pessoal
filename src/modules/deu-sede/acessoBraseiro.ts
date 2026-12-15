@@ -2,7 +2,7 @@ import type { Operador } from "@/modules/deu-sede/senha";
 
 // BRASEIRO: aparece para os ADMINISTRADORES (quem está usando é
 // administrador, ou um administrador autorizou com a senha dele nos últimos
-// 10 minutos). Para a atendente sem autorização, some o atalho, a tela e o
+// 20 minutos). Para a atendente sem autorização, some o atalho, a tela e o
 // que é do Braseiro nos Registros, Avisos e Consumo pessoal.
 //
 // BRASEIRO_OCULTO = true: o Braseiro inteiro some do app para TODOS (menu,

@@ -1,7 +1,7 @@
 import type { Operador } from "@/modules/deu-sede/senha";
 
 // ATENDENTE: só a VENDA do PDV (abas Vender e Comandas). Sem um
-// administrador autorizando (senha dele, vale 10 minutos), ela não vê o
+// administrador autorizando (senha dele, vale 20 minutos), ela não vê o
 // Início, o ADM, o BRASEIRO nem a aba Vendas do PDV (lista e totais).
 // Ao entrar, vai direto para o PDV (trava em acessoAtendente.tsx). É trava
 // de tela, como as outras senhas por pessoa (o que o banco permite continua

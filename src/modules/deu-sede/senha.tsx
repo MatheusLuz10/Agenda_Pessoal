@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 //   * Ao abrir o app, "Quem está usando?": cada pessoa digita a SUA senha de
 //     4 números (ADMIN 1 Matheus Luz, ADMIN 2 J. Heron, Atendente).
 //   * A atendente vende nos PDVs; as áreas protegidas e qualquer mudança
-//     pedem a senha de um ADMINISTRADOR, que fica valendo por 10 minutos
+//     pedem a senha de um ADMINISTRADOR, que fica valendo por 20 minutos
 //     sem uso (ou até "Encerrar autorização").
 //   * Cada gravação vai para os Registros com QUEM usava e QUEM autorizou.
 //   * Cada pessoa troca a própria senha (crachá no cabeçalho).
@@ -72,7 +72,7 @@ interface ConfigSenha {
   operadores?: boolean;
 }
 
-const DURACAO_MS = 10 * 60 * 1000;
+const DURACAO_MS = 20 * 60 * 1000;
 const CHAVE_LEGADO = "deusede:desbloqueado-ate";
 const CHAVE_OPERADOR = "deusede:operador";
 const CHAVE_ADMIN = "deusede:autorizacao";
@@ -117,7 +117,7 @@ interface ContextoSenha {
   bloquear: () => void;
   renovar: () => void;
   entrar: (o: Operador) => void;
-  /** um administrador autoriza por 10 minutos, sem trocar quem está usando */
+  /** um administrador autoriza por 20 minutos, sem trocar quem está usando */
   autorizar: (o: Operador) => void;
   trocarUsuario: () => void;
   /** Para ações: resolve true se liberado (pede a senha de um administrador se precisar). */
@@ -175,7 +175,7 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
   const autorizador = porPessoa && auto && auto.ate > agora ? auto.operador : null;
   const desbloqueado = porPessoa ? !!autorizador : ateLegado > agora && !!cfg?.definida;
 
-  // administrador sem uso por 10 minutos: o app volta para a atendente
+  // administrador sem uso por 20 minutos: o app volta para a atendente
   const atendente = (operadores ?? []).find((o) => o.papel === "atendente") ?? null;
   const operadorEfetivo: Operador | null =
     operador && operador.papel === "admin" && autorizador?.id !== operador.id ? (operadores ? atendente : operador) : operador;
@@ -396,7 +396,7 @@ export function AreaProtegida({ area, children }: { area: AreaSensivel; children
 
 function AutorizarAqui({ area }: { area: AreaSensivel }) {
   const { porPessoa, autorizar } = useSenha();
-  // a pessoa que está usando continua a mesma; o administrador autoriza por 10 minutos
+  // a pessoa que está usando continua a mesma; o administrador autoriza por 20 minutos
   return <EntradaSenha area={area} modo={porPessoa ? "admin" : "legado"} aoLiberar={(o) => porPessoa && o && autorizar(o)} />;
 }
 
