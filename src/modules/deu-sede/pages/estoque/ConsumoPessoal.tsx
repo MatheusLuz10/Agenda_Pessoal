@@ -119,7 +119,7 @@ export function ConsumoPessoal() {
             <option value="ambos">Os dois juntos</option>
           </Select>
           <Select aria-label="Onde" value={origem} onChange={(e) => setOrigem(e.target.value)}>
-            <option value="">DEU SEDE! e Braseiro</option>
+            <option value="">{braseiro ? "DEU SEDE! e Braseiro" : "Tudo"}</option>
             <option value="deusede">Só DEU SEDE!</option>
             {braseiro && <option value="braseiro">Só Braseiro</option>}
           </Select>

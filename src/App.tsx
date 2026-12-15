@@ -9,6 +9,7 @@ import { TravaSoPedidos } from "@/modules/deu-sede/acessoPedidos";
 import { TravaAtendente } from "@/modules/deu-sede/acessoAtendente";
 import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
+import { BRASEIRO_OCULTO } from "@/modules/deu-sede/acessoBraseiro";
 
 // Telas baixadas só quando são abertas (ver src/lib/telaSobDemanda.tsx).
 const InicioPage = telaSobDemanda(() => import("@/modules/promocoes/InicioPage"), "InicioPage");
@@ -68,7 +69,7 @@ function App() {
                 pede a senha do ADM */}
             <Route
               path="/braseiro"
-              element={<BraseiroPage />}
+              element={BRASEIRO_OCULTO ? <Navigate to="/" replace /> : <BraseiroPage />}
             />
 
             <Route element={<AppLayout />}>
