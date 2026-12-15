@@ -38,10 +38,11 @@ export function Vitrine({
   const ir = (i: number) => setAtual(((i % n) + n) % n);
 
   useEffect(() => {
-    if (pausado || sobre || n < 2) return;
+    // sem controles (promoções no PDV parado): passa sempre, mesmo com o mouse em cima
+    if (n < 2 || (!semControles && (pausado || sobre))) return;
     const t = setInterval(() => setAtual((a) => (a + 1) % n), intervalo);
     return () => clearInterval(t);
-  }, [pausado, sobre, n, intervalo]);
+  }, [pausado, sobre, n, intervalo, semControles]);
 
   if (!n) return null;
   return (
@@ -83,7 +84,7 @@ export function Vitrine({
                 zIndex: 10 - Math.abs(pos),
                 opacity: !visivel ? 0 : pos === 0 ? 1 : Math.abs(pos) === 1 ? 0.55 : 0.25,
                 filter: pos === 0 ? "none" : "saturate(0.7)",
-                pointerEvents: visivel ? "auto" : "none",
+                pointerEvents: visivel && !semControles ? "auto" : "none",
               }}
             >
               <img
