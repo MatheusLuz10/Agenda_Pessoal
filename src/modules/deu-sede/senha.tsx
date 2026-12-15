@@ -4,7 +4,7 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
-import { aoGravar, chamar, executar, useConsulta, type FuncaoRPC } from "@/modules/deu-sede/data/cliente";
+import { antesDeGravar, aoGravar, chamar, executar, useConsulta, type FuncaoRPC } from "@/modules/deu-sede/data/cliente";
 import { definirPessoa, registrarAtividade } from "@/modules/deu-sede/data/atividades";
 import { descreverEnvio } from "@/modules/deu-sede/data/offline";
 import type { Acesso } from "@/modules/deu-sede/data/tipos";
@@ -19,6 +19,10 @@ import { cn } from "@/lib/utils";
 //     sem uso (ou até "Encerrar autorização").
 //   * Cada gravação vai para os Registros com QUEM usava e QUEM autorizou.
 //   * Cada pessoa troca a própria senha (crachá no cabeçalho).
+//   * DEZ/2026: TODAS as telas ficam abertas para CONSULTA (atendente também).
+//     A senha de administrador é pedida só na hora de ALTERAR alguma coisa
+//     (antes de gravar), e só se não houver administrador logado. Venda e
+//     comandas do PDV continuam livres para a atendente.
 // Sem a 0035 rodada no banco, continua a senha única de antes.
 // É uma trava de tela para uso compartilhado; quem pode o quê no banco
 // continua definido pelo nível de acesso de cada login.
@@ -140,6 +144,21 @@ const Contexto = createContext<ContextoSenha | null>(null);
 // gravações que não entram nos Registros como "mudança"
 const NAO_REGISTRAR = new Set<string>(["registrar_atividade", "salvar_rascunho", "apagar_rascunho", "trocar_senha_operador", "salvar_seguranca"]);
 
+// gravações do dia a dia da atendente (venda e comandas do PDV) e internas: não pedem senha.
+// As que ela faz e precisam de autorização já pedem na tela (confirmarComSenha / pedirSenha).
+const GRAVA_SEM_SENHA = new Set<string>([
+  "registrar_venda",
+  "comanda_abrir",
+  "comanda_adicionar_itens",
+  "comanda_renomear",
+  "comanda_fechar",
+  "comanda_baixar_itens",
+  "registrar_atividade",
+  "salvar_rascunho",
+  "apagar_rascunho",
+  "trocar_senha_operador",
+]);
+
 function areaDaGravacao(fn: string) {
   if (fn === "registrar_venda" || fn === "cancelar_venda" || fn === "alterar_pagamento_venda") return "pdv";
   if (fn.startsWith("braseiro_")) return "braseiro";
@@ -201,6 +220,32 @@ export function SenhaProvider({ children }: { children: ReactNode }) {
       );
     });
     return () => aoGravar(null);
+  }, []);
+
+  // ANTES de gravar: sem administrador logado, pede a senha de um administrador
+  // (as telas ficam abertas para consulta; só alterar precisa de senha)
+  const soPedidosGrava = useSoPedidos();
+  const estadoGrava = useRef({ porPessoa, auto, ateLegado, definida: !!cfg?.definida, soPedidos: soPedidosGrava, temConfig: !!cfg });
+  useEffect(() => {
+    estadoGrava.current = { porPessoa, auto, ateLegado, definida: !!cfg?.definida, soPedidos: soPedidosGrava, temConfig: !!cfg };
+  });
+  useEffect(() => {
+    antesDeGravar(async (fn) => {
+      const e = estadoGrava.current;
+      if (GRAVA_SEM_SENHA.has(fn) || fn.startsWith("cpe_") || e.soPedidos || !e.temConfig) return true;
+      const agoraMs = Date.now();
+      // já autorizado na tela (confirmarComSenha) logo antes desta gravação
+      if (avulsa.current && avulsa.current.ate > agoraMs) return true;
+      const adminLogado = e.porPessoa ? !!e.auto && e.auto.ate > agoraMs : !e.definida || e.ateLegado > agoraMs;
+      if (adminLogado) return true;
+      return new Promise<boolean>((resolver) => {
+        setPedido((anterior) => {
+          anterior?.resolver(false);
+          return { area: "deu-sede", resolver };
+        });
+      });
+    });
+    return () => antesDeGravar(null);
   }, []);
 
   const protegida = useCallback(
@@ -375,6 +420,8 @@ export function AreaProtegida({ area, children }: { area: AreaSensivel; children
     if (ok && protegida(area)) renovar();
   }, [ok, area, protegida, renovar]);
   if (soPedidos) return <>{children}</>;
+  // DEZ/2026: telas abertas para CONSULTA (atendente também); alterar pede senha antes de gravar
+  if (area !== "braseiro") return <>{children}</>;
   if (erroConfig) return <Aviso tom="erro">{erroConfig}</Aviso>;
   if (config === undefined) return <Carregando texto="Verificando senha…" />;
   if (!config) return <Aviso tom="erro">Não foi possível carregar as configurações de senha.</Aviso>;

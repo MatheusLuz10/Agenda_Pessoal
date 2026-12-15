@@ -19,7 +19,7 @@ import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta, type VendaAberta
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
-import { soVenda } from "@/modules/deu-sede/soVenda";
+import { semAdmin, soVenda } from "@/modules/deu-sede/soVenda";
 import { cn } from "@/lib/utils";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
@@ -88,7 +88,7 @@ export function PdvPage() {
         <div className="flex items-center gap-2">
           <PessoaAtual />
           {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}
-          <DescansoPromocoes mostrarConfig={!atendente} />
+          <DescansoPromocoes mostrarConfig={!semAdmin(operador, autorizador)} />
           {/* atalhos (só ícones): ADM da DEU SEDE! (não para a atendente, que fica só na
               venda) e BRASEIRO (só para quem vê o Braseiro: administradores ou autorizado) */}
           {!atendente && (

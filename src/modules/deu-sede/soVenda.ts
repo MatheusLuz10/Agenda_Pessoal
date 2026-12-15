@@ -6,7 +6,17 @@ import type { Operador } from "@/modules/deu-sede/senha";
 // Ao entrar, vai direto para o PDV (trava em acessoAtendente.tsx). É trava
 // de tela, como as outras senhas por pessoa (o que o banco permite continua
 // pelo login).
-export function soVenda(operador: Pick<Operador, "papel"> | null | undefined, autorizador: Pick<Operador, "papel"> | null | undefined): boolean {
+// DEZ/2026: a atendente passou a VER todas as telas (só consulta). Qualquer
+// alteração fora da venda pede a senha de um administrador (trava em
+// senha.tsx, antes de gravar). Por isso soVenda agora é sempre false.
+export function soVenda(operador?: Pick<Operador, "papel"> | null, autorizador?: Pick<Operador, "papel"> | null): boolean {
+  void operador;
+  void autorizador;
+  return false;
+}
+
+/** Atendente sem um administrador autorizando (só consulta, não altera). */
+export function semAdmin(operador: Pick<Operador, "papel"> | null | undefined, autorizador: Pick<Operador, "papel"> | null | undefined): boolean {
   return operador?.papel === "atendente" && autorizador?.papel !== "admin";
 }
 

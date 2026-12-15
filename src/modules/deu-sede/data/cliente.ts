@@ -671,7 +671,24 @@ export function aoGravar(f: OuvinteGravacao | null) {
   ouvinteGravacao = f;
 }
 
+// Trava antes de gravar: sem administrador logado, a senha avisa aqui e pede a
+// senha de um administrador. false = não grava.
+type PorteiroGravacao = (fn: FuncaoRPC, payload: object) => Promise<boolean>;
+let porteiroGravacao: PorteiroGravacao | null = null;
+export function antesDeGravar(f: PorteiroGravacao | null) {
+  porteiroGravacao = f;
+}
+
+/** Erro de quem desistiu de digitar a senha: a tela não precisa mostrar como falha. */
+export class GravacaoNaoAutorizada extends Error {
+  constructor() {
+    super("Alteração não feita: precisa da senha de um administrador.");
+    this.name = "GravacaoNaoAutorizada";
+  }
+}
+
 export async function executar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {
+  if (porteiroGravacao && !(await porteiroGravacao(fn, payload))) throw new GravacaoNaoAutorizada();
   try {
     const r = supabase ? await executarSupabase<T>(fn, payload) : await chamar<T>(fn, payload);
     try {
