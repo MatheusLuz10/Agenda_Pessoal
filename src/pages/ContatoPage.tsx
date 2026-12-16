@@ -141,7 +141,7 @@ function Tela({ children }: { children: React.ReactNode }) {
       <img
         src="/logo-deu-sede.webp"
         alt="DEU SEDE!"
-        className="h-28 w-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+        className="h-36 w-auto max-w-[85%] object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
       />
       {children}
     </div>
@@ -313,7 +313,7 @@ function Site({
           <img
             src="/logo-deu-sede.webp"
             alt={info.nome}
-            className="relative mx-auto h-24 w-auto drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]"
+            className="relative mx-auto h-40 w-auto max-w-[85%] object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]"
           />
           <h1 className="sr-only">{info.nome}</h1>
           {info.slogan && (
