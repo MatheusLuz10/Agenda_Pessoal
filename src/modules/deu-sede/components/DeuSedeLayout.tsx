@@ -2,7 +2,7 @@ import { Link, Outlet } from "react-router-dom";
 import { FlaskConical, House, LogOut, Phone } from "lucide-react";
 import { Shell } from "@/components/layout/Shell";
 import { TELEFONE_CONTATO, TELEFONE_LINK } from "@/config/contato";
-import { DEU_SEDE_BASE, MODULES } from "@/modules/deu-sede/config/modules";
+import { AVISOS_ADM_ATIVO, DEU_SEDE_BASE, MODULES } from "@/modules/deu-sede/config/modules";
 import { useSessaoDeuSede } from "@/modules/deu-sede/sessao";
 import { useConsulta, useRecarregarAoVoltar } from "@/modules/deu-sede/data/cliente";
 import { AreaProtegida, PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
@@ -58,7 +58,7 @@ export function DeuSedeLayout() {
   const avisos = useAvisos();
   // avisos entre administradores ainda não lidos por quem está com a senha de admin
   const { autorizador } = useSenha();
-  const { dados: recados } = useConsulta<{ total: number }>("recados_nao_lidos", autorizador ? { nome: autorizador.nome } : null);
+  const { dados: recados } = useConsulta<{ total: number }>("recados_nao_lidos", AVISOS_ADM_ATIVO && autorizador ? { nome: autorizador.nome } : null);
   // "Documentos" só aparece para administrador (Matheus Luz e J. Heron)
   const { operador } = useSenha();
   const ehAdmin = operador?.papel === "admin" || !!autorizador;
