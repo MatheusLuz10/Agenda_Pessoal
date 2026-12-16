@@ -11,6 +11,7 @@ import {
   textoItensCombo,
   type ComboSite,
   type ProdutoSite,
+  rotuloCategoria,
 } from "@/modules/deu-sede/domain/site";
 
 const p = (nome: string, categoria: string): ProdutoSite => ({ id: nome, nome, categoria, preco: null, preco_embalagem: null, tipo_embalagem: "caixa", unidades_por_embalagem: 1, disponivel: true });
@@ -64,5 +65,13 @@ describe("cupons e promoções no site (0089)", () => {
       ["Vodka", "b"],
       ["Outros", "d"],
     ]);
+  });
+});
+
+describe("rotuloCategoria", () => {
+  it("põe a primeira letra maiúscula sem mexer no resto", () => {
+    expect(rotuloCategoria("gelo")).toBe("Gelo");
+    expect(rotuloCategoria("Águas")).toBe("Águas");
+    expect(rotuloCategoria("Cerveja Garrafão 600ml")).toBe("Cerveja Garrafão 600ml");
   });
 });

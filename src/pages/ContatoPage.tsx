@@ -16,6 +16,7 @@ import {
   type ProdutoSite,
   type PromocaoSite,
   type RespostaSite,
+  rotuloCategoria,
 } from "@/modules/deu-sede/domain/site";
 import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
@@ -121,12 +122,33 @@ function Titulo({ id, etiqueta, children, extra }: { id: string; etiqueta: strin
   );
 }
 
+/**
+ * 0090: guarda o que o cliente procurou (só o termo, sem dado pessoal), depois
+ * que ele para de digitar. O mesmo termo só vai uma vez por visita.
+ */
+function useRegistrarBusca(busca: string) {
+  const [enviados] = useState(() => new Set<string>());
+  useEffect(() => {
+    const termo = busca.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+    if (termo.length < 2 || enviados.has(termo) || !supabase) return;
+    const t = window.setTimeout(() => {
+      enviados.add(termo);
+      void supabase?.rpc("deusede_site_registrar_busca", { p_termo: termo }).then(
+        () => undefined,
+        () => undefined,
+      );
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [busca, enviados]);
+}
+
 // Feita para o CELULAR: uma coluna só (no computador fica no meio, do
 // tamanho de um celular), botões grandes para o dedo, busca e categorias
 // grudadas no topo da lista e o WhatsApp sempre à mão embaixo.
 function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos: ProdutoSite[]; promocoes: PromocaoSite[]; combos: ComboSite[] }) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
+  useRegistrarBusca(busca);
   const grupos = useMemo(() => agruparProdutosSite(produtos, busca), [produtos, busca]);
   const categorias = useMemo(() => agruparProdutosSite(produtos).map((g) => g.categoria), [produtos]);
   const visiveis = categoria ? grupos.filter((g) => g.categoria === categoria) : grupos;
@@ -254,7 +276,7 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                         className="h-9 rounded-full px-3.5 text-[13px] font-bold whitespace-nowrap shadow-sm transition-colors"
                         style={ativo ? { background: C.escuro, color: C.amarelo } : { background: "#fff", color: C.tinta }}
                       >
-                        {c ?? "Todas"}
+                        {c ? rotuloCategoria(c) : "Todas"}
                       </button>
                     );
                   })}
@@ -265,7 +287,7 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                 <div key={g.categoria} className="flex flex-col gap-2.5">
                   <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide" style={{ color: C.tinta }}>
                     <span className="h-4 w-1 rounded-full" style={{ background: C.ouro }} />
-                    {g.categoria}
+                    {rotuloCategoria(g.categoria)}
                     {g.emReposicao ? (
                       <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: "#fff4d6", color: C.dourado }}>
                         Em reposição

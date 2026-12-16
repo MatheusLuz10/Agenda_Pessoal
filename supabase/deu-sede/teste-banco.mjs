@@ -2426,5 +2426,38 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0090: O QUE OS CLIENTES PROCURAM — só o termo e a hora
+{
+  console.log("\n92) BUSCAS DOS CLIENTES NO SITE (0090)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0090_site_buscas.sql", dir), "utf8")); pass("0090 roda (de novo) sem erro"); } catch (e) { bad("0090", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const conta = async () => { await asSuper(); const n = (await one("select count(*)::int n from deusede.site_buscas")).n; await as(null); return n; };
+  const n0 = await conta();
+  await as(null);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["Cerveja"]);
+  (await conta()) === n0 ? pass("site desligado: busca não é guardada") : bad("guardou com site desligado");
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await as(null);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["  CERVEJA   site 89 "]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["cerveja site 89"]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["x"]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["Licor Inexistente"]);
+  (await conta()) === n0 + 3 ? pass("visitante grava 3 buscas (a de 1 letra não conta)") : bad("buscas", await conta());
+  await expectErr("visitante não lê as buscas", "select * from deusede.site_buscas", /permission denied/);
+  await asSuper();
+  const cols = (await db.query("select column_name from information_schema.columns where table_schema='deusede' and table_name='site_buscas' order by 1")).rows.map((r) => r.column_name).join(",");
+  cols === "criado_em,id,termo" ? pass("só termo e hora (sem dado pessoal)") : bad("colunas", cols);
+  await as(LEITOR);
+  const r = await rpcOk("ADM/leitor vê o resumo", "site_buscas_resumo", { dias: 30 });
+  const t1 = r?.termos?.find((x) => x.termo === "cerveja site 89");
+  const t2 = r?.termos?.find((x) => x.termo === "licor inexistente");
+  t1?.vezes === 2 && t1.achou === true && t2?.achou === false ? pass("resumo junta o termo (2×) e marca o que não tem produto") : bad("resumo", JSON.stringify(r));
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

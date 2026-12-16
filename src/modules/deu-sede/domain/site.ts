@@ -89,6 +89,12 @@ export function economiaPromocao(p: Pick<PromocaoSite, "preco" | "preco_normal">
   return e > 0 ? e : null;
 }
 
+/** Nome da categoria como o cliente vê: primeira letra maiúscula ("gelo" → "Gelo"). */
+export function rotuloCategoria(nome: string): string {
+  const n = nome.trim();
+  return n.charAt(0).toLocaleUpperCase("pt-BR") + n.slice(1);
+}
+
 /** "1 Eternity 900ml + 3 Gelo saborizado 200ml" */
 export function textoItensCombo(itens: ComboSite["itens"]): string {
   return (itens ?? [])
