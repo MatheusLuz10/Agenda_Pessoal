@@ -147,6 +147,7 @@ function Editor({ inicial }: { inicial: Config }) {
           </div>
         </div>
         {c.mostrar_produtos && <FotosProdutos />}
+        <BuscasClientes />
       </div>
 
       <Card className="grid gap-3 p-4 lg:sticky lg:top-4">
@@ -323,5 +324,45 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
       </div>
       {erro && <p className="text-sm text-perigo sm:basis-full">{erro}</p>}
     </li>
+  );
+}
+
+interface ResumoBuscas {
+  dias: number;
+  total: number;
+  termos: { termo: string; vezes: number; ultima: string; achou: boolean }[];
+}
+
+// 0090: o que os clientes procuraram no site (só o termo e a hora).
+function BuscasClientes() {
+  const { dados, erro } = useConsulta<ResumoBuscas>("site_buscas_resumo", { dias: 30 });
+  if (erro) return <Aviso tom="erro">{erro}</Aviso>;
+  if (!dados) return <Carregando />;
+  return (
+    <Card className="grid gap-3 p-4">
+      <div>
+        <p className="font-semibold text-verde">
+          <Search className="mr-1 inline size-4" aria-hidden /> O que os clientes procuram
+        </p>
+        <p className="text-sm text-texto-suave">
+          {dados.total} buscas nos últimos {dados.dias} dias. “Sem produto” é o que procuraram e o app não tem: boa ideia para comprar.
+        </p>
+      </div>
+      {dados.termos.length === 0 ? (
+        <p className="text-sm text-texto-suave">Nenhuma busca ainda.</p>
+      ) : (
+        <ul className="grid gap-1.5">
+          {dados.termos.slice(0, 20).map((t) => (
+            <li key={t.termo} className="flex items-center justify-between gap-3 rounded-lg border border-borda px-3 py-2 text-sm">
+              <span className="min-w-0 truncate font-medium">{t.termo}</span>
+              <span className="flex shrink-0 items-center gap-2 text-texto-suave">
+                {!t.achou && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Sem produto</span>}
+                {t.vezes}× · {dataHoraBR(t.ultima)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

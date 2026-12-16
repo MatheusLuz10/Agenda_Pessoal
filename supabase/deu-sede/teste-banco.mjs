@@ -2388,5 +2388,76 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0089: CUPONS E PROMOÇÕES NO SITE — promoções do PDV e combos ativos, sem custo
+{
+  console.log("\n91) CUPONS E PROMOÇÕES NO SITE (0089)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0089_site_cupons_promocoes.sql", dir), "utf8")); pass("0089 roda (de novo) sem erro"); } catch (e) { bad("0089", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const site = async () => (await db.query("select public.deusede_site_cliente() as r")).rows[0].r;
+  await as(ADMIN);
+  const b89 = await rpcOk("cerveja 89", "salvar_produto", { nome: "Cerveja Site 89", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 9 });
+  const g89 = await rpcOk("gelo 89 (sem estoque)", "salvar_produto", { nome: "Gelo Site 89", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 5 });
+  await rpcOk("entrada cerveja 89", "registrar_movimento_estoque", { produto_id: b89.id, tipo: "entrada", quantidade: 12, custo: 6 });
+  const pr89 = await rpcOk("promoção 6 por R$ 48", "salvar_promocao_produto", { produto_id: b89.id, quantidade: 6, preco: 48 });
+  const c89 = await rpcOk("combo 89", "salvar_combo", { nome: "Combo Site 89", grupo: "Cerveja", linha: "Clássica", preco: 60, itens: [{ produto_id: b89.id, quantidade: 6 }, { produto_id: g89.id, quantidade: 2 }] });
+  await rpcOk("publica o site com preços", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await as(null);
+  let s89 = await site();
+  const pm = s89.promocoes?.find((x) => x.produto_id === b89.id);
+  pm && num(pm.preco) === 48 && num(pm.preco_normal) === 54 && pm.quantidade === 6 && pm.disponivel === true
+    ? pass("visitante vê a promoção: 6 por R$ 48 (normal R$ 54), tem no estoque") : bad("promoção no site", JSON.stringify(pm));
+  const cb = s89.combos?.find((x) => x.id === c89.id);
+  cb && num(cb.preco) === 60 && cb.grupo === "Cerveja" && cb.itens?.length === 2 && cb.disponivel === false
+    ? pass("visitante vê o combo com os itens; sem gelo, aparece em falta") : bad("combo no site", JSON.stringify(cb));
+  !/custo|desconto_lucro|margem|contribuicao/.test(JSON.stringify({ p: s89.promocoes, c: s89.combos })) ? pass("site não mostra custo nem margem") : bad("site expôs custo");
+  await as(ADMIN);
+  await rpcOk("esconde os preços", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: false, categorias_ocultas: [] });
+  await rpcOk("desliga a promoção", "salvar_promocao_produto", { ...pr89, ativo: false });
+  await as(null);
+  s89 = await site();
+  !s89.promocoes.some((x) => x.produto_id === b89.id) ? pass("promoção desligada sai do site na hora") : bad("promoção desligada no site");
+  s89.combos.find((x) => x.id === c89.id)?.preco === null ? pass("sem 'mostrar preços', o combo vai sem preço") : bad("preço do combo vazou");
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await as(null);
+  s89 = await site();
+  s89.publicado === false && !("combos" in s89) ? pass("site desligado não manda promoções nem combos") : bad("site desligado", JSON.stringify(s89));
+  await asSuper();
+}
+
+// 0090: O QUE OS CLIENTES PROCURAM — só o termo e a hora
+{
+  console.log("\n92) BUSCAS DOS CLIENTES NO SITE (0090)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0090_site_buscas.sql", dir), "utf8")); pass("0090 roda (de novo) sem erro"); } catch (e) { bad("0090", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const conta = async () => { await asSuper(); const n = (await one("select count(*)::int n from deusede.site_buscas")).n; await as(null); return n; };
+  const n0 = await conta();
+  await as(null);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["Cerveja"]);
+  (await conta()) === n0 ? pass("site desligado: busca não é guardada") : bad("guardou com site desligado");
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "11999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await as(null);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["  CERVEJA   site 89 "]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["cerveja site 89"]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["x"]);
+  await db.query("select public.deusede_site_registrar_busca($1)", ["Licor Inexistente"]);
+  (await conta()) === n0 + 3 ? pass("visitante grava 3 buscas (a de 1 letra não conta)") : bad("buscas", await conta());
+  await expectErr("visitante não lê as buscas", "select * from deusede.site_buscas", /permission denied/);
+  await asSuper();
+  const cols = (await db.query("select column_name from information_schema.columns where table_schema='deusede' and table_name='site_buscas' order by 1")).rows.map((r) => r.column_name).join(",");
+  cols === "criado_em,id,termo" ? pass("só termo e hora (sem dado pessoal)") : bad("colunas", cols);
+  await as(LEITOR);
+  const r = await rpcOk("ADM/leitor vê o resumo", "site_buscas_resumo", { dias: 30 });
+  const t1 = r?.termos?.find((x) => x.termo === "cerveja site 89");
+  const t2 = r?.termos?.find((x) => x.termo === "licor inexistente");
+  t1?.vezes === 2 && t1.achou === true && t2?.achou === false ? pass("resumo junta o termo (2×) e marca o que não tem produto") : bad("resumo", JSON.stringify(r));
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

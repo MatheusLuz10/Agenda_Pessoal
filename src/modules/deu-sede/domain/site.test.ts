@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { agruparProdutosSite, infoProduto, linkMapa, linkProcurarFoto, linkWhatsapp, numeroWhatsapp, type ProdutoSite } from "@/modules/deu-sede/domain/site";
+import {
+  agruparCombosSite,
+  agruparProdutosSite,
+  economiaPromocao,
+  infoProduto,
+  linkMapa,
+  linkProcurarFoto,
+  linkWhatsapp,
+  numeroWhatsapp,
+  textoItensCombo,
+  type ComboSite,
+  type ProdutoSite,
+  rotuloCategoria,
+} from "@/modules/deu-sede/domain/site";
 
 const p = (nome: string, categoria: string): ProdutoSite => ({ id: nome, nome, categoria, preco: null, preco_embalagem: null, tipo_embalagem: "caixa", unidades_por_embalagem: 1, disponivel: true });
 
@@ -20,10 +33,45 @@ describe("site para os clientes", () => {
     expect(g.map((x) => [x.categoria, x.produtos.length])).toEqual([["Águas", 2], ["Cervejas", 1]]);
     expect(agruparProdutosSite([p("Água Mineral", "Águas"), p("Cerveja Lata", "Cervejas")], "agua")[0].produtos[0].nome).toBe("Água Mineral");
   });
+  it("produto sem estoque some; categoria toda sem estoque fica 'em reposição'", () => {
+    const falta = (nome: string, categoria: string): ProdutoSite => ({ ...p(nome, categoria), disponivel: false });
+    const g = agruparProdutosSite([p("Skol Lata", "Cervejas"), falta("Heineken 250ml", "Cervejas"), falta("Império 600ml", "Cerveja Garrafão 600ml")]);
+    expect(g.map((x) => [x.categoria, x.produtos.map((y) => y.nome).join(","), x.emReposicao])).toEqual([
+      ["Cervejas", "Skol Lata", false],
+      ["Cerveja Garrafão 600ml", "", true],
+    ]);
+    expect(agruparProdutosSite([falta("Império 600ml", "Cerveja Garrafão 600ml")], "imperio")[0].emReposicao).toBe(true);
+  });
   it("informações do produto sem repetir o nome", () => {
     expect(infoProduto({ nome: "Cerveja Lata", marca: "Skol", volume: 350, unidade_medida: "ml" }, "Caixa c/ 12")).toBe("Skol · 350 ml · Caixa c/ 12");
     expect(infoProduto({ nome: "Skol Lata 350 ml", marca: "Skol", volume: 350, unidade_medida: "ml" })).toBe("");
     expect(infoProduto({ nome: "Água", marca: null, volume: 1.5, unidade_medida: "l" })).toBe("1,5 L");
     expect(linkProcurarFoto({ nome: "Cerveja Lata", marca: "Skol" })).toContain("q=Cerveja%20Lata%20Skol");
+  });
+});
+
+describe("cupons e promoções no site (0089)", () => {
+  it("economia da promoção só quando sai mais barato", () => {
+    expect(economiaPromocao({ preco: 48, preco_normal: 54 })).toBe(6);
+    expect(economiaPromocao({ preco: 1, preco_normal: 1 })).toBeNull();
+    expect(economiaPromocao({ preco: null, preco_normal: 54 })).toBeNull();
+  });
+
+  it("itens do combo em uma linha e combos por grupo", () => {
+    expect(textoItensCombo([{ nome: "Eternity 900ml", quantidade: 1 }, { nome: "Gelo 200ml", quantidade: 3 }])).toBe("1 Eternity 900ml + 3 Gelo 200ml");
+    const c = (id: string, grupo: string | null): ComboSite => ({ id, nome: id, grupo, linha: null, preco: 10, itens: [], disponivel: true });
+    expect(agruparCombosSite([c("a", "Whisky"), c("b", "Vodka"), c("c", "Whisky"), c("d", null)]).map((g) => [g.grupo, g.combos.map((x) => x.id).join("")])).toEqual([
+      ["Whisky", "ac"],
+      ["Vodka", "b"],
+      ["Outros", "d"],
+    ]);
+  });
+});
+
+describe("rotuloCategoria", () => {
+  it("põe a primeira letra maiúscula sem mexer no resto", () => {
+    expect(rotuloCategoria("gelo")).toBe("Gelo");
+    expect(rotuloCategoria("Águas")).toBe("Águas");
+    expect(rotuloCategoria("Cerveja Garrafão 600ml")).toBe("Cerveja Garrafão 600ml");
   });
 });
