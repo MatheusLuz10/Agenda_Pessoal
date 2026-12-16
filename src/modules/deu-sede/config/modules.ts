@@ -24,6 +24,13 @@ export function rota(...partes: (string | number)[]): string {
   return [DEU_SEDE_BASE, ...partes].join("/");
 }
 
+/**
+ * "Avisos ADM" em standby: fora do menu e a rota volta para o Painel.
+ * O código (pages/AvisosAdmPage.tsx) e os dados no banco continuam guardados.
+ * Para ligar de novo, troque para true.
+ */
+export const AVISOS_ADM_ATIVO = false;
+
 // Fonte única do menu (lateral no computador, barra inferior no celular).
 export interface ModuleInfo {
   key: string;
@@ -51,7 +58,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "vendas", to: rota("vendas"), label: "Gestão de vendas", shortLabel: "Vendas", icon: Receipt, noCelular: false },
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false, oculto: true },
-  { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false },
+  { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false, oculto: !AVISOS_ADM_ATIVO },
   { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },

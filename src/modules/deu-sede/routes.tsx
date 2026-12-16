@@ -1,7 +1,7 @@
 import { Navigate, Route } from "react-router-dom";
 import { DeuSedeLayout } from "@/modules/deu-sede/components/DeuSedeLayout";
 import { ComprasLayout } from "@/modules/deu-sede/components/ComprasLayout";
-import { DEU_SEDE_BASE, rota } from "@/modules/deu-sede/config/modules";
+import { AVISOS_ADM_ATIVO, DEU_SEDE_BASE, rota } from "@/modules/deu-sede/config/modules";
 import { telaSobDemanda } from "@/lib/telaSobDemanda";
 
 // Cada tela é baixada só quando é aberta (ver src/lib/telaSobDemanda.tsx).
@@ -68,7 +68,8 @@ export const deuSedeRoutes = (
     {/* contas pessoais agora ficam dentro de Contas a pagar (só para o Matheus) */}
     <Route path="contas-pessoais" element={<Navigate to={`${rota("contas")}?parte=pessoais`} replace />} />
     <Route path="documentos" element={<DocumentosPage />} />
-    <Route path="avisos" element={<AvisosAdmPage />} />
+    {/* "Avisos ADM" em standby: liga/desliga em config/modules.ts (AVISOS_ADM_ATIVO) */}
+    <Route path="avisos" element={AVISOS_ADM_ATIVO ? <AvisosAdmPage /> : <Navigate to={rota()} replace />} />
     <Route path="site" element={<SitePage />} />
     {/* Registros agora ficam dentro de Configurações */}
     <Route path="registros" element={<Navigate to={`${rota("configuracoes")}?aba=registros`} replace />} />
