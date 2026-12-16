@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { AtSign, ChevronRight, Clock, GlassWater, MapPin, Phone, RefreshCw, Search, Sparkles, Tag } from "lucide-react";
+import {
+  AtSign,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  GlassWater,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Tag,
+} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
@@ -37,7 +49,8 @@ export function ContatoPage() {
     let vivo = true;
     (async () => {
       try {
-        if (!supabase) throw new Error("O site só funciona com o banco on-line.");
+        if (!supabase)
+          throw new Error("O site só funciona com o banco on-line.");
         const { data, error } = await supabase.rpc("deusede_site_cliente");
         if (error) throw new Error(error.message);
         if (vivo) setDados((data ?? { publicado: false }) as RespostaSite);
@@ -66,33 +79,70 @@ export function ContatoPage() {
     if (dados?.publicado) document.title = `${dados.info.nome} · Contato`;
   }, [dados]);
 
-  if (erro) return <Tela><p className="text-center opacity-85">Não foi possível abrir a página agora. Tente de novo em instantes.</p></Tela>;
-  if (!dados) return <Tela><p className="text-center opacity-85">Carregando…</p></Tela>;
-  if (!dados.publicado) return <Tela><p className="text-center text-lg font-semibold">Página em construção. Volte em breve!</p></Tela>;
-  return <Site info={dados.info} produtos={dados.produtos} promocoes={dados.promocoes ?? []} combos={dados.combos ?? []} />;
+  if (erro)
+    return (
+      <Tela>
+        <p className="text-center opacity-85">
+          Não foi possível abrir a página agora. Tente de novo em instantes.
+        </p>
+      </Tela>
+    );
+  if (!dados)
+    return (
+      <Tela>
+        <p className="text-center opacity-85">Carregando…</p>
+      </Tela>
+    );
+  if (!dados.publicado)
+    return (
+      <Tela>
+        <p className="text-center text-lg font-semibold">
+          Página em construção. Volte em breve!
+        </p>
+      </Tela>
+    );
+  return (
+    <Site
+      info={dados.info}
+      produtos={dados.produtos}
+      promocoes={dados.promocoes ?? []}
+      combos={dados.combos ?? []}
+    />
+  );
 }
 
 // Cores fixas do site (não seguem o modo escuro do aparelho): o verde
 // escuro e o dourado das artes de promoção da DEU SEDE!.
 const C = {
-  escuro: "#001f07",
-  verde: "#0b3d17",
+  // página só no modo escuro: fundo cinza escuro, blocos em cinza mais claro
+  escuro: "#121314",
+  verde: "#2f9e57",
   ouro: "#f0b43c",
   amarelo: "#ffd23f",
-  creme: "#fbf6ea",
-  papel: "#f6f1e4",
-  tinta: "#13241a",
-  suave: "#4a554d",
-  linha: "#e6dfcd",
-  // dourado escuro para LETRA sobre creme/branco (6:1); o "ouro" claro é só enfeite
-  dourado: "#7c5200",
+  creme: "#f2f2f2",
+  papel: "#1d1e20",
+  cartao: "#2d2f32",
+  tinta: "#f2f2f2",
+  suave: "#aeb2b7",
+  linha: "#3e4145",
+  // dourado para letra sobre o cinza (enfeites e "economize")
+  dourado: "#f0b43c",
+  // preço em destaque sobre o cinza
+  preco: "#ffd23f",
 };
 const HEROI = `radial-gradient(120% 80% at 85% 0%, rgba(240,180,60,0.38), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(240,180,60,0.16), transparent 60%), ${C.escuro}`;
 
 function Tela({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center" style={{ background: HEROI, color: C.creme }}>
-      <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-28 w-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
+    <div
+      className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center"
+      style={{ background: HEROI, color: C.creme }}
+    >
+      <img
+        src="/logo-deu-sede.webp"
+        alt="DEU SEDE!"
+        className="h-28 w-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+      />
       {children}
     </div>
   );
@@ -101,20 +151,42 @@ function Tela({ children }: { children: React.ReactNode }) {
 /** Símbolo do WhatsApp (Simple Icons, CC0). */
 function IconeWhatsapp({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden
+      className={className}
+    >
       <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
     </svg>
   );
 }
 
 /** Título de seção: etiqueta dourada pequena + título grande. */
-function Titulo({ id, etiqueta, children, extra }: { id: string; etiqueta: string; children: React.ReactNode; extra?: React.ReactNode }) {
+function Titulo({
+  id,
+  etiqueta,
+  children,
+  extra,
+}: {
+  id: string;
+  etiqueta: string;
+  children: React.ReactNode;
+  extra?: React.ReactNode;
+}) {
   return (
     <div className="px-1">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: C.dourado }}>
+      <p
+        className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase"
+        style={{ color: C.dourado }}
+      >
         <Sparkles className="size-3.5" /> {etiqueta}
       </p>
-      <h2 id={id} className="mt-0.5 text-[26px] leading-tight font-black tracking-tight" style={{ color: C.tinta }}>
+      <h2
+        id={id}
+        className="mt-0.5 text-[26px] leading-tight font-black tracking-tight"
+        style={{ color: C.tinta }}
+      >
         {children}
       </h2>
       {extra}
@@ -133,10 +205,12 @@ function useRegistrarBusca(busca: string) {
     if (termo.length < 2 || enviados.has(termo) || !supabase) return;
     const t = window.setTimeout(() => {
       enviados.add(termo);
-      void supabase?.rpc("deusede_site_registrar_busca", { p_termo: termo }).then(
-        () => undefined,
-        () => undefined,
-      );
+      void supabase
+        ?.rpc("deusede_site_registrar_busca", { p_termo: termo })
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     }, 1500);
     return () => window.clearTimeout(t);
   }, [busca, enviados]);
@@ -145,53 +219,153 @@ function useRegistrarBusca(busca: string) {
 // Feita para o CELULAR: uma coluna só (no computador fica no meio, do
 // tamanho de um celular), botões grandes para o dedo, busca e categorias
 // grudadas no topo da lista e o WhatsApp sempre à mão embaixo.
-function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos: ProdutoSite[]; promocoes: PromocaoSite[]; combos: ComboSite[] }) {
+function Site({
+  info,
+  produtos,
+  promocoes,
+  combos,
+}: {
+  info: InfoSite;
+  produtos: ProdutoSite[];
+  promocoes: PromocaoSite[];
+  combos: ComboSite[];
+}) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
   useRegistrarBusca(busca);
-  const grupos = useMemo(() => agruparProdutosSite(produtos, busca), [produtos, busca]);
-  const categorias = useMemo(() => agruparProdutosSite(produtos).map((g) => g.categoria), [produtos]);
-  const visiveis = categoria ? grupos.filter((g) => g.categoria === categoria) : grupos;
-  const zap = linkWhatsapp(info.whatsapp, `Olá! Vim pelo site da ${info.nome}.`);
-  const tel = info.telefone ? `tel:${info.telefone.replace(/[^\d+]/g, "")}` : "";
+  const grupos = useMemo(
+    () => agruparProdutosSite(produtos, busca),
+    [produtos, busca],
+  );
+  const categorias = useMemo(
+    () => agruparProdutosSite(produtos).map((g) => g.categoria),
+    [produtos],
+  );
+  const visiveis = categoria
+    ? grupos.filter((g) => g.categoria === categoria)
+    : grupos;
+  const zap = linkWhatsapp(
+    info.whatsapp,
+    `Olá! Vim pelo site da ${info.nome}.`,
+  );
+  const tel = info.telefone
+    ? `tel:${info.telefone.replace(/[^\d+]/g, "")}`
+    : "";
   const mapa = linkMapa(info);
   const insta = info.instagram ? `https://instagram.com/${info.instagram}` : "";
   const atalhos = [
-    zap && { href: zap, rotulo: "WhatsApp", icone: <IconeWhatsapp className="size-7" />, cor: "#1faa59", fora: true },
-    tel && { href: tel, rotulo: "Ligar", icone: <Phone className="size-6" strokeWidth={2.25} />, cor: C.verde, fora: false },
-    mapa && { href: mapa, rotulo: "Mapa", icone: <MapPin className="size-6" strokeWidth={2.25} />, cor: "#d7261e", fora: true },
-    insta && { href: insta, rotulo: "Instagram", icone: <AtSign className="size-6" strokeWidth={2.25} />, cor: "#c13584", fora: true },
-  ].filter(Boolean) as { href: string; rotulo: string; icone: React.ReactNode; cor: string; fora: boolean }[];
+    zap && {
+      href: zap,
+      rotulo: "WhatsApp",
+      icone: <IconeWhatsapp className="size-7" />,
+      cor: "#1faa59",
+      fora: true,
+    },
+    tel && {
+      href: tel,
+      rotulo: "Ligar",
+      icone: <Phone className="size-6" strokeWidth={2.25} />,
+      cor: C.verde,
+      fora: false,
+    },
+    mapa && {
+      href: mapa,
+      rotulo: "Mapa",
+      icone: <MapPin className="size-6" strokeWidth={2.25} />,
+      cor: "#d7261e",
+      fora: true,
+    },
+    insta && {
+      href: insta,
+      rotulo: "Instagram",
+      icone: <AtSign className="size-6" strokeWidth={2.25} />,
+      cor: "#c13584",
+      fora: true,
+    },
+  ].filter(Boolean) as {
+    href: string;
+    rotulo: string;
+    icone: React.ReactNode;
+    cor: string;
+    fora: boolean;
+  }[];
 
   return (
-    <div className="min-h-dvh" style={{ background: "#0b120d" }}>
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col shadow-2xl" style={{ background: C.papel, color: C.tinta }}>
+    <div
+      className="min-h-dvh"
+      style={{ background: "#0e0f10", colorScheme: "dark" }}
+    >
+      <div
+        className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col shadow-2xl"
+        style={{ background: C.papel, color: C.tinta }}
+      >
         {/* ---------- topo ---------- */}
-        <header className="relative overflow-hidden rounded-b-[2.25rem] px-6 pt-[calc(env(safe-area-inset-top)+2rem)] pb-16 text-center" style={{ background: HEROI, color: C.creme }}>
+        <header
+          className="relative overflow-hidden rounded-b-[2.25rem] px-6 pt-[calc(env(safe-area-inset-top)+2rem)] pb-16 text-center"
+          style={{ background: HEROI, color: C.creme }}
+        >
           {/* brilhos dourados de enfeite */}
-          <span aria-hidden className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl" style={{ background: C.ouro }} />
-          <img src="/logo-deu-sede.webp" alt={info.nome} className="relative mx-auto h-24 w-auto drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]" />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl"
+            style={{ background: C.ouro }}
+          />
+          <img
+            src="/logo-deu-sede.webp"
+            alt={info.nome}
+            className="relative mx-auto h-24 w-auto drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]"
+          />
           <h1 className="sr-only">{info.nome}</h1>
-          {info.slogan && <p className="relative mx-auto mt-4 max-w-xs text-lg leading-snug font-semibold">{info.slogan}</p>}
+          {info.slogan && (
+            <p className="relative mx-auto mt-4 max-w-xs text-lg leading-snug font-semibold">
+              {info.slogan}
+            </p>
+          )}
           {info.horario && (
-            <p className="relative mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium backdrop-blur" style={{ borderColor: "rgba(240,180,60,0.45)", background: "rgba(255,255,255,0.06)" }}>
-              <Clock className="size-4" style={{ color: C.ouro }} /> {info.horario}
+            <p
+              className="relative mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium backdrop-blur"
+              style={{
+                borderColor: "rgba(240,180,60,0.45)",
+                background: "rgba(255,255,255,0.06)",
+              }}
+            >
+              <Clock className="size-4" style={{ color: C.ouro }} />{" "}
+              {info.horario}
             </p>
           )}
         </header>
 
         {/* ---------- atalhos: cartões brancos flutuando sobre o topo ---------- */}
         {atalhos.length > 0 && (
-          <nav aria-label="Contato" className={cn("relative z-10 -mt-11 grid gap-2.5 px-4", atalhos.length >= 4 ? "grid-cols-4" : atalhos.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+          <nav
+            aria-label="Contato"
+            className={cn(
+              "relative z-10 -mt-11 grid gap-2.5 px-4",
+              atalhos.length >= 4
+                ? "grid-cols-4"
+                : atalhos.length === 3
+                  ? "grid-cols-3"
+                  : "grid-cols-2",
+            )}
+          >
             {atalhos.map((a) => (
               <a
                 key={a.rotulo}
                 href={a.href}
-                {...(a.fora ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                {...(a.fora
+                  ? { target: "_blank", rel: "noopener noreferrer" }
+                  : {})}
                 className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-[12px] font-bold shadow-[0_10px_30px_-10px_rgba(0,31,7,0.35)] ring-1 transition-transform active:scale-95"
-                style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                style={{
+                  background: C.cartao,
+                  color: C.tinta,
+                  ["--tw-ring-color" as string]: C.linha,
+                }}
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full text-white shadow-md" style={{ background: a.cor }}>
+                <span
+                  className="flex size-12 shrink-0 items-center justify-center rounded-full text-white shadow-md"
+                  style={{ background: a.cor }}
+                >
                   {a.icone}
                 </span>
                 {a.rotulo}
@@ -207,64 +381,125 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 rounded-2xl p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
-              style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}
+              style={{
+                background: C.cartao,
+                ["--tw-ring-color" as string]: C.linha,
+              }}
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: "#fff4d6", color: C.dourado }}>
+              <span
+                className="flex size-12 shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  background: "rgba(240,180,60,0.16)",
+                  color: C.dourado,
+                }}
+              >
                 <MapPin className="size-6" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>Onde estamos</span>
-                <span className="block text-[15px] leading-snug font-semibold" style={{ color: C.tinta }}>{info.endereco}</span>
+                <span
+                  className="block text-[11px] font-bold tracking-wider uppercase"
+                  style={{ color: C.suave }}
+                >
+                  Onde estamos
+                </span>
+                <span
+                  className="block text-[15px] leading-snug font-semibold"
+                  style={{ color: C.tinta }}
+                >
+                  {info.endereco}
+                </span>
               </span>
-              <ChevronRight className="size-5 shrink-0" style={{ color: C.suave }} />
+              <ChevronRight
+                className="size-5 shrink-0"
+                style={{ color: C.suave }}
+              />
             </a>
           )}
 
-          {/* 0089: aviso de que os preços vêm na hora do app */}
-          {info.mostrar_precos && <AvisoPrecos />}
+          {/* ordem pedida pelo dono: 1) cupons e promoções, 2) combos da semana
+              em slides, 3) combos por grupo, que abrem e fecham ao tocar */}
+          {promocoes.length > 0 && (
+            <CuponsPromocoes info={info} promocoes={promocoes} />
+          )}
 
-          {/* 0089: cupons e promoções ativos no app (promoções do PDV e combos) */}
-          {(promocoes.length > 0 || combos.length > 0) && <CuponsPromocoes info={info} promocoes={promocoes} combos={combos} />}
-
-          {/* promoções: a mesma vitrine do Início do app */}
-          <section aria-labelledby="promocoes" className="-mx-4 flex flex-col gap-3">
+          {/* combos da semana: a mesma vitrine (slides) do Início do app */}
+          <section
+            aria-labelledby="promocoes"
+            className="-mx-4 flex flex-col gap-3"
+          >
             <div className="px-4">
-              <Titulo id="promocoes" etiqueta="Ofertas">Combos da semana</Titulo>
+              <Titulo id="promocoes" etiqueta="Ofertas">
+                Combos da semana
+              </Titulo>
             </div>
             <Vitrine artes={ARTES_DEU_SEDE} celular />
           </section>
+
+          {combos.length > 0 && <CombosPorGrupo info={info} combos={combos} />}
+
+          {/* 0089: aviso de que os preços vêm na hora do app (só sem cupons; com cupons ele vai junto deles) */}
+          {info.mostrar_precos && promocoes.length === 0 && <AvisoPrecos />}
 
           {/* ---------- produtos ---------- */}
           {info.mostrar_produtos && produtos.length > 0 && (
             <section aria-labelledby="produtos" className="flex flex-col gap-3">
               {/* bloco escuro de destaque: título + busca juntos */}
-              <div className="flex flex-col gap-3 rounded-3xl p-4 shadow-[0_14px_34px_-18px_rgba(0,31,7,0.7)]" style={{ background: HEROI, color: C.creme }}>
+              <div
+                className="flex flex-col gap-3 rounded-3xl p-4 shadow-[0_14px_34px_-18px_rgba(0,31,7,0.7)]"
+                style={{ background: HEROI, color: C.creme }}
+              >
                 <div className="px-1">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: C.ouro }}>
+                  <p
+                    className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase"
+                    style={{ color: C.ouro }}
+                  >
                     <Sparkles className="size-3.5" /> Cardápio de bebidas
                   </p>
-                  <h2 id="produtos" className="mt-0.5 text-[26px] leading-tight font-black tracking-tight" style={{ color: C.creme }}>
+                  <h2
+                    id="produtos"
+                    className="mt-0.5 text-[26px] leading-tight font-black tracking-tight"
+                    style={{ color: C.creme }}
+                  >
                     Nossos produtos
                   </h2>
-                  {!info.mostrar_precos && <p className="mt-1 text-sm" style={{ color: "rgba(251,246,234,0.8)" }}>Toque em “Solicitar valor” e a gente responde no WhatsApp.</p>}
+                  {!info.mostrar_precos && (
+                    <p
+                      className="mt-1 text-sm"
+                      style={{ color: "rgba(242,242,242,0.8)" }}
+                    >
+                      Toque em “Solicitar valor” e a gente responde no WhatsApp.
+                    </p>
+                  )}
                 </div>
                 <label className="relative">
                   <span className="sr-only">Procurar produto</span>
-                  <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2" style={{ color: C.suave }} />
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
+                    style={{ color: C.suave }}
+                  />
                   <input
                     type="search"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Procurar bebida…"
                     enterKeyHint="search"
-                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#5c665f] placeholder:opacity-100 outline-none focus:ring-2"
-                    style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.ouro }}
+                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#9a9ea3] placeholder:opacity-100 outline-none focus:ring-2"
+                    style={{
+                      background: C.cartao,
+                      color: C.tinta,
+                      ["--tw-ring-color" as string]: C.ouro,
+                    }}
                   />
                 </label>
               </div>
               {/* bloco claro (cor oposta): categorias quebram em linhas, nenhuma fica cortada */}
               {categorias.length > 1 && (
-                <div className="flex flex-wrap gap-2 rounded-3xl p-3" role="group" aria-label="Categorias" style={{ background: C.amarelo }}>
+                <div
+                  className="flex flex-wrap gap-2 rounded-3xl p-3"
+                  role="group"
+                  aria-label="Categorias"
+                  style={{ background: C.cartao }}
+                >
                   {[null, ...categorias].map((c) => {
                     const ativo = categoria === c;
                     return (
@@ -274,7 +509,11 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                         aria-pressed={ativo}
                         onClick={() => setCategoria(c)}
                         className="h-9 rounded-full px-3.5 text-[13px] font-bold whitespace-nowrap shadow-sm transition-colors"
-                        style={ativo ? { background: C.escuro, color: C.amarelo } : { background: "#fff", color: C.tinta }}
+                        style={
+                          ativo
+                            ? { background: C.amarelo, color: C.escuro }
+                            : { background: C.papel, color: C.tinta }
+                        }
                       >
                         {c ? rotuloCategoria(c) : "Todas"}
                       </button>
@@ -282,18 +521,39 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                   })}
                 </div>
               )}
-              {visiveis.length === 0 && <p className="py-8 text-center" style={{ color: C.suave }}>Nenhum produto encontrado.</p>}
+              {visiveis.length === 0 && (
+                <p className="py-8 text-center" style={{ color: C.suave }}>
+                  Nenhum produto encontrado.
+                </p>
+              )}
               {visiveis.map((g) => (
                 <div key={g.categoria} className="flex flex-col gap-2.5">
-                  <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide" style={{ color: C.tinta }}>
-                    <span className="h-4 w-1 rounded-full" style={{ background: C.ouro }} />
+                  <h3
+                    className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide"
+                    style={{ color: C.tinta }}
+                  >
+                    <span
+                      className="h-4 w-1 rounded-full"
+                      style={{ background: C.ouro }}
+                    />
                     {rotuloCategoria(g.categoria)}
                     {g.emReposicao ? (
-                      <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: "#fff4d6", color: C.dourado }}>
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{
+                          background: "rgba(240,180,60,0.16)",
+                          color: C.dourado,
+                        }}
+                      >
                         Em reposição
                       </span>
                     ) : (
-                      <span className="text-xs font-medium" style={{ color: C.suave }}>({g.produtos.length})</span>
+                      <span
+                        className="text-xs font-medium"
+                        style={{ color: C.suave }}
+                      >
+                        ({g.produtos.length})
+                      </span>
                     )}
                   </h3>
                   {/* sem estoque o produto não aparece; categoria toda sem estoque mostra só o aviso */}
@@ -310,22 +570,46 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
           )}
         </main>
 
-        <footer className="px-6 pt-8 pb-[calc(env(safe-area-inset-bottom)+7rem)] text-center text-xs" style={{ background: C.escuro, color: "rgba(251,246,234,0.7)" }}>
-          <img src="/logo-deu-sede.webp" alt="" className="mx-auto mb-3 h-12 w-auto opacity-90" />
-          <p className="font-semibold" style={{ color: C.creme }}>Venda de bebidas alcoólicas proibida para menores de 18 anos.</p>
-          <p className="mt-0.5">Beba com moderação.{info.mostrar_precos && " Preços sempre atualizados, direto do nosso estoque."}</p>
-          <p className="mt-3">© {new Date().getFullYear()} {info.nome}</p>
+        <footer
+          className="px-6 pt-8 pb-[calc(env(safe-area-inset-bottom)+7rem)] text-center text-xs"
+          style={{ background: C.escuro, color: "rgba(242,242,242,0.7)" }}
+        >
+          <img
+            src="/logo-deu-sede.webp"
+            alt=""
+            className="mx-auto mb-3 h-12 w-auto opacity-90"
+          />
+          <p className="font-semibold" style={{ color: C.creme }}>
+            Venda de bebidas alcoólicas proibida para menores de 18 anos.
+          </p>
+          <p className="mt-0.5">
+            Beba com moderação.
+            {info.mostrar_precos &&
+              " Preços sempre atualizados, direto do nosso estoque."}
+          </p>
+          <p className="mt-3">
+            © {new Date().getFullYear()} {info.nome}
+          </p>
         </footer>
 
         {/* ---------- WhatsApp sempre à mão ---------- */}
         {zap && (
-          <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]" style={{ background: "linear-gradient(to top, rgba(246,241,228,1) 40%, rgba(246,241,228,0))" }}>
+          <div
+            className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]"
+            style={{
+              background:
+                "linear-gradient(to top, rgba(29,30,32,1) 40%, rgba(29,30,32,0))",
+            }}
+          >
             <a
               href={zap}
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-14 w-full items-center justify-center gap-2.5 rounded-full text-[17px] font-extrabold shadow-[0_12px_30px_-8px_rgba(0,31,7,0.55)] transition-transform active:scale-[0.98]"
-              style={{ background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`, color: C.escuro }}
+              style={{
+                background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`,
+                color: C.escuro,
+              }}
             >
               <IconeWhatsapp className="size-6" /> Chamar no WhatsApp
             </a>
@@ -337,40 +621,146 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
 }
 
 function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
-  const temPreco = info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
+  const temPreco =
+    info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
   const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
   const foto = urlFotoSite(p.foto);
-  const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
-  const detalhes = infoProduto(p, embalagem);
+  const embalagem =
+    p.unidades_por_embalagem > 1
+      ? descreverEmbalagem(
+          p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0],
+          p.unidades_por_embalagem,
+        )
+      : "";
+  // no cartão só o preço da unidade; a caixa fica no botão "Informações da caixa"
+  const detalhes = infoProduto(p, "");
+  const temCaixa = embalagem !== "" && p.preco !== null;
+  const [verCaixa, setVerCaixa] = useState(false);
   return (
-    <li className="flex flex-col overflow-hidden rounded-2xl shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
+    <li
+      className="flex flex-col overflow-hidden rounded-2xl shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1"
+      style={{ background: C.cartao, ["--tw-ring-color" as string]: C.linha }}
+    >
       {/* foto grande, quadrada (ou desenho, se ainda não tem) */}
-      <div className="relative aspect-square" style={{ background: foto ? "#fff" : `linear-gradient(160deg, ${C.creme}, #efe6cf)` }}>
+      <div
+        className="relative aspect-square"
+        style={{
+          background: foto
+            ? "#fff"
+            : `linear-gradient(160deg, #36393d, ${C.cartao})`,
+        }}
+      >
         {foto ? (
-          <img src={foto} alt={p.nome} loading="lazy" decoding="async" className="size-full object-contain p-2.5" />
+          <img
+            src={foto}
+            alt={p.nome}
+            loading="lazy"
+            decoding="async"
+            className="size-full object-contain p-2.5"
+          />
         ) : (
           <span className="flex size-full items-center justify-center">
-            <GlassWater className="size-12" style={{ color: "#d9cba4" }} aria-hidden />
+            <GlassWater
+              className="size-12"
+              style={{ color: "#d9cba4" }}
+              aria-hidden
+            />
           </span>
         )}
         {!p.disponivel && (
-          <span className="absolute top-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow" style={{ background: "#b3261e" }}>
+          <span
+            className="absolute top-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow"
+            style={{ background: "#b3261e" }}
+          >
             Em falta
           </span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 pt-2.5">
-        <p className="line-clamp-2 text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{p.nome}</p>
-        {detalhes && <p className="line-clamp-1 text-[12.5px] font-medium" style={{ color: C.suave }}>{detalhes}</p>}
-        {p.info && <p className="line-clamp-2 text-[12.5px] italic" style={{ color: C.suave }}>{p.info}</p>}
+        <p
+          className="line-clamp-2 text-[14px] leading-snug font-bold"
+          style={{ color: C.tinta }}
+        >
+          {p.nome}
+        </p>
+        {detalhes && (
+          <p
+            className="line-clamp-1 text-[12.5px] font-medium"
+            style={{ color: C.suave }}
+          >
+            {detalhes}
+          </p>
+        )}
+        {p.info && (
+          <p
+            className="line-clamp-2 text-[12.5px] italic"
+            style={{ color: C.suave }}
+          >
+            {p.info}
+          </p>
+        )}
         <div className="mt-auto pt-2">
           {temPreco ? (
             <div>
-              {p.preco !== null && <p className="text-xl font-black tabular-nums" style={{ color: C.verde }}>{moeda(p.preco)}</p>}
-              {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
-                <p className="text-[12.5px] font-bold tabular-nums" style={{ color: C.dourado }}>
-                  {embalagem}: {moeda(p.preco_embalagem)}
+              {p.preco !== null ? (
+                <p className="flex items-baseline gap-1.5">
+                  <span
+                    className="text-[12px] font-bold tracking-wide uppercase"
+                    style={{ color: C.suave }}
+                  >
+                    Unidade
+                  </span>
+                  <span
+                    className="text-xl font-black tabular-nums"
+                    style={{ color: C.preco }}
+                  >
+                    {moeda(p.preco)}
+                  </span>
                 </p>
+              ) : (
+                p.preco_embalagem !== null && (
+                  <p
+                    className="text-xl font-black tabular-nums"
+                    style={{ color: C.preco }}
+                  >
+                    {moeda(p.preco_embalagem)}
+                  </p>
+                )
+              )}
+              {temCaixa && (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    aria-expanded={verCaixa}
+                    onClick={() => setVerCaixa((v) => !v)}
+                    className="flex h-9 w-full items-center justify-center gap-1 rounded-full text-[12.5px] font-bold ring-1"
+                    style={{
+                      background: C.papel,
+                      color: C.tinta,
+                      ["--tw-ring-color" as string]: C.linha,
+                    }}
+                  >
+                    Informações da caixa
+                    <ChevronDown
+                      className={cn(
+                        "size-4 transition-transform",
+                        verCaixa && "rotate-180",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                  {verCaixa && (
+                    <p
+                      className="mt-1.5 text-center text-[12.5px] font-semibold tabular-nums"
+                      style={{ color: C.dourado }}
+                    >
+                      {embalagem}
+                      {p.preco_embalagem !== null
+                        ? `: ${moeda(p.preco_embalagem)}`
+                        : " (preço da caixa no WhatsApp)"}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           ) : pedir ? (
@@ -385,7 +775,9 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
               <IconeWhatsapp className="size-4" /> Solicitar valor
             </a>
           ) : (
-            <span className="text-xs" style={{ color: C.suave }}>Consulte</span>
+            <span className="text-xs" style={{ color: C.suave }}>
+              Consulte
+            </span>
           )}
         </div>
       </div>
@@ -396,20 +788,45 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
 /** 0089: os preços do site saem na hora do app (estoque e PDV). */
 function AvisoPrecos() {
   return (
-    <p className="flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[13.5px] leading-snug font-semibold ring-1" style={{ background: "#eef7ee", color: C.verde, ["--tw-ring-color" as string]: "#cfe6d1" }}>
+    <p
+      className="flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[13.5px] leading-snug font-semibold ring-1"
+      style={{
+        background: "rgba(47,158,87,0.14)",
+        color: "#8fdcaa",
+        ["--tw-ring-color" as string]: "rgba(47,158,87,0.4)",
+      }}
+    >
       <RefreshCw className="size-5 shrink-0" aria-hidden />
       <span>
         Preços sempre atualizados, direto do nosso estoque.
-        <span className="block text-[12px] font-medium" style={{ color: C.suave }}>Mudou no balcão, muda aqui no site na hora.</span>
+        <span
+          className="block text-[12px] font-medium"
+          style={{ color: C.suave }}
+        >
+          Mudou no balcão, muda aqui no site na hora.
+        </span>
       </span>
     </p>
   );
 }
 
 /** Botão de pedir no WhatsApp (ou "Consulte" se não tem número). */
-function BotaoPedir({ info, mensagem, rotulo }: { info: InfoSite; mensagem: string; rotulo: string }) {
+function BotaoPedir({
+  info,
+  mensagem,
+  rotulo,
+}: {
+  info: InfoSite;
+  mensagem: string;
+  rotulo: string;
+}) {
   const link = linkWhatsapp(info.whatsapp, mensagem);
-  if (!link) return <span className="text-xs" style={{ color: C.suave }}>Consulte</span>;
+  if (!link)
+    return (
+      <span className="text-xs" style={{ color: C.suave }}>
+        Consulte
+      </span>
+    );
   return (
     <a
       href={link}
@@ -426,25 +843,31 @@ function BotaoPedir({ info, mensagem, rotulo }: { info: InfoSite; mensagem: stri
 
 function EmFalta() {
   return (
-    <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-white" style={{ background: "#b3261e" }}>
+    <span
+      className="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-white"
+      style={{ background: "#b3261e" }}
+    >
       Em falta
     </span>
   );
 }
 
-const COMBOS_INICIAIS = 6;
-
-// Seção "Cupons e promoções": cada promoção e cada combo ativo no app, com o
-// preço de agora. Os combos ficam por grupo (Whisky, Vodka, Gin...).
-function CuponsPromocoes({ info, promocoes, combos }: { info: InfoSite; promocoes: PromocaoSite[]; combos: ComboSite[] }) {
-  const [todos, setTodos] = useState(false);
-  const visiveis = todos ? combos : combos.slice(0, COMBOS_INICIAIS);
-  const grupos = useMemo(() => agruparCombosSite(visiveis), [visiveis]);
+// Seção "Cupons e promoções": cada promoção ativa no app ("leve 6 por R$ 48"),
+// com o preço de agora. Fica no topo da página.
+function CuponsPromocoes({
+  info,
+  promocoes,
+}: {
+  info: InfoSite;
+  promocoes: PromocaoSite[];
+}) {
   return (
     <section aria-labelledby="cupons" className="flex flex-col gap-3">
-      <Titulo id="cupons" etiqueta="Ofertas de hoje">Cupons e promoções</Titulo>
-
-      {promocoes.length > 0 && (
+      <Titulo id="cupons" etiqueta="Ofertas de hoje">
+        Cupons e promoções
+      </Titulo>
+      {info.mostrar_precos && <AvisoPrecos />}
+      {
         <ul className="flex flex-col gap-2.5">
           {promocoes.map((p) => {
             const economia = economiaPromocao(p);
@@ -453,77 +876,182 @@ function CuponsPromocoes({ info, promocoes, combos }: { info: InfoSite; promocoe
               <li
                 key={p.id}
                 className="flex items-center gap-3 rounded-2xl border-2 border-dashed p-3"
-                style={{ background: "#fff", borderColor: C.ouro }}
+                style={{ background: C.cartao, borderColor: C.ouro }}
               >
-                <span className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none" style={{ background: C.escuro, color: C.amarelo }}>
-                  <span className="text-[10px] font-bold tracking-wider uppercase">Leve</span>
+                <span
+                  className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
+                  style={{ background: C.escuro, color: C.amarelo }}
+                >
+                  <span className="text-[10px] font-bold tracking-wider uppercase">
+                    Leve
+                  </span>
                   <span className="text-2xl font-black">{p.quantidade}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="line-clamp-2 text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{p.nome}</span>
+                    <span
+                      className="line-clamp-2 text-[14px] leading-snug font-bold"
+                      style={{ color: C.tinta }}
+                    >
+                      {p.nome}
+                    </span>
                     {!p.disponivel && <EmFalta />}
                   </span>
                   {p.preco !== null ? (
                     <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-lg font-black tabular-nums" style={{ color: C.verde }}>
+                      <span
+                        className="text-lg font-black tabular-nums"
+                        style={{ color: C.preco }}
+                      >
                         {p.quantidade} por {moeda(p.preco)}
                       </span>
                       {economia !== null && (
-                        <span className="text-[12px] font-bold" style={{ color: C.dourado }}>
+                        <span
+                          className="text-[12px] font-bold"
+                          style={{ color: C.dourado }}
+                        >
                           economize {moeda(economia)}
                         </span>
                       )}
                     </span>
                   ) : (
-                    <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: C.suave }}>Leve {p.quantidade} e pague menos</span>
+                    <span
+                      className="mt-0.5 block text-[13px] font-semibold"
+                      style={{ color: C.suave }}
+                    >
+                      Leve {p.quantidade} e pague menos
+                    </span>
                   )}
                 </span>
-                <BotaoPedir info={info} mensagem={mensagemPromocao(texto)} rotulo={`Pedir a promoção de ${p.nome}`} />
+                <BotaoPedir
+                  info={info}
+                  mensagem={mensagemPromocao(texto)}
+                  rotulo={`Pedir a promoção de ${p.nome}`}
+                />
               </li>
             );
           })}
         </ul>
-      )}
+      }
+    </section>
+  );
+}
 
-      {combos.length > 0 && (
-        <div className="flex flex-col gap-2.5">
-          <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide" style={{ color: C.tinta }}>
-            <Tag className="size-4" style={{ color: C.dourado }} aria-hidden />
-            Combos <span className="text-xs font-medium" style={{ color: C.suave }}>({combos.length})</span>
-          </h3>
-          {grupos.map((g) => (
-            <div key={g.grupo} className="flex flex-col gap-2">
-              <p className="px-1 text-[11px] font-bold tracking-[0.15em] uppercase" style={{ color: C.suave }}>{g.grupo}</p>
-              <ul className="flex flex-col gap-2">
-                {g.combos.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 rounded-2xl p-3 ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{c.nome}</span>
-                        {!c.disponivel && <EmFalta />}
-                      </span>
-                      <span className="mt-0.5 block text-[12.5px] leading-snug" style={{ color: C.suave }}>{textoItensCombo(c.itens)}</span>
-                      {c.preco !== null && <span className="mt-1 block text-lg font-black tabular-nums" style={{ color: C.verde }}>{moeda(c.preco)}</span>}
-                    </span>
-                    <BotaoPedir info={info} mensagem={mensagemPromocao(`${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`)} rotulo={`Pedir o ${c.nome}`} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {combos.length > COMBOS_INICIAIS && (
-            <button
-              type="button"
-              onClick={() => setTodos((t) => !t)}
-              className="h-11 rounded-full text-sm font-bold ring-1"
-              style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+// Combos do app por grupo (Bebida Mista, Gin, Vodka, Whisky...), do jeito que
+// estão cadastrados. Cada grupo é um bloco fechado: toca, abre; toca de novo
+// (ou abre outro), fecha. Assim não ocupa espaço na página.
+function CombosPorGrupo({
+  info,
+  combos,
+}: {
+  info: InfoSite;
+  combos: ComboSite[];
+}) {
+  const grupos = useMemo(() => agruparCombosSite(combos), [combos]);
+  const [aberto, setAberto] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="combos" className="flex flex-col gap-3">
+      <Titulo id="combos" etiqueta="Monte seu rolê">
+        Combos
+      </Titulo>
+      <div className="flex flex-col gap-2">
+        {grupos.map((g) => {
+          const abre = aberto === g.grupo;
+          const id = `combos-${g.grupo.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+          return (
+            <div
+              key={g.grupo}
+              className="overflow-hidden rounded-2xl ring-1"
+              style={{
+                background: C.cartao,
+                ["--tw-ring-color" as string]: abre ? C.ouro : C.linha,
+              }}
             >
-              {todos ? "Ver menos combos" : `Ver todos os ${combos.length} combos`}
-            </button>
-          )}
-        </div>
-      )}
+              <button
+                type="button"
+                aria-expanded={abre}
+                aria-controls={id}
+                onClick={() => setAberto(abre ? null : g.grupo)}
+                className="flex h-14 w-full items-center gap-3 px-4 text-left"
+                style={
+                  abre
+                    ? { background: C.escuro, color: C.amarelo }
+                    : { color: C.tinta }
+                }
+              >
+                <Tag
+                  className="size-4 shrink-0"
+                  style={{ color: abre ? C.amarelo : C.dourado }}
+                  aria-hidden
+                />
+                <span className="flex-1 text-[15px] font-extrabold">
+                  {g.grupo}
+                </span>
+                <span
+                  className="text-xs font-semibold"
+                  style={{ color: abre ? C.amarelo : C.suave }}
+                >
+                  {g.combos.length} {g.combos.length === 1 ? "combo" : "combos"}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "size-5 shrink-0 transition-transform",
+                    abre && "rotate-180",
+                  )}
+                  aria-hidden
+                />
+              </button>
+              {abre && (
+                <ul id={id} className="flex flex-col gap-2 p-2.5">
+                  {g.combos.map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center gap-3 rounded-2xl p-3 ring-1"
+                      style={{
+                        background: C.cartao,
+                        ["--tw-ring-color" as string]: C.linha,
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="text-[14px] leading-snug font-bold"
+                            style={{ color: C.tinta }}
+                          >
+                            {c.nome}
+                          </span>
+                          {!c.disponivel && <EmFalta />}
+                        </span>
+                        <span
+                          className="mt-0.5 block text-[12.5px] leading-snug"
+                          style={{ color: C.suave }}
+                        >
+                          {textoItensCombo(c.itens)}
+                        </span>
+                        {c.preco !== null && (
+                          <span
+                            className="mt-1 block text-lg font-black tabular-nums"
+                            style={{ color: C.preco }}
+                          >
+                            {moeda(c.preco)}
+                          </span>
+                        )}
+                      </span>
+                      <BotaoPedir
+                        info={info}
+                        mensagem={mensagemPromocao(
+                          `${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`,
+                        )}
+                        rotulo={`Pedir o ${c.nome}`}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
