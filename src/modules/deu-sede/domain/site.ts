@@ -49,7 +49,64 @@ export function infoProduto(p: Pick<ProdutoSite, "nome" | "marca" | "volume" | "
 export const linkProcurarFoto = (p: { nome: string; marca?: string | null }) =>
   `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([p.nome, p.marca && !p.nome.toLowerCase().includes(p.marca.toLowerCase()) ? p.marca : ""].filter(Boolean).join(" "))}`;
 
-export type RespostaSite = { publicado: false } | { publicado: true; info: InfoSite; produtos: ProdutoSite[] };
+/** 0089: promoção do PDV no site ("leve 6 por R$ 48"). Sem preço se "mostrar preços" estiver desligado. */
+export interface PromocaoSite {
+  id: string;
+  produto_id: string;
+  nome: string;
+  quantidade: number;
+  preco: number | null;
+  /** quanto sairia sem a promoção (quantidade × preço normal) */
+  preco_normal: number | null;
+  disponivel: boolean;
+  foto?: string | null;
+}
+
+/** 0089: combo ativo do app no site, com o que vem nele. */
+export interface ComboSite {
+  id: string;
+  nome: string;
+  grupo: string | null;
+  linha: string | null;
+  preco: number | null;
+  itens: { nome: string; quantidade: number }[];
+  disponivel: boolean;
+}
+
+export type RespostaSite =
+  | { publicado: false }
+  | { publicado: true; info: InfoSite; produtos: ProdutoSite[]; promocoes?: PromocaoSite[]; combos?: ComboSite[] };
+
+/** O banco manda número como texto às vezes ("48.00"): vira número (ou null). */
+const numero = (v: unknown): number | null => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+
+/** Quanto o cliente economiza na promoção (null se não economiza ou sem preço). */
+export function economiaPromocao(p: Pick<PromocaoSite, "preco" | "preco_normal">): number | null {
+  const preco = numero(p.preco);
+  const normal = numero(p.preco_normal);
+  if (preco === null || normal === null) return null;
+  const e = Math.round((normal - preco) * 100) / 100;
+  return e > 0 ? e : null;
+}
+
+/** "1 Eternity 900ml + 3 Gelo saborizado 200ml" */
+export function textoItensCombo(itens: ComboSite["itens"]): string {
+  return (itens ?? [])
+    .map((i) => `${String(numero(i.quantidade) ?? 1).replace(".", ",")} ${i.nome}`)
+    .join(" + ");
+}
+
+/** Combos por grupo (Whisky, Vodka...), na ordem em que vieram do banco; sem grupo vai para "Outros". */
+export function agruparCombosSite(combos: ComboSite[]): { grupo: string; combos: ComboSite[] }[] {
+  const grupos = new Map<string, ComboSite[]>();
+  for (const c of combos ?? []) {
+    const g = c.grupo?.trim() || "Outros";
+    grupos.set(g, [...(grupos.get(g) ?? []), c]);
+  }
+  return [...grupos].map(([grupo, cs]) => ({ grupo, combos: cs }));
+}
+
+export const mensagemPromocao = (texto: string) => `Olá! Vi no site e quero a promoção: ${texto}.`;
 
 /** Número para o link do WhatsApp: só dígitos e com o 55 do Brasil. */
 export function numeroWhatsapp(n: string): string {

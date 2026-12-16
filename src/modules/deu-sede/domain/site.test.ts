@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { agruparProdutosSite, infoProduto, linkMapa, linkProcurarFoto, linkWhatsapp, numeroWhatsapp, type ProdutoSite } from "@/modules/deu-sede/domain/site";
+import {
+  agruparCombosSite,
+  agruparProdutosSite,
+  economiaPromocao,
+  infoProduto,
+  linkMapa,
+  linkProcurarFoto,
+  linkWhatsapp,
+  numeroWhatsapp,
+  textoItensCombo,
+  type ComboSite,
+  type ProdutoSite,
+} from "@/modules/deu-sede/domain/site";
 
 const p = (nome: string, categoria: string): ProdutoSite => ({ id: nome, nome, categoria, preco: null, preco_embalagem: null, tipo_embalagem: "caixa", unidades_por_embalagem: 1, disponivel: true });
 
@@ -25,5 +37,23 @@ describe("site para os clientes", () => {
     expect(infoProduto({ nome: "Skol Lata 350 ml", marca: "Skol", volume: 350, unidade_medida: "ml" })).toBe("");
     expect(infoProduto({ nome: "Água", marca: null, volume: 1.5, unidade_medida: "l" })).toBe("1,5 L");
     expect(linkProcurarFoto({ nome: "Cerveja Lata", marca: "Skol" })).toContain("q=Cerveja%20Lata%20Skol");
+  });
+});
+
+describe("cupons e promoções no site (0089)", () => {
+  it("economia da promoção só quando sai mais barato", () => {
+    expect(economiaPromocao({ preco: 48, preco_normal: 54 })).toBe(6);
+    expect(economiaPromocao({ preco: 1, preco_normal: 1 })).toBeNull();
+    expect(economiaPromocao({ preco: null, preco_normal: 54 })).toBeNull();
+  });
+
+  it("itens do combo em uma linha e combos por grupo", () => {
+    expect(textoItensCombo([{ nome: "Eternity 900ml", quantidade: 1 }, { nome: "Gelo 200ml", quantidade: 3 }])).toBe("1 Eternity 900ml + 3 Gelo 200ml");
+    const c = (id: string, grupo: string | null): ComboSite => ({ id, nome: id, grupo, linha: null, preco: 10, itens: [], disponivel: true });
+    expect(agruparCombosSite([c("a", "Whisky"), c("b", "Vodka"), c("c", "Whisky"), c("d", null)]).map((g) => [g.grupo, g.combos.map((x) => x.id).join("")])).toEqual([
+      ["Whisky", "ac"],
+      ["Vodka", "b"],
+      ["Outros", "d"],
+    ]);
   });
 });
