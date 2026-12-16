@@ -129,8 +129,12 @@ export function linkMapa(info: Pick<InfoSite, "mapa_link" | "endereco">): string
   return info.endereco ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.endereco)}` : "";
 }
 
-/** Agrupa os produtos por categoria (na ordem que vieram do banco) e filtra pela busca. */
-export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { categoria: string; produtos: ProdutoSite[] }[] {
+/**
+ * Agrupa os produtos por categoria (na ordem que vieram do banco) e filtra pela busca.
+ * Produto sem estoque NÃO aparece. Se a categoria inteira está sem estoque, ela
+ * vem vazia e com emReposicao (o site mostra só o nome e "Em reposição").
+ */
+export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { categoria: string; produtos: ProdutoSite[]; emReposicao: boolean }[] {
   const b = busca
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -142,5 +146,8 @@ export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { cate
     if (b && !b.split(/\s+/).every((t) => nome.includes(t))) continue;
     grupos.set(p.categoria, [...(grupos.get(p.categoria) ?? []), p]);
   }
-  return [...grupos].map(([categoria, ps]) => ({ categoria, produtos: ps }));
+  return [...grupos].map(([categoria, ps]) => {
+    const comEstoque = ps.filter((x) => x.disponivel);
+    return { categoria, produtos: comEstoque, emReposicao: comEstoque.length === 0 };
+  });
 }

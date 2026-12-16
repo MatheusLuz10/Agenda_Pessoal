@@ -263,13 +263,22 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                   <h3 className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide" style={{ color: C.tinta }}>
                     <span className="h-4 w-1 rounded-full" style={{ background: C.ouro }} />
                     {g.categoria}
-                    <span className="text-xs font-medium" style={{ color: C.suave }}>({g.produtos.length})</span>
+                    {g.emReposicao ? (
+                      <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: "#fff4d6", color: C.dourado }}>
+                        Em reposição
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium" style={{ color: C.suave }}>({g.produtos.length})</span>
+                    )}
                   </h3>
-                  <ul className="grid grid-cols-2 gap-3">
-                    {g.produtos.map((p) => (
-                      <ItemProduto key={p.id} p={p} info={info} />
-                    ))}
-                  </ul>
+                  {/* sem estoque o produto não aparece; categoria toda sem estoque mostra só o aviso */}
+                  {!g.emReposicao && (
+                    <ul className="grid grid-cols-2 gap-3">
+                      {g.produtos.map((p) => (
+                        <ItemProduto key={p.id} p={p} info={info} />
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </section>

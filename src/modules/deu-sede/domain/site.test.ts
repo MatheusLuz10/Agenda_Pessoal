@@ -32,6 +32,15 @@ describe("site para os clientes", () => {
     expect(g.map((x) => [x.categoria, x.produtos.length])).toEqual([["Águas", 2], ["Cervejas", 1]]);
     expect(agruparProdutosSite([p("Água Mineral", "Águas"), p("Cerveja Lata", "Cervejas")], "agua")[0].produtos[0].nome).toBe("Água Mineral");
   });
+  it("produto sem estoque some; categoria toda sem estoque fica 'em reposição'", () => {
+    const falta = (nome: string, categoria: string): ProdutoSite => ({ ...p(nome, categoria), disponivel: false });
+    const g = agruparProdutosSite([p("Skol Lata", "Cervejas"), falta("Heineken 250ml", "Cervejas"), falta("Império 600ml", "Cerveja Garrafão 600ml")]);
+    expect(g.map((x) => [x.categoria, x.produtos.map((y) => y.nome).join(","), x.emReposicao])).toEqual([
+      ["Cervejas", "Skol Lata", false],
+      ["Cerveja Garrafão 600ml", "", true],
+    ]);
+    expect(agruparProdutosSite([falta("Império 600ml", "Cerveja Garrafão 600ml")], "imperio")[0].emReposicao).toBe(true);
+  });
   it("informações do produto sem repetir o nome", () => {
     expect(infoProduto({ nome: "Cerveja Lata", marca: "Skol", volume: 350, unidade_medida: "ml" }, "Caixa c/ 12")).toBe("Skol · 350 ml · Caixa c/ 12");
     expect(infoProduto({ nome: "Skol Lata 350 ml", marca: "Skol", volume: 350, unidade_medida: "ml" })).toBe("");
