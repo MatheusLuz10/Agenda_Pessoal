@@ -215,15 +215,17 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
           {/* ---------- produtos ---------- */}
           {info.mostrar_produtos && produtos.length > 0 && (
             <section aria-labelledby="produtos" className="flex flex-col gap-3">
-              <Titulo
-                id="produtos"
-                etiqueta="Cardápio de bebidas"
-                extra={!info.mostrar_precos && <p className="mt-1 text-sm" style={{ color: C.suave }}>Toque em “Solicitar valor” e a gente responde no WhatsApp.</p>}
-              >
-                Nossos produtos
-              </Titulo>
-              {/* busca e categorias grudam no topo enquanto desce a lista */}
-              <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+0.6rem)] pb-2.5 backdrop-blur-md" style={{ background: "rgba(246,241,228,0.92)" }}>
+              {/* bloco escuro de destaque: título + busca juntos */}
+              <div className="flex flex-col gap-3 rounded-3xl p-4 shadow-[0_14px_34px_-18px_rgba(0,31,7,0.7)]" style={{ background: HEROI, color: C.creme }}>
+                <div className="px-1">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase" style={{ color: C.ouro }}>
+                    <Sparkles className="size-3.5" /> Cardápio de bebidas
+                  </p>
+                  <h2 id="produtos" className="mt-0.5 text-[26px] leading-tight font-black tracking-tight" style={{ color: C.creme }}>
+                    Nossos produtos
+                  </h2>
+                  {!info.mostrar_precos && <p className="mt-1 text-sm" style={{ color: "rgba(251,246,234,0.8)" }}>Toque em “Solicitar valor” e a gente responde no WhatsApp.</p>}
+                </div>
                 <label className="relative">
                   <span className="sr-only">Procurar produto</span>
                   <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2" style={{ color: C.suave }} />
@@ -233,30 +235,31 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Procurar bebida…"
                     enterKeyHint="search"
-                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#5c665f] placeholder:opacity-100 shadow-[0_4px_14px_-8px_rgba(0,31,7,0.35)] ring-1 outline-none focus:ring-2"
-                    style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
+                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#5c665f] placeholder:opacity-100 outline-none focus:ring-2"
+                    style={{ background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.ouro }}
                   />
                 </label>
-                {categorias.length > 1 && (
-                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Categorias">
-                    {[null, ...categorias].map((c) => {
-                      const ativo = categoria === c;
-                      return (
-                        <button
-                          key={c ?? "todas"}
-                          type="button"
-                          aria-pressed={ativo}
-                          onClick={() => setCategoria(c)}
-                          className="h-10 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap ring-1 transition-colors"
-                          style={ativo ? { background: C.escuro, color: C.amarelo, ["--tw-ring-color" as string]: C.escuro } : { background: "#fff", color: C.tinta, ["--tw-ring-color" as string]: C.linha }}
-                        >
-                          {c ?? "Todas"}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
+              {/* bloco claro (cor oposta): categorias quebram em linhas, nenhuma fica cortada */}
+              {categorias.length > 1 && (
+                <div className="flex flex-wrap gap-2 rounded-3xl p-3" role="group" aria-label="Categorias" style={{ background: C.amarelo }}>
+                  {[null, ...categorias].map((c) => {
+                    const ativo = categoria === c;
+                    return (
+                      <button
+                        key={c ?? "todas"}
+                        type="button"
+                        aria-pressed={ativo}
+                        onClick={() => setCategoria(c)}
+                        className="h-9 rounded-full px-3.5 text-[13px] font-bold whitespace-nowrap shadow-sm transition-colors"
+                        style={ativo ? { background: C.escuro, color: C.amarelo } : { background: "#fff", color: C.tinta }}
+                      >
+                        {c ?? "Todas"}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {visiveis.length === 0 && <p className="py-8 text-center" style={{ color: C.suave }}>Nenhum produto encontrado.</p>}
               {visiveis.map((g) => (
                 <div key={g.categoria} className="flex flex-col gap-2.5">
