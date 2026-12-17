@@ -21,6 +21,7 @@ interface Linha {
   bebida: string;
   ml: string;
   garrafa_ml: string;
+  custo: string;
 }
 const txt = (n: number) => String(n).replace(".", ",");
 
@@ -33,7 +34,7 @@ export function CopaoPainel() {
 
 function Editor({ inicial }: { inicial: TipoCopao[] }) {
   const [linhas, setLinhas] = useState<Linha[]>(() =>
-    inicial.map((t) => ({ chave: t.id, id: t.id, nome: t.nome, preco: txt(t.preco), bebida: t.bebida, ml: txt(t.ml), garrafa_ml: txt(t.garrafa_ml) })),
+    inicial.map((t) => ({ chave: t.id, id: t.id, nome: t.nome, preco: txt(t.preco), bebida: t.bebida, ml: txt(t.ml), garrafa_ml: txt(t.garrafa_ml), custo: t.custo ? txt(t.custo) : "" })),
   );
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -48,11 +49,13 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
       const preco = lerDecimal(l.preco);
       const ml = lerDecimal(l.ml);
       const garrafa = lerDecimal(l.garrafa_ml);
+      const custo = l.custo.trim() ? lerDecimal(l.custo) : null;
+      if (custo !== null && (Number.isNaN(custo) || custo < 0)) return setErro(`Custo inválido em "${l.nome}".`);
       if (l.nome.trim().length < 2) return setErro("Escreva o nome de cada copão.");
       if (preco === null || Number.isNaN(preco) || preco <= 0) return setErro(`Preço inválido em "${l.nome}".`);
       if (ml === null || Number.isNaN(ml) || ml <= 0) return setErro(`Informe os ml de bebida em "${l.nome}".`);
       if (garrafa === null || Number.isNaN(garrafa) || garrafa <= 0) return setErro(`Informe o tamanho da garrafa (ml) em "${l.nome}".`);
-      tipos.push({ id: l.id || l.nome.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), nome: l.nome.trim(), preco, bebida: l.bebida.trim() || l.nome.trim(), ml, garrafa_ml: garrafa });
+      tipos.push({ id: l.id || l.nome.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), nome: l.nome.trim(), preco, bebida: l.bebida.trim() || l.nome.trim(), ml, garrafa_ml: garrafa, custo: custo === null ? null : Math.round(custo * 100) / 100 });
     }
     if (!tipos.length) return setErro("Deixe pelo menos um copão.");
     if (new Set(tipos.map((t) => t.nome.toLowerCase())).size !== tipos.length) return setErro("Tem dois copões com o mesmo nome.");
@@ -82,7 +85,7 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
         <p className="font-semibold text-verde">Tipos de copão</p>
         <ul className="grid gap-2">
           {linhas.map((l) => (
-            <li key={l.chave} className="grid grid-cols-2 gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[minmax(0,9rem)_7rem_minmax(0,1fr)_6rem_7rem_auto] sm:items-end">
+            <li key={l.chave} className="grid grid-cols-2 gap-2 rounded-xl border border-linha p-3 sm:grid-cols-[minmax(0,9rem)_7rem_minmax(0,1fr)_6rem_7rem_7rem_auto] sm:items-end">
               <label className="text-xs text-texto-suave">
                 Copão
                 <Input value={l.nome} maxLength={30} onChange={(e) => mudar(l.chave, { nome: e.target.value })} placeholder="Ex.: Gin" className="mt-1" />
@@ -103,13 +106,17 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
                 Garrafa (ml)
                 <Input inputMode="decimal" value={l.garrafa_ml} onChange={(e) => mudar(l.chave, { garrafa_ml: e.target.value })} className="mt-1" />
               </label>
+              <label className="text-xs text-texto-suave" title="Bebida + energético + gelo + copo + canudo">
+                Custo (R$)
+                <Input inputMode="decimal" value={l.custo} onChange={(e) => mudar(l.chave, { custo: e.target.value })} placeholder="sem custo" className="mt-1" />
+              </label>
               <Button variant="fantasma" size="sm" aria-label={`Tirar ${l.nome}`} onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}>
                 <Trash2 className="size-4" />
               </Button>
             </li>
           ))}
         </ul>
-        <Button variant="contorno" className="justify-self-start" onClick={() => setLinhas((ls) => [...ls, { chave: crypto.randomUUID(), id: "", nome: "", preco: "", bebida: "", ml: "100", garrafa_ml: "1000" }])}>
+        <Button variant="contorno" className="justify-self-start" onClick={() => setLinhas((ls) => [...ls, { chave: crypto.randomUUID(), id: "", nome: "", preco: "", bebida: "", ml: "100", garrafa_ml: "1000", custo: "" }])}>
           <Plus className="size-4" /> Novo copão
         </Button>
       </Card>

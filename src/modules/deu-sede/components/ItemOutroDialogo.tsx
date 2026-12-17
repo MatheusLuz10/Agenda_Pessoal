@@ -56,7 +56,8 @@ export function ItemOutroDialogo({
     if (modo === "copao") {
       if (!tipoCopao) return setErro("Escolha o copão.");
       return aoAdicionar(
-        itemOutro(nomeCopao(tipoCopao), tipoCopao.preco, qtdCopao, null),
+        // o copão leva o custo dele (bebida + energético + gelo + copo + canudo)
+        itemOutro(nomeCopao(tipoCopao), tipoCopao.preco, qtdCopao, tipoCopao.custo ?? null),
       );
     }
     const p = lerDecimal(preco);
