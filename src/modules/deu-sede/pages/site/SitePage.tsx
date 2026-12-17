@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Camera, Copy, ExternalLink, GlassWater, Globe, ImageOff, Save, Search } from "lucide-react";
+import { Camera, Copy, EyeOff, ExternalLink, GlassWater, Globe, ImageOff, Save, Search } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Campo, Input, Interruptor } from "@/modules/deu-sede/components/ui/input";
 import { executar, recarregarConsulta, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { infoProduto, linkProcurarFoto, linkWhatsapp } from "@/modules/deu-sede/domain/site";
+import { escondidosSemEstoque, infoProduto, linkProcurarFoto, linkWhatsapp, type RespostaSite } from "@/modules/deu-sede/domain/site";
+import { supabase } from "@/lib/supabaseClient";
+import type { ItemEstoque } from "@/modules/deu-sede/data/tipos";
 import { apagarFotoSite, enviarFotoSite, urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { descreverEmbalagem } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -90,6 +92,7 @@ function Editor({ inicial }: { inicial: Config }) {
           <Interruptor ligado={c.mostrar_precos} aoMudar={(v) => mudar({ mostrar_precos: v })} rotulo={c.mostrar_precos ? "Mostrar os preços (os do PDV)" : "Preços escondidos: aparece o botão “Solicitar valor”"} />
         </Card>
 
+        <EscondidosDoSite />
         <Card className="grid gap-3 p-4">
           <p className="font-semibold text-verde">Dados da loja</p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -365,6 +368,70 @@ function BuscasClientes() {
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+// Pedido do dono: no site, o que está sem estoque nem aparece. Aqui fica o
+// aviso do que está escondido (produto, promoção e combo, com o item que falta).
+// Lê o mesmo que o cliente vê (deusede_site_cliente) e o estoque do app.
+function EscondidosDoSite() {
+  const [site, setSite] = useState<RespostaSite | null>(null);
+  const [erroSite, setErroSite] = useState<string | null>(null);
+  const estoque = useConsulta<ItemEstoque[]>("estoque");
+  const combos = useConsulta<{ id: string; itens: { produto_id: string; nome: string; quantidade: number }[] }[]>("listar_combos");
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        if (!supabase) throw new Error("Essa lista só funciona com o banco on-line.");
+        const { data, error } = await supabase.rpc("deusede_site_cliente");
+        if (error) throw new Error(error.message);
+        if (vivo) setSite((data ?? { publicado: false }) as RespostaSite);
+      } catch (e) {
+        if (vivo) setErroSite((e as Error).message);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const erro = erroSite ?? estoque.erro ?? combos.erro;
+  if (erro) return <Aviso tom="erro">{erro}</Aviso>;
+  if (!site || !estoque.dados || !combos.dados) return <Carregando texto="Conferindo o que está sem estoque…" />;
+  if (!site.publicado) return null;
+  const saldo = new Map(estoque.dados.map((e) => [e.produto_id, Number(e.saldo_unidades)]));
+  const lista = escondidosSemEstoque(site, combos.dados, saldo);
+  const titulo = { produto: "Produtos", promocao: "Promoções", combo: "Combos" } as const;
+  return (
+    <Card className={`grid gap-3 p-4 ${lista.length ? "border-amber-300" : ""}`}>
+      <div>
+        <p className="flex items-center gap-2 font-semibold text-verde">
+          <EyeOff className="size-4" aria-hidden /> Sem estoque: não aparecem no site ({lista.length})
+        </p>
+        <p className="text-sm text-texto-suave">
+          {lista.length ? "Voltam sozinhos para o site quando entrar estoque. Combo some se faltar qualquer produto dele." : "Tudo o que está no site tem estoque."}
+        </p>
+      </div>
+      {(["produto", "promocao", "combo"] as const).map((tipo) => {
+        const itens = lista.filter((x) => x.tipo === tipo);
+        if (!itens.length) return null;
+        return (
+          <div key={tipo} className="grid gap-1.5">
+            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">
+              {titulo[tipo]} ({itens.length})
+            </p>
+            <ul className="grid gap-1.5">
+              {itens.map((x) => (
+                <li key={`${tipo}-${x.id}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg border border-borda px-3 py-2 text-sm">
+                  <span className="min-w-0 font-medium">{x.nome}</span>
+                  <span className="text-xs text-amber-900">{x.motivo}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </Card>
   );
 }

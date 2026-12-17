@@ -3,6 +3,7 @@ import {
   agruparCombosSite,
   agruparProdutosSite,
   economiaPromocao,
+  escondidosSemEstoque,
   infoProduto,
   linkMapa,
   linkProcurarFoto,
@@ -10,7 +11,9 @@ import {
   numeroWhatsapp,
   textoItensCombo,
   type ComboSite,
+  type InfoSite,
   type ProdutoSite,
+  type RespostaSite,
   rotuloCategoria,
 } from "@/modules/deu-sede/domain/site";
 
@@ -33,14 +36,34 @@ describe("site para os clientes", () => {
     expect(g.map((x) => [x.categoria, x.produtos.length])).toEqual([["Águas", 2], ["Cervejas", 1]]);
     expect(agruparProdutosSite([p("Água Mineral", "Águas"), p("Cerveja Lata", "Cervejas")], "agua")[0].produtos[0].nome).toBe("Água Mineral");
   });
-  it("produto sem estoque some; categoria toda sem estoque fica 'em reposição'", () => {
+  it("produto sem estoque some, e a categoria que fica vazia some também", () => {
     const falta = (nome: string, categoria: string): ProdutoSite => ({ ...p(nome, categoria), disponivel: false });
     const g = agruparProdutosSite([p("Skol Lata", "Cervejas"), falta("Heineken 250ml", "Cervejas"), falta("Império 600ml", "Cerveja Garrafão 600ml")]);
-    expect(g.map((x) => [x.categoria, x.produtos.map((y) => y.nome).join(","), x.emReposicao])).toEqual([
-      ["Cervejas", "Skol Lata", false],
-      ["Cerveja Garrafão 600ml", "", true],
+    expect(g.map((x) => [x.categoria, x.produtos.map((y) => y.nome).join(",")])).toEqual([["Cervejas", "Skol Lata"]]);
+    expect(agruparProdutosSite([falta("Império 600ml", "Cerveja Garrafão 600ml")], "imperio")).toEqual([]);
+  });
+  it("lista do ADM: o que o site esconde por falta de estoque, com o item que falta no combo", () => {
+    const r: RespostaSite = {
+      publicado: true,
+      info: {} as InfoSite,
+      produtos: [p("Skol Lata", "Cervejas"), { ...p("Heineken 250ml", "Cervejas"), id: "h", disponivel: false }],
+      promocoes: [
+        { id: "pr1", produto_id: "cor", nome: "Coronita", quantidade: 6, preco: 45, preco_normal: 54, disponivel: false },
+        { id: "pr2", produto_id: "sk", nome: "Skol", quantidade: 12, preco: 40, preco_normal: 48, disponivel: true },
+      ],
+      combos: [
+        { id: "c1", nome: "Combo Gin", grupo: "Gin", linha: null, preco: 80, itens: [], disponivel: false },
+        { id: "c2", nome: "Combo Vodka", grupo: "Vodka", linha: null, preco: 60, itens: [], disponivel: true },
+      ],
+    };
+    const combosApp = [{ id: "c1", itens: [{ produto_id: "gin", nome: "Gin Rocks", quantidade: 1 }, { produto_id: "rb", nome: "Red Bull", quantidade: 2 }] }];
+    const saldo = new Map([["gin", 3], ["rb", 1], ["cor", 2]]);
+    expect(escondidosSemEstoque(r, combosApp, saldo).map((x) => [x.tipo, x.nome, x.motivo])).toEqual([
+      ["produto", "Heineken 250ml", "sem estoque · Cervejas"],
+      ["promocao", "Coronita (6 por R$\u00a045,00)", "precisa de 6, tem 2"],
+      ["combo", "Combo Gin", "falta: Red Bull"],
     ]);
-    expect(agruparProdutosSite([falta("Império 600ml", "Cerveja Garrafão 600ml")], "imperio")[0].emReposicao).toBe(true);
+    expect(escondidosSemEstoque({ publicado: false })).toEqual([]);
   });
   it("informações do produto sem repetir o nome", () => {
     expect(infoProduto({ nome: "Cerveja Lata", marca: "Skol", volume: 350, unidade_medida: "ml" }, "Caixa c/ 12")).toBe("Skol · 350 ml · Caixa c/ 12");
