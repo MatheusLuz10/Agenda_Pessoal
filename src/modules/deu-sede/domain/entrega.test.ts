@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { distanciaKm, lerConfigEntrega, mensagemPedidoWhatsapp, somarItem, taxaPorDistancia, totaisPedido, type DadosCheckout, type ItemPedidoSite } from "./entrega";
+import { distanciaKm, faltaNoPedido, lerConfigEntrega, mensagemPedidoWhatsapp, somarItem, taxaPorDistancia, totaisPedido, type DadosCheckout, type ItemPedidoSite } from "./entrega";
 
 const brahma: ItemPedidoSite = { produto_id: "b", nome: "Brahma lata", embalagem: false, preco: 4, quantidade: 1 };
 const caixa: ItemPedidoSite = { produto_id: "b", nome: "Brahma lata", embalagem: true, rotuloEmbalagem: "Caixa c/ 15", preco: 45, quantidade: 1 };
-const dados: DadosCheckout = { nome: "Ana", telefone: "93999991234", tipo: "entrega", endereco: "Rua A, 10", referencia: "perto da praça", local: { lat: -3.7, lng: -53.73 }, km: 2.22, taxa: 5, forma: "dinheiro", troco: "100", observacao: "" };
+const dados: DadosCheckout = { nome: "Ana", telefone: "93999991234", tipo: "entrega", endereco: "Rua A, 10", bairro: "Centro", referencia: "perto da praça", local: { lat: -3.7, lng: -53.73 }, km: 2.22, taxa: 5, forma: "dinheiro", troco: "100", observacao: "" };
 
 describe("entrega pelo site", () => {
   it("mede a distância em linha reta igual ao banco", () => {
@@ -49,7 +49,29 @@ describe("entrega pelo site", () => {
   it("sem localização a taxa fica a combinar; retirada não fala de entrega", () => {
     expect(mensagemPedidoWhatsapp([brahma], { ...dados, local: null, km: null, taxa: null })).toContain("taxa a combinar");
     const r = mensagemPedidoWhatsapp([brahma], { ...dados, tipo: "retirada" });
-    expect(r).toContain("retirar na loja");
+    expect(r).toMatch(/retirar na loja/i);
     expect(r).not.toContain("Endereço");
+  });
+
+  it("mensagem traz número do pedido, nome, WhatsApp e endereço com bairro", () => {
+    const m = mensagemPedidoWhatsapp([brahma], dados, 12);
+    expect(m).toContain("PEDIDO Nº 12");
+    expect(m).toContain("Nome: Ana");
+    expect(m).toContain("WhatsApp: (93) 99999-1234");
+    expect(m).toContain("Endereço: Rua A, 10 — Centro");
+    expect(m).toContain("Referência: perto da praça");
+  });
+
+  it("só deixa mandar com os dados completos", () => {
+    expect(faltaNoPedido(dados, 1, false)).toBeNull();
+    expect(faltaNoPedido({ ...dados, nome: "" }, 1, false)).toMatch(/nome/);
+    expect(faltaNoPedido({ ...dados, telefone: "99999" }, 1, false)).toMatch(/DDD/);
+    expect(faltaNoPedido({ ...dados, endereco: "Rua das Flores" }, 1, false)).toMatch(/número/);
+    expect(faltaNoPedido({ ...dados, endereco: "Rua das Flores, s/n" }, 1, false)).toBeNull();
+    expect(faltaNoPedido({ ...dados, bairro: "" }, 1, false)).toMatch(/bairro/);
+    expect(faltaNoPedido({ ...dados, referencia: "" }, 1, false)).toMatch(/referência/);
+    expect(faltaNoPedido(dados, 1, true)).toMatch(/fora da nossa área/);
+    expect(faltaNoPedido({ ...dados, tipo: "retirada", endereco: "", bairro: "", referencia: "" }, 1, false)).toBeNull();
+    expect(faltaNoPedido(dados, 0, false)).toMatch(/vazio/);
   });
 });

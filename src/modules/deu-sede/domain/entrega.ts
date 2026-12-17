@@ -136,7 +136,9 @@ export interface DadosCheckout {
   nome: string;
   telefone: string;
   tipo: "entrega" | "retirada";
+  /** rua e número */
   endereco: string;
+  bairro: string;
   referencia: string;
   local: { lat: number; lng: number } | null;
   km: number | null;
@@ -146,10 +148,44 @@ export interface DadosCheckout {
   observacao: string;
 }
 
+/** "Rua A, 10 — Centro" */
+export const enderecoCompleto = (d: Pick<DadosCheckout, "endereco" | "bairro">) => [d.endereco.trim(), d.bairro.trim()].filter(Boolean).join(" — ");
+
+/** "(93) 99999-1234" */
+export function telefoneBR(t: string): string {
+  const d = t.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return t.trim();
+}
+
+/**
+ * O que falta para o pedido sair certo (null = tudo certo). O site só
+ * manda o pedido com nome, WhatsApp e, na entrega, rua com número, bairro
+ * e ponto de referência.
+ */
+export function faltaNoPedido(d: DadosCheckout, qtdItens: number, foraDaArea: boolean): string | null {
+  if (qtdItens === 0) return "Seu pedido está vazio.";
+  if (d.nome.trim().length < 2) return "Escreva seu nome.";
+  const tel = d.telefone.replace(/\D/g, "");
+  if (tel.length < 10 || tel.length > 13) return "Escreva seu WhatsApp com DDD (ex.: 93 99999-1234).";
+  if (d.tipo === "entrega") {
+    if (d.endereco.trim().length < 5) return "Escreva a rua da entrega.";
+    if (!/\d|s\/?n/i.test(d.endereco)) return "Coloque o número da casa (ou s/n).";
+    if (d.bairro.trim().length < 3) return "Escreva o bairro.";
+    if (d.referencia.trim().length < 3) return "Escreva um ponto de referência (ex.: perto da escola, casa azul).";
+    if (foraDaArea) return "Esse endereço fica fora da nossa área de entrega. Escolha retirar na loja.";
+  }
+  return null;
+}
+
 /** Mensagem pronta do pedido para o WhatsApp. */
 export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheckout, numero?: number): string {
   const t = totaisPedido(carrinho, d.tipo === "entrega" ? d.taxa : 0);
-  const l: string[] = [numero ? `Olá! Fiz o pedido nº ${numero} pelo site:` : "Olá! Quero fazer um pedido pelo site:", ""];
+  const l: string[] = [numero ? `*PEDIDO Nº ${numero} PELO SITE*` : "*NOVO PEDIDO PELO SITE*", ""];
+  l.push(`👤 Nome: ${d.nome.trim()}`);
+  if (d.telefone.trim()) l.push(`📱 WhatsApp: ${telefoneBR(d.telefone)}`);
+  l.push("", "*Itens:*");
   for (const i of carrinho) {
     const nome = i.embalagem ? `${i.nome} (${i.rotuloEmbalagem ?? "caixa"})` : i.nome;
     l.push(`• ${i.quantidade}x ${nome}${i.preco !== null ? ` — ${moeda(i.preco * i.quantidade)}` : ""}`);
@@ -159,15 +195,14 @@ export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheck
   if (d.tipo === "entrega") {
     l.push(d.taxa !== null ? `Entrega${d.km !== null ? ` (${kmTexto(d.km)})` : ""}: ${d.taxa > 0 ? moeda(d.taxa) : "grátis"}` : "Entrega: taxa a combinar");
     if (!t.semPreco && d.taxa !== null) l.push(`*Total: ${moeda(t.total)}*`);
-    l.push("", `📍 Endereço: ${d.endereco.trim()}`);
+    l.push("", "*🛵 ENTREGA*", `📍 Endereço: ${enderecoCompleto(d)}`);
     if (d.referencia.trim()) l.push(`Referência: ${d.referencia.trim()}`);
     if (d.local) l.push(`Localização: ${linkLocalizacao(d.local.lat, d.local.lng)}`);
   } else {
     if (!t.semPreco) l.push(`*Total: ${moeda(t.subtotal)}*`);
-    l.push("", "🏪 Vou retirar na loja.");
+    l.push("", "*🏪 VOU RETIRAR NA LOJA*");
   }
-  l.push(`Pagamento: ${ROTULO_PAGAMENTO_SITE[d.forma]}${d.forma === "dinheiro" && d.troco.trim() ? ` (troco para R$ ${d.troco.trim()})` : ""}`);
-  if (d.nome.trim()) l.push(`Nome: ${d.nome.trim()}`);
-  if (d.observacao.trim()) l.push(`Obs.: ${d.observacao.trim()}`);
+  l.push("", `💳 Pagamento: ${ROTULO_PAGAMENTO_SITE[d.forma]}${d.forma === "dinheiro" && d.troco.trim() ? ` (troco para R$ ${d.troco.trim()})` : ""}`);
+  if (d.observacao.trim()) l.push(`📝 Obs.: ${d.observacao.trim()}`);
   return l.join("\n");
 }

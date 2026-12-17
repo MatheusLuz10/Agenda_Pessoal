@@ -6,6 +6,8 @@ import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
 import {
   chaveItem,
   descreverFaixas,
+  enderecoCompleto,
+  faltaNoPedido,
   distanciaKm,
   kmTexto,
   mensagemPedidoWhatsapp,
@@ -148,6 +150,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
   const [nome, setNome] = useState(salvo.nome ?? "");
   const [telefone, setTelefone] = useState(salvo.telefone ?? "");
   const [endereco, setEndereco] = useState(salvo.endereco ?? "");
+  const [bairro, setBairro] = useState(salvo.bairro ?? "");
   const [referencia, setReferencia] = useState(salvo.referencia ?? "");
   const [forma, setForma] = useState<FormaPagamentoSite>("pix");
   const [troco, setTroco] = useState("");
@@ -155,7 +158,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
   const [local, setLocal] = useState<Local>({ estado: "nada" });
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [feito, setFeito] = useState<{ numero: number; mensagem: string } | null>(null);
+  const [feito, setFeito] = useState<{ numero?: number; mensagem: string } | null>(null);
 
   // trava a rolagem da página de trás
   useEffect(() => {
@@ -176,6 +179,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
     telefone,
     tipo: ehEntrega ? "entrega" : "retirada",
     endereco,
+    bairro,
     referencia,
     local: localOk ? { lat: localOk.lat, lng: localOk.lng } : null,
     km: localOk?.km ?? null,
@@ -184,7 +188,6 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
     troco,
     observacao,
   };
-  const temZap = entrega.pedido_whatsapp && !!linkWhatsapp(info.whatsapp, "x");
   const faixas = useMemo(() => descreverFaixas(entrega.faixas), [entrega.faixas]);
 
   function pegarLocalizacao() {
@@ -207,65 +210,67 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
     );
   }
 
-  function conferir(pelo: "app" | "whatsapp"): string | null {
-    if (carrinho.itens.length === 0) return "Seu pedido está vazio.";
-    if (ehEntrega && endereco.trim().length < 5) return "Escreva o endereço da entrega.";
-    if (foraDaArea) return "Esse endereço fica fora da nossa área de entrega. Escolha retirar na loja ou chame no WhatsApp.";
-    if (pelo === "app") {
-      if (nome.trim().length < 2) return "Escreva seu nome.";
-      const d = telefone.replace(/\D/g, "");
-      if (d.length < 10 || d.length > 13) return "Escreva seu WhatsApp com DDD, para a loja falar com você.";
-    }
-    return null;
-  }
+  // pelo app ou pelo WhatsApp, o pedido só sai com os dados completos
+  const conferir = () => faltaNoPedido(dados, carrinho.itens.length, foraDaArea);
 
   function lembrarCliente() {
-    guardar(CHAVE_CLIENTE, { nome: nome.trim(), telefone: telefone.trim(), endereco: endereco.trim(), referencia: referencia.trim() });
+    guardar(CHAVE_CLIENTE, { nome: nome.trim(), telefone: telefone.trim(), endereco: endereco.trim(), bairro: bairro.trim(), referencia: referencia.trim() });
   }
 
-  async function enviarApp() {
-    const problema = conferir("app");
+  // UM botão só: guarda o pedido no app (com número, cai na aba "Site" do
+  // PDV) e abre o WhatsApp da loja com a mensagem padronizada.
+  async function fazerPedido() {
+    const problema = conferir();
     if (problema) return setErro(problema);
-    if (!supabase) return setErro("Sem conexão agora. Tente pelo WhatsApp.");
     setErro(null);
-    setEnviando(true);
-    try {
-      const { data, error } = await supabase.rpc("deusede_site_enviar_pedido", {
-        p: {
-          nome: nome.trim(),
-          telefone,
-          tipo: dados.tipo,
-          endereco: endereco.trim(),
-          referencia: referencia.trim(),
-          lat: dados.local?.lat ?? null,
-          lng: dados.local?.lng ?? null,
-          forma_pagamento: forma,
-          troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
-          observacao: observacao.trim(),
-          itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade, embalagem: i.embalagem })),
-        },
-      });
-      if (error) throw new Error(error.message);
-      const r = data as { id: string; numero: number; taxa_entrega: number | null };
-      lembrarCliente();
-      guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
-      window.dispatchEvent(new Event("deusede-site-pedido"));
-      setFeito({ numero: r.numero, mensagem: mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: r.taxa_entrega === null ? taxa : Number(r.taxa_entrega) }, r.numero) });
-      carrinho.limpar();
-    } catch (e) {
-      const m = (e as Error).message;
-      setErro(/fetch|network/i.test(m) ? "Sem internet agora. Tente de novo ou mande pelo WhatsApp." : m);
-    } finally {
+    const temZap = !!linkWhatsapp(info.whatsapp, "x");
+    // a aba do WhatsApp abre já no toque: depois de esperar o banco o celular bloqueia
+    const janela = temZap ? window.open("", "_blank") : null;
+    if (janela) janela.opener = null;
+    let numero: number | undefined;
+    let taxaFinal = taxa;
+    if (entrega.pedido_app && supabase) {
+      setEnviando(true);
+      try {
+        const { data, error } = await supabase.rpc("deusede_site_enviar_pedido", {
+          p: {
+            nome: nome.trim(),
+            telefone,
+            tipo: dados.tipo,
+            endereco: enderecoCompleto(dados),
+            referencia: referencia.trim(),
+            lat: dados.local?.lat ?? null,
+            lng: dados.local?.lng ?? null,
+            forma_pagamento: forma,
+            troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
+            observacao: observacao.trim(),
+            itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade, embalagem: i.embalagem })),
+          },
+        });
+        if (error) throw new Error(error.message);
+        const r = data as { id: string; numero: number; taxa_entrega: number | null };
+        numero = r.numero;
+        if (r.taxa_entrega !== null) taxaFinal = Number(r.taxa_entrega);
+        guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
+        window.dispatchEvent(new Event("deusede-site-pedido"));
+      } catch (e) {
+        const m = (e as Error).message;
+        // sem internet para o banco: o pedido segue só pelo WhatsApp (sem número)
+        if (!/fetch|network|load failed/i.test(m) || !temZap) {
+          janela?.close();
+          setEnviando(false);
+          return setErro(/fetch|network|load failed/i.test(m) ? "Sem internet agora. Tente de novo." : m);
+        }
+      }
       setEnviando(false);
     }
-  }
-
-  function enviarWhatsapp() {
-    const problema = conferir("whatsapp");
-    if (problema) return setErro(problema);
-    setErro(null);
+    const mensagem = mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: taxaFinal }, numero);
+    const link = linkWhatsapp(info.whatsapp, mensagem);
     lembrarCliente();
-    window.open(linkWhatsapp(info.whatsapp, mensagemPedidoWhatsapp(carrinho.itens, dados)), "_blank", "noopener,noreferrer");
+    if (janela) janela.location.href = link;
+    else if (link) window.location.href = link;
+    setFeito({ numero, mensagem });
+    carrinho.limpar();
   }
 
   return (
@@ -273,7 +278,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
       <div className="flex h-full w-full max-w-md flex-col" style={{ background: C.papel, color: C.tinta }}>
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3" style={{ background: C.escuro, color: C.creme }}>
           <ShoppingBag className="size-6" style={{ color: C.ouro }} />
-          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{feito ? "Pedido enviado!" : "Meu pedido"}</h2>
+          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{feito ? "Quase lá!" : "Meu pedido"}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex size-10 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.1)" }}>
             <X className="size-5" />
           </button>
@@ -284,13 +289,13 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
             <span className="flex size-20 items-center justify-center rounded-full" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
               <Check className="size-10" strokeWidth={3} />
             </span>
-            <p className="text-2xl font-black">Pedido nº {feito.numero}</p>
+            <p className="text-2xl font-black">{feito.numero ? `Pedido nº ${feito.numero}` : "Pedido pronto"}</p>
             <p className="text-[15px]" style={{ color: C.suave }}>
-              A loja já recebeu. Você acompanha aqui no site se foi aceito e quando saiu para entrega.
+              Agora é só <strong>tocar em enviar no WhatsApp</strong> que abriu. A loja confirma o pedido por lá.
             </p>
             {linkWhatsapp(info.whatsapp, "x") && (
-              <a href={linkWhatsapp(info.whatsapp, feito.mensagem)} target="_blank" rel="noopener noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
-                <IconeWhatsapp className="size-5" /> Avisar também no WhatsApp
+              <a href={linkWhatsapp(info.whatsapp, feito.mensagem)} target="_blank" rel="noopener noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#1faa59", color: "#fff" }}>
+                <IconeWhatsapp className="size-5" /> O WhatsApp não abriu? Toque aqui
               </a>
             )}
             <button type="button" onClick={aoFechar} className="h-12 w-full rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
@@ -360,8 +365,9 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                         )}
                         {local.estado === "erro" && <p className="text-[13px] font-semibold" style={{ color: C.erro }}>{local.msg}</p>}
                         {local.estado === "nada" && <p className="text-[12.5px]" style={{ color: C.suave }}>Sem a localização, a taxa fica a combinar.</p>}
-                        <CampoTexto rotulo="Endereço (rua, número, bairro)" valor={endereco} mudar={setEndereco} autoComplete="street-address" max={200} />
-                        <CampoTexto rotulo="Ponto de referência (opcional)" valor={referencia} mudar={setReferencia} max={200} />
+                        <CampoTexto rotulo="Rua e número *" valor={endereco} mudar={setEndereco} autoComplete="address-line1" max={140} />
+                        <CampoTexto rotulo="Bairro *" valor={bairro} mudar={setBairro} max={60} />
+                        <CampoTexto rotulo="Ponto de referência *" valor={referencia} mudar={setReferencia} max={200} />
                       </div>
                     )}
                   </Bloco>
@@ -384,8 +390,8 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                   {/* quem */}
                   <Bloco titulo="Seus dados">
                     <div className="flex flex-col gap-3">
-                      <CampoTexto rotulo="Seu nome" valor={nome} mudar={setNome} autoComplete="name" max={80} />
-                      <CampoTexto rotulo="Seu WhatsApp com DDD" valor={telefone} mudar={setTelefone} autoComplete="tel" inputMode="tel" max={20} />
+                      <CampoTexto rotulo="Seu nome *" valor={nome} mudar={setNome} autoComplete="name" max={80} />
+                      <CampoTexto rotulo="Seu WhatsApp com DDD *" valor={telefone} mudar={setTelefone} autoComplete="tel" inputMode="tel" max={20} />
                       <CampoTexto rotulo="Observação (opcional)" valor={observacao} mudar={setObservacao} max={300} />
                     </div>
                   </Bloco>
@@ -416,28 +422,16 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                     {erro}
                   </p>
                 )}
-                {entrega.pedido_app && (
-                  <button
-                    type="button"
-                    onClick={enviarApp}
-                    disabled={enviando}
-                    className="flex h-14 items-center justify-center gap-2 rounded-full text-[16px] font-extrabold disabled:opacity-70"
-                    style={{ background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`, color: C.escuro }}
-                  >
-                    {enviando ? <LoaderCircle className="size-5 animate-spin" /> : <ShoppingBag className="size-5" />}
-                    {enviando ? "Enviando…" : "Enviar pedido pelo site"}
-                  </button>
-                )}
-                {temZap && (
-                  <button
-                    type="button"
-                    onClick={enviarWhatsapp}
-                    className="flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold"
-                    style={entrega.pedido_app ? { background: "#e8f6ec", color: "#0f6b34" } : { background: "#1faa59", color: "#fff" }}
-                  >
-                    <IconeWhatsapp className="size-5" /> Enviar pelo WhatsApp
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void fazerPedido()}
+                  disabled={enviando}
+                  className="flex h-14 items-center justify-center gap-2 rounded-full text-[16px] font-extrabold disabled:opacity-70"
+                  style={{ background: "#1faa59", color: "#fff" }}
+                >
+                  {enviando ? <LoaderCircle className="size-5 animate-spin" /> : <IconeWhatsapp className="size-6" />}
+                  {enviando ? "Registrando o pedido…" : "Fazer pedido no WhatsApp"}
+                </button>
               </footer>
             )}
           </>

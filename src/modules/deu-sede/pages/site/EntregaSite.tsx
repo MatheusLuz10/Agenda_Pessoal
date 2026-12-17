@@ -116,7 +116,7 @@ function Editor({ inicial }: { inicial: ConfigEntrega }) {
       const r = await executar<ConfigEntrega>("site_entrega_salvar", {
         ativo: f.ativo,
         pedido_app: f.pedido_app,
-        pedido_whatsapp: f.pedido_whatsapp,
+        pedido_whatsapp: true,
         loja_lat: ponto?.lat ?? null,
         loja_lng: ponto?.lng ?? null,
         faixas,
@@ -138,8 +138,8 @@ function Editor({ inicial }: { inicial: ConfigEntrega }) {
     <div className="grid gap-3">
       <div className="grid gap-1">
         <Interruptor ligado={f.ativo} aoMudar={(v) => mudar({ ativo: v })} rotulo={f.ativo ? "Fazemos entrega (taxa pela distância)" : "Entrega desligada: só retirar na loja"} />
-        <Interruptor ligado={f.pedido_app} aoMudar={(v) => mudar({ pedido_app: v })} rotulo="Cliente pode mandar o pedido pelo site (cai no PDV, aba “Pedidos do site”)" />
-        <Interruptor ligado={f.pedido_whatsapp} aoMudar={(v) => mudar({ pedido_whatsapp: v })} rotulo="Cliente pode mandar o pedido pelo WhatsApp (mensagem pronta)" />
+        <Interruptor ligado={f.pedido_app} aoMudar={(v) => mudar({ pedido_app: v })} rotulo="Guardar cada pedido no app, com número (aparece no PDV, aba “Site”)" />
+        <p className="text-xs text-texto-suave">O cliente tem um botão só: “Fazer pedido no WhatsApp”. A mensagem sai padronizada, com nome, WhatsApp, endereço, bairro e referência.</p>
       </div>
 
       <Campo rotulo="Ponto de saída (a loja)" ajuda="Aperte o botão estando NA LOJA, ou cole a localização do Google Maps. A distância é medida em linha reta daqui até o cliente.">

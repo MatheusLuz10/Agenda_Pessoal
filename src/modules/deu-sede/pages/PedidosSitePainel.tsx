@@ -18,7 +18,7 @@ import { useSenha } from "@/modules/deu-sede/senha";
 
 const ETIQUETA: Record<StatusPedidoSite, { texto: string; tom: "amarelo" | "verde" | "marrom" | "perigo" | "neutro" }> = {
   novo: { texto: "NOVO", tom: "perigo" },
-  aceito: { texto: "Aceito", tom: "amarelo" },
+  aceito: { texto: "Confirmado", tom: "amarelo" },
   saiu: { texto: "Saiu para entrega", tom: "marrom" },
   concluido: { texto: "Concluído", tom: "verde" },
   cancelado: { texto: "Cancelado", tom: "neutro" },
@@ -159,12 +159,12 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
         <div className="flex flex-wrap gap-2">
           {p.status === "novo" && (
             <Button onClick={() => void mudar("aceito")} disabled={gravando}>
-              <Check className="size-4" /> Aceitar
+              <Check className="size-4" /> Confirmar pedido
             </Button>
           )}
           {p.status !== "novo" && (
             <Button onClick={() => aoReceber(p)}>
-              <HandCoins className="size-4" /> Receber no caixa
+              <HandCoins className="size-4" /> Entregue: receber no caixa
             </Button>
           )}
           {p.status === "aceito" && p.tipo === "entrega" && (
@@ -178,13 +178,13 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
             </a>
           )}
           <Button variant="fantasma" onClick={() => setCancelando(true)}>
-            <X className="size-4" /> Cancelar
+            <X className="size-4" /> Não entregue / cancelar
           </Button>
         </div>
       )}
       {cancelando && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Motivo do cancelamento" className="min-w-0 flex-1" placeholder="Motivo (ex.: cliente desistiu)" maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <Input aria-label="Motivo do cancelamento" className="min-w-0 flex-1" placeholder="Motivo (ex.: cliente desistiu, não atendeu)" maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <Button variant="perigo" onClick={() => void mudar("cancelado", { motivo })} disabled={gravando || motivo.trim().length < 3}>
             Cancelar pedido
           </Button>
