@@ -12,6 +12,7 @@ import { apagarFotoSite, enviarFotoSite, urlFotoSite } from "@/modules/deu-sede/
 import { descreverEmbalagem } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { dataHoraBR } from "@/modules/deu-sede/domain/formatos";
+import { EntregaSite } from "@/modules/deu-sede/pages/site/EntregaSite";
 
 // SITE PARA OS CLIENTES (0086): o ADM preenche os dados da página de
 // contato (/contato), liga/desliga os preços e esconde categorias.
@@ -146,6 +147,7 @@ function Editor({ inicial }: { inicial: Config }) {
             )}
           </div>
         </div>
+        <EntregaSite />
         {c.mostrar_produtos && <FotosProdutos />}
         <BuscasClientes />
       </div>

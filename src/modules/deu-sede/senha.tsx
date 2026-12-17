@@ -153,6 +153,8 @@ const GRAVA_SEM_SENHA = new Set<string>([
   "comanda_renomear",
   "comanda_fechar",
   "comanda_baixar_itens",
+  // pedidos do site (0091): aceitar, saiu para entrega, concluir
+  "site_pedido_status",
   "registrar_atividade",
   "salvar_rascunho",
   "apagar_rascunho",

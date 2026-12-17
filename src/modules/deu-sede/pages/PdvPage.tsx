@@ -16,6 +16,10 @@ import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, V
 import { contaPartes, FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, soCarteira, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, aplicarPromocoes, linhasPromocaoCarrinho, descreverPromocao, type ItemCarrinho, type RegraDesconto, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta, type VendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
+import { useNovosPedidosSite } from "@/modules/deu-sede/data/pedidosSite";
+import type { PedidoSite } from "@/modules/deu-sede/domain/entrega";
+import { pedidoSiteParaCarrinho } from "@/modules/deu-sede/domain/pedidoSite";
+import { PedidosSitePainel } from "@/modules/deu-sede/pages/PedidosSitePainel";
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
 import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
@@ -35,7 +39,9 @@ import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-
 
 
 export function PdvPage() {
-  const [abaEscolhida, setAba] = useState<"vender" | "comandas" | "vendas">("vender");
+  const [abaEscolhida, setAba] = useState<"vender" | "comandas" | "site" | "vendas">("vender");
+  // pedidos do site (0091): quantos novos e aviso sonoro quando chega
+  const novosSite = useNovosPedidosSite();
   // atendente sem autorização: só Vender e Comandas (a aba Vendas, com a lista e os totais, some)
   const { operador, autorizador } = useSenha();
   const atendente = soVenda(operador, autorizador);
@@ -61,6 +67,30 @@ export function PdvPage() {
       frete: "",
       semAutomatico: false,
       comanda: { id: c.id, rotulo: rotuloComanda(c), ...(parte ? { parte: parte.parte } : {}) },
+    });
+    setAba("vender");
+  }
+  // "Receber no caixa" do pedido do site: itens, cliente e frete vão para o PDV
+  function receberPedidoSite(p: PedidoSite) {
+    const atual = lerVendaAberta();
+    if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens do pedido do site?")) return;
+    const taxa = p.tipo === "entrega" && p.taxa_entrega !== null ? Number(p.taxa_entrega) : 0;
+    guardarVendaAberta({
+      carrinho: pedidoSiteParaCarrinho(p, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
+      desconto: "",
+      descontoTipo: "valor",
+      descontoLiberado: false,
+      forma: p.forma_pagamento === "cartao" ? "debito" : p.forma_pagamento,
+      recebido: p.forma_pagamento === "dinheiro" && p.troco_para !== null ? String(p.troco_para).replace(".", ",") : "",
+      cliente: `${p.nome} (site nº ${p.numero})`.slice(0, 80),
+      chave: crypto.randomUUID(),
+      dividir: false,
+      partes: [],
+      entrega: p.tipo === "entrega",
+      frete: taxa > 0 ? String(taxa).replace(".", ",") : "",
+      semAutomatico: false,
+      comanda: null,
+      pedidoSite: { id: p.id, numero: p.numero },
     });
     setAba("vender");
   }
@@ -106,6 +136,7 @@ export function PdvPage() {
           {([
             ["vender", "Vender"],
             ["comandas", "Comandas"],
+            ["site", novosSite > 0 ? `Site (${novosSite})` : "Site"],
             ["vendas", "Vendas"],
           ] as const)
             .filter(([valor]) => !atendente || valor !== "vendas")
@@ -118,7 +149,7 @@ export function PdvPage() {
                 onClick={() => setAba(valor)}
                 className={cn(
                   "h-10 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors sm:h-9 sm:flex-none",
-                  aba === valor ? "bg-verde text-creme shadow-sm" : "text-texto-suave hover:text-texto",
+                  aba === valor ? "bg-verde text-creme shadow-sm" : valor === "site" && novosSite > 0 ? "bg-perigo text-white" : "text-texto-suave hover:text-texto",
                 )}
               >
                 {rotulo}
@@ -132,7 +163,7 @@ export function PdvPage() {
       {aba === "vender" ? (
         <Vender aoIrParaComandas={() => setAba("comandas")} />
       ) : (
-        <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{aba === "comandas" ? <ComandasPainel aoReceber={receberComanda} /> : <Vendas />}</div>
+        <div className="relative z-20 min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">{aba === "comandas" ? <ComandasPainel aoReceber={receberComanda} /> : aba === "site" ? <PedidosSitePainel aoReceber={receberPedidoSite} /> : <Vendas />}</div>
       )}
     </div>
   );
@@ -156,6 +187,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
   // comanda sendo recebida (fecha quando a venda for concluída)
   const [comanda, setComanda] = useState<VendaAberta["comanda"]>(salvo?.comanda ?? null);
+  // pedido do site (0091) sendo recebido
+  const [pedidoSite, setPedidoSite] = useState<VendaAberta["pedidoSite"]>(salvo?.pedidoSite ?? null);
   // o carrinho guardado usa o preço e o estoque de agora (produto atualizado)
   const carrinho = useMemo(() => {
     const porId = new Map((produtos ?? []).map((p) => [p.produto_id, p]));
@@ -247,12 +280,13 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   // carrinho vazio: a tela de pagamento não aparece (e fecha ao limpar a venda, abaixo)
   const pagamentoNaTela = pagarAberto && carrinho.length > 0;
   useEffect(() => {
-    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda });
-  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda]);
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
     setPagarAberto(false);
     setComanda(null);
+    setPedidoSite(null);
     setTrocaQuemPaga({});
     setCarrinho([]);
     setDesconto("");
@@ -378,6 +412,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       // receber parte: só tira da comanda os itens pagos (ela continua aberta com o resto)
       if (comanda?.parte) await executar("comanda_baixar_itens", { id: comanda.id, venda_chave: chave, itens: comanda.parte }).catch(() => undefined);
       else if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
+      // pedido do site: fica "concluído" (o cliente vê no site)
+      if (pedidoSite) await executar("site_pedido_status", { id: pedidoSite.id, status: "concluido", venda_chave: chave }).catch(() => undefined);
       limparVenda();
     } catch (e) {
       setErro((e as Error).message);
@@ -474,6 +510,16 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           aria-label="Carrinho"
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden"
         >
+          {pedidoSite && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
+              <span>
+                Recebendo o <strong>pedido do site nº {pedidoSite.numero}</strong>. Ele fica concluído quando a venda for concluída.
+              </span>
+              <button type="button" className="font-medium text-marrom underline" onClick={() => limparVenda()}>
+                Tirar do caixa
+              </button>
+            </div>
+          )}
           {comanda && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
               <span>
