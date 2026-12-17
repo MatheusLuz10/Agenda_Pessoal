@@ -13,6 +13,7 @@ import { contemBusca, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu
 import { CampoBusca } from "@/modules/deu-sede/components/ui/filtros";
 import { cn } from "@/lib/utils";
 import { instrucaoParaIA, lerCombos } from "@/modules/deu-sede/domain/colarCombos";
+import { custoDoItemDoCombo } from "@/modules/deu-sede/domain/custoCombo";
 import { useSenha } from "@/modules/deu-sede/senha";
 
 // COMBOS (0064/0068): receita com produtos do estoque e preço próprio (não é produto).
@@ -75,10 +76,13 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
     () => produtos.filter((p) => p.ativo && !p.consumo_interno && (saldoDe.get(p.id) ?? 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     [produtos, saldoDe],
   );
+  // custo de cada produto no combo: o "Preço de custo" do cadastro (as notas
+  // já atualizam esse campo); só sem ele vale a última entrada do estoque.
+  // Igual ao banco (0095: custo_combo_item).
   const custoDe = useMemo(() => {
     const m = new Map<string, number | null>();
     const porEstoque = new Map(estoque.map((e) => [e.produto_id, e.ultimo_custo_unitario]));
-    for (const p of produtos) m.set(p.id, porEstoque.get(p.id) ?? p.custo_referencia ?? null);
+    for (const p of produtos) m.set(p.id, custoDoItemDoCombo(p.custo_referencia, porEstoque.get(p.id)));
     return m;
   }, [produtos, estoque]);
   // produtos parecidos no estoque (possível cadastro repetido)
@@ -574,7 +578,7 @@ function ComboDialogo({
               </button>
               {it.produto_id && (
                 <div className="col-span-3 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-xs text-texto-suave">
-                  <span>Custo {linhas[n].cu === null ? "—" : moeda(linhas[n].custo)}</span>
+                  <span>Custo {linhas[n].cu === null ? "—" : linhas[n].q !== 1 ? `${moeda(linhas[n].custo)} (${numero(linhas[n].q)} × ${moeda(linhas[n].cu)})` : moeda(linhas[n].custo)}</span>
                   <span>Venda {linhas[n].pu === null ? "—" : moeda(linhas[n].venda)}</span>
                   <span className={cn(linhas[n].venda - linhas[n].custo < 0 && "text-perigo")}>Lucro {moeda(linhas[n].venda - linhas[n].custo)}</span>
                   <AvisoItem semPreco={linhas[n].pu === null} semCusto={linhas[n].cu === null} iguais={repetidos.get(it.produto_id)} custo={linhas[n].cu} venda={linhas[n].pu} />

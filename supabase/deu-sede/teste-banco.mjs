@@ -2658,5 +2658,36 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0095: CUSTO DO PRODUTO NO COMBO = PREÇO DE CUSTO DO CADASTRO
+{
+  console.log("\n97) CUSTO DO PRODUTO NO COMBO VEM DO CADASTRO (0095)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0095_combo_custo_do_cadastro.sql", dir), "utf8")); pass("0095 roda (de novo) sem erro"); } catch (e) { bad("0095", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const cat = (await one("select id from deusede.categorias order by nome limit 1")).id;
+  // gelo: cadastro R$ 2,50, última entrada (manual) R$ 3,00
+  const gelo = await one("insert into deusede.produtos (nome, categoria_id, tipo_embalagem, unidades_por_embalagem, custo_referencia, preco_venda) values ('Gelo Teste 95', $1, 'unidade', 1, 2.5, 5) returning id", [cat]);
+  // sem custo no cadastro: vale a entrada (R$ 4,00)
+  const semCad = await one("insert into deusede.produtos (nome, categoria_id, tipo_embalagem, unidades_por_embalagem, preco_venda) values ('Energético Teste 95', $1, 'unidade', 1, 9) returning id", [cat]);
+  await db.query("insert into deusede.estoque_movimentos (produto_id, tipo, origem, quantidade_unidades, custo_unitario) values ($1, 'entrada', 'entrada_manual', 10, 3), ($2, 'entrada', 'entrada_manual', 10, 4)", [gelo.id, semCad.id]);
+  num((await one("select custo_referencia from deusede.produtos where id = $1", [gelo.id])).custo_referencia) === 2.5 ? pass("entrada manual não muda o cadastro (R$ 2,50)") : bad("cadastro mudou");
+  const cb = await one("insert into deusede.combos (nome, preco, ativo) values ('Combo Teste 95', 30, true) returning id");
+  await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 2), ($1, $3, 1)", [cb.id, gelo.id, semCad.id]);
+  await as(ADMIN);
+  const l = (await rpc("listar_combos", {})).find((c) => c.id === cb.id);
+  const ig = l?.itens?.find((i) => i.produto_id === gelo.id);
+  const ie = l?.itens?.find((i) => i.produto_id === semCad.id);
+  num(ig?.custo_unitario) === 2.5 && num(ig?.custo_total) === 5 ? pass("gelo no combo: R$ 2,50 cada, 2 = R$ 5,00 (não R$ 6,00 da entrada)") : bad("custo gelo", JSON.stringify(ig));
+  num(ie?.custo_unitario) === 4 ? pass("sem custo no cadastro: usa a última entrada (R$ 4,00)") : bad("custo sem cadastro", JSON.stringify(ie));
+  num(l?.custo) === 9 && num(l?.contribuicao) === 21 ? pass("custo do combo R$ 9,00, contribuição R$ 21,00") : bad("custo combo", JSON.stringify(l));
+  await asSuper();
+  await db.query("update deusede.combos set desconto_lucro = 50 where id = $1", [cb.id]);
+  // venda separada 2×5 + 9 = 19; custo 9; lucro 10; 50% → 14
+  num((await one("select deusede.preco_combo($1) p", [cb.id])).p) === 14 ? pass("preço automático usa o mesmo custo (R$ 14,00)") : bad("preço automático");
+  num((await one("select deusede.custo_atual($1) c", [gelo.id])).c) === 3 ? pass("custo_atual (custo das vendas) continua o da entrada") : bad("custo_atual mudou");
+  await db.query("delete from deusede.combo_itens where combo_id = $1", [cb.id]);
+  await db.query("delete from deusede.combos where id = $1", [cb.id]);
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
