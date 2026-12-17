@@ -2611,5 +2611,52 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0094: CARRINHO DO SITE COM COMBOS E PROMOÇÕES
+{
+  console.log("\n96) CARRINHO DO SITE COM COMBOS E PROMOÇÕES (0094)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0094_site_carrinho_combos.sql", dir), "utf8")); pass("0094 roda (de novo) sem erro"); } catch (e) { bad("0094", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const prods = (await db.query("select id, nome, preco_venda::float8 preco from deusede.produtos where ativo and preco_venda is not null order by nome limit 2")).rows;
+  const cb = await one("insert into deusede.combos (nome, preco, ativo) values ('Combo Teste Site', 55, true) returning id");
+  await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 1), ($1, $3, 2)", [cb.id, prods[0].id, prods[1].id]);
+  const cbOff = await one("insert into deusede.combos (nome, preco, ativo) values ('Combo Desligado', 40, false) returning id");
+  await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 1)", [cbOff.id, prods[0].id]);
+  const pm = await one("insert into deusede.promocoes_produto (produto_id, quantidade, preco, ativo) values ($1, 6, 48, true) returning id", [prods[0].id]);
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await rpcOk("pedido pelo app ligado", "site_entrega_salvar", { ativo: false, pedido_app: true, pedido_whatsapp: true });
+  await as(null);
+  const enviar = (itens) => db.query("select public.deusede_site_enviar_pedido($1::jsonb) as r", [JSON.stringify({ nome: "Cliente Carrinho", telefone: "93966660000", tipo: "retirada", forma_pagamento: "pix", itens })]).then((r) => r.rows[0].r);
+  const ped = await enviar([
+    { produto_id: prods[0].id, quantidade: 2 },
+    { produto_id: cb.id, tipo: "combo", quantidade: 2, preco: 1 },
+    { produto_id: pm.id, tipo: "promocao", quantidade: 1 },
+  ]).catch((e) => bad("pedido com combo e promoção", e.message));
+  const esperado = prods[0].preco * 2 + 55 * 2 + 48;
+  ped && Math.abs(Number(ped.subtotal) - esperado) < 0.001 ? pass(`carrinho com produto + 2 combos + promoção: ${ped.subtotal} (preço do banco)`) : bad("subtotal", JSON.stringify(ped) + " esperado " + esperado);
+  await asSuper();
+  const itens = ped ? (await one("select itens from deusede.site_pedidos where id = $1", [ped.id])).itens : [];
+  const ic = itens.find((i) => i.combo);
+  ic && ic.produto_id === cb.id && Number(ic.quantidade) === 2 && Number(ic.preco) === 55 ? pass("combo guardado com o id do combo (o PDV acha)") : bad("item combo", JSON.stringify(itens));
+  const ip = itens.find((i) => i.promocao_id);
+  ip && ip.produto_id === prods[0].id && Number(ip.quantidade) === 6 && Math.abs(Number(ip.preco) - 8) < 0.0001 ? pass("promoção vira 6 unidades a R$ 8") : bad("item promoção", JSON.stringify(itens));
+  await as(null);
+  const e1 = await enviar([{ produto_id: cbOff.id, tipo: "combo", quantidade: 1 }]).then(() => null, (e) => e.message);
+  /combo do pedido não está mais disponível/.test(e1 ?? "") ? pass("combo desligado barrado") : bad("combo desligado", e1);
+  const e2 = await enviar([{ produto_id: pm.id, tipo: "combo", quantidade: 1 }]).then(() => null, (e) => e.message);
+  /combo/.test(e2 ?? "") ? pass("id de promoção como combo barrado") : bad("tipo trocado", e2);
+  const e3 = await enviar([{ produto_id: prods[0].id, tipo: "brinde", quantidade: 1 }]).then(() => null, (e) => e.message);
+  /Item inválido/.test(e3 ?? "") ? pass("tipo estranho barrado") : bad("tipo estranho", e3);
+  await asSuper();
+  await db.query("update deusede.promocoes_produto set ativo = false where id = $1", [pm.id]);
+  await as(null);
+  const e4 = await enviar([{ produto_id: pm.id, tipo: "promocao", quantidade: 1 }]).then(() => null, (e) => e.message);
+  /promoção do pedido acabou/.test(e4 ?? "") ? pass("promoção desligada barrada") : bad("promoção desligada", e4);
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

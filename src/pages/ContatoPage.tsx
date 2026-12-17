@@ -41,6 +41,7 @@ import {
   AcompanharPedido,
   BarraPedido,
   BotaoAdicionar,
+  BotaoCarrinho,
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
@@ -232,6 +233,7 @@ function Site({
   const entrega = useEntrega();
   const [pedidoAberto, setPedidoAberto] = useState(false);
   useRegistrarBusca(busca);
+  const sloganNaLogo = sloganDaLogo(info.slogan);
   const grupos = useMemo(
     () => agruparProdutosSite(produtos, busca),
     [produtos, busca],
@@ -309,13 +311,25 @@ function Site({
             className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl"
             style={{ background: C.ouro }}
           />
+          {/* carrinho sempre à vista no canto do topo */}
+          <div className="absolute top-[calc(env(safe-area-inset-top)+0.9rem)] right-4 z-10">
+            <BotaoCarrinho
+              carrinho={carrinho}
+              aoAbrir={() => setPedidoAberto(true)}
+            />
+          </div>
+          {/* "A gente resolve" faz parte da imagem da logo (pedido do dono);
+              outra frase, se trocarem no ADM, continua como texto */}
           <img
-            src="/logo-deu-sede.webp"
-            alt={info.nome}
-            className="relative mx-auto h-40 w-auto max-w-[85%] object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]"
+            src={sloganNaLogo ? "/logo-deu-sede-slogan.webp" : "/logo-deu-sede.webp"}
+            alt={sloganNaLogo ? `${info.nome}: ${info.slogan}` : info.nome}
+            className={cn(
+              "relative mx-auto w-auto max-w-[85%] object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.55)]",
+              sloganNaLogo ? "h-48" : "h-40",
+            )}
           />
           <h1 className="sr-only">{info.nome}</h1>
-          {info.slogan && (
+          {info.slogan && !sloganNaLogo && (
             <p className="relative mx-auto mt-4 max-w-xs text-lg leading-snug font-semibold">
               {info.slogan}
             </p>
@@ -442,23 +456,29 @@ function Site({
           {/* ordem pedida pelo dono: 1) cupons e promoções, 2) combos da semana
               em slides, 3) combos por grupo, que abrem e fecham ao tocar */}
           {promocoes.length > 0 && (
-            <CuponsPromocoes info={info} promocoes={promocoes} />
+            <CuponsPromocoes
+              info={info}
+              promocoes={promocoes}
+              carrinho={carrinho}
+            />
           )}
 
-          {/* combos da semana: a mesma vitrine (slides) do Início do app */}
+          {/* ofertas da semana: as artes do Instagram, a mesma vitrine (slides) do Início do app */}
           <section
             aria-labelledby="promocoes"
             className="-mx-4 flex flex-col gap-3"
           >
             <div className="px-4">
-              <Titulo id="promocoes" etiqueta="Ofertas">
-                Combos da semana
+              <Titulo id="promocoes" etiqueta="Do nosso Instagram">
+                Ofertas da semana
               </Titulo>
             </div>
             <Vitrine artes={ARTES_DEU_SEDE} celular />
           </section>
 
-          {combos.length > 0 && <CombosPorGrupo info={info} combos={combos} />}
+          {combos.length > 0 && (
+            <CombosPorGrupo info={info} combos={combos} carrinho={carrinho} />
+          )}
 
           {/* 0089: aviso de que os preços vêm na hora do app (só sem cupons; com cupons ele vai junto deles) */}
           {info.mostrar_precos && promocoes.length === 0 && <AvisoPrecos />}
@@ -942,6 +962,26 @@ function AvisoPrecos() {
   );
 }
 
+/** 0094: combo e promoção vão para o carrinho quando têm no estoque (e preço, se o site mostra preços). */
+function podeNoCarrinho(
+  info: InfoSite,
+  x: { disponivel: boolean; preco: number | null },
+) {
+  return x.disponivel && (!info.mostrar_precos || x.preco !== null);
+}
+
+/** A frase "A gente resolve" já vem desenhada na imagem da logo. */
+function sloganDaLogo(slogan: string | null | undefined) {
+  return (
+    (slogan ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z ]/gi, "")
+      .trim()
+      .toLowerCase() === "a gente resolve"
+  );
+}
+
 /** Botão de pedir no WhatsApp (ou "Consulte" se não tem número). */
 function BotaoPedir({
   info,
@@ -989,9 +1029,11 @@ function EmFalta() {
 function CuponsPromocoes({
   info,
   promocoes,
+  carrinho,
 }: {
   info: InfoSite;
   promocoes: PromocaoSite[];
+  carrinho: Carrinho;
 }) {
   return (
     <section aria-labelledby="cupons" className="flex flex-col gap-3">
@@ -1055,11 +1097,28 @@ function CuponsPromocoes({
                     </span>
                   )}
                 </span>
-                <BotaoPedir
-                  info={info}
-                  mensagem={mensagemPromocao(texto)}
-                  rotulo={`Pedir a promoção de ${p.nome}`}
-                />
+                {podeNoCarrinho(info, p) ? (
+                  <span className="w-28 shrink-0">
+                    <BotaoAdicionar
+                      carrinho={carrinho}
+                      rotulo={`promoção ${texto}`}
+                      item={{
+                        produto_id: p.id,
+                        tipo: "promocao",
+                        nome: texto,
+                        embalagem: false,
+                        preco: info.mostrar_precos ? p.preco : null,
+                        quantidade: 1,
+                      }}
+                    />
+                  </span>
+                ) : (
+                  <BotaoPedir
+                    info={info}
+                    mensagem={mensagemPromocao(texto)}
+                    rotulo={`Pedir a promoção de ${p.nome}`}
+                  />
+                )}
               </li>
             );
           })}
@@ -1075,9 +1134,11 @@ function CuponsPromocoes({
 function CombosPorGrupo({
   info,
   combos,
+  carrinho,
 }: {
   info: InfoSite;
   combos: ComboSite[];
+  carrinho: Carrinho;
 }) {
   const grupos = useMemo(() => agruparCombosSite(combos), [combos]);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -1169,13 +1230,30 @@ function CombosPorGrupo({
                           </span>
                         )}
                       </span>
-                      <BotaoPedir
-                        info={info}
-                        mensagem={mensagemPromocao(
-                          `${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`,
-                        )}
-                        rotulo={`Pedir o ${c.nome}`}
-                      />
+                      {podeNoCarrinho(info, c) ? (
+                        <span className="w-28 shrink-0">
+                          <BotaoAdicionar
+                            carrinho={carrinho}
+                            rotulo={c.nome}
+                            item={{
+                              produto_id: c.id,
+                              tipo: "combo",
+                              nome: c.nome,
+                              embalagem: false,
+                              preco: info.mostrar_precos ? c.preco : null,
+                              quantidade: 1,
+                            }}
+                          />
+                        </span>
+                      ) : (
+                        <BotaoPedir
+                          info={info}
+                          mensagem={mensagemPromocao(
+                            `${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`,
+                          )}
+                          rotulo={`Pedir o ${c.nome}`}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

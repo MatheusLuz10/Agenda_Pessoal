@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanciaKm, faltaNoPedido, lerConfigEntrega, mensagemPedidoWhatsapp, somarItem, taxaPorDistancia, totaisPedido, type DadosCheckout, type ItemPedidoSite } from "./entrega";
+import { chaveItem, distanciaKm, rotuloItemSite, faltaNoPedido, lerConfigEntrega, mensagemPedidoWhatsapp, somarItem, taxaPorDistancia, totaisPedido, type DadosCheckout, type ItemPedidoSite } from "./entrega";
 
 const brahma: ItemPedidoSite = { produto_id: "b", nome: "Brahma lata", embalagem: false, preco: 4, quantidade: 1 };
 const caixa: ItemPedidoSite = { produto_id: "b", nome: "Brahma lata", embalagem: true, rotuloEmbalagem: "Caixa c/ 15", preco: 45, quantidade: 1 };
@@ -73,5 +73,26 @@ describe("entrega pelo site", () => {
     expect(faltaNoPedido(dados, 1, true)).toMatch(/fora da nossa área/);
     expect(faltaNoPedido({ ...dados, tipo: "retirada", endereco: "", bairro: "", referencia: "" }, 1, false)).toBeNull();
     expect(faltaNoPedido(dados, 0, false)).toMatch(/vazio/);
+  });
+
+  it("0094: combo e promoção entram no carrinho sem misturar com o produto", () => {
+    const combo: ItemPedidoSite = { produto_id: "b", tipo: "combo", nome: "Combo Gin + Baly", embalagem: false, preco: 60, quantidade: 1 };
+    const promo: ItemPedidoSite = { produto_id: "p6", tipo: "promocao", nome: "6 Stella por R$ 48,00", embalagem: false, preco: 48, quantidade: 1 };
+    let c = somarItem([], brahma, 2);
+    c = somarItem(c, combo, 1);
+    c = somarItem(c, combo, 1);
+    c = somarItem(c, promo, 1);
+    expect(c).toHaveLength(3);
+    expect(chaveItem(combo)).not.toBe(chaveItem(brahma));
+    expect(chaveItem(brahma)).toBe("b|u");
+    expect(totaisPedido(c, 0).subtotal).toBe(4 * 2 + 60 * 2 + 48);
+    expect(rotuloItemSite(combo)).toBe("Combo");
+    expect(rotuloItemSite(promo)).toBe("Promoção");
+    expect(rotuloItemSite(caixa)).toBe("Caixa c/ 15");
+    const m = mensagemPedidoWhatsapp(c, { ...dados, tipo: "retirada" });
+    expect(m).toContain("2x Combo Gin + Baly");
+    expect(m).toContain("1x 6 Stella por R$ 48,00");
+    c = somarItem(c, combo, -2);
+    expect(c.some((i) => i.tipo === "combo")).toBe(false);
   });
 });

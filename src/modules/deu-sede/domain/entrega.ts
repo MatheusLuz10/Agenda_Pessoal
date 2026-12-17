@@ -20,7 +20,10 @@ export interface ConfigEntregaSite {
 export const ENTREGA_PADRAO: ConfigEntregaSite = { ativo: false, pedido_app: false, pedido_whatsapp: true, loja: null, faixas: [], aviso: "" };
 
 export interface ItemPedidoSite {
+  /** id do produto; num combo, o id do combo; numa promoção, o id da promoção */
   produto_id: string;
+  /** 0094: o carrinho também leva combo e promoção (sem tipo = produto) */
+  tipo?: "produto" | "combo" | "promocao";
   nome: string;
   /** true = caixa/fardo; false = unidade */
   embalagem: boolean;
@@ -116,7 +119,15 @@ export function descreverFaixas(faixas: FaixaEntrega[]): string {
 export const kmTexto = (km: number) => `${km.toFixed(1).replace(".", ",")} km`;
 
 // ---------- carrinho
-export const chaveItem = (i: Pick<ItemPedidoSite, "produto_id" | "embalagem">) => `${i.produto_id}|${i.embalagem ? "e" : "u"}`;
+export const chaveItem = (i: Pick<ItemPedidoSite, "produto_id" | "embalagem" | "tipo">) =>
+  `${i.tipo && i.tipo !== "produto" ? `${i.tipo}:` : ""}${i.produto_id}|${i.embalagem ? "e" : "u"}`;
+
+/** O que aparece embaixo do nome no carrinho: "Unidade", "Caixa c/ 12", "Combo"... */
+export function rotuloItemSite(i: Pick<ItemPedidoSite, "tipo" | "embalagem" | "rotuloEmbalagem">): string {
+  if (i.tipo === "combo") return "Combo";
+  if (i.tipo === "promocao") return "Promoção";
+  return i.embalagem ? (i.rotuloEmbalagem ?? "Caixa") : "Unidade";
+}
 
 export function somarItem(carrinho: ItemPedidoSite[], item: ItemPedidoSite, delta: number): ItemPedidoSite[] {
   const k = chaveItem(item);
@@ -191,7 +202,7 @@ export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheck
   if (d.telefone.trim()) l.push(`📱 WhatsApp: ${telefoneBR(d.telefone)}`);
   l.push("", "*Itens:*");
   for (const i of carrinho) {
-    const nome = i.embalagem ? `${i.nome} (${i.rotuloEmbalagem ?? "caixa"})` : i.nome;
+    const nome = i.tipo === "combo" || i.tipo === "promocao" ? i.nome : i.embalagem ? `${i.nome} (${i.rotuloEmbalagem ?? "caixa"})` : i.nome;
     l.push(`• ${i.quantidade}x ${nome}${i.preco !== null ? ` — ${moeda(i.preco * i.quantidade)}` : ""}`);
   }
   l.push("");

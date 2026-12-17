@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, Bike, Check, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, Store, Trash2, X } from "lucide-react";
+import { Banknote, Bike, Check, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, ShoppingCart, Store, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
@@ -13,6 +13,7 @@ import {
   mensagemPedidoWhatsapp,
   ROTULO_PAGAMENTO_SITE,
   ROTULO_STATUS_SITE,
+  rotuloItemSite,
   taxaPorDistancia,
   totaisPedido,
   type ConfigEntregaSite,
@@ -63,7 +64,28 @@ function Contador({ qtd, rotulo, menos, mais, legenda }: { qtd: number; rotulo: 
   );
 }
 
-// ---------- barra de baixo com o pedido
+// ---------- botão do carrinho no topo (sempre à vista, com quantos itens tem)
+export function BotaoCarrinho({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbrir: () => void }) {
+  const qtd = totaisPedido(carrinho.itens, 0).qtd;
+  return (
+    <button
+      type="button"
+      onClick={aoAbrir}
+      aria-label={qtd > 0 ? `Abrir o carrinho: ${qtd} ${qtd === 1 ? "item" : "itens"}` : "Abrir o carrinho (vazio)"}
+      className="relative flex size-12 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90"
+      style={{ background: C.amarelo, color: C.escuro }}
+    >
+      <ShoppingCart className="size-6" strokeWidth={2.5} />
+      {qtd > 0 && (
+        <span className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-black tabular-nums ring-2" style={{ background: C.erro, color: "#fff", ["--tw-ring-color" as string]: C.escuro }}>
+          {qtd > 99 ? "99+" : qtd}
+        </span>
+      )}
+    </button>
+  );
+}
+
+// ---------- barra de baixo com o carrinho
 export function BarraPedido({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbrir: () => void }) {
   const t = totaisPedido(carrinho.itens, 0);
   return (
@@ -77,7 +99,7 @@ export function BarraPedido({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbrir
         <span className="flex size-10 items-center justify-center rounded-full text-[15px] font-black" style={{ background: C.amarelo, color: C.escuro }}>
           {t.qtd}
         </span>
-        Ver meu pedido
+        <ShoppingCart className="size-5" style={{ color: C.amarelo }} aria-hidden /> Ver carrinho
       </span>
       {!t.semPreco && <span className="tabular-nums" style={{ color: C.amarelo }}>{moeda(t.subtotal)}</span>}
     </button>
@@ -244,7 +266,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
             forma_pagamento: forma,
             troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
             observacao: observacao.trim(),
-            itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade, embalagem: i.embalagem })),
+            itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, tipo: i.tipo ?? "produto", quantidade: i.quantidade, embalagem: i.embalagem })),
           },
         });
         if (error) throw new Error(error.message);
@@ -277,8 +299,8 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
     <div role="dialog" aria-modal="true" aria-labelledby="titulo-pedido" className="fixed inset-0 z-40 flex justify-center" style={{ background: "rgba(0,0,0,0.55)" }}>
       <div className="flex h-full w-full max-w-md flex-col" style={{ background: C.papel, color: C.tinta }}>
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3" style={{ background: C.escuro, color: C.creme }}>
-          <ShoppingBag className="size-6" style={{ color: C.ouro }} />
-          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{feito ? "Quase lá!" : "Meu pedido"}</h2>
+          <ShoppingCart className="size-6" style={{ color: C.ouro }} />
+          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{feito ? "Quase lá!" : "Meu carrinho"}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex size-10 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.1)" }}>
             <X className="size-5" />
           </button>
@@ -307,19 +329,19 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
             <div className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
               {carrinho.itens.length === 0 ? (
                 <p className="py-16 text-center text-[15px]" style={{ color: C.suave }}>
-                  Seu pedido está vazio. Toque em “Adicionar” nos produtos.
+                  Seu carrinho está vazio. Toque em “Adicionar” nos produtos, combos ou promoções.
                 </p>
               ) : (
                 <div className="flex flex-col gap-5">
                   {/* itens */}
-                  <Bloco titulo="Produtos">
+                  <Bloco titulo="No carrinho">
                     <ul className="flex flex-col divide-y" style={{ borderColor: C.linha }}>
                       {carrinho.itens.map((i) => (
                         <li key={chaveItem(i)} className="flex items-center gap-3 py-2.5">
                           <span className="min-w-0 flex-1">
                             <span className="block text-[14px] leading-snug font-bold">{i.nome}</span>
                             <span className="block text-[12.5px]" style={{ color: C.suave }}>
-                              {i.embalagem ? (i.rotuloEmbalagem ?? "Caixa") : "Unidade"}
+                              {rotuloItemSite(i)}
                               {i.preco !== null && ` · ${moeda(i.preco * i.quantidade)}`}
                             </span>
                           </span>
@@ -329,6 +351,19 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                         </li>
                       ))}
                     </ul>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={aoFechar} className="flex h-10 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold" style={{ background: C.escuro, color: C.amarelo }}>
+                        <Plus className="size-4" strokeWidth={3} /> Adicionar mais
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.confirm("Tirar tudo do carrinho?") && carrinho.limpar()}
+                        className="flex h-10 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold ring-1"
+                        style={{ color: C.erro, ["--tw-ring-color" as string]: C.linha }}
+                      >
+                        <Trash2 className="size-4" /> Esvaziar
+                      </button>
+                    </div>
                   </Bloco>
 
                   {/* entrega ou retirada */}
