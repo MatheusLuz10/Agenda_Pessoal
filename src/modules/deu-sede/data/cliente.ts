@@ -115,6 +115,8 @@ export type FuncaoRPC =
   | "site_pedidos_listar"
   | "site_pedido_status"
   | "saude_financeira"
+  | "motoboys_listar"
+  | "motoboy_salvar"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -209,6 +211,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   site_pedidos_listar: "0091_site_entrega_pedidos.sql",
   site_pedido_status: "0091_site_entrega_pedidos.sql",
   saude_financeira: "0093_saude_financeira.sql",
+  motoboys_listar: "0092_motoboys.sql",
+  motoboy_salvar: "0092_motoboys.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",

@@ -66,6 +66,10 @@ export interface PedidoSite {
   motivo: string | null;
   atualizado_em: string;
   atualizado_por: string | null;
+  /** 0092: quem levou (o motoboy pega pela tela dele) e quando marcou entregue */
+  motoboy?: string | null;
+  motoboy_telefone?: string | null;
+  entregue_em?: string | null;
 }
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));

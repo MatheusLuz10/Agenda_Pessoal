@@ -1,4 +1,5 @@
 import {
+  Bike,
   ChartColumn,
   CreditCard,
   FolderOpen,
@@ -62,6 +63,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false, oculto: true },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false, oculto: !AVISOS_ADM_ATIVO },
   { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
+  { key: "motoboys", to: rota("motoboys"), label: "Motoboys", shortLabel: "Motoboys", icon: Bike, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },
