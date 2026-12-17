@@ -587,14 +587,24 @@ function ComboDialogo({
             + Mais um produto
           </button>
         </div>
-        <dl className="grid gap-1 rounded-xl bg-offwhite/60 p-3 text-sm">
-          <div className="flex justify-between">
-            <dt>Vendendo separado</dt>
-            <dd className="tabular-nums">
-              custo {moeda(custo)} · venda {moeda(vendaSep)} · lucro <strong>{moeda(lucroSep)}</strong>
-            </dd>
-          </div>
-        </dl>
+        {/* custo, venda e lucro em 3 colunas (como o quadro de baixo): numa linha só o lucro ficava cortado */}
+        <div className="rounded-xl bg-offwhite/60 p-3 text-sm">
+          <p className="mb-1 font-medium">Vendendo separado</p>
+          <dl className="grid grid-cols-3 gap-2">
+            <div className="min-w-0">
+              <dt className="text-texto-suave">Custo</dt>
+              <dd className="break-words tabular-nums">{moeda(custo)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-texto-suave">Venda</dt>
+              <dd className="break-words tabular-nums">{moeda(vendaSep)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-texto-suave">Lucro</dt>
+              <dd className={cn("break-words font-semibold tabular-nums", lucroSep < 0 && "text-perigo")}>{moeda(lucroSep)}</dd>
+            </div>
+          </dl>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Desconto sobre o lucro (%)" ajuda="Com %: o preço do combo é automático e acompanha o preço dos produtos. Vazio: você digita o preço.">
             {(id) => <Input id={id} inputMode="decimal" value={pctLucro} onChange={(e) => mudarPct(e.target.value)} placeholder="Ex.: 50" />}
