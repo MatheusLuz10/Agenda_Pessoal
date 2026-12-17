@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bike, Check, LoaderCircle, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
+import { Bell, BellRing, Bike, Check, LoaderCircle, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSite } from "@/modules/deu-sede/domain/entrega";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { C, HEROI } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
+import { ehIphoneSemInstalar, estadoAvisos, ligarAvisos, type EstadoAvisos } from "@/pages/entregador/avisos";
 
 // TELA DO MOTOBOY (0092): /entregador?c=<link pessoal>. As entregas que a
 // loja confirmou aparecem para todos os motoboys ativos; o primeiro que
@@ -94,6 +95,13 @@ export function EntregadorPage() {
   useEffect(() => {
     document.title = "Entregas · DEU SEDE!";
     document.documentElement.classList.remove("dark");
+    // instalar na tela inicial abre direto nas entregas
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const antes = link?.getAttribute("href");
+    link?.setAttribute("href", "/manifest-entregador.webmanifest");
+    return () => {
+      if (link && antes) link.setAttribute("href", antes);
+    };
   }, []);
 
   const carregar = useCallback(async () => {
@@ -166,6 +174,7 @@ export function EntregadorPage() {
           <p className="rounded-2xl px-4 py-3 text-[14px] font-semibold ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
             Hoje: <strong>{painel.hoje.entregas}</strong> {painel.hoje.entregas === 1 ? "entrega" : "entregas"} · fretes <strong>{moeda(num(painel.hoje.fretes))}</strong>
           </p>
+          <Avisos acesso={acesso} />
           {erro && <p className="text-[13px] font-semibold" style={{ color: C.erro }}>{erro}</p>}
           {aviso && (
             <p role="status" className="rounded-xl px-3 py-2.5 text-[14px] font-semibold" style={{ background: "#fff4d6", color: C.dourado }}>
@@ -287,6 +296,62 @@ export function EntregadorPage() {
           </section>
         </main>
       </div>
+    </div>
+  );
+}
+
+// Liga o aviso na barra de notificação (chega mesmo com a tela fechada)
+function Avisos({ acesso }: { acesso: string }) {
+  const [estado, setEstado] = useState<EstadoAvisos | "carregando">("carregando");
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    estadoAvisos().then(setEstado, () => setEstado("desligado"));
+  }, []);
+  if (estado === "carregando") return null;
+  if (estado === "ligado")
+    return (
+      <p className="flex items-center gap-2 rounded-2xl px-4 py-3 text-[14px] font-semibold" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
+        <BellRing className="size-5" /> Avisos ligados: entrega nova aparece na barra do celular.
+      </p>
+    );
+  const iphone = ehIphoneSemInstalar();
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl p-4 ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: C.ouro }}>
+      <p className="flex items-center gap-2 text-[15px] font-extrabold">
+        <Bell className="size-5" style={{ color: C.dourado }} /> Receba aviso de entrega nova
+      </p>
+      {iphone || estado === "sem_suporte" ? (
+        <p className="text-[13.5px]" style={{ color: C.suave }}>
+          No iPhone: toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Abra pelo ícone novo e ligue os avisos aqui.
+        </p>
+      ) : estado === "bloqueado" ? (
+        <p className="text-[13.5px]" style={{ color: C.erro }}>
+          Os avisos estão bloqueados. Toque no cadeado ao lado do endereço do site → Permissões → Notificações → Permitir.
+        </p>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              ligarAvisos(acesso).then(
+                (e) => {
+                  setErro(null);
+                  setEstado(e);
+                },
+                (e) => setErro((e as Error).message),
+              )
+            }
+            className="flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-extrabold"
+            style={{ background: C.escuro, color: C.amarelo }}
+          >
+            <BellRing className="size-5" /> Ligar avisos
+          </button>
+          <p className="text-[12.5px]" style={{ color: C.suave }}>
+            Dica: no Chrome, toque nos 3 pontinhos → <strong>Adicionar à tela inicial</strong>. Fica um ícone “Entregas” no celular.
+          </p>
+        </>
+      )}
+      {erro && <p className="text-[13px] font-semibold" style={{ color: C.erro }}>{erro}</p>}
     </div>
   );
 }

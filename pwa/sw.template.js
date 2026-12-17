@@ -62,3 +62,38 @@ self.addEventListener("fetch", (evento) => {
     ),
   );
 });
+
+// AVISO NA BARRA DE NOTIFICAÇÃO (0092): entrega nova para o motoboy.
+self.addEventListener("push", (evento) => {
+  let d = {};
+  try {
+    d = evento.data ? evento.data.json() : {};
+  } catch {
+    d = { body: evento.data ? evento.data.text() : "" };
+  }
+  evento.waitUntil(
+    self.registration.showNotification(d.title || "DEU SEDE!", {
+      body: d.body || "Tem entrega nova.",
+      icon: "/icone-app-192.png",
+      badge: "/icone-app-192.png",
+      tag: d.tag || "entrega",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 150, 300, 150, 300],
+      data: { url: d.url || "/entregador" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  const alvo = (evento.notification.data && evento.notification.data.url) || "/entregador";
+  evento.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((abertas) => {
+      for (const c of abertas) {
+        if (new URL(c.url).pathname === alvo && "focus" in c) return c.focus();
+      }
+      return self.clients.openWindow(alvo);
+    }),
+  );
+});

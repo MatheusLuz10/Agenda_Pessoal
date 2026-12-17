@@ -279,3 +279,45 @@ returns text[] language sql immutable as $$
     'site_pedido_status', 'motoboy_salvar'
   ]
 $$;
+
+-- ---------- AVISO NA BARRA DE NOTIFICAÇÃO DO MOTOBOY (Web Push, grátis)
+-- O celular do motoboy guarda uma "assinatura" de avisos. Quando a loja
+-- confirma um pedido de entrega, a função "avisar-motoboys" (Edge Function)
+-- manda o aviso para todos os motoboys ativos.
+-- As chaves VAPID ficam em push_config (só o servidor lê). A chave privada
+-- NÃO fica neste arquivo: é gravada direto no banco, uma vez.
+create table if not exists deusede.push_config (
+  id int primary key default 1 check (id = 1),
+  vapid_publica text not null,
+  vapid_privada text not null,
+  contato text not null default 'mailto:contato@deusede.app'
+);
+alter table deusede.push_config enable row level security;
+revoke all on deusede.push_config from anon, authenticated;
+grant all on deusede.push_config to service_role;
+
+create table if not exists deusede.motoboy_push (
+  id bigint generated always as identity primary key,
+  motoboy_id uuid not null references deusede.motoboys (id) on delete cascade,
+  endpoint text not null unique,
+  assinatura jsonb not null,
+  criado_em timestamptz not null default now()
+);
+alter table deusede.motoboy_push enable row level security;
+revoke all on deusede.motoboy_push from anon, authenticated;
+grant all on deusede.motoboy_push to service_role;
+
+-- o motoboy liga os avisos no celular dele (pelo link pessoal)
+create or replace function public.deusede_motoboy_push_salvar(p_acesso uuid, p_assinatura jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = deusede as $$
+declare m deusede.motoboys; v_end text := p_assinatura ->> 'endpoint';
+begin
+  m := deusede.motoboy_do_acesso(p_acesso);
+  if m.id is null then raise exception 'Link inválido ou motoboy desativado. Fale com a loja.'; end if;
+  if v_end is null or v_end !~ '^https://' or length(v_end) > 1000 then raise exception 'Aviso inválido.'; end if;
+  insert into deusede.motoboy_push (motoboy_id, endpoint, assinatura) values (m.id, v_end, p_assinatura)
+  on conflict (endpoint) do update set motoboy_id = excluded.motoboy_id, assinatura = excluded.assinatura, criado_em = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.deusede_motoboy_push_salvar(uuid, jsonb) from public;
+grant execute on function public.deusede_motoboy_push_salvar(uuid, jsonb) to anon, authenticated;

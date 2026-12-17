@@ -12,6 +12,7 @@ import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type PedidoSite, type 
 import { dataHoraBR, moeda } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { useSenha } from "@/modules/deu-sede/senha";
+import { avisarMotoboys } from "@/pages/entregador/avisos";
 
 // PEDIDOS DO SITE (0091): o que os clientes mandaram pelo site. Aceitar →
 // (saiu para entrega) → "Receber no caixa" leva os itens e o frete para o
@@ -75,6 +76,8 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
     setGravando(true);
     try {
       await executar("site_pedido_status", { id: p.id, status, quem: operador?.nome, ...extra });
+      // confirmado e é entrega: avisa os motoboys na barra do celular (0092)
+      if (status === "aceito" && p.tipo === "entrega") avisarMotoboys(p.id);
       setCancelando(false);
     } catch (e) {
       // sem internet: ficou guardado no aparelho e vai sozinho quando a internet voltar
