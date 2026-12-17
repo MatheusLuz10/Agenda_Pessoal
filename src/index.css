@@ -52,6 +52,9 @@
   --success: #2f6b3f;
   --warning: #d3a900;
   --dado: #9a6a00;
+  /* gráficos de 2 séries (Saúde financeira): validadas para daltonismo */
+  --serie-1: #9a6a00;
+  --serie-2: #257de0;
 
   --border: #d7e2d3;
   --input: #c8d8c6;
@@ -97,6 +100,8 @@
   --success: #85c496;
   --warning: #f0cc48;
   --dado: #f0cc48;
+  --serie-1: #bf9422;
+  --serie-2: #338ced;
 
   --border: #3e4c41;
   --input: #4a5a4d;

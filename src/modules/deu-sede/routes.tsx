@@ -27,6 +27,7 @@ const RelatoriosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Rel
 const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/CompararPrecosPage"), "CompararPrecosPage");
 const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/DocumentosPage"), "DocumentosPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
+const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
 const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
@@ -62,6 +63,7 @@ export const deuSedeRoutes = (
     {/* "Sistema de risco" saiu do menu (o arquivo continua em pages/RiscoPage.tsx) */}
     <Route path="risco" element={<Navigate to={rota()} replace />} />
     <Route path="contas" element={<ContasPagarPage />} />
+    <Route path="saude-financeira" element={<SaudeFinanceiraPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="vendas" element={<GestaoVendasPage />} />
     <Route path="comparar-precos" element={<CompararPrecosPage />} />

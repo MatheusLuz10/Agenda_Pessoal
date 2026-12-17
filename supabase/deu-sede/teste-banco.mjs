@@ -2525,5 +2525,22 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0093: SAÚDE FINANCEIRA (só leitura)
+{
+  console.log("\n95) SAÚDE FINANCEIRA (0093)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0093_saude_financeira.sql", dir), "utf8")); pass("0093 roda (de novo) sem erro"); } catch (e) { bad("0093", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const r = await rpcOk("ADM vê a saúde financeira", "saude_financeira", { dias: 30 });
+  const chaves = ["mes_atual", "mes_anterior_ate_hoje", "por_dia", "por_mes", "pagamentos", "por_hora", "por_dia_semana", "produtos", "caixa_mes", "saidas_mes", "contas_mes", "estoque"];
+  chaves.every((k) => r && k in r) ? pass("traz todos os blocos dos gráficos") : bad("blocos", JSON.stringify(Object.keys(r ?? {})));
+  r?.por_dia?.length === 30 ? pass("30 dias no gráfico diário (dias sem venda = 0)") : bad("por_dia", r?.por_dia?.length);
+  Number(r?.mes_atual?.faturamento) >= 0 && typeof r?.estoque?.valor !== "undefined" ? pass("totais do mês e do estoque") : bad("totais", JSON.stringify(r?.mes_atual));
+  await as(null);
+  await expectErr("visitante não vê o financeiro", "select deusede.saude_financeira('{}')", /permission denied/);
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
