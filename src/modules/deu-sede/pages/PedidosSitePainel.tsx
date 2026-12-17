@@ -6,6 +6,7 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import type { ListaPedidosSite } from "@/modules/deu-sede/data/pedidosSite";
 import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type PedidoSite, type StatusPedidoSite } from "@/modules/deu-sede/domain/entrega";
 import { dataHoraBR, moeda } from "@/modules/deu-sede/domain/formatos";
@@ -76,6 +77,11 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
       await executar("site_pedido_status", { id: p.id, status, quem: operador?.nome, ...extra });
       setCancelando(false);
     } catch (e) {
+      // sem internet: ficou guardado no aparelho e vai sozinho quando a internet voltar
+      if (e instanceof PendenteOffline) {
+        setErro("Sem internet: ficou guardado e vai sozinho quando a internet voltar.");
+        return;
+      }
       setErro((e as Error).message);
     } finally {
       setGravando(false);
@@ -140,6 +146,13 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
           </p>
         )}
         {p.status === "cancelado" && p.motivo && <p className="text-perigo">Cancelado: {p.motivo}</p>}
+        {p.tipo === "entrega" && p.status === "aceito" && !p.motoboy && <p className="font-semibold text-marrom">🛵 Aguardando um motoboy pegar (já aparece na tela dos motoboys).</p>}
+        {p.motoboy && (
+          <p>
+            <strong>Motoboy:</strong> {p.motoboy}
+            {p.entregue_em ? <Badge tone="verde" className="ml-2">entregou {dataHoraBR(p.entregue_em)}</Badge> : p.status === "saiu" && <span className="text-texto-suave"> · a caminho</span>}
+          </p>
+        )}
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {zapCliente("x") && (
             <a href={zapCliente(`Olá, ${p.nome.split(" ")[0]}! Sobre o seu pedido nº ${p.numero} no site da DEU SEDE!:`)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-marrom underline">

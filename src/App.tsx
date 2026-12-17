@@ -17,6 +17,8 @@ const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"),
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
 // site para os clientes (0086): público, sem login
 const ContatoPage = telaSobDemanda(() => import("@/pages/ContatoPage"), "ContatoPage");
+const MotoboyCadastroPage = telaSobDemanda(() => import("@/pages/MotoboyCadastroPage"), "MotoboyCadastroPage");
+const EntregadorPage = telaSobDemanda(() => import("@/pages/EntregadorPage"), "EntregadorPage");
 
 // Abas do app: Início (promoções do BRASEIRO e da DEU SEDE!), ADM - DEU
 // SEDE! (compras, estoque, financeiro...), PDV e BRASEIRO.
@@ -49,11 +51,13 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             {/* site para os clientes (página de contato): aberto, sem login */}
             <Route path="/contato" element={<ContatoPage />} />
+            {/* 0092: "Seja nosso motoboy" e a tela do motoboy (link pessoal): abertos, sem login */}
+            <Route path="/contato/motoboy" element={<MotoboyCadastroPage />} />
+            <Route path="/entregador" element={<EntregadorPage />} />
             {/* o Braseiro não tem mais cardápio para o cliente: o link antigo volta ao início */}
             <Route path="/cardapio" element={<Navigate to="/" replace />} />
             {/* as entregas do Braseiro (0074) saíram do app: os links antigos voltam ao início */}
             <Route path="/pedir" element={<Navigate to="/" replace />} />
-            <Route path="/entregador" element={<Navigate to="/" replace />} />
 
             <Route element={<RequireAuth />}>
             {/* login "só pedidos de compra": fica preso em /deu-sede/pedidos */}

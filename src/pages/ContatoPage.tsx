@@ -304,6 +304,20 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
           )}
         </main>
 
+        {/* 0092: recrutar motoboy */}
+        <div className="px-4 pb-6">
+          <a href="/contato/motoboy" className="flex items-center gap-3 rounded-2xl p-3.5 ring-1 active:scale-[0.99]" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: C.escuro, color: C.amarelo }}>
+              <Bike className="size-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-extrabold" style={{ color: C.tinta }}>Seja nosso motoboy</span>
+              <span className="block text-[12.5px]" style={{ color: C.suave }}>Tem moto? Faça entregas com a gente. Cadastre-se aqui.</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0" style={{ color: C.suave }} />
+          </a>
+        </div>
+
         <footer className="px-6 pt-8 pb-[calc(env(safe-area-inset-bottom)+7rem)] text-center text-xs" style={{ background: C.escuro, color: "rgba(251,246,234,0.7)" }}>
           <img src="/logo-deu-sede.webp" alt="" className="mx-auto mb-3 h-12 w-auto opacity-90" />
           <p className="font-semibold" style={{ color: C.creme }}>Venda de bebidas alcoólicas proibida para menores de 18 anos.</p>

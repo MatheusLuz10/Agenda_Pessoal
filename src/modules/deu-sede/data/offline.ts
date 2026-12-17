@@ -32,6 +32,9 @@ export const FUNCOES_OFFLINE = new Set([
   "comanda_fechar",
   // receber parte da comanda (0088): tira os itens pagos, junto com a venda
   "comanda_baixar_itens",
+  // pedidos do site e motoboys (0091/0092): confirmar, entregar, cancelar e cadastrar valem sem internet
+  "site_pedido_status",
+  "motoboy_salvar",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -55,6 +58,10 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["listar_promocoes_produto", { so_ativos: true }],
   ["listar_combos", {}],
   ["comandas_listar", {}],
+  // entrega pelo site (0091/0092): os pedidos abertos, a entrega e os motoboys ficam no aparelho
+  ["site_pedidos_listar", { abertos: true }],
+  ["site_entrega_config", {}],
+  ["motoboys_listar", { dias: 30 }],
 ];
 
 export interface ItemFila {

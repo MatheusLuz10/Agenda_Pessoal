@@ -2525,5 +2525,66 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0092: MOTOBOYS
+{
+  console.log("\n94) MOTOBOYS (0092)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0092_motoboys.sql", dir), "utf8")); pass("0092 roda (de novo) sem erro"); } catch (e) { bad("0092", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const pubq = async (sql, params) => { await as(null); return (await db.query(sql, params)).rows[0].r; };
+  const pubErr = async (msg, sql, params, re) => { await as(null); await expectErr(msg, sql, re, params); };
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await rpcOk("entrega ligada", "site_entrega_salvar", { ativo: true, pedido_app: true, loja_lat: -3.68, loja_lng: -53.73, faixas: [{ ate_km: 3, taxa: 5 }] });
+  const r1 = await pubq("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ nome: "João Moto", telefone: "93 98888-0001", bairro: "Centro", tem_moto: true, tem_cnh: true })]);
+  r1?.ok && !r1.ja_cadastrado ? pass("motoboy se cadastra pelo site") : bad("cadastro", JSON.stringify(r1));
+  const r2 = await pubq("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ nome: "João Moto", telefone: "93988880001", bairro: "Centro" })]);
+  r2?.ja_cadastrado ? pass("mesmo WhatsApp não duplica") : bad("duplicou", JSON.stringify(r2));
+  await pubErr("cadastro sem bairro barrado", "select public.deusede_site_cadastrar_motoboy($1::jsonb)", [JSON.stringify({ nome: "Zé", telefone: "93988880002" })], /nome completo|bairro/);
+  await as(LEITOR);
+  await rpcErr("leitor não aprova motoboy", "motoboy_salvar", { nome: "X", telefone: "93988880003" }, /administrador/);
+  await as(ADMIN);
+  let lista = await rpcOk("ADM lista motoboys", "motoboys_listar", {});
+  const joao = lista?.motoboys?.find((m) => m.telefone === "93988880001");
+  joao?.status === "candidato" && joao.acesso ? pass("chega como candidato, com link") : bad("candidato", JSON.stringify(joao));
+  await rpcOk("aprova o João", "motoboy_salvar", { ...joao, status: "ativo" });
+  const maria = await rpcOk("cadastra a Maria pelo ADM", "motoboy_salvar", { nome: "Maria", telefone: "93988880004", status: "ativo" });
+  await rpcErr("WhatsApp repetido barrado", "motoboy_salvar", { nome: "Outro", telefone: "93988880004" }, /Já existe/);
+  // pedido confirmado aparece para os dois; só um pega
+  const prod = await one("select id from deusede.produtos where ativo and preco_venda is not null order by nome limit 1");
+  await as(null);
+  const ped = (await db.query("select public.deusede_site_enviar_pedido($1::jsonb) r", [JSON.stringify({ nome: "Cliente", telefone: "93977770000", tipo: "entrega", endereco: "Rua B, 5", lat: -3.69, lng: -53.73, forma_pagamento: "pix", itens: [{ produto_id: prod.id, quantidade: 1 }] })])).rows[0].r;
+  let pj = await pubq("select public.deusede_motoboy_painel($1) r", [joao.acesso]);
+  pj?.disponiveis?.length === 0 ? pass("pedido NOVO ainda não aparece para motoboy") : bad("apareceu antes", JSON.stringify(pj?.disponiveis));
+  await as(SEM_PERFIL);
+  await rpcOk("loja confirma", "site_pedido_status", { id: ped.id, status: "aceito" });
+  pj = await pubq("select public.deusede_motoboy_painel($1) r", [joao.acesso]);
+  const pm = await pubq("select public.deusede_motoboy_painel($1) r", [maria.acesso]);
+  pj.disponiveis.some((x) => x.id === ped.id) && pm.disponiveis.some((x) => x.id === ped.id) ? pass("confirmado: aparece para os dois") : bad("disponíveis", JSON.stringify(pj));
+  !("telefone" in pj.disponiveis[0]) ? pass("antes de pegar, não mostra telefone do cliente") : bad("vazou telefone");
+  await pubq("select public.deusede_motoboy_pegar($1, $2) r", [joao.acesso, ped.id]);
+  await pubErr("Maria tenta pegar o mesmo", "select public.deusede_motoboy_pegar($1, $2)", [maria.acesso, ped.id], /Outro motoboy já pegou/);
+  pj = await pubq("select public.deusede_motoboy_painel($1) r", [joao.acesso]);
+  pj.minhas.length === 1 && pj.minhas[0].telefone === "93977770000" && pj.disponiveis.length === 0 ? pass("João vê a entrega com os dados do cliente") : bad("minhas", JSON.stringify(pj));
+  await pubErr("Maria não marca a do João", "select public.deusede_motoboy_marcar($1, $2, 'entregue')", [maria.acesso, ped.id], /não está mais com você/);
+  await pubq("select public.deusede_motoboy_marcar($1, $2, 'entregue') r", [joao.acesso, ped.id]);
+  pj = await pubq("select public.deusede_motoboy_painel($1) r", [joao.acesso]);
+  pj.hoje.entregas === 1 && Number(pj.hoje.fretes) === 5 ? pass("hoje: 1 entrega, R$ 5 de frete") : bad("hoje", JSON.stringify(pj.hoje));
+  await as(SEM_PERFIL);
+  const lp = await rpcOk("PDV lista com o motoboy", "site_pedidos_listar", { abertos: true });
+  const pp = lp?.pedidos?.find((x) => x.id === ped.id);
+  pp?.motoboy === "João Moto" && pp.entregue_em ? pass("PDV vê quem levou e que foi entregue") : bad("pdv", JSON.stringify(pp));
+  lista = await rpcOk("vendedor lista motoboys", "motoboys_listar", {});
+  !lista?.motoboys?.some((m) => "acesso" in m) ? pass("vendedor não vê o link dos motoboys") : bad("vendedor vê link");
+  await as(ADMIN);
+  lista = await rpcOk("ADM vê entregas por motoboy", "motoboys_listar", {});
+  lista?.motoboys?.find((m) => m.nome === "João Moto")?.entregas === 1 ? pass("João: 1 entrega no mês") : bad("contagem", JSON.stringify(lista));
+  await rpcOk("desativa o João e troca o link", "motoboy_salvar", { ...joao, status: "inativo", novo_link: true });
+  await pubErr("link antigo para de funcionar", "select public.deusede_motoboy_painel($1)", [joao.acesso], /Link inválido/);
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
