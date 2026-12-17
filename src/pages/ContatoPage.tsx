@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AtSign, ChevronRight, Clock, GlassWater, MapPin, Phone, RefreshCw, Search, Sparkles, Tag } from "lucide-react";
+import { AtSign, Bike, ChevronRight, Clock, GlassWater, MapPin, Phone, RefreshCw, Search, Sparkles, Tag } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
@@ -22,6 +22,10 @@ import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
+import { C, HEROI } from "@/pages/contato/cores";
+import { IconeWhatsapp } from "@/pages/contato/estilo";
+import { AcompanharPedido, BarraPedido, BotaoAdicionar, TelaPedido } from "@/pages/contato/Pedido";
+import { useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
@@ -72,38 +76,12 @@ export function ContatoPage() {
   return <Site info={dados.info} produtos={dados.produtos} promocoes={dados.promocoes ?? []} combos={dados.combos ?? []} />;
 }
 
-// Cores fixas do site (não seguem o modo escuro do aparelho): o verde
-// escuro e o dourado das artes de promoção da DEU SEDE!.
-const C = {
-  escuro: "#001f07",
-  verde: "#0b3d17",
-  ouro: "#f0b43c",
-  amarelo: "#ffd23f",
-  creme: "#fbf6ea",
-  papel: "#f6f1e4",
-  tinta: "#13241a",
-  suave: "#4a554d",
-  linha: "#e6dfcd",
-  // dourado escuro para LETRA sobre creme/branco (6:1); o "ouro" claro é só enfeite
-  dourado: "#7c5200",
-};
-const HEROI = `radial-gradient(120% 80% at 85% 0%, rgba(240,180,60,0.38), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(240,180,60,0.16), transparent 60%), ${C.escuro}`;
-
 function Tela({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center" style={{ background: HEROI, color: C.creme }}>
       <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-28 w-auto drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
       {children}
     </div>
-  );
-}
-
-/** Símbolo do WhatsApp (Simple Icons, CC0). */
-function IconeWhatsapp({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-    </svg>
   );
 }
 
@@ -148,6 +126,10 @@ function useRegistrarBusca(busca: string) {
 function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos: ProdutoSite[]; promocoes: PromocaoSite[]; combos: ComboSite[] }) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
+  // 0091: pedido pelo site (carrinho) e entrega por distância
+  const carrinho = useCarrinho();
+  const entrega = useEntrega();
+  const [pedidoAberto, setPedidoAberto] = useState(false);
   useRegistrarBusca(busca);
   const grupos = useMemo(() => agruparProdutosSite(produtos, busca), [produtos, busca]);
   const categorias = useMemo(() => agruparProdutosSite(produtos).map((g) => g.categoria), [produtos]);
@@ -219,6 +201,18 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
               <ChevronRight className="size-5 shrink-0" style={{ color: C.suave }} />
             </a>
           )}
+
+          {/* 0091: entrega e o último pedido feito pelo site */}
+          {entrega.ativo && (
+            <p className="flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[13.5px] leading-snug font-semibold ring-1" style={{ background: "#fff4d6", color: C.dourado, ["--tw-ring-color" as string]: "#f3dfa8" }}>
+              <Bike className="size-5 shrink-0" aria-hidden />
+              <span>
+                Fazemos entrega!
+                <span className="block text-[12px] font-medium" style={{ color: C.suave }}>Monte seu pedido aqui embaixo: a taxa sai pela distância.</span>
+              </span>
+            </p>
+          )}
+          <AcompanharPedido info={info} />
 
           {/* 0089: aviso de que os preços vêm na hora do app */}
           {info.mostrar_precos && <AvisoPrecos />}
@@ -300,7 +294,7 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
                   {!g.emReposicao && (
                     <ul className="grid grid-cols-2 gap-3">
                       {g.produtos.map((p) => (
-                        <ItemProduto key={p.id} p={p} info={info} />
+                        <ItemProduto key={p.id} p={p} info={info} carrinho={carrinho} />
                       ))}
                     </ul>
                   )}
@@ -317,8 +311,14 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
           <p className="mt-3">© {new Date().getFullYear()} {info.nome}</p>
         </footer>
 
-        {/* ---------- WhatsApp sempre à mão ---------- */}
-        {zap && (
+        {/* ---------- pedido (0091) ou WhatsApp sempre à mão ---------- */}
+        {carrinho.itens.length > 0 && !pedidoAberto && (
+          <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]" style={{ background: "linear-gradient(to top, rgba(246,241,228,1) 40%, rgba(246,241,228,0))" }}>
+            <BarraPedido carrinho={carrinho} aoAbrir={() => setPedidoAberto(true)} />
+          </div>
+        )}
+        {pedidoAberto && <TelaPedido info={info} entrega={entrega} carrinho={carrinho} aoFechar={() => setPedidoAberto(false)} />}
+        {zap && carrinho.itens.length === 0 && (
           <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]" style={{ background: "linear-gradient(to top, rgba(246,241,228,1) 40%, rgba(246,241,228,0))" }}>
             <a
               href={zap}
@@ -336,7 +336,7 @@ function Site({ info, produtos, promocoes, combos }: { info: InfoSite; produtos:
   );
 }
 
-function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
+function ItemProduto({ p, info, carrinho }: { p: ProdutoSite; info: InfoSite; carrinho: Carrinho }) {
   const temPreco = info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
   const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
   const foto = urlFotoSite(p.foto);
@@ -363,8 +363,8 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
         <p className="line-clamp-2 text-[14px] leading-snug font-bold" style={{ color: C.tinta }}>{p.nome}</p>
         {detalhes && <p className="line-clamp-1 text-[12.5px] font-medium" style={{ color: C.suave }}>{detalhes}</p>}
         {p.info && <p className="line-clamp-2 text-[12.5px] italic" style={{ color: C.suave }}>{p.info}</p>}
-        <div className="mt-auto pt-2">
-          {temPreco ? (
+        <div className="mt-auto flex flex-col gap-1.5 pt-2">
+          {temPreco && (
             <div>
               {p.preco !== null && <p className="text-xl font-black tabular-nums" style={{ color: C.verde }}>{moeda(p.preco)}</p>}
               {p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
@@ -373,19 +373,18 @@ function ItemProduto({ p, info }: { p: ProdutoSite; info: InfoSite }) {
                 </p>
               )}
             </div>
-          ) : pedir ? (
-            <a
-              href={pedir}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Solicitar valor de ${p.nome}`}
-              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95"
-              style={{ background: C.escuro, color: C.amarelo }}
-            >
-              <IconeWhatsapp className="size-4" /> Solicitar valor
+          )}
+          {/* 0091: monta o pedido (unidade e, se tiver preço de caixa, a caixa) */}
+          {p.disponivel && (!info.mostrar_precos || p.preco !== null) && (
+            <BotaoAdicionar carrinho={carrinho} rotulo={p.nome} item={{ produto_id: p.id, nome: p.nome, embalagem: false, preco: info.mostrar_precos ? p.preco : null, quantidade: 1 }} />
+          )}
+          {p.disponivel && info.mostrar_precos && p.preco_embalagem !== null && p.unidades_por_embalagem > 1 && (
+            <BotaoAdicionar carrinho={carrinho} rotulo={`${p.nome} (${embalagem})`} item={{ produto_id: p.id, nome: p.nome, embalagem: true, rotuloEmbalagem: embalagem, preco: p.preco_embalagem, quantidade: 1 }} />
+          )}
+          {!info.mostrar_precos && pedir && (
+            <a href={pedir} target="_blank" rel="noopener noreferrer" aria-label={`Solicitar valor de ${p.nome}`} className="flex items-center justify-center gap-1 text-[12px] font-bold underline" style={{ color: C.verde }}>
+              <IconeWhatsapp className="size-3.5" /> Solicitar valor
             </a>
-          ) : (
-            <span className="text-xs" style={{ color: C.suave }}>Consulte</span>
           )}
         </div>
       </div>

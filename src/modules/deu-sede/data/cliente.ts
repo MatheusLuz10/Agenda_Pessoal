@@ -110,6 +110,10 @@ export type FuncaoRPC =
   | "site_produtos_listar"
   | "site_produto_salvar"
   | "site_buscas_resumo"
+  | "site_entrega_config"
+  | "site_entrega_salvar"
+  | "site_pedidos_listar"
+  | "site_pedido_status"
   | "listar_combos"
   | "salvar_combo"
   | "listar_descontos_automaticos"
@@ -199,6 +203,10 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   site_produtos_listar: "0087_site_fotos_produtos.sql",
   site_produto_salvar: "0087_site_fotos_produtos.sql",
   site_buscas_resumo: "0090_site_buscas.sql",
+  site_entrega_config: "0091_site_entrega_pedidos.sql",
+  site_entrega_salvar: "0091_site_entrega_pedidos.sql",
+  site_pedidos_listar: "0091_site_entrega_pedidos.sql",
+  site_pedido_status: "0091_site_entrega_pedidos.sql",
   listar_descontos_automaticos: "0064_combos_e_desconto_automatico.sql",
   salvar_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
   excluir_desconto_automatico: "0064_combos_e_desconto_automatico.sql",
@@ -588,8 +596,8 @@ export function recarregarConsulta(fn: FuncaoRPC) {
 // venda no aviso: só "as comandas mudaram"). Quem recebe recarrega só as
 // comandas. Outras abas do mesmo aparelho também ficam sabendo.
 // ---------------------------------------------------------------------
-export type AssuntoAoVivo = "comandas";
-const FUNCOES_DO_ASSUNTO: Record<AssuntoAoVivo, FuncaoRPC[]> = { comandas: ["comandas_listar"] };
+export type AssuntoAoVivo = "comandas" | "pedidos_site";
+const FUNCOES_DO_ASSUNTO: Record<AssuntoAoVivo, FuncaoRPC[]> = { comandas: ["comandas_listar"], pedidos_site: ["site_pedidos_listar"] };
 type Canal = ReturnType<NonNullable<typeof supabase>["channel"]>;
 let canalAoVivo: Canal | null = null;
 let abasAoVivo: BroadcastChannel | null = null;

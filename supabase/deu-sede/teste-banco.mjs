@@ -2459,5 +2459,71 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0091: ENTREGA E PEDIDOS PELO SITE
+{
+  console.log("\n93) ENTREGA E PEDIDOS PELO SITE (0091)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0091_site_entrega_pedidos.sql", dir), "utf8")); pass("0091 roda (de novo) sem erro"); } catch (e) { bad("0091", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const pub = async (sql, params) => { await as(null); return (await db.query(sql, params)).rows[0]; };
+  const enviar = (p) => db.query("select public.deusede_site_enviar_pedido($1::jsonb) as r", [JSON.stringify(p)]).then((r) => r.rows[0].r);
+  const prod = await one("select id, nome, preco_venda::float8 preco, preco_venda_embalagem::float8 pe from deusede.produtos where ativo and preco_venda is not null order by nome limit 1");
+  // distância: ~1,11 km por 0,01° de latitude
+  const km = (await one("select deusede.distancia_km(-3.68, -53.73, -3.70, -53.73)::float8 d")).d;
+  Math.abs(km - 2.22) < 0.02 ? pass(`distância em linha reta: ${km} km`) : bad("distância", km);
+  const tx = (await one(`select deusede.taxa_por_distancia('[{"ate_km":3,"taxa":5},{"ate_km":5,"taxa":8}]', 4)::float8 t, deusede.taxa_por_distancia('[{"ate_km":3,"taxa":5}]', 9) f`));
+  tx.t === 8 && tx.f === null ? pass("taxa pela faixa (4 km → R$ 8; fora da área → nada)") : bad("taxa", JSON.stringify(tx));
+
+  let r = await pub("select public.deusede_site_entrega() r");
+  r.r.ativo === false ? pass("site desligado: sem entrega") : bad("entrega com site desligado", JSON.stringify(r));
+  await as(LEITOR);
+  await rpcErr("leitor não muda a entrega", "site_entrega_salvar", { ativo: false }, /administrador/);
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await rpcErr("não liga entrega sem ponto da loja", "site_entrega_salvar", { ativo: true, faixas: [{ ate_km: 3, taxa: 5 }] }, /ponto da loja/);
+  await rpcErr("não deixa sem jeito de pedir", "site_entrega_salvar", { pedido_app: false, pedido_whatsapp: false }, /pelo menos um jeito/);
+  const cfg = await rpcOk("ADM salva entrega (faixas fora de ordem)", "site_entrega_salvar", { ativo: true, loja_lat: -3.68, loja_lng: -53.73, faixas: [{ ate_km: 5, taxa: 8 }, { ate_km: 3, taxa: 5 }], quem: "Matheus" });
+  cfg?.faixas?.[0]?.ate_km === 3 ? pass("faixas ficam em ordem de km") : bad("ordem", JSON.stringify(cfg?.faixas));
+  r = await pub("select public.deusede_site_entrega() r");
+  r.r.ativo === true && r.r.loja?.lat === -3.68 ? pass("visitante vê a entrega ligada e o ponto da loja") : bad("entrega pública", JSON.stringify(r));
+
+  await as(null);
+  const base = { nome: "Cliente Teste", telefone: "(93) 99999-1234", forma_pagamento: "pix", itens: [{ produto_id: prod.id, quantidade: 2 }] };
+  const p1 = await enviar({ ...base, tipo: "entrega", endereco: "Rua A, 100", lat: -3.70, lng: -53.73, itens: [{ produto_id: prod.id, quantidade: 2, preco: 0.01 }] }).catch((e) => bad("pedido entrega", e.message));
+  p1 && Number(p1.taxa_entrega) === 5 && Math.abs(Number(p1.subtotal) - prod.preco * 2) < 0.001 ? pass(`pedido com entrega: taxa R$ 5 (${p1.distancia_km} km) e preço do cadastro`) : bad("pedido 1", JSON.stringify(p1));
+  const p2 = await enviar({ ...base, tipo: "entrega", endereco: "Sítio longe", lat: -3.80, lng: -53.73 }).then(() => null, (e) => e.message);
+  /Fora da nossa área/.test(p2 ?? "") ? pass("longe demais: fora da área") : bad("fora da área", p2);
+  const p3 = await enviar({ ...base, tipo: "entrega", endereco: "Rua sem GPS, 5" }).catch((e) => bad("sem gps", e.message));
+  p3 && p3.taxa_entrega === null ? pass("sem localização: taxa a combinar") : bad("sem gps", JSON.stringify(p3));
+  const p4 = await enviar({ ...base, tipo: "retirada", lat: 1, lng: 1 }).catch((e) => bad("retirada", e.message));
+  p4 && p4.taxa_entrega === null ? pass("retirar na loja: sem taxa") : bad("retirada", JSON.stringify(p4));
+  const p5 = await enviar({ ...base, tipo: "entrega", endereco: "" }).then(() => null, (e) => e.message);
+  /endereço/.test(p5 ?? "") ? pass("entrega pede endereço") : bad("endereço", p5);
+  const p6 = await enviar({ ...base, telefone: "123", tipo: "retirada" }).then(() => null, (e) => e.message);
+  /Telefone/.test(p6 ?? "") ? pass("telefone sem DDD barrado") : bad("telefone", p6);
+  await expectErr("visitante não lê a tabela de pedidos", "select * from deusede.site_pedidos", /permission denied/);
+  const sit = await pub("select public.deusede_site_pedido_situacao($1) r", [p1.id]);
+  sit.r?.status === "novo" ? pass("cliente acompanha o pedido pelo id") : bad("situação", JSON.stringify(sit));
+
+  await as(SEM_PERFIL);
+  const lista = await rpcOk("vendedor vê os pedidos do site", "site_pedidos_listar", { abertos: true });
+  lista?.novos >= 3 ? pass(`${lista.novos} pedidos novos`) : bad("lista", JSON.stringify(lista));
+  await rpcErr("retirada não 'sai para entrega'", "site_pedido_status", { id: p4.id, status: "saiu" }, /não sai/);
+  await rpcErr("cancelar pede motivo", "site_pedido_status", { id: p4.id, status: "cancelado" }, /motivo/);
+  await rpcOk("aceita", "site_pedido_status", { id: p1.id, status: "aceito" });
+  await rpcOk("saiu para entrega", "site_pedido_status", { id: p1.id, status: "saiu" });
+  await rpcOk("concluído (venda no caixa)", "site_pedido_status", { id: p1.id, status: "concluido", venda_chave: "00000000-0000-0000-0000-000000000123" });
+  await rpcErr("concluído não volta", "site_pedido_status", { id: p1.id, status: "novo" }, /já foi concluído/);
+
+  await as(ADMIN);
+  await rpcOk("desliga pedido pelo app", "site_entrega_salvar", { ativo: false, pedido_app: false, pedido_whatsapp: true });
+  await as(null);
+  const p7 = await enviar({ ...base, tipo: "retirada" }).then(() => null, (e) => e.message);
+  /desligado/.test(p7 ?? "") ? pass("pedido pelo app desligado: barrado") : bad("app desligado", p7);
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
