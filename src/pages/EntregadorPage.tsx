@@ -9,7 +9,7 @@ import { C, HEROI } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { ehIphoneSemInstalar, estadoAvisos, ligarAvisos, type EstadoAvisos } from "@/pages/entregador/avisos";
 import { guardarAcesso, lerAcessoGuardado, mensagemErro } from "@/pages/motoboy/sessao";
-import { BotaoPrincipal, Campo, CampoSenha, Erro, Moldura } from "@/pages/motoboy/ui";
+import { AvisoAppNovo, BotaoPrincipal, Campo, CampoSenha, Erro, Moldura } from "@/pages/motoboy/ui";
 
 // TELA DO MOTOBOY (0092): /entregador?c=<link pessoal>. As entregas que a
 // loja confirmou aparecem para todos os motoboys ativos; o primeiro que
@@ -219,6 +219,7 @@ export function EntregadorPage() {
           >
             Hoje: <strong>{painel.hoje.entregas}</strong> {painel.hoje.entregas === 1 ? "entrega" : "entregas"} · fretes <strong>{moeda(num(painel.hoje.fretes))}</strong>
           </p>
+          <AvisoAppNovo nome={painel.nome} />
           <Avisos acesso={acesso} />
           {erro && (
             <p className="text-[13px] font-semibold" style={{ color: C.erro }}>
@@ -498,6 +499,7 @@ function EntrarMotoboy({ aviso, aoEntrar }: { aviso: string | null; aoEntrar: (a
   return (
     <Moldura titulo="Entrar nas entregas" icone={<Bike className="size-7" style={{ color: C.ouro }} />} subtitulo="Para motoboys aprovados da DEU SEDE!.">
       <div className="flex flex-col gap-3 p-4 pb-10">
+        <AvisoAppNovo />
         {aviso && (
           <p role="status" className="rounded-xl px-3 py-2.5 text-[14px] font-semibold" style={{ background: "#fff4d6", color: C.dourado }}>
             {aviso}

@@ -2875,5 +2875,40 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await db.query("delete from deusede.combos where id = $1", [cb.id]);
 }
 
+// 0099: MOTOBOY — UM CADASTRO POR CELULAR E POR NOME
+{
+  console.log("\n99) MOTOBOY: UM CADASTRO POR CELULAR E POR NOME (0099)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0099_motoboy_cadastro_unico.sql", dir), "utf8")); pass("0099 roda sem erro"); } catch (e) { bad("0099", e.message); }
+  try { await db.exec(readFileSync(new URL("0099_motoboy_cadastro_unico.sql", dir), "utf8")); pass("0099 roda de novo sem erro"); } catch (e) { bad("0099 de novo", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const pubq = async (sql, params) => { await as(null); return (await db.query(sql, params)).rows[0].r; };
+  const cad = (x) => pubq("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ bairro: "Centro", ...x })]);
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(93) 98413-3489", mostrar_precos: true, categorias_ocultas: [] });
+  const a = await cad({ nome: "José  da Conceição", telefone: "93 97777-0001" });
+  a?.codigo && !a.ja_cadastrado ? pass("primeiro cadastro entra") : bad("primeiro", JSON.stringify(a));
+  const b = await cad({ nome: "jose DA conceicao ", telefone: "93977770002" });
+  b?.ja_cadastrado && b.motivo === "nome" && !b.codigo && b.contato === "93984133489" ? pass("mesmo nome (sem acento/maiúscula/espaço): barrado, com o WhatsApp da loja") : bad("nome repetido", JSON.stringify(b));
+  const c = await cad({ nome: "Outro Nome", telefone: "(93) 97777-0001" });
+  c?.ja_cadastrado && c.motivo === "telefone" && !c.codigo ? pass("mesmo WhatsApp: barrado com motivo telefone") : bad("tel repetido", JSON.stringify(c));
+  await asSuper();
+  num((await one("select count(*) n from deusede.motoboys where telefone in ('93977770001','93977770002')")).n) === 1 ? pass("só 1 cadastro ficou") : bad("criou repetido");
+  (await one("select nome from deusede.motoboys where telefone = '93977770001'")).nome === "José da Conceição" ? pass("cadastro antigo não foi alterado") : bad("antigo mudou");
+  await as(ADMIN);
+  await rpcErr("ADM: nome repetido barrado ao cadastrar", "motoboy_salvar", { nome: "JOSÉ DA CONCEIÇÃO", telefone: "93977770003" }, /esse nome/);
+  const d = await rpcOk("ADM cadastra outro nome", "motoboy_salvar", { nome: "Carla Souza", telefone: "93977770004", status: "ativo" });
+  await rpcErr("ADM: trocar para nome que já existe barrado", "motoboy_salvar", { ...d, nome: "Jose da Conceicao" }, /esse nome/);
+  await rpcOk("ADM: editar outros dados com o mesmo nome continua", "motoboy_salvar", { ...d, bairro: "Bela Vista" });
+  // repetidos antigos (de antes da 0099) continuam editáveis
+  await asSuper();
+  await db.query("insert into deusede.motoboys (nome, telefone, origem, status) values ('Repetido Antigo', '93977770005', 'adm', 'ativo'), ('REPETIDO ANTIGO', '93977770006', 'site', 'candidato')");
+  const ra = await one("select * from deusede.motoboys where telefone = '93977770006'");
+  await as(ADMIN);
+  await rpcOk("repetido antigo: ADM ainda aprova sem trocar o nome", "motoboy_salvar", { ...ra, status: "ativo" });
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

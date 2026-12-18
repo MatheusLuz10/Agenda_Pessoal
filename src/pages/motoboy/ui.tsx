@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Camera, Check, Copy, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Camera, Check, Copy, Eye, EyeOff, MessageCircle, Sparkles } from "lucide-react";
+import { linkAjudaAdm, TEXTO_APP_NOVO } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { Link } from "react-router-dom";
 import { C, HEROI } from "@/pages/contato/cores";
 
@@ -256,5 +257,26 @@ export function CampoFoto({ arquivo, mudar, rotulo = "Sua foto (rosto bem visív
       </span>
       <input type="file" accept="image/*" className="sr-only" onChange={(e) => mudar(e.target.files?.[0] ?? null)} />
     </label>
+  );
+}
+
+/** Aviso de app novo, com o botão para falar com o administrador. */
+export function AvisoAppNovo({ nome }: { nome?: string | null }) {
+  return (
+    <div className="flex flex-col gap-2.5 rounded-2xl p-4 ring-1" style={{ background: "#fff8e1", ["--tw-ring-color" as string]: C.linha }}>
+      <p className="flex items-start gap-2 text-[14px] font-semibold" style={{ color: C.tinta }}>
+        <Sparkles className="mt-0.5 size-5 shrink-0" style={{ color: C.dourado }} />
+        {TEXTO_APP_NOVO}
+      </p>
+      <a
+        href={linkAjudaAdm(nome)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-extrabold"
+        style={{ background: "#1f9d55", color: "#fff" }}
+      >
+        <MessageCircle className="size-5" /> Falar com o administrador
+      </a>
+    </div>
   );
 }

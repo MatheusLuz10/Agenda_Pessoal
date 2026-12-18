@@ -1,18 +1,21 @@
 import { useState } from "react";
-import { Bike, Check, LoaderCircle } from "lucide-react";
+import { Bike, Check, LoaderCircle, MessageCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { linkFalarAdm, type MotivoRepetido } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
 import { enviarFotoMotoboy, guardarCodigo, mensagemErro } from "@/pages/motoboy/sessao";
-import { Aviso, BotaoPrincipal, CaixaCodigo, Campo, CampoFoto, Erro, LinkEscuro, Moldura, SimNao } from "@/pages/motoboy/ui";
+import { Aviso, AvisoAppNovo, BotaoPrincipal, CaixaCodigo, Campo, CampoFoto, Erro, LinkEscuro, Moldura, SimNao } from "@/pages/motoboy/ui";
 import { useTelaClara } from "@/pages/motoboy/telaClara";
 
 // "SEJA NOSSO MOTOBOY" (0092): página pública em /contato/motoboy. O
 // cadastro chega no ADM (DEU SEDE! → Motoboys) como candidato.
 // 0096: pede a FOTO da pessoa e, no fim, mostra o CÓDIGO para copiar. Com o
 // código ele consulta a aprovação em /contato/motoboy/status e cria a senha.
+// 0099: um cadastro por WhatsApp e por nome. Se já existe, mostra o botão
+// "Falar com o administrador" (abre o WhatsApp da loja com a mensagem pronta).
 
-type Feito = { tipo: "novo"; codigo: string; fotoErro: string | null } | { tipo: "ja" };
+type Feito = { tipo: "novo"; codigo: string; fotoErro: string | null } | { tipo: "ja"; motivo?: MotivoRepetido; link: string };
 
 export function MotoboyCadastroPage() {
   useTelaClara("Seja nosso motoboy · DEU SEDE!");
@@ -47,11 +50,13 @@ export function MotoboyCadastroPage() {
       if (error) throw new Error(error.message);
       const r = data as {
         ja_cadastrado?: boolean;
+        motivo?: MotivoRepetido;
+        contato?: string;
         codigo?: string;
         foto_caminho?: string;
       };
       if (r.ja_cadastrado || !r.codigo) {
-        setFeito({ tipo: "ja" });
+        setFeito({ tipo: "ja", motivo: r.motivo, link: linkFalarAdm(r.contato, r.motivo, f.nome, f.telefone) });
         return;
       }
       guardarCodigo(r.codigo);
@@ -93,10 +98,19 @@ export function MotoboyCadastroPage() {
         </div>
       ) : feito?.tipo === "ja" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-          <p className="text-2xl font-black">Você já tem cadastro!</p>
+          <p className="text-2xl font-black">{feito.motivo === "nome" ? "Já existe cadastro com esse nome" : "Esse WhatsApp já tem cadastro"}</p>
           <p className="text-[15px]" style={{ color: C.suave }}>
-            Use o código que apareceu no seu cadastro para ver se foi aprovado. Perdeu o código? Fale com a loja no WhatsApp que ela manda outro.
+            Cada pessoa pode ter um cadastro só. Se o cadastro é seu, use o código que apareceu nele para ver se foi aprovado. Perdeu o código ou acha que é engano? Fale com o administrador.
           </p>
+          <a
+            href={feito.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold"
+            style={{ background: "#1f9d55", color: "#fff" }}
+          >
+            <MessageCircle className="size-5" /> Falar com o administrador
+          </a>
           <LinkEscuro para="/contato/motoboy/status">Ver se fui aprovado</LinkEscuro>
           <Link to="/contato" className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
             Voltar para o site
@@ -104,6 +118,7 @@ export function MotoboyCadastroPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-3 p-4 pb-10">
+          <AvisoAppNovo />
           <Link
             to="/contato/motoboy/status"
             className="rounded-xl px-3.5 py-3 text-center text-[14px] font-bold ring-1"
