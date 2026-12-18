@@ -5,6 +5,7 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
+import { useCadastros } from "@/modules/deu-sede/data/hooks";
 import { CHAVE_COPAO, lerTiposCopao, nomeCopao, type TipoCopao } from "@/modules/deu-sede/domain/copao";
 import { lerDecimal, moeda } from "@/modules/deu-sede/domain/formatos";
 
@@ -21,20 +22,25 @@ interface Linha {
   bebida: string;
   ml: string;
   garrafa_ml: string;
-  custo: string;
+  custo: number | null;
+  bebida_produto_id: string;
 }
 const txt = (n: number) => String(n).replace(".", ",");
 
 export function CopaoPainel() {
   const { dados, erro } = useConsulta<{ dados?: unknown } | null>("obter_rascunho", { chave: CHAVE_COPAO });
+  const custos = useConsulta<{ nome: string; custo: number | null }[]>("custos_copao");
+  const { dados: cad } = useCadastros();
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (dados === undefined) return <Carregando />;
-  return <Editor inicial={lerTiposCopao(dados?.dados ?? null)} />;
+  const produtos = (cad?.produtos ?? []).filter((p) => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome));
+  const custoHoje = new Map((custos.dados ?? []).map((c) => [c.nome.toLowerCase(), c.custo]));
+  return <Editor inicial={lerTiposCopao(dados?.dados ?? null)} resto={dados?.dados ?? null} produtos={produtos} custoHoje={custoHoje} />;
 }
 
-function Editor({ inicial }: { inicial: TipoCopao[] }) {
+function Editor({ inicial, resto, produtos, custoHoje }: { inicial: TipoCopao[]; resto: unknown; produtos: { id: string; nome: string }[]; custoHoje: Map<string, number | null> }) {
   const [linhas, setLinhas] = useState<Linha[]>(() =>
-    inicial.map((t) => ({ chave: t.id, id: t.id, nome: t.nome, preco: txt(t.preco), bebida: t.bebida, ml: txt(t.ml), garrafa_ml: txt(t.garrafa_ml), custo: t.custo ? txt(t.custo) : "" })),
+    inicial.map((t) => ({ chave: t.id, id: t.id, nome: t.nome, preco: txt(t.preco), bebida: t.bebida, ml: txt(t.ml), garrafa_ml: txt(t.garrafa_ml), custo: t.custo ?? null, bebida_produto_id: t.bebida_produto_id ?? "" })),
   );
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -49,20 +55,22 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
       const preco = lerDecimal(l.preco);
       const ml = lerDecimal(l.ml);
       const garrafa = lerDecimal(l.garrafa_ml);
-      const custo = l.custo.trim() ? lerDecimal(l.custo) : null;
-      if (custo !== null && (Number.isNaN(custo) || custo < 0)) return setErro(`Custo inválido em "${l.nome}".`);
+      // custo guardado = o de hoje (o PDV sem internet usa este; na venda o banco recalcula)
+      const custo = custoHoje.get(l.nome.trim().toLowerCase()) ?? l.custo;
       if (l.nome.trim().length < 2) return setErro("Escreva o nome de cada copão.");
       if (preco === null || Number.isNaN(preco) || preco <= 0) return setErro(`Preço inválido em "${l.nome}".`);
       if (ml === null || Number.isNaN(ml) || ml <= 0) return setErro(`Informe os ml de bebida em "${l.nome}".`);
       if (garrafa === null || Number.isNaN(garrafa) || garrafa <= 0) return setErro(`Informe o tamanho da garrafa (ml) em "${l.nome}".`);
-      tipos.push({ id: l.id || l.nome.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), nome: l.nome.trim(), preco, bebida: l.bebida.trim() || l.nome.trim(), ml, garrafa_ml: garrafa, custo: custo === null ? null : Math.round(custo * 100) / 100 });
+      tipos.push({ id: l.id || l.nome.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), nome: l.nome.trim(), preco, bebida: l.bebida.trim() || l.nome.trim(), ml, garrafa_ml: garrafa, custo: custo === null ? null : Math.round(custo * 100) / 100, bebida_produto_id: l.bebida_produto_id || null });
     }
     if (!tipos.length) return setErro("Deixe pelo menos um copão.");
     if (new Set(tipos.map((t) => t.nome.toLowerCase())).size !== tipos.length) return setErro("Tem dois copões com o mesmo nome.");
     setSalvando(true);
     try {
-      await executar("salvar_rascunho", { chave: CHAVE_COPAO, dados: { tipos } });
-      setAviso("Copões salvos. O PDV já usa.");
+      // guarda o resto da configuração (insumos: energético, copo, gelo, canudo)
+      const outros = resto && typeof resto === "object" ? (resto as Record<string, unknown>) : {};
+      await executar("salvar_rascunho", { chave: CHAVE_COPAO, dados: { ...outros, tipos } });
+      setAviso("Copões salvos. O custo atualiza sozinho pelo estoque.");
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -78,6 +86,9 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
           <p className="text-base font-bold text-verde">Copão — teste, sem baixar estoque</p>
           <p className="text-texto-suave">
             No PDV: <strong>Outro → Copão</strong>. Cada copão vendido conta os ml da bebida; em <strong>Gestão de vendas</strong> aparece quantos ml e quantas garrafas saíram. O estoque das garrafas não muda.
+          </p>
+          <p className="mt-1 text-texto-suave">
+            <strong>Custo automático:</strong> bebida do estoque + Baly 300 ml + copo 550 ml + gelo + canudo, sempre pelo custo de hoje.
           </p>
         </div>
       </Card>
@@ -95,8 +106,19 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
                 <Input inputMode="decimal" value={l.preco} onChange={(e) => mudar(l.chave, { preco: e.target.value })} className="mt-1" />
               </label>
               <label className="col-span-2 text-xs text-texto-suave sm:col-span-1">
-                Bebida usada
-                <Input value={l.bebida} maxLength={40} onChange={(e) => mudar(l.chave, { bebida: e.target.value })} placeholder="Ex.: Gin Rocks" className="mt-1" />
+                Bebida do estoque
+                <select
+                  value={l.bebida_produto_id}
+                  onChange={(e) => mudar(l.chave, { bebida_produto_id: e.target.value, bebida: produtos.find((p) => p.id === e.target.value)?.nome ?? l.bebida })}
+                  className="mt-1 h-10 w-full rounded-xl border border-linha bg-superficie px-2 text-sm text-verde"
+                >
+                  <option value="">Escolha a bebida…</option>
+                  {produtos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="text-xs text-texto-suave">
                 ml no copão
@@ -106,17 +128,22 @@ function Editor({ inicial }: { inicial: TipoCopao[] }) {
                 Garrafa (ml)
                 <Input inputMode="decimal" value={l.garrafa_ml} onChange={(e) => mudar(l.chave, { garrafa_ml: e.target.value })} className="mt-1" />
               </label>
-              <label className="text-xs text-texto-suave" title="Bebida + energético + gelo + copo + canudo">
-                Custo (R$)
-                <Input inputMode="decimal" value={l.custo} onChange={(e) => mudar(l.chave, { custo: e.target.value })} placeholder="sem custo" className="mt-1" />
-              </label>
+              <div className="text-xs text-texto-suave" title="Bebida + energético + gelo + copo + canudo, pelo custo do estoque">
+                Custo hoje
+                <p className="mt-1 flex h-10 items-center font-semibold text-verde">
+                  {(() => {
+                    const c = custoHoje.get(l.nome.trim().toLowerCase());
+                    return c != null ? moeda(c) : "salve para ver";
+                  })()}
+                </p>
+              </div>
               <Button variant="fantasma" size="sm" aria-label={`Tirar ${l.nome}`} onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}>
                 <Trash2 className="size-4" />
               </Button>
             </li>
           ))}
         </ul>
-        <Button variant="contorno" className="justify-self-start" onClick={() => setLinhas((ls) => [...ls, { chave: crypto.randomUUID(), id: "", nome: "", preco: "", bebida: "", ml: "100", garrafa_ml: "1000", custo: "" }])}>
+        <Button variant="contorno" className="justify-self-start" onClick={() => setLinhas((ls) => [...ls, { chave: crypto.randomUUID(), id: "", nome: "", preco: "", bebida: "", ml: "100", garrafa_ml: "1000", custo: null, bebida_produto_id: "" }])}>
           <Plus className="size-4" /> Novo copão
         </Button>
       </Card>

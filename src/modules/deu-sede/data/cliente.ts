@@ -79,6 +79,7 @@ export type FuncaoRPC =
   | "obter_rascunho"
   | "salvar_rascunho"
   | "apagar_rascunho"
+  | "custos_copao"
   | "definir_compra_avulsa"
   | "relatorio_entregas"
   | "gestao_vendas"

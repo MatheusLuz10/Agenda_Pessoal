@@ -2910,5 +2910,43 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0100: CUSTO DO COPÃO AUTOMÁTICO, PELO CUSTO DO ESTOQUE
+{
+  console.log("\n100) COPÃO COM CUSTO AUTOMÁTICO (0100)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0100_copao_custo_automatico.sql", dir), "utf8")); pass("0100 roda (de novo) sem erro"); } catch (e) { bad("0100", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const prod = async (nome, custo) => (await one("insert into deusede.produtos (nome, categoria_id, tipo_embalagem, unidades_por_embalagem, preco_venda, custo_referencia) values ($1, $2, 'unidade', 1, 50, $3) returning id", [nome, catBebida, custo])).id;
+  const conhaque = await prod("Conhaque Copão 900", 18);
+  const energetico = await prod("Energético Copão 2L", 10);
+  await db.query("insert into deusede.rascunhos (usuario_id, chave, dados) values ($1, 'config:copao', $2::jsonb) on conflict (usuario_id, chave) do update set dados = excluded.dados, updated_at = now()", [ADMIN, JSON.stringify({
+    tipos: [
+      { id: "dreher", nome: "Dreher", preco: 10, bebida: "Conhaque", ml: 100, garrafa_ml: 900, custo: 1, bebida_produto_id: conhaque },
+      { id: "sem", nome: "Sem Bebida", preco: 10, bebida: "?", ml: 100, garrafa_ml: 900, custo: 3 },
+    ],
+    insumos: [{ produto_id: energetico, fracao: 0.15 }, { nome: "Canudo", valor: 0.05 }],
+  })]);
+  const c = async (n) => (await one("select deusede.custo_copao($1) c", [n])).c;
+  // 18/900*100 = 2,00 + 10*0,15 = 1,50 + 0,05 = 3,55
+  num(await c("Copão · Dreher · 100 ml")) === 3.55 ? pass("custo = bebida + insumos pelo custo do cadastro/estoque") : bad("custo", String(await c("Copão · Dreher · 100 ml")));
+  num(await c("Copão · dreher · 200 ml")) === 5.55 ? pass("usa os ml do nome da venda") : bad("ml do nome", String(await c("Copão · dreher · 200 ml")));
+  (await c("Copão · Sem Bebida · 100 ml")) === null && (await c("copão dreher")) === null && (await c("Cerveja")) === null
+    ? pass("sem bebida do estoque / nome antigo / outro item: não calcula") : bad("deveria ser nulo");
+  await db.query("update deusede.produtos set custo_referencia = 27 where id = $1", [conhaque]);
+  num(await c("Copão · Dreher · 100 ml")) === 4.55 ? pass("bebida subiu: custo do copão sobe junto") : bad("não acompanhou", String(await c("Copão · Dreher · 100 ml")));
+  const venda = await one("select id from deusede.vendas limit 1");
+  if (venda) {
+    const vi = await one("insert into deusede.venda_itens (venda_id, produto_nome, unidade_venda, unidades_por_item, quantidade, quantidade_unidades, preco_tabela, preco_unitario, custo_unitario) values ($1, 'Copão · Dreher · 100 ml', 'unidade', 1, 2, 2, 10, 10, 1) returning custo_unitario", [venda.id]);
+    num(vi.custo_unitario) === 4.55 ? pass("venda nova do copão grava o custo de hoje (não o do PDV)") : bad("venda", JSON.stringify(vi));
+    const vs = await one("insert into deusede.venda_itens (venda_id, produto_nome, unidade_venda, unidades_por_item, quantidade, quantidade_unidades, preco_tabela, preco_unitario, custo_unitario) values ($1, 'Copão · Sem Bebida · 100 ml', 'unidade', 1, 1, 1, 10, 10, 3) returning custo_unitario", [venda.id]);
+    num(vs.custo_unitario) === 3 ? pass("copão sem bebida do estoque: fica o custo do PDV") : bad("sem bebida", JSON.stringify(vs));
+  } else bad("sem venda para testar o gatilho");
+  await as(ADMIN);
+  const lista = (await one("select deusede.custos_copao('{}'::jsonb) r")).r;
+  lista?.find((x) => x.nome === "Dreher")?.custo === 4.55 ? pass("tela mostra o custo de hoje") : bad("tela", JSON.stringify(lista));
+  await asSuper();
+  await db.query("delete from deusede.rascunhos where chave = 'config:copao'");
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
