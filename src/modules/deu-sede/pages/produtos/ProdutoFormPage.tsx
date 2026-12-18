@@ -11,6 +11,7 @@ import { SelectCategoria } from "@/modules/deu-sede/components/SelectCategoria";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import { useCadastros, useEnvio } from "@/modules/deu-sede/data/hooks";
 import type { Categoria, Embalagem, Fornecedor, FornecedorProduto, Produto, UnidadeMedida } from "@/modules/deu-sede/data/tipos";
+import { alertaPrecoSemLucro } from "@/modules/deu-sede/domain/lucroMinimo";
 import { arredondar, descreverEmbalagem, EMBALAGENS, lerDecimal, moeda, moedaUnitaria, paraCampo, UNIDADES_MEDIDA } from "@/modules/deu-sede/domain/formatos";
 
 
@@ -153,6 +154,25 @@ function Formulario({
     if (custoNum !== null && (Number.isNaN(custoNum) || custoNum < 0)) return setErro("Preço de custo inválido.");
     const inicialNum = produto ? null : lerDecimal(estoqueInicial);
     if (inicialNum !== null && (Number.isNaN(inicialNum) || inicialNum < 0)) return setErro("Quantidade em estoque inválida.");
+    // trava de venda sem lucro (o banco confere de novo): preço novo <= custo digitado não salva.
+    // Só corrigir o custo (sem mexer no preço) salva: o alerta do topo mostra o que ficou sem lucro.
+    const custoDigitadoUn = custoNum !== null && unidadesNum > 0 ? custoNum / unidadesNum : null;
+    const precoMudou =
+      !produto ||
+      (ativo && !produto.ativo) ||
+      (vendaUnNum ?? null) !== (produto.preco_venda == null ? null : Number(produto.preco_venda)) ||
+      (vendaEmbNum ?? null) !== (produto.preco_venda_embalagem == null ? null : Number(produto.preco_venda_embalagem));
+    if (precoMudou) {
+      const alerta = alertaPrecoSemLucro(nome.trim(), {
+        ativo,
+        consumoInterno,
+        custoUnidade: custoDigitadoUn,
+        precoUnidade: vendaUnNum,
+        precoEmbalagem: vendaEmbNum,
+        unidadesPorEmbalagem: unidadesNum,
+      });
+      if (alerta) return setErro(alerta);
+    }
     const salvo = await enviar(async () => {
       const p = await executar<Produto>("salvar_produto", {
         id: produto?.id,
@@ -241,6 +261,15 @@ function Formulario({
 
   const unidadesNum = Number(unidades);
   const variasUnidades = Number.isInteger(unidadesNum) && unidadesNum > 1;
+  // aviso enquanto digita: preço que não cobre o custo
+  const alertaAoDigitar = alertaPrecoSemLucro(nome.trim() || "Este produto", {
+    ativo,
+    consumoInterno,
+    custoUnidade: custoBase,
+    precoUnidade: lerDecimal(vendaUnidade),
+    precoEmbalagem: variasUnidades ? lerDecimal(vendaEmbalagem) : null,
+    unidadesPorEmbalagem: unidadesNum,
+  });
   const vendaUnLida = lerDecimal(vendaUnidade);
   const vendaUnValida = vendaUnLida !== null && !Number.isNaN(vendaUnLida) && vendaUnLida > 0 ? vendaUnLida : null;
   const sugestaoEmbalagem = vendaUnValida !== null && variasUnidades ? arredondar(vendaUnValida * unidadesNum) : null;
@@ -416,6 +445,11 @@ function Formulario({
                     />
                   )}
                 </Campo>
+              )}
+              {alertaAoDigitar && !erro && (
+                <Aviso tom="erro" className="sm:col-span-2">
+                  {alertaAoDigitar.replace(/NÃO foi salvo: /, "")}
+                </Aviso>
               )}
                 </>
               )}
