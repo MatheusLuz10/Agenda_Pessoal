@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Camera, Copy, EyeOff, ExternalLink, GlassWater, Globe, ImageOff, Save, Search } from "lucide-react";
+import { Camera, Check, Copy, EyeOff, ExternalLink, GlassWater, Globe, ImageOff, Save, Search } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -246,6 +246,7 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
   const [info, setInfo] = useState(p.info);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [nomeCopiado, setNomeCopiado] = useState(false);
   const embalagem = p.unidades_por_embalagem > 1 ? descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem) : "";
   const detalhes = infoProduto(p, embalagem);
   const foto = urlFotoSite(p.foto);
@@ -261,6 +262,17 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
       setErro((e as Error).message);
     } finally {
       setOcupado(null);
+    }
+  }
+
+  // Copia o nome do produto para colar na busca de imagens.
+  async function copiarNome() {
+    try {
+      await navigator.clipboard.writeText(p.nome);
+      setNomeCopiado(true);
+      setTimeout(() => setNomeCopiado(false), 2000);
+    } catch {
+      setErro("Não deu para copiar o nome neste aparelho.");
     }
   }
 
@@ -299,6 +311,14 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2 sm:w-44 sm:flex-col">
+        <button
+          type="button"
+          onClick={() => void copiarNome()}
+          aria-label={`Copiar o nome ${p.nome}`}
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-linha px-3 text-sm font-medium text-verde hover:bg-offwhite"
+        >
+          {nomeCopiado ? <Check className="size-4" /> : <Copy className="size-4" />} {nomeCopiado ? "Nome copiado!" : "Copiar nome"}
+        </button>
         <a
           href={linkProcurarFoto(p)}
           target="_blank"
