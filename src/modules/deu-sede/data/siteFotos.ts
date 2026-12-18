@@ -49,13 +49,16 @@ export async function enviarFotoSite(arquivo: File): Promise<string> {
 
 /** Link público da foto (vazio se não tem). */
 export function urlFotoSite(caminho?: string | null): string {
+  // "app/arquivo.webp" = foto que vem junto com o app (public/site-produtos),
+  // ex.: as garrafas recortadas pelo Claude
+  if (caminho?.startsWith("app/")) return `/site-produtos/${caminho.slice(4)}`;
   if (!caminho || !supabase) return "";
   return supabase.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl;
 }
 
 /** Apaga o arquivo antigo (se falhar, só sobra um arquivo sem uso). */
 export async function apagarFotoSite(caminho?: string | null): Promise<void> {
-  if (!caminho || !supabase) return;
+  if (!caminho || !supabase || caminho.startsWith("app/")) return;
   try {
     await supabase.storage.from(BUCKET).remove([caminho]);
   } catch {
