@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codigoCompleto, erroSenhaNova, formatarCodigo, limparCodigo } from "./motoboyAcesso";
+import { codigoCompleto, erroSenhaNova, formatarCodigo, limparCodigo, linkFalarAdm } from "./motoboyAcesso";
 
 describe("código do motoboy", () => {
   it("limpa espaços, traço e minúsculas", () => {
@@ -25,5 +25,21 @@ describe("senha nova do motoboy", () => {
     expect(erroSenhaNova("segredo1", "segredo2")).toMatch(/não são iguais/);
     expect(erroSenhaNova("segredo1", "segredo1")).toBeNull();
     expect(erroSenhaNova("x".repeat(73), "x".repeat(73))).toMatch(/até 72/);
+  });
+});
+
+describe("falar com o administrador (cadastro repetido)", () => {
+  it("usa o WhatsApp do site, com 55, e diz o motivo", () => {
+    const l = linkFalarAdm("(93) 98413-3489", "nome", " João  Silva ", "93 98888-0001");
+    expect(l.startsWith("https://wa.me/5593984133489?text=")).toBe(true);
+    const texto = decodeURIComponent(l.split("text=")[1]);
+    expect(texto).toContain("já existe cadastro com esse nome");
+    expect(texto).toContain("Nome: João Silva.");
+    expect(texto).toContain("WhatsApp: 93 98888-0001.");
+  });
+  it("sem WhatsApp no site, usa o da loja; motivo padrão é o WhatsApp", () => {
+    const l = linkFalarAdm("", undefined, "Ana", "93988880002");
+    expect(l.startsWith("https://wa.me/5593984133489?text=")).toBe(true);
+    expect(decodeURIComponent(l)).toContain("com esse WhatsApp");
   });
 });

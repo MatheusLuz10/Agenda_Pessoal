@@ -60,3 +60,20 @@ export const TEXTO_SITUACAO: Record<SituacaoMotoboy, { titulo: string; texto: st
     texto: "Seu acesso às entregas está desativado. Fale com a loja.",
   },
 };
+
+// ---------- cadastro repetido (0099): botão "Falar com o administrador"
+/** WhatsApp da loja quando o site não tem um configurado. */
+export const WHATSAPP_ADM_PADRAO = "93984133489";
+
+export type MotivoRepetido = "telefone" | "nome";
+
+/** Link do WhatsApp do administrador, com a mensagem pronta. */
+export function linkFalarAdm(contato: string | null | undefined, motivo: MotivoRepetido | undefined, nome: string, telefone: string): string {
+  const d = (contato ?? "").replace(/\D/g, "") || WHATSAPP_ADM_PADRAO;
+  const numero = d.length <= 11 ? `55${d}` : d;
+  const oque = motivo === "nome" ? "esse nome" : "esse WhatsApp";
+  const texto =
+    `Olá! Tentei me cadastrar como motoboy no site da DEU SEDE!, mas já existe cadastro com ${oque}.` +
+    ` Nome: ${nome.trim().replace(/\s+/g, " ")}. WhatsApp: ${telefone.trim()}.`;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+}
