@@ -114,12 +114,18 @@ export function ContatoPage() {
   return (
     <Site
       info={dados.info}
-      produtos={dados.produtos}
-      promocoes={dados.promocoes ?? []}
-      combos={dados.combos ?? []}
+      produtos={comEstoque(dados.produtos)}
+      promocoes={comEstoque(dados.promocoes ?? [])}
+      combos={comEstoque(dados.combos ?? [])}
     />
   );
 }
+
+// Pedido do dono: o que está sem estoque nem aparece no site (sem selo "em
+// falta"). Combo some se faltar qualquer produto dele. O ADM vê a lista do
+// que ficou escondido em DEU SEDE! → Site para clientes.
+const comEstoque = <T extends { disponivel: boolean }>(xs: T[]): T[] =>
+  xs.filter((x) => x.disponivel);
 
 // Cores fixas do site (não seguem o modo escuro do aparelho): o verde
 // escuro e o dourado das artes de promoção da DEU SEDE!.
@@ -580,38 +586,24 @@ function Site({
                       style={{ background: C.ouro }}
                     />
                     {rotuloCategoria(g.categoria)}
-                    {g.emReposicao ? (
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                        style={{
-                          background: "rgba(240,180,60,0.16)",
-                          color: C.dourado,
-                        }}
-                      >
-                        Em reposição
-                      </span>
-                    ) : (
-                      <span
-                        className="text-xs font-medium"
-                        style={{ color: C.suave }}
-                      >
-                        ({g.produtos.length})
-                      </span>
-                    )}
+                    <span
+                      className="text-xs font-medium"
+                      style={{ color: C.suave }}
+                    >
+                      ({g.produtos.length})
+                    </span>
                   </h3>
-                  {/* sem estoque o produto não aparece; categoria toda sem estoque mostra só o aviso */}
-                  {!g.emReposicao && (
-                    <ul className="grid grid-cols-2 gap-3">
-                      {g.produtos.map((p) => (
-                        <ItemProduto
-                          key={p.id}
-                          p={p}
-                          info={info}
-                          carrinho={carrinho}
-                        />
-                      ))}
-                    </ul>
-                  )}
+                  {/* sem estoque o produto não aparece; categoria toda sem estoque some */}
+                  <ul className="grid grid-cols-2 gap-3">
+                    {g.produtos.map((p) => (
+                      <ItemProduto
+                        key={p.id}
+                        p={p}
+                        info={info}
+                        carrinho={carrinho}
+                      />
+                    ))}
+                  </ul>
                 </div>
               ))}
             </section>
@@ -802,14 +794,6 @@ function ItemProduto({
               style={{ color: "#d9cba4" }}
               aria-hidden
             />
-          </span>
-        )}
-        {!p.disponivel && (
-          <span
-            className="absolute top-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow"
-            style={{ background: "#b3261e" }}
-          >
-            Em falta
           </span>
         )}
       </div>
@@ -1013,17 +997,6 @@ function BotaoPedir({
   );
 }
 
-function EmFalta() {
-  return (
-    <span
-      className="rounded-full px-2 py-0.5 text-[10.5px] font-bold text-white"
-      style={{ background: "#b3261e" }}
-    >
-      Em falta
-    </span>
-  );
-}
-
 // Seção "Cupons e promoções": cada promoção ativa no app ("leve 6 por R$ 48"),
 // com o preço de agora. Fica no topo da página.
 function CuponsPromocoes({
@@ -1069,7 +1042,6 @@ function CuponsPromocoes({
                     >
                       {p.nome}
                     </span>
-                    {!p.disponivel && <EmFalta />}
                   </span>
                   {p.preco !== null ? (
                     <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
@@ -1213,7 +1185,6 @@ function CombosPorGrupo({
                           >
                             {c.nome}
                           </span>
-                          {!c.disponivel && <EmFalta />}
                         </span>
                         <span
                           className="mt-0.5 block text-[12.5px] leading-snug"

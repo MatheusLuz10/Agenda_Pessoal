@@ -137,10 +137,10 @@ export function linkMapa(info: Pick<InfoSite, "mapa_link" | "endereco">): string
 
 /**
  * Agrupa os produtos por categoria (na ordem que vieram do banco) e filtra pela busca.
- * Produto sem estoque NÃO aparece. Se a categoria inteira está sem estoque, ela
- * vem vazia e com emReposicao (o site mostra só o nome e "Em reposição").
+ * Produto sem estoque NÃO aparece, e a categoria que fica sem nenhum some também
+ * (pedido do dono: nada de "em falta" ou "em reposição" no site).
  */
-export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { categoria: string; produtos: ProdutoSite[]; emReposicao: boolean }[] {
+export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { categoria: string; produtos: ProdutoSite[] }[] {
   const b = busca
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -148,12 +148,48 @@ export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { cate
     .trim();
   const grupos = new Map<string, ProdutoSite[]>();
   for (const p of produtos) {
+    if (!p.disponivel) continue;
     const nome = `${p.nome} ${p.categoria}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     if (b && !b.split(/\s+/).every((t) => nome.includes(t))) continue;
     grupos.set(p.categoria, [...(grupos.get(p.categoria) ?? []), p]);
   }
-  return [...grupos].map(([categoria, ps]) => {
-    const comEstoque = ps.filter((x) => x.disponivel);
-    return { categoria, produtos: comEstoque, emReposicao: comEstoque.length === 0 };
-  });
+  return [...grupos].map(([categoria, ps]) => ({ categoria, produtos: ps }));
 }
+
+/** Item que está no app mas não aparece no site por falta de estoque (lista do ADM). */
+export interface EscondidoSemEstoque {
+  tipo: "produto" | "promocao" | "combo";
+  id: string;
+  nome: string;
+  /** o que falta, em palavras: "sem estoque", "precisa de 6, tem 2", "falta: Red Bull 250ml" */
+  motivo: string;
+}
+
+/**
+ * O que o site esconde por falta de estoque: produtos, promoções e combos.
+ * `combosApp` e `saldo` (unidades por produto) vêm do ADM e servem para dizer
+ * qual item do combo falta; sem eles, o combo sai só com "falta produto".
+ */
+export function escondidosSemEstoque(
+  r: RespostaSite,
+  combosApp: { id: string; itens: { produto_id: string; nome: string; quantidade: number }[] }[] = [],
+  saldo: Map<string, number> = new Map(),
+): EscondidoSemEstoque[] {
+  if (!r.publicado) return [];
+  const lista: EscondidoSemEstoque[] = [];
+  for (const p of r.produtos) if (!p.disponivel) lista.push({ tipo: "produto", id: p.id, nome: p.nome, motivo: `sem estoque · ${p.categoria}` });
+  for (const p of r.promocoes ?? []) {
+    if (p.disponivel) continue;
+    const tem = saldo.get(p.produto_id);
+    lista.push({ tipo: "promocao", id: p.id, nome: `${p.nome} (${p.quantidade} por ${p.preco !== null ? moedaBR(p.preco) : "promoção"})`, motivo: tem === undefined ? `precisa de ${p.quantidade}` : `precisa de ${p.quantidade}, tem ${Math.max(tem, 0)}` });
+  }
+  for (const c of r.combos ?? []) {
+    if (c.disponivel) continue;
+    const app = combosApp.find((x) => x.id === c.id);
+    const faltam = (app?.itens ?? []).filter((i) => (saldo.get(i.produto_id) ?? 0) < i.quantidade).map((i) => i.nome);
+    lista.push({ tipo: "combo", id: c.id, nome: c.nome, motivo: faltam.length ? `falta: ${faltam.join(", ")}` : "falta produto do combo" });
+  }
+  return lista;
+}
+
+const moedaBR = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
