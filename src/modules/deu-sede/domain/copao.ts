@@ -16,8 +16,11 @@ export interface TipoCopao {
   ml: number;
   /** tamanho da garrafa em ml (para contar as garrafas) */
   garrafa_ml: number;
-  /** custo de UM copão (bebida + energético + gelo + copo + canudo); null = sem custo */
+  /** custo de UM copão (bebida + energético + gelo + copo + canudo); null = sem custo.
+   *  Com bebida_produto_id, o banco recalcula na venda pelo custo do estoque (0100). */
   custo?: number | null;
+  /** produto do estoque que é a bebida do copão (custo automático) */
+  bebida_produto_id?: string | null;
 }
 
 export const CHAVE_COPAO = "config:copao";
@@ -43,6 +46,7 @@ export function lerTiposCopao(dados: unknown): TipoCopao[] {
       bebida: String((t as TipoCopao).bebida ?? "").trim(),
       ml: num((t as TipoCopao).ml),
       garrafa_ml: num((t as TipoCopao).garrafa_ml, 1000),
+      bebida_produto_id: (t as TipoCopao).bebida_produto_id ? String((t as TipoCopao).bebida_produto_id) : null,
       custo: (t as TipoCopao).custo === null || (t as TipoCopao).custo === undefined || (t as TipoCopao).custo === ("" as unknown) ? null : num((t as TipoCopao).custo),
     }))
     .filter((t) => t.nome.length >= 2);
