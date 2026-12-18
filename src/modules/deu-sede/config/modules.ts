@@ -1,4 +1,5 @@
 import {
+  Camera,
   Bike,
   ChartColumn,
   CreditCard,
@@ -65,6 +66,7 @@ export const MODULES: ModuleInfo[] = [
   { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
   { key: "motoboys", to: rota("motoboys"), label: "Motoboys", shortLabel: "Motoboys", icon: Bike, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
+  { key: "fotos-notas", to: rota("fotos-notas"), label: "Fotos das notas", shortLabel: "Notas", icon: Camera, noCelular: false },
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },
   { key: "configuracoes", to: rota("configuracoes"), label: "Configurações", shortLabel: "Config.", icon: Settings, noCelular: false },
 ];

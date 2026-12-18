@@ -2658,11 +2658,32 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-// 0095: CUSTO DO PRODUTO NO COMBO = PREÇO DE CUSTO DO CADASTRO
+// 0095: FOTOS DAS NOTAS DE COMPRA
 {
-  console.log("\n97) CUSTO DO PRODUTO NO COMBO VEM DO CADASTRO (0095)");
+  console.log("\n97) FOTOS DAS NOTAS DE COMPRA (0095)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0095_combo_custo_do_cadastro.sql", dir), "utf8")); pass("0095 roda (de novo) sem erro"); } catch (e) { bad("0095", e.message); }
+  try { await db.exec(readFileSync(new URL("0095_fotos_notas.sql", dir), "utf8")); pass("0095 roda (de novo) sem erro"); } catch (e) { bad("0095", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const nota = await one("select id from deusede.notas_entrada order by created_at desc limit 1");
+  await as(ADMIN);
+  const f1 = await rpcOk("anexa foto ligada à entrada", "documento_registrar", { nome: "Nota Barbosa", arquivo_nome: "nota.jpg", caminho: "aaaaaaaa-1111-2222-3333-444444444444/nota.jpg", tipo: "image/jpeg", tamanho: 1000, categoria: "nota_compra", nota_id: nota?.id });
+  f1?.categoria === "nota_compra" ? pass("fica como nota de compra") : bad("categoria", JSON.stringify(f1));
+  await rpcOk("anexa foto sem entrada", "documento_registrar", { nome: "Recibo", arquivo_nome: "r.jpg", caminho: "aaaaaaaa-1111-2222-3333-444444444445/r.jpg", categoria: "nota_compra" });
+  const so = await rpcOk("lista só as notas de compra", "documentos_listar", { categoria: "nota_compra" });
+  so?.length === 2 && so.every((d) => d.categoria === "nota_compra") ? pass("2 fotos de nota (documentos comuns ficam de fora)") : bad("filtro", JSON.stringify(so));
+  const daNota = await rpcOk("lista as fotos de uma entrada", "documentos_listar", { nota_id: nota?.id });
+  daNota?.length === 1 && daNota[0].nota_numero?.startsWith("ENT") ? pass("foto aparece na entrada (ENT-…)") : bad("da nota", JSON.stringify(daNota));
+  await rpcErr("tipo estranho barrado", "documento_registrar", { nome: "X", arquivo_nome: "x.jpg", caminho: "aaaaaaaa-1111-2222-3333-444444444446/x.jpg", categoria: "outra" }, /inválido/);
+  await as(LEITOR);
+  await rpcErr("leitor não vê as fotos", "documentos_listar", { categoria: "nota_compra" }, /administrador/);
+  await asSuper();
+}
+
+// 0097: CUSTO DO PRODUTO NO COMBO = PREÇO DE CUSTO DO CADASTRO
+{
+  console.log("\n98) CUSTO DO PRODUTO NO COMBO VEM DO CADASTRO (0097)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0097_combo_custo_do_cadastro.sql", dir), "utf8")); pass("0097 roda (de novo) sem erro"); } catch (e) { bad("0097", e.message); }
   await db.exec("set search_path = deusede, public");
   const cat = (await one("select id from deusede.categorias order by nome limit 1")).id;
   // gelo: cadastro R$ 2,50, última entrada (manual) R$ 3,00

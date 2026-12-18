@@ -9,6 +9,7 @@ import { useSenha } from "@/modules/deu-sede/senha";
 import type { Acesso, EntradaNota } from "@/modules/deu-sede/data/tipos";
 import { dataBR, dataHoraBR, descreverEmbalagem, moeda, numero } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
+import { AnexarFotoNota, ListaFotosNotas } from "@/modules/deu-sede/components/FotosNotas";
 
 // "Compra avulsa": a nota só conta no Total comprado (painel, relatórios e
 // fornecedor) quando alguém liga esta opção. Ligar cria um pedido avulso
@@ -152,6 +153,19 @@ function ExcluirEntrada({ nota, aoExcluir }: { nota: EntradaNota; aoExcluir: (te
 
 // Uma entrada por nota já gravada: o que entrou de cada produto, os preços
 // e a lista colada como veio (para conferir com a nota em papel).
+// 0095: fotos da nota desta entrada (só administrador vê e anexa)
+function FotosDaEntrada({ nota }: { nota: EntradaNota }) {
+  const { operador, autorizador } = useSenha();
+  if (!(autorizador || operador?.papel === "admin")) return null;
+  return (
+    <section aria-label="Fotos da nota" className="flex flex-col gap-2 rounded-xl border border-linha p-3">
+      <h3 className="text-sm font-semibold text-verde">Fotos da nota</h3>
+      <ListaFotosNotas notaId={nota.id} vazio="Nenhuma foto desta nota." />
+      <AnexarFotoNota notaId={nota.id} nome={`Nota ${nota.numero_formatado}${nota.fornecedor_nome ? ` · ${nota.fornecedor_nome}` : ""}`} rotulo="Anexar foto desta nota" />
+    </section>
+  );
+}
+
 export function NotaEntradaDialogo({ id, aoFechar, aoExcluir }: { id: string | null; aoFechar: () => void; aoExcluir?: (texto: string) => void }) {
   // mensagem da exclusão, só para a nota que foi excluída
   const [exclusao, setExclusao] = useState<{ id: string; texto: string } | null>(null);
@@ -236,6 +250,8 @@ export function NotaEntradaDialogo({ id, aoFechar, aoExcluir }: { id: string | n
           </section>
 
           <CompraAvulsa nota={nota} />
+
+          <FotosDaEntrada nota={nota} />
 
           {nota.observacoes && (
             <p className="text-sm text-texto-suave">

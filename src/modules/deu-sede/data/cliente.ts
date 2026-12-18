@@ -220,7 +220,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   salvar_promocao_produto: "0083_promocao_produto.sql",
   excluir_promocao_produto: "0083_promocao_produto.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
-  documentos_listar: "0048_documentos.sql",
+  documentos_listar: "0095_fotos_notas.sql",
   documento_registrar: "0048_documentos.sql",
   documento_excluir: "0048_documentos.sql",
   devolver_pedido_correcao: "0052_devolver_pedido.sql",

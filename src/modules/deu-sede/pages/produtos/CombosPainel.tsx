@@ -78,7 +78,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
   );
   // custo de cada produto no combo: o "Preço de custo" do cadastro (as notas
   // já atualizam esse campo); só sem ele vale a última entrada do estoque.
-  // Igual ao banco (0095: custo_combo_item).
+  // Igual ao banco (0097: custo_combo_item).
   const custoDe = useMemo(() => {
     const m = new Map<string, number | null>();
     const porEstoque = new Map(estoque.map((e) => [e.produto_id, e.ultimo_custo_unitario]));

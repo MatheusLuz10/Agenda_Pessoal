@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0095: CUSTO DOS PRODUTOS DENTRO DO COMBO = PREÇO DE CUSTO DO CADASTRO.
+-- 0097: CUSTO DOS PRODUTOS DENTRO DO COMBO = PREÇO DE CUSTO DO CADASTRO.
 --
 -- Antes: a tela de combos (listar_combos) e o preço automático do combo
 -- (preco_combo) usavam deusede.custo_atual(), que pega o custo da ÚLTIMA
