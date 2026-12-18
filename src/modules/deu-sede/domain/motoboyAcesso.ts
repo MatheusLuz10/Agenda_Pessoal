@@ -77,3 +77,11 @@ export function linkFalarAdm(contato: string | null | undefined, motivo: MotivoR
     ` Nome: ${nome.trim().replace(/\s+/g, " ")}. WhatsApp: ${telefone.trim()}.`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
+
+/** Aviso de app novo: link para o motoboy chamar o administrador. */
+export const TEXTO_APP_NOVO = "App novo da Deu Sede! Se algo não funcionar, fale com o administrador pelo botão abaixo.";
+export function linkAjudaAdm(nome?: string | null): string {
+  const quem = nome?.trim() ? ` Sou ${nome.trim().split(/\s+/)[0]}, motoboy.` : " Sou motoboy.";
+  const texto = `Olá!${quem} Algo no app da DEU SEDE! não funcionou:`;
+  return `https://wa.me/55${WHATSAPP_ADM_PADRAO}?text=${encodeURIComponent(texto)}`;
+}

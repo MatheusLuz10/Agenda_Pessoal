@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { codigoCompleto, erroSenhaNova, formatarCodigo, TEXTO_SITUACAO, type ConsultaMotoboy } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
 import { enviarFotoMotoboy, guardarAcesso, guardarCodigo, lerCodigoGuardado, mensagemErro } from "@/pages/motoboy/sessao";
-import { Aviso, BotaoPrincipal, Campo, CampoFoto, CampoSenha, Erro, LinkEscuro, Moldura } from "@/pages/motoboy/ui";
+import { Aviso, AvisoAppNovo, BotaoPrincipal, Campo, CampoFoto, CampoSenha, Erro, LinkEscuro, Moldura } from "@/pages/motoboy/ui";
 import { useTelaClara } from "@/pages/motoboy/telaClara";
 
 // CONSULTA DO MOTOBOY (0096): /contato/motoboy/status. Com o código do
@@ -50,6 +50,7 @@ export function MotoboyStatusPage() {
   return (
     <Moldura titulo="Ver se fui aprovado" icone={<Search className="size-7" style={{ color: C.ouro }} />} subtitulo="Coloque o código que apareceu no fim do seu cadastro." voltar="/contato/motoboy">
       <div className="flex flex-col gap-3 p-4 pb-10">
+        <AvisoAppNovo />
         <Campo rotulo="Código do cadastro" valor={codigo} mudar={(v) => setCodigo(formatarCodigo(v))} max={9} autoComplete="off" maiusculas />
         {erro && <Erro>{erro}</Erro>}
         <BotaoPrincipal onClick={() => void consultar()} disabled={ocupado}>

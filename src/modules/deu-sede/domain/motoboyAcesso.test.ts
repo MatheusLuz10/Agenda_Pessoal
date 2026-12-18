@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codigoCompleto, erroSenhaNova, formatarCodigo, limparCodigo, linkFalarAdm } from "./motoboyAcesso";
+import { codigoCompleto, erroSenhaNova, formatarCodigo, limparCodigo, linkAjudaAdm, linkFalarAdm } from "./motoboyAcesso";
 
 describe("código do motoboy", () => {
   it("limpa espaços, traço e minúsculas", () => {
@@ -41,5 +41,14 @@ describe("falar com o administrador (cadastro repetido)", () => {
     const l = linkFalarAdm("", undefined, "Ana", "93988880002");
     expect(l.startsWith("https://wa.me/5593984133489?text=")).toBe(true);
     expect(decodeURIComponent(l)).toContain("com esse WhatsApp");
+  });
+});
+
+describe("aviso de app novo", () => {
+  it("abre o WhatsApp da loja com a mensagem pronta", () => {
+    const l = linkAjudaAdm("Pedro Rocha");
+    expect(l.startsWith("https://wa.me/5593984133489?text=")).toBe(true);
+    expect(decodeURIComponent(l)).toContain("Sou Pedro, motoboy.");
+    expect(decodeURIComponent(linkAjudaAdm())).toContain("Sou motoboy.");
   });
 });

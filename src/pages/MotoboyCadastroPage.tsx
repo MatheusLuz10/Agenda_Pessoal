@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { linkFalarAdm, type MotivoRepetido } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
 import { enviarFotoMotoboy, guardarCodigo, mensagemErro } from "@/pages/motoboy/sessao";
-import { Aviso, BotaoPrincipal, CaixaCodigo, Campo, CampoFoto, Erro, LinkEscuro, Moldura, SimNao } from "@/pages/motoboy/ui";
+import { Aviso, AvisoAppNovo, BotaoPrincipal, CaixaCodigo, Campo, CampoFoto, Erro, LinkEscuro, Moldura, SimNao } from "@/pages/motoboy/ui";
 import { useTelaClara } from "@/pages/motoboy/telaClara";
 
 // "SEJA NOSSO MOTOBOY" (0092): página pública em /contato/motoboy. O
@@ -118,6 +118,7 @@ export function MotoboyCadastroPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-3 p-4 pb-10">
+          <AvisoAppNovo />
           <Link
             to="/contato/motoboy/status"
             className="rounded-xl px-3.5 py-3 text-center text-[14px] font-bold ring-1"
