@@ -4,6 +4,7 @@ import {
   agruparProdutosSite,
   economiaPromocao,
   escondidosSemEstoque,
+  foraDoSite,
   infoProduto,
   linkMapa,
   linkProcurarFoto,
@@ -41,6 +42,14 @@ describe("site para os clientes", () => {
     const g = agruparProdutosSite([p("Skol Lata", "Cervejas"), falta("Heineken 250ml", "Cervejas"), falta("Império 600ml", "Cerveja Garrafão 600ml")]);
     expect(g.map((x) => [x.categoria, x.produtos.map((y) => y.nome).join(",")])).toEqual([["Cervejas", "Skol Lata"]]);
     expect(agruparProdutosSite([falta("Império 600ml", "Cerveja Garrafão 600ml")], "imperio")).toEqual([]);
+  });
+  it("dose não aparece no site do cliente", () => {
+    expect(foraDoSite(p("Dose Campari", "Dose"))).toBe(true);
+    expect(foraDoSite(p("Dose Campari", " Doses "))).toBe(true);
+    expect(foraDoSite(p("Copão Dreher", "Copão"))).toBe(false);
+    const g = agruparProdutosSite([p("Skol Lata", "Cervejas"), p("Dose Campari", "Dose")]);
+    expect(g.map((x) => x.categoria)).toEqual(["Cervejas"]);
+    expect(agruparProdutosSite([p("Dose Campari", "Dose")], "campari")).toEqual([]);
   });
   it("lista do ADM: o que o site esconde por falta de estoque, com o item que falta no combo", () => {
     const r: RespostaSite = {

@@ -18,6 +18,7 @@ import {
   agruparCombosSite,
   agruparProdutosSite,
   economiaPromocao,
+  foraDoSite,
   infoProduto,
   linkMapa,
   linkWhatsapp,
@@ -34,6 +35,7 @@ import {
 import { descreverEmbalagem, moeda } from "@/modules/deu-sede/domain/formatos";
 import { cn } from "@/lib/utils";
 import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
+import { FotoProduto } from "@/pages/contato/FotoProduto";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
@@ -114,7 +116,7 @@ export function ContatoPage() {
   return (
     <Site
       info={dados.info}
-      produtos={comEstoque(dados.produtos)}
+      produtos={comEstoque(dados.produtos).filter((p) => !foraDoSite(p))}
       promocoes={comEstoque(dados.promocoes ?? [])}
       combos={comEstoque(dados.combos ?? [])}
     />
@@ -770,7 +772,7 @@ function ItemProduto({
       className="flex flex-col overflow-hidden rounded-2xl shadow-[0_8px_24px_-14px_rgba(0,31,7,0.45)] ring-1"
       style={{ background: C.cartao, ["--tw-ring-color" as string]: C.linha }}
     >
-      {/* foto grande, quadrada (ou desenho, se ainda não tem) */}
+      {/* foto grande, quadrada e padronizada (ou desenho, se ainda não tem) */}
       <div
         className="relative aspect-square"
         style={{
@@ -780,13 +782,7 @@ function ItemProduto({
         }}
       >
         {foto ? (
-          <img
-            src={foto}
-            alt={p.nome}
-            loading="lazy"
-            decoding="async"
-            className="size-full object-contain p-2.5"
-          />
+          <FotoProduto key={foto} src={foto} alt={p.nome} />
         ) : (
           <span className="flex size-full items-center justify-center">
             <GlassWater

@@ -1,33 +1,90 @@
 import { supabase } from "@/lib/supabaseClient";
+import { encaixarNoQuadrado, limitesDoProduto } from "@/modules/deu-sede/domain/fotoPadrao";
 
 // FOTOS DOS PRODUTOS NO SITE (0087): pasta PÚBLICA "deusede-site" no
 // Supabase Storage. Antes de subir, o app diminui a foto (até 800 px, WebP)
-// para o site abrir rápido no celular.
+// para o site abrir rápido no celular, e deixa no tamanho padrão (quadrada,
+// produto do mesmo tamanho em toda foto).
 
 const BUCKET = "deusede-site";
 const LADO_MAX = 800;
 
-/** Diminui a imagem e devolve em WebP (ou JPEG, se o navegador não fizer WebP). */
-async function diminuir(arquivo: File): Promise<Blob> {
-  const img = await createImageBitmap(arquivo);
-  const escala = Math.min(1, LADO_MAX / Math.max(img.width, img.height));
-  const w = Math.max(1, Math.round(img.width * escala));
-  const h = Math.max(1, Math.round(img.height * escala));
+/** Lado (px) da imagem pequena usada só para achar onde o produto está. */
+const LADO_ANALISE = 200;
+
+/**
+ * Desenha a foto num quadrado branco de `lado` px com o produto do mesmo
+ * tamanho em toda foto (corta o fundo branco/transparente em volta e deixa
+ * a mesma margem). Se não achar o produto, só centraliza a foto inteira.
+ */
+function quadradoPadrao(img: CanvasImageSource, largura: number, altura: number, lado: number): HTMLCanvasElement {
+  const esc = Math.min(1, LADO_ANALISE / Math.max(largura, altura));
+  const aw = Math.max(1, Math.round(largura * esc));
+  const ah = Math.max(1, Math.round(altura * esc));
+  const analise = document.createElement("canvas");
+  analise.width = aw;
+  analise.height = ah;
+  const actx = analise.getContext("2d", { willReadFrequently: true });
+  if (!actx) throw new Error("Não foi possível preparar a foto.");
+  actx.drawImage(img, 0, 0, aw, ah);
+  const achado = limitesDoProduto(actx.getImageData(0, 0, aw, ah).data, aw, ah);
+  // volta para a medida da foto original, com 1 px de folga da imagem pequena
+  const origem = achado
+    ? {
+        x: Math.max(0, (achado.x - 1) / esc),
+        y: Math.max(0, (achado.y - 1) / esc),
+        w: Math.min(largura, (achado.w + 2) / esc),
+        h: Math.min(altura, (achado.h + 2) / esc),
+      }
+    : { x: 0, y: 0, w: largura, h: altura };
+  origem.w = Math.min(origem.w, largura - origem.x);
+  origem.h = Math.min(origem.h, altura - origem.y);
+  const destino = encaixarNoQuadrado(origem, lado);
   const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = lado;
+  canvas.height = lado;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não foi possível preparar a foto.");
   ctx.fillStyle = "#ffffff"; // PNG transparente fica com fundo branco
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
-  img.close();
+  ctx.fillRect(0, 0, lado, lado);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, origem.x, origem.y, origem.w, origem.h, destino.x, destino.y, destino.w, destino.h);
+  return canvas;
+}
+
+/** Canvas → WebP (ou JPEG, se o navegador não fizer WebP). */
+async function emArquivo(canvas: HTMLCanvasElement): Promise<Blob> {
   const tipo = (t: string) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, t, 0.82));
   const webp = await tipo("image/webp");
   if (webp && webp.type === "image/webp") return webp;
   const jpg = await tipo("image/jpeg");
   if (!jpg) throw new Error("Não foi possível preparar a foto.");
   return jpg;
+}
+
+/** Diminui a imagem e já deixa no tamanho padrão do site (quadrada, até 800 px). */
+async function diminuir(arquivo: File): Promise<Blob> {
+  const img = await createImageBitmap(arquivo);
+  try {
+    return await emArquivo(quadradoPadrao(img, img.width, img.height, Math.min(LADO_MAX, Math.max(img.width, img.height))));
+  } finally {
+    img.close();
+  }
+}
+
+/**
+ * Para a página do cliente: pega a foto que já está salva e devolve um link
+ * local (blob:) dela no tamanho padrão. As fotos antigas, enviadas antes da
+ * padronização, ficam iguais às novas sem precisar enviar de novo.
+ */
+export async function fotoPadronizada(url: string, lado = 600): Promise<string> {
+  const img = new Image();
+  img.crossOrigin = "anonymous"; // sem isso o canvas não deixa ler a foto do Storage
+  img.decoding = "async";
+  img.src = url;
+  await img.decode();
+  const blob = await emArquivo(quadradoPadrao(img, img.naturalWidth, img.naturalHeight, lado));
+  return URL.createObjectURL(blob);
 }
 
 /** Envia a foto e devolve o caminho dela (para guardar no produto). */

@@ -136,6 +136,18 @@ export function linkMapa(info: Pick<InfoSite, "mapa_link" | "endereco">): string
 }
 
 /**
+ * Categorias que o site do cliente não mostra (pedido do dono em 18/12: tirar
+ * "dose" do site). Os produtos continuam no app, no PDV e no estoque.
+ */
+const CATEGORIAS_FORA_DO_SITE = ["dose", "doses"];
+
+/** true quando o produto é de uma categoria que não aparece no site do cliente. */
+export function foraDoSite(p: Pick<ProdutoSite, "categoria">): boolean {
+  const c = (p.categoria ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+  return CATEGORIAS_FORA_DO_SITE.includes(c);
+}
+
+/**
  * Agrupa os produtos por categoria (na ordem que vieram do banco) e filtra pela busca.
  * Produto sem estoque NÃO aparece, e a categoria que fica sem nenhum some também
  * (pedido do dono: nada de "em falta" ou "em reposição" no site).
@@ -148,7 +160,7 @@ export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { cate
     .trim();
   const grupos = new Map<string, ProdutoSite[]>();
   for (const p of produtos) {
-    if (!p.disponivel) continue;
+    if (!p.disponivel || foraDoSite(p)) continue;
     const nome = `${p.nome} ${p.categoria}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     if (b && !b.split(/\s+/).every((t) => nome.includes(t))) continue;
     grupos.set(p.categoria, [...(grupos.get(p.categoria) ?? []), p]);
@@ -177,7 +189,7 @@ export function escondidosSemEstoque(
 ): EscondidoSemEstoque[] {
   if (!r.publicado) return [];
   const lista: EscondidoSemEstoque[] = [];
-  for (const p of r.produtos) if (!p.disponivel) lista.push({ tipo: "produto", id: p.id, nome: p.nome, motivo: `sem estoque · ${p.categoria}` });
+  for (const p of r.produtos) if (!p.disponivel && !foraDoSite(p)) lista.push({ tipo: "produto", id: p.id, nome: p.nome, motivo: `sem estoque · ${p.categoria}` });
   for (const p of r.promocoes ?? []) {
     if (p.disponivel) continue;
     const tem = saldo.get(p.produto_id);
