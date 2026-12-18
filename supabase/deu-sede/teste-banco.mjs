@@ -4,6 +4,7 @@
 //   npm run test:deu-sede
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 
 const dir = new URL("./", import.meta.url);
 const arquivos = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -16,7 +17,8 @@ const migration = ler(arquivos.filter((f) => f < SEM_COTACOES));
 const migracaoSemCotacoes = ler(arquivos.filter((f) => f.startsWith(SEM_COTACOES)));
 const migracoesDepoisDaSemCotacoes = ler(arquivos.filter((f) => f > SEM_COTACOES && !f.startsWith(SEM_COTACOES)));
 const todasAsMigracoes = ler(arquivos);
-const db = new PGlite();
+// pgcrypto: a senha do motoboy usa bcrypt, como no Supabase (0096)
+const db = new PGlite({ extensions: { pgcrypto } });
 
 let ok = 0;
 let fail = 0;
@@ -2589,6 +2591,100 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await as(ADMIN);
   await rpcOk("desativa o João e troca o link", "motoboy_salvar", { ...joao, status: "inativo", novo_link: true });
   await pubErr("link antigo para de funcionar", "select public.deusede_motoboy_painel($1)", [joao.acesso], /Link inválido/);
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
+// 0096: MOTOBOY — CÓDIGO DO CADASTRO, SENHA E FOTO
+{
+  console.log("\n94b) MOTOBOY: CÓDIGO, SENHA E FOTO (0096)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0096_motoboy_codigo_senha_foto.sql", dir), "utf8")); pass("0096 roda (de novo) sem erro"); } catch (e) { bad("0096", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const pubq = async (sql, params) => { await as(null); return (await db.query(sql, params)).rows[0].r; };
+  const pubErr = async (msg, sql, params, re) => { await as(null); await expectErr(msg, sql, re, params); };
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
+  const c1 = await pubq("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ nome: "Pedro Rocha", telefone: "(93) 98888-0101", bairro: "Centro" })]);
+  /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(c1?.codigo ?? "") ? pass(`cadastro devolve o código (${c1?.codigo})`) : bad("código", JSON.stringify(c1));
+  /^motoboys\/[0-9a-f-]+\/[0-9a-f-]+\.jpg$/.test(c1?.foto_caminho ?? "") ? pass("cadastro reserva o lugar da foto") : bad("foto_caminho", JSON.stringify(c1));
+  const c2 = await pubq("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ nome: "Outra Pessoa", telefone: "93988880101", bairro: "Centro" })]);
+  c2?.ja_cadastrado && !c2.codigo ? pass("mesmo WhatsApp de novo: não gera outro código") : bad("código repetido", JSON.stringify(c2));
+  await asSuper();
+  (await one("select nome from deusede.motoboys where telefone = '93988880101'")).nome === "Pedro Rocha" ? pass("quem só sabe o WhatsApp não troca os dados do cadastro") : bad("dados trocados");
+  const cod = c1.codigo;
+  await asSuper();
+  const linha = await one("select codigo_hash, foto, foto_vaga from deusede.motoboys where telefone = '93988880101'");
+  linha.codigo_hash && !linha.codigo_hash.includes(cod.replace("-", "")) ? pass("código guardado só como hash") : bad("código em texto", JSON.stringify(linha));
+  let st = await pubq("select public.deusede_motoboy_consultar($1) r", [cod.toLowerCase().replace("-", " ")]);
+  st?.situacao === "esperando" && st.nome === "Pedro" && !("telefone" in st) ? pass("consulta pelo código (minúsculo, com espaço): esperando aprovação, só o 1º nome") : bad("consulta", JSON.stringify(st));
+  await pubErr("código errado não acha nada", "select public.deusede_motoboy_consultar($1)", ["AAAA-AAAA"], /Código não encontrado/);
+  await pubErr("código curto não acha nada", "select public.deusede_motoboy_consultar($1)", [""], /Código não encontrado/);
+  await pubErr("antes de aprovar não cria senha", "select public.deusede_motoboy_criar_senha($1, $2)", [cod, "segredo1"], /não foi aprovado/);
+  // foto: o visitante só grava no lugar reservado
+  await as(null);
+  (await one("select public.deusede_motoboy_foto_liberada($1) ok", [c1.foto_caminho])).ok ? pass("lugar reservado liberado para a foto") : bad("foto não liberada");
+  !(await one("select public.deusede_motoboy_foto_liberada($1) ok", ["motoboys/x/outra.jpg"])).ok ? pass("outro lugar barrado") : bad("liberou qualquer lugar");
+  await pubq("select public.deusede_motoboy_foto_confirmar($1) r", [cod]);
+  st = await pubq("select public.deusede_motoboy_consultar($1) r", [cod]);
+  st?.tem_foto ? pass("foto confirmada no cadastro") : bad("foto", JSON.stringify(st));
+  !(await one("select public.deusede_motoboy_foto_liberada($1) ok", [c1.foto_caminho])).ok ? pass("depois de confirmar, o lugar fecha") : bad("lugar continua aberto");
+  // ADM vê, sem código nem senha
+  await as(ADMIN);
+  let lista = await rpcOk("ADM lista motoboys", "motoboys_listar", {});
+  let pedro = lista?.motoboys?.find((m) => m.telefone === "93988880101");
+  pedro && pedro.foto && pedro.tem_codigo && !("codigo_hash" in pedro) && !("senha_hash" in pedro) && !("foto_vaga" in pedro) ? pass("lista do ADM: foto, sem código/senha") : bad("lista", JSON.stringify(pedro));
+  const salvo = await rpcOk("aprova o Pedro", "motoboy_salvar", { ...pedro, status: "ativo" });
+  salvo && !("codigo_hash" in salvo) && !("senha_hash" in salvo) ? pass("salvar não devolve código/senha") : bad("salvar", JSON.stringify(salvo));
+  await pubErr("foto depois de aprovado barrada", "select public.deusede_motoboy_foto_vaga($1)", [cod], /espera aprovação/);
+  st = await pubq("select public.deusede_motoboy_consultar($1) r", [cod]);
+  st?.situacao === "aprovado" && !st.tem_senha ? pass("consulta: aprovado, falta a senha") : bad("aprovado", JSON.stringify(st));
+  await pubErr("senha curta barrada", "select public.deusede_motoboy_criar_senha($1, $2)", [cod, "123"], /pelo menos 6/);
+  const cs = await pubq("select public.deusede_motoboy_criar_senha($1, $2) r", [cod, "segredo1"]);
+  cs?.ok && cs.acesso === pedro.acesso ? pass("cria a senha e recebe o acesso às entregas") : bad("criar senha", JSON.stringify(cs));
+  const painel = await pubq("select public.deusede_motoboy_painel($1) r", [cs.acesso]);
+  painel?.nome === "Pedro Rocha" ? pass("com o acesso, abre a tela de entregas") : bad("painel", JSON.stringify(painel));
+  await pubErr("senha não é criada duas vezes", "select public.deusede_motoboy_criar_senha($1, $2)", [cod, "outrasenha"], /já criou/);
+  await asSuper();
+  const sh = (await one("select senha_hash from deusede.motoboys where telefone = '93988880101'")).senha_hash;
+  sh?.startsWith("$2") && !sh.includes("segredo1") ? pass("senha guardada só como bcrypt") : bad("senha", sh);
+  // entrar com WhatsApp e senha
+  let en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["+55 (93) 98888-0101", "segredo1"]);
+  en?.ok && en.acesso === pedro.acesso ? pass("entra com WhatsApp (com 55) e senha") : bad("entrar", JSON.stringify(en));
+  en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["93988889999", "segredo1"]);
+  en?.ok === false && /incorretos/.test(en.erro) ? pass("WhatsApp desconhecido: mesma mensagem genérica") : bad("desconhecido", JSON.stringify(en));
+  for (let i = 0; i < 5; i++) en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["93988880101", "errada" + i]);
+  en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["93988880101", "segredo1"]);
+  en?.ok === false && /15 minutos/.test(en.erro) ? pass("5 erradas: trava por 15 minutos (mesmo com a senha certa)") : bad("trava", JSON.stringify(en));
+  await asSuper();
+  await db.query("update deusede.motoboys set senha_bloqueio_ate = now() - interval '1 minute' where telefone = '93988880101'");
+  // novo código (perdeu/esqueceu): apaga a senha e troca o link
+  await as(LEITOR);
+  await rpcErr("leitor não gera código", "motoboy_novo_codigo", { id: pedro.id }, /administrador/);
+  await as(ADMIN);
+  const nc = await rpcOk("ADM gera novo código", "motoboy_novo_codigo", { id: pedro.id, quem: "Matheus" });
+  nc?.codigo && nc.codigo !== cod ? pass("novo código diferente") : bad("novo código", JSON.stringify(nc));
+  await pubErr("código antigo para de funcionar", "select public.deusede_motoboy_consultar($1)", [cod], /Código não encontrado/);
+  await pubErr("link antigo para de funcionar", "select public.deusede_motoboy_painel($1)", [pedro.acesso], /Link inválido/);
+  en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["93988880101", "segredo1"]);
+  en?.ok === false ? pass("senha antiga apagada") : bad("senha antiga", JSON.stringify(en));
+  const cs2 = await pubq("select public.deusede_motoboy_criar_senha($1, $2) r", [nc.codigo, "novasenha"]);
+  cs2?.ok && cs2.acesso !== pedro.acesso ? pass("cria senha nova com o código novo") : bad("senha nova", JSON.stringify(cs2));
+  // desativado não entra
+  await as(ADMIN);
+  lista = await rpc("motoboys_listar", {});
+  pedro = lista.motoboys.find((m) => m.telefone === "93988880101");
+  await rpcOk("desativa o Pedro", "motoboy_salvar", { ...pedro, status: "inativo" });
+  en = await pubq("select public.deusede_motoboy_entrar($1, $2) r", ["93988880101", "novasenha"]);
+  en?.ok === false && /desativado/.test(en.erro) ? pass("desativado não entra") : bad("desativado", JSON.stringify(en));
+  st = await pubq("select public.deusede_motoboy_consultar($1) r", [nc.codigo]);
+  st?.situacao === "desativado" ? pass("consulta mostra desativado") : bad("consulta desativado", JSON.stringify(st));
+  await as(SEM_PERFIL);
+  lista = await rpcOk("vendedor lista motoboys", "motoboys_listar", {});
+  !lista?.motoboys?.some((m) => "acesso" in m || "codigo_hash" in m || "senha_hash" in m) ? pass("vendedor não vê link, código nem senha") : bad("vendedor vê segredo");
+  await as(null);
+  await expectErr("visitante não gera hash de código", "select deusede.motoboy_hash_codigo('x')", /permission denied/);
   await as(ADMIN);
   await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
   await asSuper();

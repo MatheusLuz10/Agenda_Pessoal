@@ -1,0 +1,62 @@
+// MOTOBOY (0096): código do cadastro, situação e senha.
+// O código tem 8 letras/números sem os parecidos (0/O, 1/I) e aparece
+// como K7QM-2XPA. O banco aceita com ou sem traço, maiúsculo ou minúsculo.
+
+export const ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const SENHA_MINIMA = 6;
+export const SENHA_MAXIMA = 72;
+
+/** Só as letras e números do código, em maiúsculas (até 8). */
+export function limparCodigo(texto: string): string {
+  return texto
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 8);
+}
+
+/** Mostra o código como XXXX-XXXX (enquanto a pessoa digita também). */
+export function formatarCodigo(texto: string): string {
+  const c = limparCodigo(texto);
+  return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
+
+export function codigoCompleto(texto: string): boolean {
+  const c = limparCodigo(texto);
+  return c.length === 8 && [...c].every((l) => ALFABETO_CODIGO.includes(l));
+}
+
+/** Erro da senha nova (ou null se está boa). */
+export function erroSenhaNova(senha: string, repetida: string): string | null {
+  if (senha.length < SENHA_MINIMA) return `A senha precisa ter pelo menos ${SENHA_MINIMA} letras ou números.`;
+  if (senha.length > SENHA_MAXIMA) return `A senha pode ter até ${SENHA_MAXIMA} letras ou números.`;
+  if (senha !== repetida) return "As duas senhas não são iguais.";
+  return null;
+}
+
+export type SituacaoMotoboy = "esperando" | "aprovado" | "recusado" | "desativado";
+
+export interface ConsultaMotoboy {
+  nome: string;
+  situacao: SituacaoMotoboy;
+  tem_senha: boolean;
+  tem_foto: boolean;
+}
+
+export const TEXTO_SITUACAO: Record<SituacaoMotoboy, { titulo: string; texto: string }> = {
+  esperando: {
+    titulo: "Esperando aprovação",
+    texto: "A loja ainda vai olhar o seu cadastro. Volte aqui mais tarde com o mesmo código.",
+  },
+  aprovado: {
+    titulo: "Aprovado!",
+    texto: "Seu cadastro foi aprovado. Crie sua senha para entrar nas entregas.",
+  },
+  recusado: {
+    titulo: "Cadastro não aprovado",
+    texto: "A loja não aprovou o cadastro agora. Fale com a loja no WhatsApp se tiver dúvida.",
+  },
+  desativado: {
+    titulo: "Acesso desativado",
+    texto: "Seu acesso às entregas está desativado. Fale com a loja.",
+  },
+};

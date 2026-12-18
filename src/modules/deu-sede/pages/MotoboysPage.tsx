@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Ban, Bike, Check, Copy, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Ban, Bike, Check, Copy, KeyRound, Pencil, Plus, RefreshCw, UserRound, X } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -16,6 +17,12 @@ import { useSenha } from "@/modules/deu-sede/senha";
 // motoboy"), os ativos e os desativados. Cada ativo tem um LINK PESSOAL
 // da tela de entregas (/entregador): lá ele vê as entregas confirmadas e
 // o primeiro que pegar leva.
+//
+// 0096: no cadastro o candidato manda uma FOTO (bucket privado
+// "deusede-motoboys", só o ADM vê) e recebe um CÓDIGO para ver se foi
+// aprovado. Aprovado, ele cria a própria senha. "Novo código" serve para
+// quem perdeu o código ou esqueceu a senha: o código antigo, a senha e o
+// link param de valer.
 
 type Status = "candidato" | "ativo" | "inativo" | "recusado";
 
@@ -32,13 +39,23 @@ interface Motoboy {
   origem: "site" | "adm";
   status: Status;
   acesso?: string;
+  foto?: string | null;
+  tem_codigo?: boolean;
+  tem_senha?: boolean;
   criado_em: string;
   entregas: number;
   fretes: number;
   em_rota: number;
 }
 
-const TITULO: Record<Status, string> = { candidato: "Candidatos (cadastro pelo site)", ativo: "Ativos", inativo: "Desativados", recusado: "Recusados" };
+const TITULO: Record<Status, string> = {
+  candidato: "Candidatos (cadastro pelo site)",
+  ativo: "Ativos",
+  inativo: "Desativados",
+  recusado: "Recusados",
+};
+
+const BUCKET_FOTOS = "deusede-motoboys";
 
 const linkDe = (m: Motoboy) => (m.acesso ? `${window.location.origin}/entregador?c=${m.acesso}` : "");
 
@@ -121,6 +138,7 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
   const [editando, setEditando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
+  const [codigo, setCodigo] = useState<string | null>(null);
   const link = linkDe(m);
   const zap = (msg: string) => linkWhatsapp(m.telefone, msg);
 
@@ -128,7 +146,11 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
     setErro(null);
     setGravando(true);
     try {
-      await executar("motoboy_salvar", { ...m, ...extra, quem: operador?.nome });
+      await executar("motoboy_salvar", {
+        ...m,
+        ...extra,
+        quem: operador?.nome,
+      });
     } catch (e) {
       // sem internet: ficou guardado no aparelho e vai sozinho quando a internet voltar
       if (e instanceof PendenteOffline) {
@@ -141,24 +163,49 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
     }
   }
 
+  async function gerarCodigo() {
+    const aviso =
+      m.status === "ativo"
+        ? "Gerar um novo código? O código antigo, a senha e o link de entregas dele param de valer. Ele vai precisar criar a senha de novo."
+        : "Gerar um novo código? O código antigo para de valer.";
+    if (!window.confirm(aviso)) return;
+    setErro(null);
+    setGravando(true);
+    try {
+      const r = await executar<{ codigo: string }>("motoboy_novo_codigo", {
+        id: m.id,
+        quem: operador?.nome,
+      });
+      setCodigo(r.codigo);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setGravando(false);
+    }
+  }
+
   if (editando) return <Formulario inicial={m} aoFechar={() => setEditando(false)} />;
   return (
     <Card className="grid gap-2 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-verde">
-            {m.nome}
-            {m.em_rota > 0 && <Badge tone="marrom">{m.em_rota} em rota</Badge>}
-          </p>
-          <p className="text-sm text-texto-suave">
-            {m.telefone} · {m.bairro || "bairro não informado"}
-            {m.moto && ` · ${m.moto}`}
-          </p>
-          <p className="text-xs text-texto-suave">
-            {m.tem_moto ? "Tem moto" : "Sem moto"} · {m.tem_cnh ? "Tem CNH" : "Sem CNH"}
-            {m.disponibilidade && ` · ${m.disponibilidade}`} · cadastrado {m.origem === "site" ? "pelo site" : "no ADM"} em {dataHoraBR(m.criado_em)}
-          </p>
-          {m.observacao && <p className="text-sm text-verde">Obs.: {m.observacao}</p>}
+        <div className="flex items-start gap-3">
+          <FotoMotoboy caminho={m.foto ?? null} nome={m.nome} />
+          <div>
+            <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-verde">
+              {m.nome}
+              {m.em_rota > 0 && <Badge tone="marrom">{m.em_rota} em rota</Badge>}
+            </p>
+            <p className="text-sm text-texto-suave">
+              {m.telefone} · {m.bairro || "bairro não informado"}
+              {m.moto && ` · ${m.moto}`}
+            </p>
+            <p className="text-xs text-texto-suave">
+              {m.tem_moto ? "Tem moto" : "Sem moto"} · {m.tem_cnh ? "Tem CNH" : "Sem CNH"}
+              {m.disponibilidade && ` · ${m.disponibilidade}`} · cadastrado {m.origem === "site" ? "pelo site" : "no ADM"} em {dataHoraBR(m.criado_em)}
+            </p>
+            {m.observacao && <p className="text-sm text-verde">Obs.: {m.observacao}</p>}
+            {m.status === "ativo" && <p className="text-xs text-texto-suave">{m.tem_senha ? "Já criou a senha de acesso." : "Ainda não criou a senha de acesso."}</p>}
+          </div>
         </div>
         {m.status === "ativo" && (
           <p className="text-right text-sm text-verde">
@@ -168,6 +215,7 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
         )}
       </div>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
+      {codigo && <NovoCodigo m={m} codigo={codigo} aoFechar={() => setCodigo(null)} />}
       <div className="flex flex-wrap gap-2">
         {m.status === "candidato" && (
           <>
@@ -206,12 +254,85 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
           </Button>
         )}
         {m.status !== "ativo" && zap("x") && (
-          <a href={zap(`Olá, ${m.nome.split(" ")[0]}! Aqui é da DEU SEDE!, sobre o seu cadastro de motoboy.`)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-linha px-3 text-sm font-medium text-verde">
+          <a
+            href={zap(`Olá, ${m.nome.split(" ")[0]}! Aqui é da DEU SEDE!, sobre o seu cadastro de motoboy.`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-linha px-3 text-sm font-medium text-verde"
+          >
             WhatsApp
           </a>
         )}
+        {(m.status === "candidato" || m.status === "ativo") && (
+          <Button size="sm" variant="fantasma" disabled={gravando} onClick={() => void gerarCodigo()}>
+            <KeyRound className="size-4" /> Novo código
+          </Button>
+        )}
         <Button size="sm" variant="fantasma" onClick={() => setEditando(true)}>
           <Pencil className="size-4" /> Editar
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Foto do cadastro. O bucket é privado: abre por um link que vale 10 minutos. */
+function FotoMotoboy({ caminho, nome }: { caminho: string | null; nome: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    if (!caminho || !supabase) return;
+    let vivo = true;
+    supabase.storage
+      .from(BUCKET_FOTOS)
+      .createSignedUrl(caminho, 600)
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error || !data) setFalhou(true);
+        else setUrl(data.signedUrl);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [caminho]);
+
+  const caixa = "flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-linha bg-offwhite text-texto-suave";
+  if (!caminho || falhou || !url)
+    return (
+      <div className={caixa} title={caminho ? "Não deu para abrir a foto" : "Sem foto"}>
+        <UserRound className="size-7" />
+        <span className="sr-only">{caminho ? "Foto indisponível" : "Sem foto"}</span>
+      </div>
+    );
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={caixa} title={`Foto de ${nome} (abrir maior)`}>
+      <img src={url} alt={`Foto de ${nome}`} className="size-full object-cover" />
+    </a>
+  );
+}
+
+/** Mostra o código novo UMA vez (o banco guarda só a impressão dele). */
+function NovoCodigo({ m, codigo, aoFechar }: { m: Motoboy; codigo: string; aoFechar: () => void }) {
+  const status = `${window.location.origin}/contato/motoboy/status`;
+  const msg =
+    `Olá, ${m.nome.split(" ")[0]}! Aqui é da DEU SEDE!. Seu novo código de motoboy é ${codigo}. ` +
+    `Use ele aqui para ver sua aprovação${m.status === "ativo" ? " e criar sua senha" : ""}:\n${status}`;
+  const zap = linkWhatsapp(m.telefone, msg);
+  return (
+    <Card className="grid gap-2 border-amarelo bg-offwhite p-3 text-sm text-verde">
+      <p>
+        Novo código de {m.nome.split(" ")[0]}: <strong className="font-mono text-lg tracking-widest">{codigo}</strong>
+      </p>
+      <p className="text-texto-suave">Mande agora para ele. Depois de fechar, o código não aparece mais.</p>
+      <div className="flex flex-wrap gap-2">
+        {zap && (
+          <a href={zap} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1faa59] px-3 text-sm font-semibold text-white">
+            Mandar código no WhatsApp
+          </a>
+        )}
+        <BotaoCopiar texto={codigo} rotulo="Copiar código" />
+        <Button size="sm" variant="fantasma" onClick={aoFechar}>
+          Fechar
         </Button>
       </div>
     </Card>
@@ -238,7 +359,12 @@ function Formulario({ inicial, aoFechar }: { inicial?: Motoboy; aoFechar: () => 
     setErro(null);
     setGravando(true);
     try {
-      await executar("motoboy_salvar", { ...inicial, ...f, status: inicial?.status ?? "ativo", quem: operador?.nome });
+      await executar("motoboy_salvar", {
+        ...inicial,
+        ...f,
+        status: inicial?.status ?? "ativo",
+        quem: operador?.nome,
+      });
       aoFechar();
     } catch (e) {
       // sem internet: ficou guardado no aparelho e vai sozinho quando a internet voltar

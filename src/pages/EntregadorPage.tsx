@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Bike, Check, LoaderCircle, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
+import { Bell, BellRing, Bike, Check, LoaderCircle, LogIn, LogOut, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSite } from "@/modules/deu-sede/domain/entrega";
@@ -7,13 +8,15 @@ import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { C, HEROI } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { ehIphoneSemInstalar, estadoAvisos, ligarAvisos, type EstadoAvisos } from "@/pages/entregador/avisos";
+import { guardarAcesso, lerAcessoGuardado, mensagemErro } from "@/pages/motoboy/sessao";
+import { BotaoPrincipal, Campo, CampoSenha, Erro, Moldura } from "@/pages/motoboy/ui";
 
 // TELA DO MOTOBOY (0092): /entregador?c=<link pessoal>. As entregas que a
 // loja confirmou aparecem para todos os motoboys ativos; o primeiro que
 // tocar em "Pegar entrega" leva. Confere sozinha a cada 15 s e toca um
 // aviso quando chega entrega nova.
-
-const CHAVE = "deusede.motoboy.acesso";
+// 0096: sem o link guardado, o motoboy entra com WhatsApp e senha (a senha
+// ele cria em /contato/motoboy/status depois de aprovado).
 
 interface Disponivel {
   id: string;
@@ -52,12 +55,8 @@ interface Painel {
 
 function lerAcesso(): string | null {
   const daUrl = new URLSearchParams(window.location.search).get("c");
-  try {
-    if (daUrl) localStorage.setItem(CHAVE, daUrl);
-    return daUrl ?? localStorage.getItem(CHAVE);
-  } catch {
-    return daUrl;
-  }
+  if (daUrl) guardarAcesso(daUrl);
+  return daUrl ?? lerAcessoGuardado();
 }
 
 function bip() {
@@ -85,7 +84,8 @@ function bip() {
 const num = (v: unknown) => Number(v ?? 0);
 
 export function EntregadorPage() {
-  const [acesso] = useState(lerAcesso);
+  const [acesso, setAcesso] = useState(lerAcesso);
+  const [saiu, setSaiu] = useState<string | null>(null);
   const [painel, setPainel] = useState<Painel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -106,8 +106,18 @@ export function EntregadorPage() {
 
   const carregar = useCallback(async () => {
     if (!acesso || !supabase) return;
-    const { data, error } = await supabase.rpc("deusede_motoboy_painel", { p_acesso: acesso });
+    const { data, error } = await supabase.rpc("deusede_motoboy_painel", {
+      p_acesso: acesso,
+    });
     if (error) {
+      // link trocado ou motoboy desativado: volta para a tela de entrar
+      if (/Link inválido/i.test(error.message)) {
+        guardarAcesso(null);
+        setPainel(null);
+        setSaiu("Seu acesso mudou ou foi desativado. Entre de novo com WhatsApp e senha.");
+        setAcesso(null);
+        return;
+      }
       setErro(/fetch|network|load failed/i.test(error.message) ? "Sem internet. Tentando de novo…" : error.message);
       return;
     }
@@ -136,22 +146,40 @@ export function EntregadorPage() {
     setAviso(null);
     const { error } =
       fn === "pegar"
-        ? await supabase.rpc("deusede_motoboy_pegar", { p_acesso: acesso, p_pedido: id })
-        : await supabase.rpc("deusede_motoboy_marcar", { p_acesso: acesso, p_pedido: id, p_acao: fn });
+        ? await supabase.rpc("deusede_motoboy_pegar", {
+            p_acesso: acesso,
+            p_pedido: id,
+          })
+        : await supabase.rpc("deusede_motoboy_marcar", {
+            p_acesso: acesso,
+            p_pedido: id,
+            p_acao: fn,
+          });
     setOcupado(null);
     if (error) setAviso(error.message);
     else setAviso(fn === "pegar" ? "Entrega sua! Os dados do cliente estão em “Minhas entregas”." : fn === "entregue" ? "Entregue! Leve o dinheiro para a loja." : "Entrega devolvida.");
     await carregar();
   }
 
+  function sair() {
+    if (!window.confirm("Sair das entregas neste celular?")) return;
+    guardarAcesso(null);
+    setPainel(null);
+    setSaiu(null);
+    setAcesso(null);
+  }
+
   if (!acesso) {
     return (
-      <Tela>
-        <p className="text-lg font-bold">Abra pelo link que a loja mandou no seu WhatsApp.</p>
-        <a href="/contato/motoboy" className="mt-2 underline" style={{ color: C.amarelo }}>
-          Ainda não é motoboy da DEU SEDE!? Cadastre-se
-        </a>
-      </Tela>
+      <EntrarMotoboy
+        aviso={saiu}
+        aoEntrar={(a) => {
+          guardarAcesso(a);
+          qtdAntes.current = null;
+          setErro(null);
+          setAcesso(a);
+        }}
+      />
     );
   }
   if (!painel) return <Tela>{erro ? <p className="font-semibold">{erro}</p> : <p>Carregando…</p>}</Tela>;
@@ -162,20 +190,41 @@ export function EntregadorPage() {
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.9rem)] pb-4" style={{ background: HEROI, color: C.creme }}>
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-10 w-auto" />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>Motoboy</p>
+            <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+              Motoboy
+            </p>
             <h1 className="truncate text-lg leading-tight font-black">{painel.nome}</h1>
           </div>
-          <button type="button" onClick={() => void carregar()} aria-label="Atualizar" className="flex size-10 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.1)" }}>
+          <button
+            type="button"
+            onClick={() => void carregar()}
+            aria-label="Atualizar"
+            className="flex size-10 items-center justify-center rounded-full"
+            style={{ background: "rgba(255,255,255,0.1)" }}
+          >
             <RefreshCw className="size-5" />
+          </button>
+          <button type="button" onClick={sair} aria-label="Sair" className="flex size-10 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.1)" }}>
+            <LogOut className="size-5" />
           </button>
         </header>
 
         <main className="flex flex-col gap-5 p-4 pb-12">
-          <p className="rounded-2xl px-4 py-3 text-[14px] font-semibold ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
+          <p
+            className="rounded-2xl px-4 py-3 text-[14px] font-semibold ring-1"
+            style={{
+              background: "#fff",
+              ["--tw-ring-color" as string]: C.linha,
+            }}
+          >
             Hoje: <strong>{painel.hoje.entregas}</strong> {painel.hoje.entregas === 1 ? "entrega" : "entregas"} · fretes <strong>{moeda(num(painel.hoje.fretes))}</strong>
           </p>
           <Avisos acesso={acesso} />
-          {erro && <p className="text-[13px] font-semibold" style={{ color: C.erro }}>{erro}</p>}
+          {erro && (
+            <p className="text-[13px] font-semibold" style={{ color: C.erro }}>
+              {erro}
+            </p>
+          )}
           {aviso && (
             <p role="status" className="rounded-xl px-3 py-2.5 text-[14px] font-semibold" style={{ background: "#fff4d6", color: C.dourado }}>
               {aviso}
@@ -185,12 +234,21 @@ export function EntregadorPage() {
           {/* ---------- minhas entregas ---------- */}
           {painel.minhas.length > 0 && (
             <section className="flex flex-col gap-3" aria-labelledby="minhas">
-              <h2 id="minhas" className="text-xl font-black">Minhas entregas</h2>
+              <h2 id="minhas" className="text-xl font-black">
+                Minhas entregas
+              </h2>
               {painel.minhas.map((p) => {
                 const total = num(p.subtotal) + num(p.taxa_entrega);
                 const zap = linkWhatsapp(p.telefone, `Olá, ${p.nome.split(" ")[0]}! Sou o motoboy da DEU SEDE!, estou com o seu pedido nº ${p.numero}.`);
                 return (
-                  <article key={p.id} className="flex flex-col gap-3 rounded-2xl p-4 ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: p.entregue_em ? "#9fd3ae" : C.ouro }}>
+                  <article
+                    key={p.id}
+                    className="flex flex-col gap-3 rounded-2xl p-4 ring-2"
+                    style={{
+                      background: "#fff",
+                      ["--tw-ring-color" as string]: p.entregue_em ? "#9fd3ae" : C.ouro,
+                    }}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-lg font-black">
                         Nº {p.numero} · {p.nome}
@@ -203,7 +261,11 @@ export function EntregadorPage() {
                     </div>
                     <p className="text-[15px] leading-snug">
                       <strong>{p.endereco}</strong>
-                      {p.referencia && <span className="block text-[14px]" style={{ color: C.suave }}>Ref.: {p.referencia}</span>}
+                      {p.referencia && (
+                        <span className="block text-[14px]" style={{ color: C.suave }}>
+                          Ref.: {p.referencia}
+                        </span>
+                      )}
                     </p>
                     <ul className="rounded-xl p-3 text-[14px]" style={{ background: C.papel }}>
                       {p.itens.map((i, n) => (
@@ -214,7 +276,9 @@ export function EntregadorPage() {
                       ))}
                     </ul>
                     <div className="rounded-xl px-3 py-2.5" style={{ background: C.escuro, color: C.creme }}>
-                      <p className="text-[12px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>Cobrar do cliente</p>
+                      <p className="text-[12px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+                        Cobrar do cliente
+                      </p>
                       <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>
                       <p className="text-[13px]">
                         {ROTULO_PAGAMENTO_SITE[p.forma_pagamento]}
@@ -243,7 +307,13 @@ export function EntregadorPage() {
                         >
                           {ocupado === p.id ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" strokeWidth={3} />} Entregue
                         </button>
-                        <button type="button" disabled={ocupado === p.id} onClick={() => void acao(p.id, "devolver")} className="flex h-10 items-center justify-center gap-1.5 text-[13px] font-bold underline" style={{ color: C.suave }}>
+                        <button
+                          type="button"
+                          disabled={ocupado === p.id}
+                          onClick={() => void acao(p.id, "devolver")}
+                          className="flex h-10 items-center justify-center gap-1.5 text-[13px] font-bold underline"
+                          style={{ color: C.suave }}
+                        >
                           <Undo2 className="size-4" /> Não vou conseguir levar (devolver)
                         </button>
                       </div>
@@ -265,7 +335,14 @@ export function EntregadorPage() {
               </p>
             ) : (
               painel.disponiveis.map((p) => (
-                <article key={p.id} className="flex flex-col gap-2.5 rounded-2xl p-4 ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
+                <article
+                  key={p.id}
+                  className="flex flex-col gap-2.5 rounded-2xl p-4 ring-1"
+                  style={{
+                    background: "#fff",
+                    ["--tw-ring-color" as string]: C.linha,
+                  }}
+                >
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-lg font-black">Pedido nº {p.numero}</p>
                     <p className="text-lg font-black tabular-nums" style={{ color: C.verde }}>
@@ -286,7 +363,10 @@ export function EntregadorPage() {
                     disabled={ocupado === p.id}
                     onClick={() => void acao(p.id, "pegar")}
                     className="flex h-13 items-center justify-center gap-2 rounded-full py-3 text-[16px] font-extrabold disabled:opacity-60"
-                    style={{ background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`, color: C.escuro }}
+                    style={{
+                      background: `linear-gradient(135deg, ${C.amarelo}, ${C.ouro})`,
+                      color: C.escuro,
+                    }}
                   >
                     {ocupado === p.id ? <LoaderCircle className="size-5 animate-spin" /> : <Bike className="size-5" />} Pegar entrega
                   </button>
@@ -351,14 +431,28 @@ function Avisos({ acesso }: { acesso: string }) {
           </p>
         </>
       )}
-      {erro && <p className="text-[13px] font-semibold" style={{ color: C.erro }}>{erro}</p>}
+      {erro && (
+        <p className="text-[13px] font-semibold" style={{ color: C.erro }}>
+          {erro}
+        </p>
+      )}
     </div>
   );
 }
 
 function Botao({ href, icone, texto }: { href: string; icone: React.ReactNode; texto: string }) {
   return (
-    <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-bold ring-1" style={{ background: "#fff", color: C.verde, ["--tw-ring-color" as string]: C.linha }}>
+    <a
+      href={href}
+      target={href.startsWith("http") ? "_blank" : undefined}
+      rel="noopener noreferrer"
+      className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-bold ring-1"
+      style={{
+        background: "#fff",
+        color: C.verde,
+        ["--tw-ring-color" as string]: C.linha,
+      }}
+    >
       {icone}
       {texto}
     </a>
@@ -371,5 +465,69 @@ function Tela({ children }: { children: React.ReactNode }) {
       <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-24 w-auto" />
       {children}
     </div>
+  );
+}
+
+// ENTRAR (0096): WhatsApp + senha → guarda o acesso e abre as entregas
+function EntrarMotoboy({ aviso, aoEntrar }: { aviso: string | null; aoEntrar: (acesso: string) => void }) {
+  const [telefone, setTelefone] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [entrando, setEntrando] = useState(false);
+  async function entrar() {
+    setErro(null);
+    if (telefone.replace(/\D/g, "").length < 10) return setErro("Escreva seu WhatsApp com DDD.");
+    if (!senha) return setErro("Escreva sua senha.");
+    if (!supabase) return setErro("Sem conexão agora. Tente mais tarde.");
+    setEntrando(true);
+    try {
+      const { data, error } = await supabase.rpc("deusede_motoboy_entrar", {
+        p_telefone: telefone,
+        p_senha: senha,
+      });
+      if (error) throw new Error(error.message);
+      const r = data as { ok: boolean; acesso?: string; erro?: string };
+      if (!r.ok || !r.acesso) throw new Error(r.erro ?? "Não deu para entrar.");
+      aoEntrar(r.acesso);
+    } catch (e) {
+      setErro(mensagemErro(e));
+    } finally {
+      setEntrando(false);
+    }
+  }
+  return (
+    <Moldura titulo="Entrar nas entregas" icone={<Bike className="size-7" style={{ color: C.ouro }} />} subtitulo="Para motoboys aprovados da DEU SEDE!.">
+      <div className="flex flex-col gap-3 p-4 pb-10">
+        {aviso && (
+          <p role="status" className="rounded-xl px-3 py-2.5 text-[14px] font-semibold" style={{ background: "#fff4d6", color: C.dourado }}>
+            {aviso}
+          </p>
+        )}
+        <Campo rotulo="WhatsApp com DDD" valor={telefone} mudar={setTelefone} autoComplete="tel" inputMode="tel" max={20} tipo="tel" />
+        <CampoSenha rotulo="Senha" valor={senha} mudar={setSenha} autoComplete="current-password" />
+        {erro && <Erro>{erro}</Erro>}
+        <BotaoPrincipal onClick={() => void entrar()} disabled={entrando}>
+          {entrando ? <LoaderCircle className="size-5 animate-spin" /> : <LogIn className="size-5" />}
+          {entrando ? "Entrando…" : "Entrar"}
+        </BotaoPrincipal>
+        <Link
+          to="/contato/motoboy/status"
+          className="rounded-xl px-3.5 py-3 text-center text-[14px] font-bold ring-1"
+          style={{
+            background: "#fff",
+            color: C.dourado,
+            ["--tw-ring-color" as string]: C.linha,
+          }}
+        >
+          Ainda não tem senha? Use o código do cadastro
+        </Link>
+        <p className="text-center text-[13px]" style={{ color: C.suave }}>
+          Esqueceu a senha? Fale com a loja no WhatsApp que ela manda um código novo.
+        </p>
+        <Link to="/contato/motoboy" className="text-center text-[14px] font-semibold underline" style={{ color: C.suave }}>
+          Ainda não é motoboy da DEU SEDE!? Cadastre-se
+        </Link>
+      </div>
+    </Moldura>
   );
 }
