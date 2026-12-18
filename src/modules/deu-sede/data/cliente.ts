@@ -125,6 +125,7 @@ export type FuncaoRPC =
   | "listar_promocoes_produto"
   | "salvar_promocao_produto"
   | "excluir_promocao_produto"
+  | "itens_sem_lucro"
   | "excluir_venda"
   | "excluir_pedidos"
   | "excluir_entrada_nota"
@@ -219,6 +220,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   listar_promocoes_produto: "0083_promocao_produto.sql",
   salvar_promocao_produto: "0083_promocao_produto.sql",
   excluir_promocao_produto: "0083_promocao_produto.sql",
+  itens_sem_lucro: "0097_trava_venda_sem_lucro.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0048_documentos.sql",
   documento_registrar: "0048_documentos.sql",

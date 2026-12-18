@@ -2611,6 +2611,75 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0097: TRAVA DE VENDA SEM LUCRO
+{
+  console.log("\n96b) TRAVA DE VENDA SEM LUCRO (0097)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0097_trava_venda_sem_lucro.sql", dir), "utf8")); pass("0097 roda (de novo) sem erro"); } catch (e) { bad("0097", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const p = await rpcOk("produto a R$ 10 a lata e R$ 100 a caixa c/ 12", "salvar_produto", { nome: "Lucro Teste 97", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 10, preco_venda_embalagem: 100 });
+  await rpcOk("entrada de 48 latas a R$ 8", "registrar_movimento_estoque", { produto_id: p.id, tipo: "entrada", quantidade: 48, custo: 8 });
+  await asSuper();
+  await db.query("update deusede.produtos set custo_referencia = 8 where id = $1", [p.id]);
+  await as(ADMIN);
+  const SL = /ALERTA DE EMERGÊNCIA/;
+  await rpcErr("preço da lata igual ao custo não salva", "salvar_produto", { ...p, custo_referencia: 8, preco_venda: 8 }, /ALERTA DE EMERGÊNCIA: preço sem lucro.*NÃO foi salvo/);
+  await rpcErr("preço da caixa abaixo do custo (12 x 8 = 96) não salva", "salvar_produto", { ...p, custo_referencia: 8, preco_venda_embalagem: 90 }, SL);
+  await rpcOk("preço com lucro salva", "salvar_produto", { ...p, custo_referencia: 8, preco_venda: 11 });
+  await rpcErr("venda com preço digitado abaixo do custo barrada", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p.id, quantidade: 1, preco_unitario: 7 }] }, /ALERTA DE EMERGÊNCIA: venda sem lucro.*custa R\$ 8,00.*NÃO foi feita/);
+  await rpcErr("venda com desconto que come o lucro barrada", "registrar_venda", { forma_pagamento: "pix", desconto: 4, itens: [{ produto_id: p.id, quantidade: 1 }] }, /desconto de R\$ 4,00/);
+  await rpcOk("venda com lucro passa", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p.id, quantidade: 1, preco_unitario: 9 }] });
+  await rpcOk("taxa do cartão paga pela loja não é barrada", "registrar_venda", { forma_pagamento: "credito", itens: [{ produto_id: p.id, quantidade: 1 }, { descricao: "Taxa do cartão (Crédito 4,99%) paga pela loja", quantidade: 1, preco_unitario: 0, custo_unitario: 0.55 }] });
+  await rpcErr("item avulso abaixo do custo barrado", "registrar_venda", { forma_pagamento: "pix", itens: [{ descricao: "Copão avulso", quantidade: 1, preco_unitario: 5, custo_unitario: 6 }] }, SL);
+  await rpcOk("item avulso sem custo passa (só o preço)", "registrar_venda", { forma_pagamento: "pix", itens: [{ descricao: "Copão avulso", quantidade: 1, preco_unitario: 5 }] });
+  // atendente não vê o custo
+  await asSuper();
+  const antes = await one(`select papel, ativo from deusede.perfis where id = '${SEM_PERFIL}'`);
+  await db.exec(`insert into deusede.perfis (id, nome, papel) values ('${SEM_PERFIL}', 'Balcão teste', 'vendedor') on conflict (id) do update set papel = 'vendedor', ativo = true`);
+  await as(SEM_PERFIL);
+  await expectErr("atendente vê o alerta sem o custo", `select deusede.registrar_venda($1::jsonb)`, /não cobre o custo.*chame o responsável/, [JSON.stringify({ forma_pagamento: "pix", itens: [{ produto_id: p.id, quantidade: 1, preco_unitario: 7 }] })]);
+  const listaAtendente = await rpcOk("atendente consulta a lista", "itens_sem_lucro", {});
+  Array.isArray(listaAtendente) && listaAtendente.length === 0 ? pass("lista vem vazia para o atendente (custo é do ADM)") : bad("lista do atendente", JSON.stringify(listaAtendente));
+  await asSuper();
+  if (antes) await db.query("update deusede.perfis set papel = $2, ativo = $3 where id = $1", [SEM_PERFIL, antes.papel, antes.ativo]);
+  await as(ADMIN);
+  // comanda
+  const cm = await rpcOk("abre comanda com nome", "comanda_abrir", { nome: "Lucro 97", quem: "Teste" });
+  if (cm) {
+    await rpcErr("comanda: item abaixo do custo não entra", "comanda_adicionar_itens", { comanda_id: cm.id, itens: [{ produto_id: p.id, quantidade: 1, preco_unitario: 7 }] }, /NÃO foi lançado na comanda/);
+    await rpcOk("comanda: item com lucro entra", "comanda_adicionar_itens", { comanda_id: cm.id, itens: [{ produto_id: p.id, quantidade: 1, preco_unitario: 11 }] });
+  }
+  // promoção e combo
+  await rpcErr("promoção 6 por R$ 48 (custo R$ 48) não salva", "salvar_promocao_produto", { produto_id: p.id, quantidade: 6, preco: 48 }, SL);
+  await rpcOk("promoção 6 por R$ 55 salva", "salvar_promocao_produto", { produto_id: p.id, quantidade: 6, preco: 55 });
+  await rpcErr("combo pelo custo não salva", "salvar_combo", { nome: "Combo Lucro 97", preco: 16, itens: [{ produto_id: p.id, quantidade: 2 }] }, SL);
+  const cb = await rpcOk("combo com lucro salva", "salvar_combo", { nome: "Combo Lucro 97", preco: 20, itens: [{ produto_id: p.id, quantidade: 2 }] });
+  // custo subiu depois do preço: o cadastro do custo salva, a lista acusa e a venda trava
+  await asSuper();
+  await db.query("update deusede.produtos set custo_referencia = 12 where id = $1", [p.id]);
+  pass("custo novo maior que o preço é aceito no cadastro (só a venda trava)");
+  await as(ADMIN);
+  const lista = await rpcOk("ADM consulta a lista", "itens_sem_lucro", {});
+  const nomes = (lista ?? []).map((x) => `${x.tipo}:${x.nome}`);
+  nomes.includes("produto:Lucro Teste 97") && nomes.includes("combo:Combo Lucro 97") && nomes.some((n) => n.startsWith("promocao:Lucro Teste 97"))
+    ? pass("lista acusa produto, combo e promoção sem lucro") : bad("lista", JSON.stringify(nomes));
+  await rpcErr("venda pelo preço do cadastro agora barrada", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p.id, quantidade: 1 }] }, /custa R\$ 12,00/);
+  if (cb) await rpcErr("combo sem lucro barrado no caixa", "registrar_venda", { forma_pagamento: "pix", itens: [{ combo_id: cb.id, quantidade: 1, preco_unitario: 20 }] }, SL);
+  // site: cliente não vê custo
+  await asSuper();
+  await expectErr("pedido do site sem lucro barrado com mensagem neutra", "insert into deusede.site_pedidos (nome, telefone, tipo, forma_pagamento, itens, subtotal) values ('Cliente', '93900000000', 'retirada', 'pix', $1::jsonb, 11)",
+    /indisponível no momento: "Lucro Teste 97"/, [JSON.stringify([{ produto_id: p.id, nome: "Lucro Teste 97", unidade_venda: "unidade", quantidade: 1, preco: 11 }])]);
+  // inativo fica de fora
+  await db.query("update deusede.produtos set ativo = false where id = $1", [p.id]);
+  await db.query("update deusede.combos set ativo = false where nome = 'Combo Lucro 97'");
+  await db.query("update deusede.promocoes_produto set ativo = false where produto_id = $1", [p.id]);
+  await as(ADMIN);
+  const lista2 = await rpc("itens_sem_lucro", {});
+  !(lista2 ?? []).some((x) => x.nome.startsWith("Lucro Teste 97") || x.nome === "Combo Lucro 97") ? pass("inativos saem da lista") : bad("inativos", JSON.stringify(lista2));
+  await asSuper();
+}
+
 // 0094: CARRINHO DO SITE COM COMBOS E PROMOÇÕES
 {
   console.log("\n96) CARRINHO DO SITE COM COMBOS E PROMOÇÕES (0094)");
@@ -2622,7 +2691,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 1), ($1, $3, 2)", [cb.id, prods[0].id, prods[1].id]);
   const cbOff = await one("insert into deusede.combos (nome, preco, ativo) values ('Combo Desligado', 40, false) returning id");
   await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 1)", [cbOff.id, prods[0].id]);
-  const pm = await one("insert into deusede.promocoes_produto (produto_id, quantidade, preco, ativo) values ($1, 6, 48, true) returning id", [prods[0].id]);
+  const pm = await one("insert into deusede.promocoes_produto (produto_id, quantidade, preco, ativo) values ($1, 6, 60, true) returning id", [prods[0].id]);
   await as(ADMIN);
   await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
   await rpcOk("pedido pelo app ligado", "site_entrega_salvar", { ativo: false, pedido_app: true, pedido_whatsapp: true });
@@ -2633,14 +2702,14 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
     { produto_id: cb.id, tipo: "combo", quantidade: 2, preco: 1 },
     { produto_id: pm.id, tipo: "promocao", quantidade: 1 },
   ]).catch((e) => bad("pedido com combo e promoção", e.message));
-  const esperado = prods[0].preco * 2 + 55 * 2 + 48;
+  const esperado = prods[0].preco * 2 + 55 * 2 + 60;
   ped && Math.abs(Number(ped.subtotal) - esperado) < 0.001 ? pass(`carrinho com produto + 2 combos + promoção: ${ped.subtotal} (preço do banco)`) : bad("subtotal", JSON.stringify(ped) + " esperado " + esperado);
   await asSuper();
   const itens = ped ? (await one("select itens from deusede.site_pedidos where id = $1", [ped.id])).itens : [];
   const ic = itens.find((i) => i.combo);
   ic && ic.produto_id === cb.id && Number(ic.quantidade) === 2 && Number(ic.preco) === 55 ? pass("combo guardado com o id do combo (o PDV acha)") : bad("item combo", JSON.stringify(itens));
   const ip = itens.find((i) => i.promocao_id);
-  ip && ip.produto_id === prods[0].id && Number(ip.quantidade) === 6 && Math.abs(Number(ip.preco) - 8) < 0.0001 ? pass("promoção vira 6 unidades a R$ 8") : bad("item promoção", JSON.stringify(itens));
+  ip && ip.produto_id === prods[0].id && Number(ip.quantidade) === 6 && Math.abs(Number(ip.preco) - 10) < 0.0001 ? pass("promoção vira 6 unidades a R$ 10") : bad("item promoção", JSON.stringify(itens));
   await as(null);
   const e1 = await enviar([{ produto_id: cbOff.id, tipo: "combo", quantidade: 1 }]).then(() => null, (e) => e.message);
   /combo do pedido não está mais disponível/.test(e1 ?? "") ? pass("combo desligado barrado") : bad("combo desligado", e1);

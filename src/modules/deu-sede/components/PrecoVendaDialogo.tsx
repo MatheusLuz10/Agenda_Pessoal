@@ -5,6 +5,7 @@ import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { executar } from "@/modules/deu-sede/data/cliente";
 import type { Produto } from "@/modules/deu-sede/data/tipos";
+import { alertaPrecoSemLucro } from "@/modules/deu-sede/domain/lucroMinimo";
 import { arredondar, descreverEmbalagem, lerDecimal, moeda, moedaUnitaria, paraCampo } from "@/modules/deu-sede/domain/formatos";
 
 const MARGENS = [20, 30, 40, 50];
@@ -81,6 +82,15 @@ function Formulario({
   }
 
   const vendaUnLida = lerDecimal(vendaUnidade);
+  // aviso enquanto digita: preço que não cobre o custo conhecido
+  const alertaAoDigitar = alertaPrecoSemLucro(produto.nome, {
+    ativo: produto.ativo,
+    consumoInterno: produto.consumo_interno,
+    custoUnidade: base,
+    precoUnidade: vendaUnLida,
+    precoEmbalagem: variasUnidades ? lerDecimal(vendaEmbalagem) : null,
+    unidadesPorEmbalagem: unidades,
+  });
   const sugestaoEmbalagem = vendaUnLida !== null && !Number.isNaN(vendaUnLida) && vendaUnLida > 0 && variasUnidades ? arredondar(vendaUnLida * unidades) : null;
 
   async function salvar() {
@@ -91,6 +101,17 @@ function Formulario({
     if (Number.isNaN(vendaUn) || vendaUn <= 0) return setErro("Preço de venda por unidade inválido.");
     if (vendaEmb !== null && (Number.isNaN(vendaEmb) || vendaEmb <= 0)) return setErro("Preço de venda da embalagem inválido.");
     if (custoNum !== null && (Number.isNaN(custoNum) || custoNum < 0)) return setErro("Preço de custo inválido.");
+    // trava de venda sem lucro (o banco confere de novo com o custo do cadastro)
+    const custoCadastroUn = custoNum !== null ? custoNum / unidades : produto.custo_referencia == null ? null : Number(produto.custo_referencia);
+    const alerta = alertaPrecoSemLucro(produto.nome, {
+      ativo: produto.ativo,
+      consumoInterno: produto.consumo_interno,
+      custoUnidade: custoCadastroUn,
+      precoUnidade: vendaUn,
+      precoEmbalagem: variasUnidades ? vendaEmb : null,
+      unidadesPorEmbalagem: unidades,
+    });
+    if (alerta) return setErro(alerta);
     setErro(null);
     setEnviando(true);
     try {
@@ -203,7 +224,7 @@ function Formulario({
           </Campo>
         )}
 
-        {erro && <Aviso tom="erro">{erro}</Aviso>}
+        {erro ? <Aviso tom="erro">{erro}</Aviso> : alertaAoDigitar && <Aviso tom="erro">{alertaAoDigitar.replace(/NÃO foi salvo: /, "")}</Aviso>}
       </form>
     </Dialogo>
   );
