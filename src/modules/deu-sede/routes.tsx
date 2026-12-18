@@ -29,7 +29,6 @@ const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Doc
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
-const FotosNotasPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/FotosNotasPage"), "FotosNotasPage");
 const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
@@ -72,7 +71,8 @@ export const deuSedeRoutes = (
     {/* contas pessoais agora ficam dentro de Contas a pagar (só para o Matheus) */}
     <Route path="contas-pessoais" element={<Navigate to={`${rota("contas")}?parte=pessoais`} replace />} />
     <Route path="documentos" element={<DocumentosPage />} />
-    <Route path="fotos-notas" element={<FotosNotasPage />} />
+    {/* "Guardar nota" agora fica dentro de Documentos */}
+    <Route path="fotos-notas" element={<Navigate to={`${rota("documentos")}?aba=notas`} replace />} />
     {/* "Avisos ADM" em standby: liga/desliga em config/modules.ts (AVISOS_ADM_ATIVO) */}
     <Route path="avisos" element={AVISOS_ADM_ATIVO ? <AvisosAdmPage /> : <Navigate to={rota()} replace />} />
     <Route path="site" element={<SitePage />} />

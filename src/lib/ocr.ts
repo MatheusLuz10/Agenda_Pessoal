@@ -103,3 +103,14 @@ export async function extractPunchFromImage(file: File): Promise<ExtractedPunch>
   const { data } = await recognize(preprocessed, "por");
   return parsePunchText(data.text);
 }
+
+/**
+ * Lê todo o texto de uma foto (OCR em português, no navegador). Usado para
+ * guardar a nota de compra também como texto, dentro do PDF.
+ */
+export async function extractTextFromImage(file: File | Blob): Promise<string> {
+  const { recognize } = await import("tesseract.js");
+  const preprocessed = await preprocessImage(file instanceof File ? file : new File([file], "foto.png", { type: file.type }));
+  const { data } = await recognize(preprocessed, "por");
+  return data.text;
+}
