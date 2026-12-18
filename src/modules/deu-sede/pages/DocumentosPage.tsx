@@ -1,6 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Download, ExternalLink, FileText, FolderOpen, Lock, Paperclip, Trash2, Upload } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
+import { AnexarFotoNota, ListaFotosNotas } from "@/modules/deu-sede/components/FotosNotas";
+import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
@@ -8,10 +11,23 @@ import { Confirmar } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { apagarArquivo, enviarArquivo, LIMITE_BYTES, linkDoArquivo } from "@/modules/deu-sede/data/documentosArquivos";
+import { dataBR } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 
-// DOCUMENTOS (migração 0048): só administrador. Anexar arquivo e dar um
-// nome; a lista abre, baixa e apaga.
+// DOCUMENTOS (migração 0048): só administrador. Duas abas:
+// - "Documentos": anexar arquivo e dar um nome; a lista abre, baixa e apaga.
+// - "Guardar nota" (0095): as notas de compra, em PDF com o texto da nota
+//   (antes era o item "Fotos das notas" do menu).
+
+type Aba = "documentos" | "notas";
+
+interface EntradaResumo {
+  id: string;
+  numero_formatado: string;
+  data_entrada: string;
+  fornecedor_nome: string | null;
+  observacoes: string | null;
+}
 
 interface Documento {
   id: string;
@@ -31,11 +47,26 @@ const semExtensao = (n: string) => n.replace(/\.[^.]{1,6}$/, "").replace(/[_-]+/
 export function DocumentosPage() {
   const { operador, autorizador, pedirSenha } = useSenha();
   const admin = autorizador ?? (operador?.papel === "admin" ? operador : null);
+  const [busca, setBusca] = useSearchParams();
+  const aba: Aba = busca.get("aba") === "notas" ? "notas" : "documentos";
   return (
     <>
-      <PageHeader title="Documentos" description="Guarde contratos, alvarás, notas, boletos e outros arquivos. Só os administradores veem." />
+      <PageHeader title="Documentos" description="Guarde contratos, alvarás, boletos e as notas de compra. Só os administradores veem." />
       {admin ? (
-        <Documentos quem={admin.nome} />
+        <>
+          <div className="mb-4">
+            <Segmentado<Aba>
+              rotulo="Aba"
+              valor={aba}
+              aoMudar={(v) => setBusca(v === "notas" ? { aba: "notas" } : {}, { replace: true })}
+              opcoes={[
+                { valor: "documentos", rotulo: "Documentos" },
+                { valor: "notas", rotulo: "Guardar nota" },
+              ]}
+            />
+          </div>
+          {aba === "documentos" ? <Documentos quem={admin.nome} /> : <GuardarNota />}
+        </>
       ) : (
         <Card className="mx-auto flex max-w-md flex-col items-center gap-3 p-8 text-center">
           <Lock className="size-8 text-amarelo" />
@@ -48,7 +79,7 @@ export function DocumentosPage() {
 }
 
 function Documentos({ quem }: { quem: string }) {
-  const { dados, erro: erroLista } = useConsulta<Documento[]>("documentos_listar");
+  const { dados, erro: erroLista } = useConsulta<Documento[]>("documentos_listar", { categoria: "documento" });
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -205,6 +236,41 @@ function Documentos({ quem }: { quem: string }) {
         aoFechar={() => setApagando(null)}
         aoConfirmar={confirmarApagar}
       />
+    </div>
+  );
+}
+
+// Aba "Guardar nota": guarda a nota de compra em PDF (com o texto da nota) e,
+// se quiser, liga à entrada no estoque.
+function GuardarNota() {
+  const { dados: entradas } = useConsulta<EntradaResumo[]>("listar_entradas_nota", {});
+  const [notaId, setNotaId] = useState("");
+  const recentes = (entradas ?? []).slice(0, 40);
+  const escolhida = recentes.find((n) => n.id === notaId);
+  return (
+    <div className="grid gap-4">
+      <Card className="grid max-w-3xl gap-3 p-4">
+        <Campo rotulo="De qual entrada é essa nota? (opcional)" ajuda="Ligada a uma entrada, o PDF já leva os produtos e o total dela em texto.">
+          {(id) => (
+            <select id={id} value={notaId} onChange={(e) => setNotaId(e.target.value)} className="h-11 rounded-xl border border-linha bg-superficie px-3 text-verde">
+              <option value="">Sem entrada ligada</option>
+              {recentes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.numero_formatado} · {dataBR(n.data_entrada)} · {n.fornecedor_nome ?? (n.observacoes ?? "sem fornecedor").slice(0, 40)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Campo>
+        <AnexarFotoNota
+          notaId={notaId || null}
+          nome={escolhida ? `Nota ${escolhida.numero_formatado}${escolhida.fornecedor_nome ? ` · ${escolhida.fornecedor_nome}` : ""}` : undefined}
+        />
+      </Card>
+      <section className="grid gap-2">
+        <h2 className="font-semibold text-verde">Notas guardadas</h2>
+        <ListaFotosNotas />
+      </section>
     </div>
   );
 }
