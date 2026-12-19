@@ -207,17 +207,24 @@ interface ProdutoDoSite {
   foto: string | null;
   info: string;
   no_site: boolean;
+  // 0101: botão "No site" (ligado = aparece para o cliente). Sem a 0101 no banco vem vazio.
+  mostrar?: boolean;
 }
 
 function FotosProdutos() {
   const { dados, erro } = useConsulta<ProdutoDoSite[]>("site_produtos_listar", {});
   const [busca, setBusca] = useState("");
   const [semFoto, setSemFoto] = useState(false);
+  const [soDesligados, setSoDesligados] = useState(false);
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
   const doSite = dados.filter((p) => p.no_site);
+  const temBotao = doSite.some((p) => typeof p.mostrar === "boolean");
+  const desligados = doSite.filter((p) => p.mostrar === false).length;
   const b = busca.trim().toLowerCase();
-  const lista = doSite.filter((p) => (!semFoto || !p.foto) && (!b || `${p.nome} ${p.marca ?? ""} ${p.categoria}`.toLowerCase().includes(b)));
+  const lista = doSite.filter(
+    (p) => (!semFoto || !p.foto) && (!soDesligados || p.mostrar === false) && (!b || `${p.nome} ${p.marca ?? ""} ${p.categoria}`.toLowerCase().includes(b)),
+  );
   const comFoto = doSite.filter((p) => p.foto).length;
   return (
     <Card className="grid gap-3 p-4">
@@ -226,10 +233,17 @@ function FotosProdutos() {
         <p className="text-sm text-texto-suave">
           {comFoto} de {doSite.length} com foto. “Procurar foto” abre a busca de imagens do produto: salve a foto no aparelho e toque em “Enviar foto”. Use foto sua, do fornecedor ou do fabricante.
         </p>
+        {temBotao && (
+          <p className="mt-1 text-sm text-texto-suave">
+            Botão “No site”: desligado, o produto some do site do cliente (continua no app, no PDV e no estoque).{" "}
+            {desligados > 0 ? <span className="font-semibold text-marrom">{desligados} desligado{desligados > 1 ? "s" : ""}.</span> : "Todos ligados."}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar produto" aria-label="Procurar produto" className="h-10 max-w-xs" />
         <Interruptor ligado={semFoto} aoMudar={setSemFoto} rotulo="Só os sem foto" />
+        {temBotao && <Interruptor ligado={soDesligados} aoMudar={setSoDesligados} rotulo="Só os desligados" />}
       </div>
       <ul className="grid gap-2">
         {lista.map((p) => (
@@ -251,7 +265,7 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
   const detalhes = infoProduto(p, embalagem);
   const foto = urlFotoSite(p.foto);
 
-  async function salvar(mudanca: { foto?: string | null; info?: string }, rotulo: string) {
+  async function salvar(mudanca: { foto?: string | null; info?: string; mostrar?: boolean }, rotulo: string) {
     setErro(null);
     setOcupado(rotulo);
     try {
@@ -291,13 +305,16 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-linha p-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <li className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:flex-wrap sm:items-center ${p.mostrar === false ? "border-amber-300 bg-amber-50/60" : "border-linha"}`}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-linha bg-white">
           {foto ? <img src={foto} alt={p.nome} className="size-full object-contain" loading="lazy" /> : <GlassWater className="size-7 text-linha" aria-hidden />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-tight text-verde">{p.nome}</p>
+          <p className="font-semibold leading-tight text-verde">
+            {p.nome}
+            {p.mostrar === false && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold text-amber-900">Fora do site</span>}
+          </p>
           <p className="text-xs text-texto-suave">{[p.categoria, detalhes].filter(Boolean).join(" · ")}</p>
           <Input
             value={info}
@@ -311,6 +328,11 @@ function LinhaFoto({ p }: { p: ProdutoDoSite }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2 sm:w-44 sm:flex-col">
+        {typeof p.mostrar === "boolean" && (
+          <div className={ocupado ? "pointer-events-none opacity-50" : ""}>
+            <Interruptor ligado={p.mostrar} aoMudar={(v) => void salvar({ mostrar: v }, v ? "Ligando…" : "Desligando…")} rotulo={p.mostrar ? "No site" : "Fora do site"} />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void copiarNome()}
