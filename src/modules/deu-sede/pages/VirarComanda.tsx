@@ -83,13 +83,17 @@ export function VirarComandaDialogo({
                         aria-label={c ? `Mesa ${m} ocupada` : `Mesa ${m} livre`}
                         onClick={() => !c && void virar(m)}
                         className={cn(
-                          "flex min-h-16 flex-col items-center justify-center rounded-xl border p-1.5 text-center",
+                          "flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl border p-1.5 text-center",
                           c ? "cursor-not-allowed border-linha bg-offwhite text-texto-suave opacity-60" : "border-verde bg-superficie text-verde hover:bg-verde hover:text-creme disabled:opacity-50",
                         )}
                       >
                         <span className="font-black">Mesa {m}</span>
                         <span className="text-xs">{c ? "ocupada" : "livre"}</span>
-                        {c?.nome && <span className="w-full truncate text-[11px]">{c.nome}</span>}
+                        {c?.nome && (
+                          <span className="line-clamp-2 w-full text-[11px] leading-tight break-words" title={c.nome}>
+                            {c.nome}
+                          </span>
+                        )}
                       </button>
                     );
                   })}

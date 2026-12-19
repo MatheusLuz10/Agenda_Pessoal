@@ -89,18 +89,23 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
             {Array.from({ length: qtdMesas }, (_, i) => i + 1).map((m) => {
               const c = porMesa.get(m);
               return (
-                <div key={m} className="group relative grid hover:z-40">
+                <div key={m} className="group relative grid min-w-0 grid-cols-1 hover:z-40">
                   <button
                     type="button"
                     onClick={() => (c ? setAbertaId(c.id) : void abrir({ mesa: m }))}
                     className={cn(
-                      "flex min-h-20 flex-col items-center justify-center rounded-2xl border p-2 text-center transition-colors",
+                      "flex min-h-20 min-w-0 flex-col items-center justify-center rounded-2xl border p-2 text-center transition-colors",
                       c ? "border-amarelo bg-amarelo/25 text-verde hover:border-verde" : "border-linha bg-superficie text-texto-suave hover:border-verde hover:text-verde",
                     )}
                   >
                     <span className="text-lg font-black">Mesa {m}</span>
                     <span className="text-xs font-medium">{c ? moeda(promo.calcular(c).total) : "livre"}</span>
-                    {c && c.nome && <span className="w-full truncate text-xs">{c.nome}</span>}
+                    {/* nome grande quebra em até 2 linhas e corta com "…", sem passar para a mesa do lado */}
+                    {c && c.nome && (
+                      <span className="line-clamp-2 w-full text-xs leading-tight break-words" title={c.nome}>
+                        {c.nome}
+                      </span>
+                    )}
                   </button>
                   {/* passar o mouse mostra os itens da mesa sem abrir a comanda (só em aparelho com mouse) */}
                   {c && <ItensDaMesa comanda={c} total={promo.calcular(c).total} />}
@@ -159,7 +164,7 @@ function ItensDaMesa({ comanda: c, total }: { comanda: Comanda; total: number })
       role="tooltip"
       className="pointer-events-none invisible absolute top-full left-1/2 mt-1 w-64 -translate-x-1/2 rounded-xl border border-linha bg-superficie p-3 text-left opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100"
     >
-      <p className="mb-1.5 truncate text-sm font-bold text-verde">{rotuloComanda(c)}</p>
+      <p className="mb-1.5 text-sm font-bold break-words text-verde">{rotuloComanda(c)}</p>
       {grupos.length === 0 ? (
         <p className="text-xs text-texto-suave">Nenhum item ainda.</p>
       ) : (
