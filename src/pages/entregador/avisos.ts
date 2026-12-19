@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 // AVISO NA BARRA DE NOTIFICAÇÃO DO MOTOBOY (0092, Web Push, grátis).
 // Chave PÚBLICA do servidor de avisos (a privada fica só no banco).
-export const VAPID_PUBLICA = "BGrjvEm9rqRqAiJucmOf0vLlBPYCcR1aSBuZr4DTHQ8gDwwLxKzjuHPu6u3G1INxyecuVugT25li2w2YbGyBRCA";
+export const VAPID_PUBLICA = "BEDh4s6ADvPoqqoO55kHYmLWiVC3Ysn094au2mva4dsiBY5lzYYhZLAdhTvwpwaDGmXTgx6gmXhg0blx5wDQE3E";
 
 export type EstadoAvisos = "sem_suporte" | "bloqueado" | "desligado" | "ligado";
 
@@ -20,12 +20,21 @@ function chaveParaBytes(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** A assinatura foi feita com a chave atual? (a chave foi trocada em dez/2026) */
+function mesmaChave(sub: PushSubscription): boolean {
+  const k = sub.options?.applicationServerKey;
+  if (!k) return true;
+  const a = new Uint8Array(k);
+  const b = chaveParaBytes(VAPID_PUBLICA);
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
 export async function estadoAvisos(): Promise<EstadoAvisos> {
   if (!temSuporteAvisos()) return "sem_suporte";
   if (Notification.permission === "denied") return "bloqueado";
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
-  return sub && Notification.permission === "granted" ? "ligado" : "desligado";
+  return sub && mesmaChave(sub) && Notification.permission === "granted" ? "ligado" : "desligado";
 }
 
 /** Pede permissão, assina os avisos e guarda no banco (pelo link pessoal). */
@@ -35,7 +44,12 @@ export async function ligarAvisos(acesso: string): Promise<EstadoAvisos> {
   if (perm !== "granted") return perm === "denied" ? "bloqueado" : "desligado";
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
   await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(VAPID_PUBLICA) }));
+  let antiga = await reg.pushManager.getSubscription();
+  if (antiga && !mesmaChave(antiga)) {
+    await antiga.unsubscribe();
+    antiga = null;
+  }
+  const sub = antiga ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(VAPID_PUBLICA) }));
   if (!supabase) throw new Error("Sem conexão.");
   const { error } = await supabase.rpc("deusede_motoboy_push_salvar", { p_acesso: acesso, p_assinatura: sub.toJSON() });
   if (error) throw new Error(error.message);
