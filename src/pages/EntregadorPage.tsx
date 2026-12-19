@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Bike, Check, LoaderCircle, LogIn, LogOut, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
+import { Bell, BellRing, Bike, Check, LoaderCircle, Receipt, LogIn, LogOut, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
@@ -7,6 +7,7 @@ import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSit
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { C, HEROI } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
+import { Notinha } from "@/pages/entregador/Notinha";
 import { ehIphoneSemInstalar, estadoAvisos, ligarAvisos, type EstadoAvisos } from "@/pages/entregador/avisos";
 import { guardarAcesso, lerAcessoGuardado, mensagemErro } from "@/pages/motoboy/sessao";
 import { AvisoAppNovo, BotaoPrincipal, Campo, CampoSenha, Erro, Moldura } from "@/pages/motoboy/ui";
@@ -43,7 +44,7 @@ interface Minha {
   forma_pagamento: FormaPagamentoSite;
   troco_para: number | null;
   observacao: string;
-  itens: { nome: string; quantidade: number; embalagem: string | null }[];
+  itens: { nome: string; quantidade: number; embalagem: string | null; preco?: number | null }[];
   entregue_em: string | null;
 }
 interface Painel {
@@ -90,6 +91,7 @@ export function EntregadorPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [notinha, setNotinha] = useState<Minha | null>(null);
   const qtdAntes = useRef<number | null>(null);
 
   useEffect(() => {
@@ -186,6 +188,7 @@ export function EntregadorPage() {
 
   return (
     <div className="min-h-dvh" style={{ background: "#0b120d" }}>
+      {notinha && <Notinha p={notinha} aoFechar={() => setNotinha(null)} />}
       <div className="mx-auto min-h-dvh w-full max-w-md" style={{ background: C.papel, color: C.tinta }}>
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.9rem)] pb-4" style={{ background: HEROI, color: C.creme }}>
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-10 w-auto" />
@@ -281,6 +284,14 @@ export function EntregadorPage() {
                         Cobrar do cliente
                       </p>
                       <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>
+                      <p className="text-[13px] tabular-nums">
+                        Produtos {moeda(num(p.subtotal))} + entrega {p.taxa_entrega === null ? "a combinar" : moeda(num(p.taxa_entrega))}
+                      </p>
+                      {p.forma_pagamento === "dinheiro" && p.troco_para !== null && num(p.troco_para) > total && (
+                        <p className="text-[13px] font-bold tabular-nums" style={{ color: C.ouro }}>
+                          Troco: {moeda(num(p.troco_para) - total)}
+                        </p>
+                      )}
                       <p className="text-[13px]">
                         {ROTULO_PAGAMENTO_SITE[p.forma_pagamento]}
                         {p.forma_pagamento === "dinheiro" && p.troco_para !== null && ` · levar troco para ${moeda(num(p.troco_para))}`}
@@ -288,6 +299,14 @@ export function EntregadorPage() {
                       </p>
                     </div>
                     {p.observacao && <p className="text-[14px]">📝 {p.observacao}</p>}
+                    <button
+                      type="button"
+                      onClick={() => setNotinha(p)}
+                      className="flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-extrabold ring-2"
+                      style={{ background: "#fff", color: "#111", ["--tw-ring-color" as string]: "#111" }}
+                    >
+                      <Receipt className="size-5" /> Mostrar notinha
+                    </button>
                     <div className="grid grid-cols-3 gap-2">
                       {p.lat !== null && p.lng !== null ? (
                         <Botao href={linkLocalizacao(num(p.lat), num(p.lng))} icone={<MapPin className="size-5" />} texto="Mapa" />
