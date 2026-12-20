@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Clock,
   GlassWater,
+  LayoutGrid,
+  List,
   MapPin,
   MoreVertical,
   Phone,
@@ -54,7 +56,7 @@ import {
   SeloConsumoNoLocal,
   TelaPedido,
 } from "@/pages/contato/Pedido";
-import { useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
+import { guardar, ler, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
 import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
@@ -310,6 +312,16 @@ function Site({
 }) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
+  // pedido do dono (20/12): o cliente escolhe ver os produtos com foto ou
+  // só em lista; a escolha fica guardada neste aparelho
+  const [modo, setModo] = useState<ModoProdutos>(() =>
+    ler<ModoProdutos>(CHAVE_MODO, "fotos") === "lista" ? "lista" : "fotos",
+  );
+  const trocarModo = () => {
+    const novo: ModoProdutos = modo === "fotos" ? "lista" : "fotos";
+    setModo(novo);
+    guardar(CHAVE_MODO, novo);
+  };
   // 0091: pedido pelo site (carrinho) e entrega por distância
   const carrinho = useCarrinho();
   const entrega = useEntrega();
@@ -630,6 +642,7 @@ function Site({
                       }}
                     />
                   </label>
+                  <BotaoModo modo={modo} onTrocar={trocarModo} />
                   {categorias.length > 1 && (
                     <FiltroCategorias
                       categorias={categorias}
@@ -713,16 +726,29 @@ function Site({
                     </span>
                   </h3>
                   {/* sem estoque o produto não aparece; categoria toda sem estoque some */}
-                  <ul className="grid grid-cols-2 gap-3">
-                    {g.produtos.map((p) => (
-                      <ItemProduto
-                        key={p.id}
-                        p={p}
-                        info={info}
-                        carrinho={carrinho}
-                      />
-                    ))}
-                  </ul>
+                  {modo === "lista" ? (
+                    <ul className="flex flex-col gap-2">
+                      {g.produtos.map((p) => (
+                        <ItemProdutoLinha
+                          key={p.id}
+                          p={p}
+                          info={info}
+                          carrinho={carrinho}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <ul className="grid grid-cols-2 gap-3">
+                      {g.produtos.map((p) => (
+                        <ItemProduto
+                          key={p.id}
+                          p={p}
+                          info={info}
+                          carrinho={carrinho}
+                        />
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </section>
@@ -839,19 +865,11 @@ function Site({
   );
 }
 
-function ItemProduto({
-  p,
-  info,
-  carrinho,
-}: {
-  p: ProdutoSite;
-  info: InfoSite;
-  carrinho: Carrinho;
-}) {
+/** Contas de um produto, iguais no cartão com foto e na linha da lista. */
+function dadosDoProduto(p: ProdutoSite, info: InfoSite) {
   const temPreco =
     info.mostrar_precos && (p.preco !== null || p.preco_embalagem !== null);
   const pedir = linkWhatsapp(info.whatsapp, mensagemValor(p.nome));
-  const foto = urlFotoSite(p.foto);
   const embalagem =
     p.unidades_por_embalagem > 1
       ? descreverEmbalagem(
@@ -862,7 +880,6 @@ function ItemProduto({
   // no cartão só o preço da unidade; a caixa fica no botão "Informações da caixa"
   const detalhes = infoProduto(p, "");
   const temCaixa = embalagem !== "" && p.preco !== null;
-  const [verCaixa, setVerCaixa] = useState(false);
   // cerveja 600ml: só consumo no local, sem entrega (pedido de 20/12)
   const consumoNoLocal = soConsumoNoLocal(p);
   // 0091: monta o pedido (unidade e, se tiver preço de caixa, a caixa)
@@ -873,6 +890,206 @@ function ItemProduto({
     info.mostrar_precos &&
     p.preco_embalagem !== null &&
     p.unidades_por_embalagem > 1;
+  return {
+    temPreco,
+    pedir,
+    embalagem,
+    detalhes,
+    temCaixa,
+    consumoNoLocal,
+    podeUnidade,
+    podeCaixa,
+  };
+}
+
+type ModoProdutos = "fotos" | "lista";
+const CHAVE_MODO = "deusede.site.modo-produtos";
+
+/** Botão ao lado da busca: troca entre ver os produtos com foto ou em lista. */
+function BotaoModo({
+  modo,
+  onTrocar,
+}: {
+  modo: ModoProdutos;
+  onTrocar: () => void;
+}) {
+  const rotulo = modo === "fotos" ? "Ver em lista" : "Ver com fotos";
+  return (
+    <button
+      type="button"
+      onClick={onTrocar}
+      aria-label={rotulo}
+      title={rotulo}
+      className="grid size-12 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2"
+      style={{
+        background: C.cartao,
+        color: C.tinta,
+        ["--tw-ring-color" as string]: C.ouro,
+      }}
+    >
+      {modo === "fotos" ? (
+        <List className="size-6" strokeWidth={2.5} />
+      ) : (
+        <LayoutGrid className="size-6" strokeWidth={2.25} />
+      )}
+    </button>
+  );
+}
+
+/** O produto em lista (sem foto): nome, preço, avisos e o botão de adicionar. */
+function ItemProdutoLinha({
+  p,
+  info,
+  carrinho,
+}: {
+  p: ProdutoSite;
+  info: InfoSite;
+  carrinho: Carrinho;
+}) {
+  const {
+    temPreco,
+    pedir,
+    embalagem,
+    detalhes,
+    consumoNoLocal,
+    podeUnidade,
+    podeCaixa,
+  } = dadosDoProduto(p, info);
+  const precoPrincipal = p.preco ?? p.preco_embalagem;
+  const caixaAVenda =
+    temPreco && embalagem !== "" && p.preco !== null && p.preco_embalagem !== null;
+  return (
+    <li
+      className="flex flex-col gap-2 rounded-2xl p-3 ring-1"
+      style={{ background: C.cartao, ["--tw-ring-color" as string]: C.linha }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p
+            className="line-clamp-2 text-[15px] leading-snug font-bold"
+            style={{ color: C.tinta }}
+          >
+            {p.nome}
+          </p>
+          {detalhes && (
+            <p
+              className="line-clamp-1 text-[12.5px] font-medium"
+              style={{ color: C.suave }}
+            >
+              {detalhes}
+            </p>
+          )}
+          {p.info && (
+            <p
+              className="line-clamp-1 text-[12.5px] italic"
+              style={{ color: C.suave }}
+            >
+              {p.info}
+            </p>
+          )}
+        </div>
+        {temPreco && precoPrincipal !== null && (
+          <div className="shrink-0 text-right">
+            <p
+              className="text-lg leading-tight font-black tabular-nums"
+              style={{ color: C.preco }}
+            >
+              {moeda(precoPrincipal)}
+            </p>
+            {p.preco !== null && embalagem !== "" && (
+              <p
+                className="text-[11px] font-bold tracking-wide uppercase"
+                style={{ color: C.suave }}
+              >
+                Unidade
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {caixaAVenda && (
+        <p
+          className="text-[12.5px] font-semibold tabular-nums"
+          style={{ color: C.dourado }}
+        >
+          {embalagem}: {moeda(p.preco_embalagem as number)}
+        </p>
+      )}
+      {consumoNoLocal && <SeloConsumoNoLocal />}
+      {(podeUnidade || podeCaixa) && (
+        <div className="flex gap-2">
+          {podeUnidade && (
+            <div className="min-w-0 flex-1">
+              <BotaoAdicionar
+                carrinho={carrinho}
+                rotulo={p.nome}
+                item={{
+                  produto_id: p.id,
+                  nome: p.nome,
+                  embalagem: false,
+                  preco: info.mostrar_precos ? p.preco : null,
+                  quantidade: 1,
+                  consumoNoLocal,
+                }}
+              />
+            </div>
+          )}
+          {podeCaixa && (
+            <div className="min-w-0 flex-1">
+              <BotaoAdicionar
+                carrinho={carrinho}
+                rotulo={`${p.nome} (${embalagem})`}
+                item={{
+                  produto_id: p.id,
+                  nome: p.nome,
+                  embalagem: true,
+                  rotuloEmbalagem: embalagem,
+                  preco: p.preco_embalagem,
+                  quantidade: 1,
+                  consumoNoLocal,
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {!info.mostrar_precos && pedir && (
+        <a
+          href={pedir}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Solicitar valor de ${p.nome}`}
+          className="flex items-center justify-center gap-1 text-[12px] font-bold underline"
+          style={{ color: C.dourado }}
+        >
+          <IconeWhatsapp className="size-3.5" /> Solicitar valor
+        </a>
+      )}
+    </li>
+  );
+}
+
+function ItemProduto({
+  p,
+  info,
+  carrinho,
+}: {
+  p: ProdutoSite;
+  info: InfoSite;
+  carrinho: Carrinho;
+}) {
+  const {
+    temPreco,
+    pedir,
+    embalagem,
+    detalhes,
+    temCaixa,
+    consumoNoLocal,
+    podeUnidade,
+    podeCaixa,
+  } = dadosDoProduto(p, info);
+  const foto = urlFotoSite(p.foto);
+  const [verCaixa, setVerCaixa] = useState(false);
   const adicionarCaixa = podeCaixa && (
     <BotaoAdicionar
       carrinho={carrinho}
