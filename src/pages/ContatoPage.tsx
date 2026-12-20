@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AtSign,
   Bike,
@@ -207,26 +207,91 @@ function Titulo({
   );
 }
 
+/** Deixa o termo do jeito que o banco guarda: minúsculo, sem espaço sobrando. */
+function termoDaBusca(texto: string) {
+  return texto.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
+}
+
 /**
- * 0090: guarda o que o cliente procurou (só o termo, sem dado pessoal), depois
- * que ele para de digitar. O mesmo termo só vai uma vez por visita.
+ * 0090: guarda o que o cliente procurou (só o termo, sem dado pessoal).
+ * Pedido do dono: guardar mesmo se o cliente escrever e apagar. Então a busca
+ * vai para o banco em qualquer um destes momentos:
+ * - ele para de digitar por um instante;
+ * - ele começa a apagar (vai o que estava escrito antes de apagar);
+ * - ele sai da barra, troca de aba ou fecha o site.
+ * O mesmo termo só vai uma vez por visita. Nada de nome, telefone ou endereço.
  */
 function useRegistrarBusca(busca: string) {
-  const [enviados] = useState(() => new Set<string>());
+  const enviados = useRef(new Set<string>());
+  const anterior = useRef("");
+  const escrevendo = useRef(false);
+  const pendente = useRef("");
+
+  const enviar = useCallback((texto: string, aoSair = false) => {
+    const termo = termoDaBusca(texto);
+    if (termo.length < 2 || enviados.current.has(termo)) return;
+    enviados.current.add(termo);
+    if (pendente.current === texto) pendente.current = "";
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (aoSair && url && chave) {
+      // fechando o site: keepalive deixa o envio terminar mesmo com a página saindo
+      try {
+        void fetch(`${url}/rest/v1/rpc/deusede_site_registrar_busca`, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json", apikey: chave, Authorization: `Bearer ${chave}` },
+          body: JSON.stringify({ p_termo: termo }),
+        }).catch(() => undefined);
+      } catch {
+        /* sem internet: deixa para lá */
+      }
+      return;
+    }
+    void supabase
+      ?.rpc("deusede_site_registrar_busca", { p_termo: termo })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  }, []);
+
+  // digitando ou apagando
   useEffect(() => {
-    const termo = busca.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 60);
-    if (termo.length < 2 || enviados.has(termo) || !supabase) return;
-    const t = window.setTimeout(() => {
-      enviados.add(termo);
-      void supabase
-        ?.rpc("deusede_site_registrar_busca", { p_termo: termo })
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }, 1500);
+    const antes = anterior.current;
+    anterior.current = busca;
+    if (busca.length < antes.length) {
+      // começou a apagar: guarda o que estava escrito antes
+      if (escrevendo.current) enviar(antes);
+      escrevendo.current = false;
+    } else if (busca.length > antes.length) {
+      escrevendo.current = true;
+    }
+    pendente.current = busca;
+    const t = window.setTimeout(() => enviar(busca), 1200);
     return () => window.clearTimeout(t);
-  }, [busca, enviados]);
+  }, [busca, enviar]);
+
+  // saiu do site ou trocou de aba antes da pausa: manda o que estava escrito
+  useEffect(() => {
+    const sair = () => {
+      if (pendente.current) enviar(pendente.current, true);
+    };
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") sair();
+    };
+    window.addEventListener("pagehide", sair);
+    document.addEventListener("visibilitychange", aoEsconder);
+    return () => {
+      window.removeEventListener("pagehide", sair);
+      document.removeEventListener("visibilitychange", aoEsconder);
+    };
+  }, [enviar]);
+
+  // saiu da barra de busca (ex.: tocou num produto)
+  return useCallback(() => {
+    if (pendente.current) enviar(pendente.current);
+  }, [enviar]);
 }
 
 // Feita para o CELULAR: uma coluna só (no computador fica no meio, do
@@ -249,7 +314,7 @@ function Site({
   const carrinho = useCarrinho();
   const entrega = useEntrega();
   const [pedidoAberto, setPedidoAberto] = useState(false);
-  useRegistrarBusca(busca);
+  const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
   const grupos = useMemo(
     () => agruparProdutosSite(produtos, busca),
@@ -554,6 +619,7 @@ function Site({
                       type="search"
                       value={busca}
                       onChange={(e) => setBusca(e.target.value)}
+                      onBlur={buscaSaiuDaBarra}
                       placeholder="Procurar bebida…"
                       enterKeyHint="search"
                       className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#9a9ea3] placeholder:opacity-100 outline-none focus:ring-2"
