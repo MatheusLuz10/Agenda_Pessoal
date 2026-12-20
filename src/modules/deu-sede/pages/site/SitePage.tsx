@@ -381,10 +381,23 @@ interface ResumoBuscas {
 }
 
 // 0090: o que os clientes procuraram no site (só o termo e a hora).
+// Entra até o que o cliente escreveu e depois apagou.
 function BuscasClientes() {
   const { dados, erro } = useConsulta<ResumoBuscas>("site_buscas_resumo", { dias: 30 });
   if (erro) return <Aviso tom="erro">{erro}</Aviso>;
   if (!dados) return <Carregando />;
+  const recentes = [...dados.termos].sort((a, b) => b.ultima.localeCompare(a.ultima)).slice(0, 10);
+  const maisBuscados = dados.termos.slice(0, 10);
+  const semProduto = dados.termos.filter((t) => !t.achou).length;
+  const linha = (t: ResumoBuscas["termos"][number]) => (
+    <li key={t.termo} className="flex items-center justify-between gap-3 rounded-lg border border-borda px-3 py-2 text-sm">
+      <span className="min-w-0 truncate font-medium">{t.termo}</span>
+      <span className="flex shrink-0 items-center gap-2 text-texto-suave">
+        {!t.achou && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Sem produto</span>}
+        {t.vezes}× · {dataHoraBR(t.ultima)}
+      </span>
+    </li>
+  );
   return (
     <Card className="grid gap-3 p-4">
       <div>
@@ -392,23 +405,23 @@ function BuscasClientes() {
           <Search className="mr-1 inline size-4" aria-hidden /> O que os clientes procuram
         </p>
         <p className="text-sm text-texto-suave">
-          {dados.total} buscas nos últimos {dados.dias} dias. “Sem produto” é o que procuraram e o app não tem: boa ideia para comprar.
+          {dados.total} buscas nos últimos {dados.dias} dias, até as que o cliente escreveu e apagou.
+          {semProduto > 0 && ` ${semProduto} sem produto: é o que procuraram e o app não tem, boa ideia para comprar.`}
         </p>
       </div>
       {dados.termos.length === 0 ? (
         <p className="text-sm text-texto-suave">Nenhuma busca ainda.</p>
       ) : (
-        <ul className="grid gap-1.5">
-          {dados.termos.slice(0, 20).map((t) => (
-            <li key={t.termo} className="flex items-center justify-between gap-3 rounded-lg border border-borda px-3 py-2 text-sm">
-              <span className="min-w-0 truncate font-medium">{t.termo}</span>
-              <span className="flex shrink-0 items-center gap-2 text-texto-suave">
-                {!t.achou && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Sem produto</span>}
-                {t.vezes}× · {dataHoraBR(t.ultima)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="grid gap-1.5">
+            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Últimas buscas</p>
+            <ul className="grid gap-1.5">{recentes.map(linha)}</ul>
+          </div>
+          <div className="grid gap-1.5">
+            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Mais buscados</p>
+            <ul className="grid gap-1.5">{maisBuscados.map(linha)}</ul>
+          </div>
+        </>
       )}
     </Card>
   );
