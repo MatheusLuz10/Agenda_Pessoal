@@ -32,6 +32,8 @@ export interface ItemPedidoSite {
   /** null = preço escondido no site ("a confirmar") */
   preco: number | null;
   quantidade: number;
+  /** cerveja 600ml: só para consumo no local, sem entrega (pedido de 20/12) */
+  consumoNoLocal?: boolean;
 }
 
 export type FormaPagamentoSite = "pix" | "dinheiro" | "cartao";
@@ -203,7 +205,7 @@ export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheck
   l.push("", "*Itens:*");
   for (const i of carrinho) {
     const nome = i.tipo === "combo" || i.tipo === "promocao" ? i.nome : i.embalagem ? `${i.nome} (${i.rotuloEmbalagem ?? "caixa"})` : i.nome;
-    l.push(`• ${i.quantidade}x ${nome}${i.preco !== null ? ` — ${moeda(i.preco * i.quantidade)}` : ""}`);
+    l.push(`• ${i.quantidade}x ${nome}${i.consumoNoLocal ? " (consumo no local)" : ""}${i.preco !== null ? ` — ${moeda(i.preco * i.quantidade)}` : ""}`);
   }
   l.push("");
   if (!t.semPreco) l.push(`Produtos: ${moeda(t.subtotal)}`);
@@ -215,7 +217,7 @@ export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheck
     if (d.local) l.push(`Localização: ${linkLocalizacao(d.local.lat, d.local.lng)}`);
   } else {
     if (!t.semPreco) l.push(`*Total: ${moeda(t.subtotal)}*`);
-    l.push("", "*🏪 VOU RETIRAR NA LOJA*");
+    l.push("", carrinho.some((i) => i.consumoNoLocal) ? "*🍺 NA LOJA: CERVEJA 600ML É CONSUMO NO LOCAL*" : "*🏪 VOU RETIRAR NA LOJA*");
   }
   l.push("", `💳 Pagamento: ${ROTULO_PAGAMENTO_SITE[d.forma]}${d.forma === "dinheiro" && d.troco.trim() ? ` (troco para R$ ${d.troco.trim()})` : ""}`);
   if (d.observacao.trim()) l.push(`📝 Obs.: ${d.observacao.trim()}`);

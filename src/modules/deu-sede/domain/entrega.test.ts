@@ -95,4 +95,11 @@ describe("entrega pelo site", () => {
     c = somarItem(c, combo, -2);
     expect(c.some((i) => i.tipo === "combo")).toBe(false);
   });
+  it("cerveja 600ml vai marcada como consumo no local (pedido de 20/12)", () => {
+    const garrafa: ItemPedidoSite = { produto_id: "g6", nome: "Cerveja Império Pilsen 600ml", embalagem: false, preco: 12, quantidade: 2, consumoNoLocal: true };
+    const m = mensagemPedidoWhatsapp([garrafa], { ...dados, tipo: "retirada" });
+    expect(m).toContain("2x Cerveja Império Pilsen 600ml (consumo no local)");
+    expect(m).toContain("NA LOJA: CERVEJA 600ML É CONSUMO NO LOCAL");
+    expect(m).not.toContain("VOU RETIRAR NA LOJA");
+  });
 });
