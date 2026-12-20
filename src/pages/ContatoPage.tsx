@@ -45,9 +45,11 @@ import {
   BarraPedido,
   BotaoAdicionar,
   BotaoCarrinho,
+  SeloConsumoNoLocal,
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
+import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
 // Os dados vêm de public.deusede_site_cliente(); o ADM edita em
@@ -747,6 +749,8 @@ function ItemProduto({
   const detalhes = infoProduto(p, "");
   const temCaixa = embalagem !== "" && p.preco !== null;
   const [verCaixa, setVerCaixa] = useState(false);
+  // cerveja 600ml: só consumo no local, sem entrega (pedido de 20/12)
+  const consumoNoLocal = soConsumoNoLocal(p);
   // 0091: monta o pedido (unidade e, se tiver preço de caixa, a caixa)
   const podeUnidade =
     p.disponivel && (!info.mostrar_precos || p.preco !== null);
@@ -766,6 +770,7 @@ function ItemProduto({
         rotuloEmbalagem: embalagem,
         preco: p.preco_embalagem,
         quantidade: 1,
+        consumoNoLocal,
       }}
     />
   );
@@ -818,6 +823,7 @@ function ItemProduto({
             {p.info}
           </p>
         )}
+        {consumoNoLocal && <SeloConsumoNoLocal />}
         <div className="mt-auto flex flex-col gap-1.5 pt-2">
           {temPreco && (
             <div>
@@ -896,6 +902,7 @@ function ItemProduto({
                 embalagem: false,
                 preco: info.mostrar_precos ? p.preco : null,
                 quantidade: 1,
+                consumoNoLocal,
               }}
             />
           )}

@@ -23,6 +23,7 @@ import {
   type StatusPedidoSite,
 } from "@/modules/deu-sede/domain/entrega";
 import { aceitaPedidoAgora, MENSAGEM_ATENDENTE, TEXTO_HORARIO_PEDIDOS } from "@/modules/deu-sede/domain/horarioPedidos";
+import { AVISO_CARRINHO_CONSUMO_NO_LOCAL, OBS_CONSUMO_NO_LOCAL, temConsumoNoLocal, TEXTO_CONSUMO_NO_LOCAL, TEXTO_SEM_ENTREGA } from "@/modules/deu-sede/domain/consumoNoLocal";
 import { C } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 
@@ -62,6 +63,19 @@ function Contador({ qtd, rotulo, menos, mais, legenda }: { qtd: number; rotulo: 
         <Plus className="size-4" strokeWidth={3} />
       </button>
     </div>
+  );
+}
+
+// ---------- selo da cerveja 600ml no cartão do produto (site escuro)
+export function SeloConsumoNoLocal() {
+  return (
+    <p className="flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] leading-snug font-semibold ring-1" style={{ background: "rgba(240,180,60,0.14)", color: "#f0b43c", ["--tw-ring-color" as string]: "rgba(240,180,60,0.45)" }}>
+      <Store className="mt-px size-3.5 shrink-0" aria-hidden />
+      <span>
+        <span className="block font-extrabold uppercase tracking-wide">{TEXTO_CONSUMO_NO_LOCAL}</span>
+        <span style={{ color: "#e6d3a8" }}>{TEXTO_SEM_ENTREGA}</span>
+      </span>
+    </p>
   );
 }
 
@@ -227,7 +241,10 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
     };
   }, []);
 
-  const ehEntrega = tipo === "entrega" && entrega.ativo;
+  // cerveja 600ml é só consumo no local: com ela no carrinho, o pedido fica na loja
+  const soNaLoja = temConsumoNoLocal(carrinho.itens);
+  const podeEntregar = entrega.ativo && !soNaLoja;
+  const ehEntrega = tipo === "entrega" && podeEntregar;
   const localOk = local.estado === "ok" ? local : null;
   const taxa = ehEntrega && localOk ? localOk.taxa : null;
   const foraDaArea = ehEntrega && localOk !== null && localOk.taxa === null;
@@ -302,7 +319,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
             lng: dados.local?.lng ?? null,
             forma_pagamento: forma,
             troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
-            observacao: observacao.trim(),
+            observacao: (soNaLoja ? [OBS_CONSUMO_NO_LOCAL, observacao.trim()].filter(Boolean).join(" · ") : observacao.trim()).slice(0, 300),
             itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, tipo: i.tipo ?? "produto", quantidade: i.quantidade, embalagem: i.embalagem })),
           },
         });
@@ -380,6 +397,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                             <span className="block text-[12.5px]" style={{ color: C.suave }}>
                               {rotuloItemSite(i)}
                               {i.preco !== null && ` · ${moeda(i.preco * i.quantidade)}`}
+                              {i.consumoNoLocal && <strong className="block" style={{ color: C.dourado }}>{TEXTO_CONSUMO_NO_LOCAL}: sem entrega</strong>}
                             </span>
                           </span>
                           <span className="w-28 shrink-0">
@@ -406,9 +424,14 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                   {/* entrega ou retirada */}
                   <Bloco titulo="Como você quer receber?">
                     <div className="grid grid-cols-2 gap-2">
-                      <Opcao ativo={ehEntrega} desligado={!entrega.ativo} onClick={() => setTipo("entrega")} icone={<Bike className="size-5" />} texto="Entrega" />
-                      <Opcao ativo={!ehEntrega} onClick={() => setTipo("retirada")} icone={<Store className="size-5" />} texto="Retirar na loja" />
+                      <Opcao ativo={ehEntrega} desligado={!podeEntregar} onClick={() => setTipo("entrega")} icone={<Bike className="size-5" />} texto="Entrega" />
+                      <Opcao ativo={!ehEntrega} onClick={() => setTipo("retirada")} icone={<Store className="size-5" />} texto={soNaLoja ? "Na loja" : "Retirar na loja"} />
                     </div>
+                    {soNaLoja && entrega.ativo && (
+                      <p role="status" className="mt-2 rounded-xl px-3 py-2.5 text-[13.5px] leading-snug font-semibold" style={{ background: "#fff4d6", color: C.dourado }}>
+                        {AVISO_CARRINHO_CONSUMO_NO_LOCAL}
+                      </p>
+                    )}
                     {!entrega.ativo && <p className="mt-2 text-[13px]" style={{ color: C.suave }}>No momento a gente não está entregando: só retirada na loja.</p>}
                     {ehEntrega && (
                       <div className="mt-3 flex flex-col gap-3">
