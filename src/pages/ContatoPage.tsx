@@ -2,16 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AtSign,
   Bike,
+  Check,
   ChevronDown,
   ChevronRight,
   Clock,
   GlassWater,
   MapPin,
+  MoreVertical,
   Phone,
   RefreshCw,
   Search,
   Sparkles,
   Tag,
+  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -604,56 +607,49 @@ function Site({
                     </p>
                   )}
                 </div>
-                <label className="relative">
-                  <span className="sr-only">Procurar produto</span>
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
-                    style={{ color: C.suave }}
-                  />
-                  <input
-                    type="search"
-                    value={busca}
-                    onChange={(e) => setBusca(e.target.value)}
-                    onBlur={buscaSaiuDaBarra}
-                    placeholder="Procurar bebida…"
-                    enterKeyHint="search"
-                    className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#9a9ea3] placeholder:opacity-100 outline-none focus:ring-2"
-                    style={{
-                      background: C.cartao,
-                      color: C.tinta,
-                      ["--tw-ring-color" as string]: C.ouro,
-                    }}
-                  />
-                </label>
-              </div>
-              {/* bloco claro (cor oposta): categorias quebram em linhas, nenhuma fica cortada */}
-              {categorias.length > 1 && (
-                <div
-                  className="flex flex-wrap gap-2 rounded-3xl p-3"
-                  role="group"
-                  aria-label="Categorias"
-                  style={{ background: C.cartao }}
-                >
-                  {[null, ...categorias].map((c) => {
-                    const ativo = categoria === c;
-                    return (
-                      <button
-                        key={c ?? "todas"}
-                        type="button"
-                        aria-pressed={ativo}
-                        onClick={() => setCategoria(c)}
-                        className="h-9 rounded-full px-3.5 text-[13px] font-bold whitespace-nowrap shadow-sm transition-colors"
-                        style={
-                          ativo
-                            ? { background: C.amarelo, color: C.escuro }
-                            : { background: C.papel, color: C.tinta }
-                        }
-                      >
-                        {c ? rotuloCategoria(c) : "Todas"}
-                      </button>
-                    );
-                  })}
+                {/* pedido do dono (20/12): categorias num filtro de 3 pontinhos ao lado da busca */}
+                <div className="flex items-center gap-2">
+                  <label className="relative min-w-0 flex-1">
+                    <span className="sr-only">Procurar produto</span>
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
+                      style={{ color: C.suave }}
+                    />
+                    <input
+                      type="search"
+                      value={busca}
+                      onChange={(e) => setBusca(e.target.value)}
+                      onBlur={buscaSaiuDaBarra}
+                      placeholder="Procurar bebida…"
+                      enterKeyHint="search"
+                      className="h-12 w-full rounded-full pr-4 pl-12 text-base placeholder:text-[#9a9ea3] placeholder:opacity-100 outline-none focus:ring-2"
+                      style={{
+                        background: C.cartao,
+                        color: C.tinta,
+                        ["--tw-ring-color" as string]: C.ouro,
+                      }}
+                    />
+                  </label>
+                  {categorias.length > 1 && (
+                    <FiltroCategorias
+                      categorias={categorias}
+                      valor={categoria}
+                      onEscolher={setCategoria}
+                    />
+                  )}
                 </div>
+              </div>
+              {categoria && (
+                <button
+                  type="button"
+                  onClick={() => setCategoria(null)}
+                  className="flex h-9 items-center gap-1.5 self-start rounded-full px-3.5 text-[13px] font-bold shadow-sm"
+                  style={{ background: C.amarelo, color: C.escuro }}
+                  aria-label={`Tirar o filtro ${rotuloCategoria(categoria)}`}
+                >
+                  {rotuloCategoria(categoria)}
+                  <X className="size-4" strokeWidth={2.5} />
+                </button>
               )}
               {ofertasBusca > 0 && (
                 <div className="flex flex-col gap-2.5">
@@ -1236,6 +1232,96 @@ function CombosPorGrupo({
         })}
       </div>
     </section>
+  );
+}
+
+/** Botão de 3 pontinhos ao lado da busca: abre a lista de categorias para
+ *  filtrar os produtos (no lugar de mostrar todas as categorias na tela). */
+function FiltroCategorias({
+  categorias,
+  valor,
+  onEscolher,
+}: {
+  categorias: string[];
+  valor: string | null;
+  onEscolher: (c: string | null) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: PointerEvent) => {
+      if (!caixa.current?.contains(e.target as Node)) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAberto(false);
+    };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+
+  return (
+    <div ref={caixa} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="Filtrar por categoria"
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        onClick={() => setAberto((a) => !a)}
+        className="relative grid size-12 place-items-center rounded-full outline-none focus-visible:ring-2"
+        style={{
+          background: valor ? C.amarelo : C.cartao,
+          color: valor ? C.escuro : C.tinta,
+          ["--tw-ring-color" as string]: C.ouro,
+        }}
+      >
+        <MoreVertical className="size-6" strokeWidth={2.5} />
+      </button>
+      {aberto && (
+        <div
+          role="menu"
+          aria-label="Categorias"
+          className="absolute top-full right-0 z-40 mt-2 flex max-h-[60vh] w-60 flex-col overflow-y-auto rounded-2xl p-1.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.8)]"
+          style={{ background: C.papel, border: `1px solid ${C.linha}` }}
+        >
+          <p
+            className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.15em] uppercase"
+            style={{ color: C.suave }}
+          >
+            Categorias
+          </p>
+          {[null, ...categorias].map((c) => {
+            const ativo = valor === c;
+            return (
+              <button
+                key={c ?? "todas"}
+                type="button"
+                role="menuitemradio"
+                aria-checked={ativo}
+                onClick={() => {
+                  onEscolher(c);
+                  setAberto(false);
+                }}
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-left text-[15px] font-bold"
+                style={
+                  ativo
+                    ? { background: C.amarelo, color: C.escuro }
+                    : { color: C.tinta }
+                }
+              >
+                {c ? rotuloCategoria(c) : "Todas"}
+                {ativo && <Check className="size-4 shrink-0" strokeWidth={3} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
