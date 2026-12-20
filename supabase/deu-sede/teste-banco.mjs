@@ -2948,5 +2948,66 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await db.query("delete from deusede.rascunhos where chave = 'config:copao'");
 }
 
+// 0101: LIGAR E DESLIGAR CADA PRODUTO NO SITE DO CLIENTE
+{
+  console.log("\n101) SITE: LIGAR E DESLIGAR CADA PRODUTO (0101)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0101_site_produto_ligar.sql", dir), "utf8")); pass("0101 roda (de novo) sem erro"); } catch (e) { bad("0101", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const prods = (await db.query("select id, nome from deusede.produtos where ativo and preco_venda is not null order by nome limit 2")).rows;
+  const [alvo, outro] = prods;
+  const linhaAntes = await one("select produto_id, foto, info, mostrar_no_site from deusede.site_produtos where produto_id = $1", [alvo.id]);
+  await db.query("delete from deusede.site_produtos where produto_id = $1", [outro.id]);
+  const pmAntes = await one("select quantidade, preco, ativo from deusede.promocoes_produto where produto_id = $1", [alvo.id]);
+  const pm = await one("insert into deusede.promocoes_produto (produto_id, quantidade, preco, ativo) values ($1, 6, 60, true) on conflict (produto_id) do update set quantidade = 6, preco = 60, ativo = true returning id", [alvo.id]);
+  const cb = await one("insert into deusede.combos (nome, preco, ativo) values ('Combo Teste 0101', 30, true) returning id");
+  await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade) values ($1, $2, 1)", [cb.id, alvo.id]);
+  const site = async () => { await as(null); return (await db.query("select public.deusede_site_cliente() as r")).rows[0].r; };
+  const enviar = async (itens) => { await as(null); return db.query("select public.deusede_site_enviar_pedido($1::jsonb) as r", [JSON.stringify({ nome: "Cliente 0101", telefone: "93955550101", tipo: "retirada", forma_pagamento: "pix", itens })]).then((r) => r.rows[0].r, (e) => ({ erro: e.message })); };
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, mostrar_produtos: true, categorias_ocultas: [] });
+  await rpcOk("pedido pelo app ligado", "site_entrega_salvar", { ativo: false, pedido_app: true, pedido_whatsapp: true });
+  const l0 = await rpcOk("ADM lista os produtos do site", "site_produtos_listar", {});
+  l0?.length && l0.every((x) => x.mostrar === true) ? pass("padrão: todos ligados (com ou sem linha em site_produtos)") : bad("padrão", JSON.stringify(l0?.filter((x) => x.mostrar !== true)));
+  const s0 = await site();
+  s0.produtos.some((x) => x.id === alvo.id) && s0.produtos.some((x) => x.id === outro.id) && s0.promocoes.some((x) => x.id === pm.id) ? pass("antes: produto e promoção dele aparecem no site") : bad("antes", "");
+  await as(ADMIN);
+  await rpcOk("põe foto e informação", "site_produto_salvar", { produto_id: alvo.id, foto: "abc-123/foto.webp", info: "Gelada" });
+  await rpcErr("mostrar com valor estranho barrado", "site_produto_salvar", { produto_id: alvo.id, mostrar: "nao" }, /Valor inválido/);
+  await as(LEITOR);
+  await rpcErr("leitor não desliga produto", "site_produto_salvar", { produto_id: alvo.id, mostrar: false }, /administrador/);
+  await as(ADMIN);
+  const r1 = await rpcOk("ADM desliga o produto no site", "site_produto_salvar", { produto_id: alvo.id, mostrar: false });
+  r1?.mostrar === false && r1.foto === "abc-123/foto.webp" && r1.info === "Gelada" ? pass("desligar mantém foto e informação") : bad("desligar", JSON.stringify(r1));
+  const l1 = await rpcOk("lista de novo", "site_produtos_listar", {});
+  l1?.find((x) => x.produto_id === alvo.id)?.mostrar === false && l1.find((x) => x.produto_id === outro.id)?.mostrar === true ? pass("lista mostra desligado só o produto escolhido") : bad("lista", "");
+  const s1 = await site();
+  !s1.produtos.some((x) => x.id === alvo.id) && s1.produtos.some((x) => x.id === outro.id) ? pass("desligado some do site; os outros continuam") : bad("site com desligado", "");
+  !s1.promocoes.some((x) => x.id === pm.id) ? pass("promoção do produto desligado some do site") : bad("promoção continua", "");
+  s1.combos.some((x) => x.id === cb.id) ? pass("combos continuam como estão") : bad("combo sumiu", "");
+  const e1 = await enviar([{ produto_id: alvo.id, quantidade: 1 }]);
+  /não está mais disponível/.test(e1?.erro ?? "") ? pass("pedido com produto desligado barrado") : bad("pedido produto desligado", JSON.stringify(e1));
+  const e2 = await enviar([{ produto_id: pm.id, tipo: "promocao", quantidade: 1 }]);
+  /promoção do pedido acabou/.test(e2?.erro ?? "") ? pass("pedido com promoção do produto desligado barrado") : bad("pedido promoção desligada", JSON.stringify(e2));
+  const e3 = await enviar([{ produto_id: outro.id, quantidade: 1 }]);
+  e3?.numero ? pass("pedido com produto ligado continua entrando") : bad("pedido produto ligado", JSON.stringify(e3));
+  await as(ADMIN);
+  const r2 = await rpcOk("salvar só a informação", "site_produto_salvar", { produto_id: alvo.id, info: "Trincando" });
+  r2?.mostrar === false ? pass("salvar sem 'mostrar' não religa o produto") : bad("religou sozinho", JSON.stringify(r2));
+  const r3 = await rpcOk("ADM liga de novo", "site_produto_salvar", { produto_id: alvo.id, mostrar: true });
+  const s2 = await site();
+  r3?.mostrar === true && s2.produtos.some((x) => x.id === alvo.id) && s2.promocoes.some((x) => x.id === pm.id) ? pass("religado volta ao site com a promoção") : bad("religar", JSON.stringify(r3));
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+  await db.query("delete from deusede.site_pedidos where telefone = '93955550101'");
+  await db.query("delete from deusede.combo_itens where combo_id = $1", [cb.id]);
+  await db.query("delete from deusede.combos where id = $1", [cb.id]);
+  if (pmAntes) await db.query("update deusede.promocoes_produto set quantidade = $2, preco = $3, ativo = $4 where id = $1", [pm.id, pmAntes.quantidade, pmAntes.preco, pmAntes.ativo]);
+  else await db.query("delete from deusede.promocoes_produto where id = $1", [pm.id]);
+  if (linhaAntes) await db.query("update deusede.site_produtos set foto = $2, info = $3, mostrar_no_site = $4 where produto_id = $1", [alvo.id, linhaAntes.foto, linhaAntes.info, linhaAntes.mostrar_no_site]);
+  else await db.query("delete from deusede.site_produtos where produto_id = $1", [alvo.id]);
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
