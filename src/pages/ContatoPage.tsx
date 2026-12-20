@@ -41,6 +41,7 @@ import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import {
   AcompanharPedido,
+  AvisoForaDoHorario,
   BarraPedido,
   BotaoAdicionar,
   BotaoCarrinho,
@@ -694,6 +695,7 @@ function Site({
             />
           </div>
         )}
+        <AvisoForaDoHorario info={info} carrinho={carrinho} />
         {zap && carrinho.itens.length === 0 && (
           <div
             className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]"

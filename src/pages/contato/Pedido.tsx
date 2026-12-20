@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, Bike, Check, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, ShoppingCart, Store, Trash2, X } from "lucide-react";
+import { Banknote, Bike, Check, Clock, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, ShoppingCart, Store, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
@@ -22,6 +22,7 @@ import {
   type ItemPedidoSite,
   type StatusPedidoSite,
 } from "@/modules/deu-sede/domain/entrega";
+import { aceitaPedidoAgora, MENSAGEM_ATENDENTE, TEXTO_HORARIO_PEDIDOS } from "@/modules/deu-sede/domain/horarioPedidos";
 import { C } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 
@@ -82,6 +83,41 @@ export function BotaoCarrinho({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbr
         </span>
       )}
     </button>
+  );
+}
+
+// ---------- aviso de fora do horário de pedidos (18h às 23h)
+export function AvisoForaDoHorario({ info, carrinho }: { info: InfoSite; carrinho: Carrinho }) {
+  if (!carrinho.avisoHorario) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-fora-horario" className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" style={{ background: "rgba(0,0,0,0.6)", colorScheme: "light" }} onClick={carrinho.fecharAvisoHorario}>
+      <div className="w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl" style={{ background: C.papel, color: C.tinta }} onClick={(e) => e.stopPropagation()}>
+        <AvisoHorarioTexto info={info} />
+        <button type="button" onClick={carrinho.fecharAvisoHorario} className="mt-2 h-12 w-full rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
+          Entendi
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AvisoHorarioTexto({ info }: { info: InfoSite }) {
+  const atendente = linkWhatsapp(info.whatsapp, MENSAGEM_ATENDENTE);
+  return (
+    <>
+      <span className="mx-auto flex size-16 items-center justify-center rounded-full" style={{ background: C.escuro, color: C.amarelo }}>
+        <Clock className="size-8" strokeWidth={2.5} />
+      </span>
+      <h2 id="titulo-fora-horario" className="mt-3 text-xl font-black">Fora do horário de entrega</h2>
+      <p className="mt-2 text-[15px]" style={{ color: C.suave }}>
+        Você pode ver as bebidas à vontade, mas os pedidos e as entregas são só <strong style={{ color: C.tinta }}>{TEXTO_HORARIO_PEDIDOS}</strong>.
+      </p>
+      {atendente && (
+        <a href={atendente} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#1faa59", color: "#fff" }}>
+          <IconeWhatsapp className="size-5" /> Falar com atendente
+        </a>
+      )}
+    </>
   );
 }
 
@@ -242,6 +278,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
   // UM botão só: guarda o pedido no app (com número, cai na aba "Site" do
   // PDV) e abre o WhatsApp da loja com a mensagem padronizada.
   async function fazerPedido() {
+    if (!aceitaPedidoAgora()) return setErro(`Os pedidos são aceitos só ${TEXTO_HORARIO_PEDIDOS}.`);
     const problema = conferir();
     if (problema) return setErro(problema);
     setErro(null);
@@ -457,6 +494,11 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                     {erro}
                   </p>
                 )}
+                {!aceitaPedidoAgora() ? (
+                  <div className="text-center">
+                    <AvisoHorarioTexto info={info} />
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={() => void fazerPedido()}
@@ -467,6 +509,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
                   {enviando ? <LoaderCircle className="size-5 animate-spin" /> : <IconeWhatsapp className="size-6" />}
                   {enviando ? "Registrando o pedido…" : "Fazer pedido no WhatsApp"}
                 </button>
+                )}
               </footer>
             )}
           </>
