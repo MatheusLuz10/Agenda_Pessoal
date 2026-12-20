@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { aceitaPedidoAgora } from "@/modules/deu-sede/domain/horarioPedidos";
 import { chaveItem, ENTREGA_PADRAO, lerConfigEntrega, somarItem, type ConfigEntregaSite, type ItemPedidoSite } from "@/modules/deu-sede/domain/entrega";
 
 // PEDIDO E ENTREGA PELO SITE (0091). O carrinho e os dados do cliente
@@ -32,10 +33,16 @@ export function useCarrinho() {
     return Array.isArray(v) ? v.filter((i) => i && i.produto_id && i.quantidade > 0) : [];
   });
   useEffect(() => guardar(CHAVE_CARRINHO, itens.length ? itens : null), [itens]);
-  const somar = useCallback((item: ItemPedidoSite, delta: number) => setItens((c) => somarItem(c, item, delta)), []);
+  // fora do horário de pedidos (18h às 23h) não entra nada novo: abre o aviso
+  const [avisoHorario, setAvisoHorario] = useState(false);
+  const somar = useCallback((item: ItemPedidoSite, delta: number) => {
+    if (delta > 0 && !aceitaPedidoAgora()) return setAvisoHorario(true);
+    setItens((c) => somarItem(c, item, delta));
+  }, []);
+  const fecharAvisoHorario = useCallback(() => setAvisoHorario(false), []);
   const limpar = useCallback(() => setItens([]), []);
   const qtdDe = useCallback((item: Pick<ItemPedidoSite, "produto_id" | "embalagem">) => itens.find((x) => chaveItem(x) === chaveItem(item))?.quantidade ?? 0, [itens]);
-  return { itens, somar, limpar, qtdDe };
+  return { itens, somar, limpar, qtdDe, avisoHorario, fecharAvisoHorario };
 }
 export type Carrinho = ReturnType<typeof useCarrinho>;
 
