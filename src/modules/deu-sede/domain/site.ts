@@ -153,6 +153,18 @@ export function foraDoSite(p: Pick<ProdutoSite, "categoria">): boolean {
 }
 
 /**
+ * Promoções que o site do cliente não mostra (pedido do dono em 20/12: as de
+ * chiclete ficam fora da seção de promoções). Continuam valendo no PDV.
+ */
+const PROMOCOES_FORA_DO_SITE = ["chiclete"];
+
+/** true quando a promoção é de chiclete e não aparece no site do cliente. */
+export function promocaoForaDoSite(p: Pick<PromocaoSite, "nome">): boolean {
+  const n = (p.nome ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return PROMOCOES_FORA_DO_SITE.some((t) => n.includes(t));
+}
+
+/**
  * Agrupa os produtos por categoria (na ordem que vieram do banco) e filtra pela busca.
  * Produto sem estoque NÃO aparece, e a categoria que fica sem nenhum some também
  * (pedido do dono: nada de "em falta" ou "em reposição" no site).
