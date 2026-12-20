@@ -25,6 +25,36 @@ export interface Comanda {
   aberta_em: string;
   total: number;
   itens: ItemComanda[];
+  /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
+  pago?: number;
+  pagamentos?: PagamentoComanda[];
+}
+
+/** PAGAR POR VALOR (0103): "toma R$ 50 por conta" */
+export interface PagamentoComanda {
+  id: string;
+  forma: "dinheiro" | "pix" | "debito" | "credito" | "outro";
+  valor: number;
+  feito_por: string | null;
+  feito_em: string;
+}
+
+export type ParteDoPagamento = { forma: PagamentoComanda["forma"]; valor: number };
+
+/**
+ * Venda que fecha a comanda com valor já pago (0103): o pagamento da venda é
+ * o que já foi pago na comanda + o que se cobra agora. Partes sem valor saem.
+ */
+export function juntarPagamentos(jaPago: ParteDoPagamento[], agora: ParteDoPagamento[]): ParteDoPagamento[] {
+  return [...jaPago, ...agora]
+    .map((x) => ({ forma: x.forma, valor: Math.round(Number(x.valor) * 100) / 100 }))
+    .filter((x) => x.valor > 0);
+}
+
+/** quanto já foi pago por valor nesta comanda */
+export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
+  const soma = (c.pagamentos ?? []).reduce((s, g) => s + Number(g.valor), 0);
+  return Math.round((c.pagamentos ? soma : Number(c.pago ?? 0)) * 100) / 100;
 }
 
 export interface ListaComandas {

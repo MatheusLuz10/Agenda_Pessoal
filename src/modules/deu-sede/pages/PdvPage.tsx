@@ -13,6 +13,8 @@ import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import type { FormaPagamento, PartePagamento, ProdutoPdv, ResumoVendas, Venda, VendaResumo } from "@/modules/deu-sede/data/tipos";
+// pagar parte da comanda por valor (0103)
+import { juntarPagamentos, pagoComanda } from "@/modules/deu-sede/domain/comandas";
 import { contaPartes, FORMAS_PAGAMENTO, precoBaseItem, precoItem, precoTabela, ROTULO_FORMA, soCarteira, subtotalItem, totaisCarrinho, unidadesDoItem, descontoAutomatico, descreverRegra, aplicarPromocoes, linhasPromocaoCarrinho, descreverPromocao, type ItemCarrinho, type RegraDesconto, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
 import { apagarVendaAberta, guardarVendaAberta, lerVendaAberta, type VendaAberta } from "@/modules/deu-sede/domain/vendaAberta";
@@ -66,7 +68,13 @@ export function PdvPage() {
       entrega: false,
       frete: "",
       semAutomatico: false,
-      comanda: { id: c.id, rotulo: rotuloComanda(c), ...(parte ? { parte: parte.parte } : {}) },
+      comanda: {
+        id: c.id,
+        rotulo: rotuloComanda(c),
+        ...(parte ? { parte: parte.parte } : {}),
+        // pago por valor (0103): vai junto no pagamento da venda que fecha a comanda
+        ...(!parte && pagoComanda(c) > 0 ? { pago: (c.pagamentos ?? []).map((g) => ({ forma: g.forma, valor: Number(g.valor) })) } : {}),
+      },
     });
     setAba("vender");
   }
@@ -314,17 +322,21 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const t = totaisCarrinho(carrinho, valorPromos + descontoManual + (auto?.valor ?? 0), forma, lerDecimal(recebido));
   const descontoPromos = Math.min(valorPromos, t.desconto);
   const descontoAuto = auto ? Math.min(auto.valor, t.desconto - descontoPromos) : 0;
-  const cp = contaPartes(t.total, partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) })));
+  // pago por valor na comanda (0103): já recebido; agora se cobra só o que falta
+  const jaPago = comanda && !comanda.parte ? (comanda.pago ?? []) : [];
+  const valorJaPago = Math.round(jaPago.reduce((s, x) => s + Number(x.valor), 0) * 100) / 100;
+  const totalAgora = Math.max(0, Math.round((t.total - valorJaPago) * 100) / 100);
+  const cp = contaPartes(totalAgora, partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) })));
   // no pagamento dividido o dinheiro já vai na parte dele (sem "valor recebido" nem troco)
   const valorFrete = entrega ? Math.max(0, Math.round((lerDecimal(frete) ?? 0) * 100) / 100) : 0;
   // o cliente paga produtos + frete (o troco considera os dois)
   // taxa da maquininha (débito/crédito): o cliente paga a mais ou a loja absorve
   const pctTaxa = pctDaForma(taxas, forma, dividir);
-  const taxa = valorTaxa(Math.round((t.total + valorFrete) * 100) / 100, pctTaxa);
+  const taxa = valorTaxa(Math.round((totalAgora + valorFrete) * 100) / 100, pctTaxa);
   const quemPagaTaxa = trocaQuemPaga[forma] ?? padraoDaForma(taxas, forma);
   const setQuemPagaTaxa = (v: "cliente" | "loja") => setTrocaQuemPaga((x) => ({ ...x, [forma]: v }));
   const taxaDoCliente = quemPagaTaxa === "cliente" ? taxa : 0;
-  const aCobrar = Math.round((t.total + valorFrete + taxaDoCliente) * 100) / 100;
+  const aCobrar = Math.round((totalAgora + valorFrete + taxaDoCliente) * 100) / 100;
   const recebidoNum = lerDecimal(recebido);
   const troco = dividir || forma !== "dinheiro" || recebidoNum === null || recebidoNum < aCobrar ? null : Math.round((recebidoNum - aCobrar) * 100) / 100;
   function ligarDividir() {
@@ -364,21 +376,39 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     if (t.semPreco.length) return setErro(`Sem preço de venda: ${t.semPreco.map((i) => i.produto.nome).join(", ")}. Cadastre o preço ou digite no item.`);
     // sem estoque não trava: a venda sai e o estoque fica negativo
     const rec = lerDecimal(recebido);
-    if (dividir) {
+    if (valorJaPago > t.total + 0.005)
+      return setErro(`Já pagaram ${moeda(valorJaPago)} nesta comanda, mais que o total da venda (${moeda(t.total)}). Tire o desconto ou desfaça um pagamento na comanda.`);
+    if (valorJaPago > 0 && totalAgora <= 0.005) {
+      // tudo já foi pago por valor: nada a cobrar agora
+    } else if (dividir) {
       const valores = partes.map((x) => lerDecimal(x.valor));
       if (partes.length < 2 || valores.some((v) => v === null || Number.isNaN(v) || v <= 0)) return setErro("Pagamento dividido: informe o valor de cada parte (ou tire a parte vazia).");
       if (Math.abs(cp.falta) > 0.005) return setErro(cp.falta > 0 ? `Falta ${moeda(cp.falta)} nas partes do pagamento.` : `As partes passam do total em ${moeda(-cp.falta)}.`);
     } else if (forma === "dinheiro" && rec !== null && rec < aCobrar) return setErro(valorFrete > 0 ? "Valor recebido menor que o total com o frete." : "Valor recebido menor que o total.");
     if (entrega && frete.trim() && (lerDecimal(frete) === null || Number.isNaN(lerDecimal(frete)) || (lerDecimal(frete) ?? 0) < 0)) return setErro("Taxa de entrega inválida.");
-    const pagamentos = dividir ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 })) : null;
+    const pagamentos =
+      valorJaPago > 0
+        ? juntarPagamentos(
+            jaPago,
+            totalAgora <= 0.005
+              ? []
+              : dividir
+                ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 }))
+                : [{ forma: forma === "misto" ? "dinheiro" : forma, valor: Math.round((totalAgora + taxaDoCliente) * 100) / 100 }],
+          )
+        : dividir
+          ? partes.map((x) => ({ forma: x.forma, valor: lerDecimal(x.valor) ?? 0 }))
+          : null;
+    // o dinheiro já pago na comanda entra no "recebido" (o troco é só do que se cobra agora)
+    const dinheiroJaPago = jaPago.filter((x) => x.forma === "dinheiro").reduce((s, x) => s + Number(x.valor), 0);
     setFinalizando(true);
     setErro(null);
     try {
       const venda = await executar<Venda>("registrar_venda", {
         chave_idempotencia: chave,
-        forma_pagamento: dividir ? "misto" : forma,
+        forma_pagamento: pagamentos ? "misto" : forma,
         pagamentos: pagamentos ?? undefined,
-        valor_recebido: !dividir && forma === "dinheiro" ? rec : null,
+        valor_recebido: !dividir && forma === "dinheiro" && rec !== null ? (valorJaPago > 0 ? (totalAgora > 0.005 ? Math.round((rec + dinheiroJaPago) * 100) / 100 : null) : rec) : null,
         desconto: t.desconto,
         taxa_entrega: valorFrete,
         cliente,
@@ -530,6 +560,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                 ) : (
                   <>
                     Recebendo a comanda <strong>{comanda.rotulo}</strong>. Ela fecha quando a venda for concluída.
+                    {valorJaPago > 0 && <> Já pagaram <strong>{moeda(valorJaPago)}</strong> por valor: vai junto no pagamento.</>}
                   </>
                 )}
               </span>
@@ -981,6 +1012,17 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   )}
                   {t.desconto - descontoAuto - descontoPromos > 0.005 && <div className="flex justify-between"><dt>Desconto</dt><dd className="tabular-nums">− {moeda(t.desconto - descontoAuto - descontoPromos)}</dd></div>}
                   <div className={cn("flex items-baseline justify-between font-bold text-verde", valorFrete > 0 ? "text-lg baixa:text-base" : "text-2xl sm:text-3xl baixa:text-xl")}><dt>{valorFrete > 0 ? "Total dos produtos" : "Total"}</dt><dd className="tabular-nums">{moeda(t.total)}</dd></div>
+                  {valorJaPago > 0 && (
+                    <>
+                      <div className="flex justify-between gap-2 text-sm text-sucesso">
+                        <dt className="min-w-0 truncate">Já pago na comanda ({[...new Set(jaPago.map((x) => ROTULO_FORMA[x.forma]))].join(" + ")})</dt>
+                        <dd className="shrink-0 tabular-nums">− {moeda(valorJaPago)}</dd>
+                      </div>
+                      {valorFrete === 0 && !(taxa > 0 && quemPagaTaxa === "cliente") && (
+                        <div className="flex items-baseline justify-between gap-2 text-2xl font-bold whitespace-nowrap text-verde sm:text-3xl lg:text-2xl xl:text-3xl baixa:text-xl"><dt>Falta cobrar</dt><dd className="tabular-nums">{moeda(aCobrar)}</dd></div>
+                      )}
+                    </>
+                  )}
                   {taxa > 0 && (
                     <div className="flex justify-between text-sm text-marrom">
                       <dt>{quemPagaTaxa === "cliente" ? `Taxa do cartão (${numero(pctTaxa, 2)}%)` : `Taxa do cartão paga pela loja (sai do ganho)`}</dt>

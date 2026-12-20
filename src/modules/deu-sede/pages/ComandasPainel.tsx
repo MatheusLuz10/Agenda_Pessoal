@@ -6,15 +6,15 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, linhasPromocaoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
-import { dataHoraBR, moeda, numero } from "@/modules/deu-sede/domain/formatos";
+import { agruparItensComanda, linhasPromocaoComanda, pagoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
+import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
-import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
+import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, ROTULO_FORMA, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 
 // Promoção por produto (0083): o total da comanda já mostra o desconto
 // ("3 Brahma por R$ 10"). Os itens ficam como foram lançados; o desconto
@@ -30,7 +30,10 @@ function usePromocoes() {
     calcular(c: Comanda) {
       const aplicadas = lista.length && prods.length ? aplicarPromocoes(linhasPromocaoComanda(c, prods), lista) : [];
       const desconto = Math.min(Number(c.total), Math.round(aplicadas.reduce((s, x) => s + x.valor, 0) * 100) / 100);
-      return { aplicadas, desconto, total: Math.round((Number(c.total) - desconto) * 100) / 100 };
+      const total = Math.round((Number(c.total) - desconto) * 100) / 100;
+      // pago por valor (0103): o que falta receber
+      const pago = pagoComanda(c);
+      return { aplicadas, desconto, total, pago, falta: Math.max(0, Math.round((total - pago) * 100) / 100) };
     },
   };
 }
@@ -99,7 +102,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
                     )}
                   >
                     <span className="text-lg font-black">Mesa {m}</span>
-                    <span className="text-xs font-medium">{c ? moeda(promo.calcular(c).total) : "livre"}</span>
+                    <span className="text-xs font-medium">{c ? (promo.calcular(c).pago > 0 ? `falta ${moeda(promo.calcular(c).falta)}` : moeda(promo.calcular(c).total)) : "livre"}</span>
                     {/* nome grande quebra em até 2 linhas e corta com "…", sem passar para a mesa do lado */}
                     {c && c.nome && (
                       <span className="line-clamp-2 w-full text-xs leading-tight break-words" title={c.nome}>
@@ -108,7 +111,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
                     )}
                   </button>
                   {/* passar o mouse mostra os itens da mesa sem abrir a comanda (só em aparelho com mouse) */}
-                  {c && <ItensDaMesa comanda={c} total={promo.calcular(c).total} />}
+                  {c && <ItensDaMesa comanda={c} total={promo.calcular(c).total} pago={promo.calcular(c).pago} />}
                 </div>
               );
             })}
@@ -144,7 +147,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
                         {c.itens.length} {c.itens.length === 1 ? "item" : "itens"} · desde {dataHoraBR(c.aberta_em).slice(-5)}
                       </span>
                     </span>
-                    <span className="font-bold text-verde tabular-nums">{moeda(promo.calcular(c).total)}</span>
+                    <span className="font-bold text-verde tabular-nums">{promo.calcular(c).pago > 0 ? `falta ${moeda(promo.calcular(c).falta)}` : moeda(promo.calcular(c).total)}</span>
                   </button>
                 </li>
               ))}
@@ -157,7 +160,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
 }
 
 // Resumo que aparece ao passar o mouse na mesa ocupada: os itens e o total.
-function ItensDaMesa({ comanda: c, total }: { comanda: Comanda; total: number }) {
+function ItensDaMesa({ comanda: c, total, pago }: { comanda: Comanda; total: number; pago: number }) {
   const grupos = agruparItensComanda(c.itens);
   return (
     <div
@@ -183,6 +186,18 @@ function ItensDaMesa({ comanda: c, total }: { comanda: Comanda; total: number })
         <span>Total</span>
         <span className="tabular-nums">{moeda(total)}</span>
       </div>
+      {pago > 0 && (
+        <>
+          <div className="flex justify-between text-xs text-sucesso">
+            <span>Já pago</span>
+            <span className="tabular-nums">− {moeda(pago)}</span>
+          </div>
+          <div className="flex justify-between text-sm font-bold text-verde">
+            <span>Falta</span>
+            <span className="tabular-nums">{moeda(Math.max(0, total - pago))}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -254,7 +269,23 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
     if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
     void lancar([{ produto_id: p.produto_id, unidade_venda: "unidade", quantidade, preco_unitario: preco }]);
   }
+  async function desfazerPagamento(g: PagamentoComanda) {
+    setErro(null);
+    if (!(await confirmarComSenha(`Desfazer o pagamento de ${moeda(g.valor)} (${ROTULO_FORMA[g.forma]}) da comanda`))) return;
+    try {
+      await executar("comanda_desfazer_pagamento", { id: g.id, quem: operador?.nome, motivo: "Desfeito na comanda" });
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
   async function remover(id: string, nome: string) {
+    // pago por valor (0103): o que sobra na comanda não pode ficar menor que o já pago
+    if (contas.pago > 0) {
+      const restantes = c.itens.filter((i) => i.id !== id);
+      const tirado = c.itens.filter((i) => i.id === id).reduce((s, i) => s + Number(i.quantidade) * Number(i.preco_unitario), 0);
+      const sobra = promo.calcular({ ...c, itens: restantes, total: Math.round((Number(c.total) - tirado) * 100) / 100 }).total;
+      if (sobra < contas.pago - 0.005) return setErro(`Já pagaram ${moeda(contas.pago)} por valor nesta comanda. Sem "${nome}", a comanda fica em ${moeda(sobra)}. Desfaça um pagamento antes de tirar.`);
+    }
     if (!(await confirmarComSenha(`Tirar "${nome}" da comanda`))) return;
     try {
       await executar("comanda_remover_item", { item_id: id });
@@ -331,6 +362,30 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
             <span className="font-semibold text-verde">Total da comanda</span>
             <span className="text-3xl font-black text-verde tabular-nums">{moeda(contas.total)}</span>
           </div>
+          {/* pago por valor (0103): fica na comanda até ela ser recebida no PDV */}
+          {contas.pago > 0 && (
+            <div className="grid gap-1 border-t border-linha px-4 py-3">
+              <p className="text-sm font-semibold text-verde">Já pago por valor</p>
+              <ul className="grid gap-1 text-sm">
+                {(c.pagamentos ?? []).map((g) => (
+                  <li key={g.id} className="flex items-center justify-between gap-2 text-sucesso">
+                    <span className="min-w-0">
+                      {ROTULO_FORMA[g.forma]} · {dataHoraBR(g.feito_em).slice(-5)}
+                      {g.feito_por ? ` · ${g.feito_por}` : ""}{" "}
+                      <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => void desfazerPagamento(g)}>
+                        desfazer
+                      </button>
+                    </span>
+                    <span className="shrink-0 tabular-nums">− {moeda(g.valor)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-baseline justify-between pt-1">
+                <span className="font-semibold text-verde">Falta</span>
+                <span className="text-3xl font-black text-verde tabular-nums">{moeda(contas.falta)}</span>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
@@ -346,15 +401,24 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
             />
           </div>
           <Button size="lg" disabled={c.itens.length === 0} onClick={() => aoReceber()}>
-            <Receipt className="size-5" /> Fechar e receber · {moeda(contas.total)}
+            <Receipt className="size-5" /> Fechar e receber · {moeda(contas.falta)}
           </Button>
-          <p className="text-xs text-texto-suave">Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.</p>
+          <p className="text-xs text-texto-suave">
+            Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.
+            {contas.pago > 0 ? ` O que já foi pago por valor (${moeda(contas.pago)}) vai junto e não é cobrado de novo.` : ""}
+          </p>
           {/* mesa que divide: cada um paga o seu e vai embora */}
           <Button size="lg" variant="contorno" disabled={c.itens.length === 0} onClick={() => setParte(true)}>
             <HandCoins className="size-5" /> Receber parte
           </Button>
-          <p className="text-xs text-texto-suave">Escolha os itens que vão ser pagos agora. Eles vão para o PDV (todas as opções da venda) e, ao concluir, saem da comanda. O resto continua na mesa.</p>
-          <Button variant="fantasma" onClick={async () => (await confirmarComSenha(`Cancelar a comanda ${rotuloComanda(c)}`)) && setCancelando(true)}>
+          <p className="text-xs text-texto-suave">Escolha os produtos que vão ser pagos agora ou digite um valor. O resto continua na mesa.</p>
+          <Button
+            variant="fantasma"
+            onClick={async () => {
+              if (contas.pago > 0) return setErro(`Esta comanda tem ${moeda(contas.pago)} pagos por valor. Desfaça os pagamentos antes de cancelar.`);
+              if (await confirmarComSenha(`Cancelar a comanda ${rotuloComanda(c)}`)) setCancelando(true);
+            }}
+          >
             <Ban className="size-4" /> Cancelar comanda
           </Button>
         </section>
@@ -374,7 +438,18 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber }: { comanda: Comanda; 
           aoVoltar();
         }}
       />
-      {parte && <ReceberParte comanda={c} aoFechar={() => setParte(false)} aoReceber={(p) => { setParte(false); aoReceber(p); }} />}
+      {parte && (
+        <ReceberParte
+          comanda={c}
+          calcular={promo.calcular}
+          quem={operador?.nome}
+          aoFechar={() => setParte(false)}
+          aoReceber={(p) => {
+            setParte(false);
+            aoReceber(p);
+          }}
+        />
+      )}
       {outro && <ItemOutroDialogo comCusto={false} textoBotao="Lançar na comanda" aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
     </div>
   );
@@ -441,55 +516,186 @@ function NomeComanda({ comanda: c }: { comanda: Comanda }) {
 }
 
 // RECEBER PARTE (0088): escolhe quantos de cada item serão pagos agora.
-function ReceberParte({ comanda: c, aoFechar, aoReceber }: { comanda: Comanda; aoFechar: () => void; aoReceber: (p: Parte) => void }) {
+// POR VALOR (0103): ou digita um valor ("toma R$ 50 por conta"), com a forma.
+type Calcular = (c: Comanda) => { total: number; pago: number; falta: number };
+const FORMAS_VALOR: PagamentoComanda["forma"][] = ["dinheiro", "pix", "debito", "credito"];
+
+function ReceberParte({ comanda: c, calcular, quem, aoFechar, aoReceber }: { comanda: Comanda; calcular: Calcular; quem?: string; aoFechar: () => void; aoReceber: (p?: Parte) => void }) {
   const grupos = useMemo(() => agruparItensComanda(c.itens), [c.itens]);
+  const [modo, setModo] = useState<"produto" | "valor">("produto");
   const [qtd, setQtd] = useState<Map<string, number>>(new Map());
   const mudar = (chave: string, n: number, max: number) =>
     setQtd((m) => new Map(m).set(chave, Math.max(0, Math.min(max, n))));
   const total = grupos.reduce((s, g) => s + (qtd.get(g.chave) ?? 0) * Number(g.item.preco_unitario), 0);
   const algum = [...qtd.values()].some((n) => n > 0);
+  const contas = calcular(c);
+  // por produto com valor já pago: escolher tudo é fechar a comanda (o pago vai junto);
+  // e o que sobra na mesa não pode ficar menor que o já pago
+  const todos = grupos.every((g) => (qtd.get(g.chave) ?? 0) >= g.quantidade);
+  const separada = algum ? separarParte(c, qtd) : null;
+  const sobra = separada && !todos ? restoDaComanda(c, separada, calcular) : null;
+  const sobraPequena = contas.pago > 0 && sobra !== null && sobra < contas.pago - 0.005;
+
+  // por valor
+  const [valor, setValor] = useState("");
+  const [forma, setForma] = useState<PagamentoComanda["forma"]>("dinheiro");
+  const [recebido, setRecebido] = useState("");
+  const [chave] = useState(() => crypto.randomUUID());
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const valorNum = lerDecimal(valor);
+  const recebidoNum = lerDecimal(recebido);
+  const troco = forma === "dinheiro" && valorNum && recebidoNum !== null && recebidoNum >= valorNum ? Math.round((recebidoNum - valorNum) * 100) / 100 : null;
+  async function pagarValor() {
+    setErro(null);
+    if (!valorNum || valorNum <= 0) return setErro("Digite o valor pago.");
+    if (valorNum > contas.falta + 0.005) return setErro(`O valor passa do que falta na comanda (${moeda(contas.falta)}).`);
+    if (forma === "dinheiro" && recebidoNum !== null && recebidoNum < valorNum) return setErro("O recebido em dinheiro é menor que o valor.");
+    setSalvando(true);
+    try {
+      await executar("comanda_pagar_valor", { comanda_id: c.id, forma, valor: valorNum, quem, chave_idempotencia: chave });
+      aoFechar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   return (
     <Dialogo
       aberto
-      titulo="Receber parte da comanda"
+      titulo="Pagar uma parte da comanda"
       aoFechar={aoFechar}
       rodape={
         <>
           <Button variant="fantasma" onClick={aoFechar}>
             Voltar
           </Button>
-          <Button disabled={!algum} onClick={() => aoReceber(separarParte(c, qtd))}>
-            <Receipt className="size-4" /> Receber · {moeda(total)}
-          </Button>
+          {modo === "produto" ? (
+            <Button disabled={!algum || sobraPequena} onClick={() => (contas.pago > 0 && todos ? aoReceber() : aoReceber(separarParte(c, qtd)))}>
+              <Receipt className="size-4" /> Receber · {moeda(contas.pago > 0 && todos ? contas.falta : total)}
+            </Button>
+          ) : (
+            <Button data-principal disabled={salvando || !valorNum} onClick={() => void pagarValor()}>
+              <HandCoins className="size-4" /> {salvando ? "Registrando…" : `Registrar pagamento · ${moeda(valorNum ?? 0)}`}
+            </Button>
+          )}
         </>
       }
     >
-      <p className="mb-3 text-sm text-texto-suave">Toque no + para escolher o que vai ser pago agora.</p>
-      <ul className="divide-y divide-linha">
-        {grupos.map((g) => {
-          const n = qtd.get(g.chave) ?? 0;
-          return (
-            <li key={g.chave} className={cn("flex items-center gap-2 py-2", n > 0 && "bg-sucesso/5")}>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold break-words text-verde">{g.item.descricao}</span>
-                <span className="text-xs text-texto-suave">
-                  {numero(g.quantidade)} na comanda · {moeda(g.item.preco_unitario)} cada
-                </span>
-              </span>
-              <button type="button" aria-label={`Menos ${g.item.descricao}`} disabled={n === 0} onClick={() => mudar(g.chave, n - 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
-                <Minus className="size-4" />
+      {/* escolha: pagar escolhendo os produtos ou digitando um valor */}
+      <div role="radiogroup" aria-label="Como vai pagar" className="mb-3 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["produto", "Escolher produtos"],
+            ["valor", "Digitar um valor"],
+          ] as const
+        ).map(([m, rotulo]) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={modo === m}
+            onClick={() => (setModo(m), setErro(null))}
+            className={cn("min-h-11 rounded-xl border px-3 text-sm font-semibold", modo === m ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {contas.pago > 0 && (
+        <p className="mb-3 text-sm text-verde">
+          Total {moeda(contas.total)} · já pago {moeda(contas.pago)} · <strong>falta {moeda(contas.falta)}</strong>
+        </p>
+      )}
+
+      {modo === "produto" ? (
+        <>
+          <p className="mb-3 text-sm text-texto-suave">Toque no + para escolher o que vai ser pago agora. Vai para o PDV e, ao concluir, sai da comanda.</p>
+          <ul className="divide-y divide-linha">
+            {grupos.map((g) => {
+              const n = qtd.get(g.chave) ?? 0;
+              return (
+                <li key={g.chave} className={cn("flex items-center gap-2 py-2", n > 0 && "bg-sucesso/5")}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold break-words text-verde">{g.item.descricao}</span>
+                    <span className="text-xs text-texto-suave">
+                      {numero(g.quantidade)} na comanda · {moeda(g.item.preco_unitario)} cada
+                    </span>
+                  </span>
+                  <button type="button" aria-label={`Menos ${g.item.descricao}`} disabled={n === 0} onClick={() => mudar(g.chave, n - 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
+                    <Minus className="size-4" />
+                  </button>
+                  <span className="w-8 text-center text-lg font-bold tabular-nums">{numero(n)}</span>
+                  <button type="button" aria-label={`Mais ${g.item.descricao}`} disabled={n >= g.quantidade} onClick={() => mudar(g.chave, n + 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
+                    <Plus className="size-4" />
+                  </button>
+                  <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => mudar(g.chave, g.quantidade, g.quantidade)}>
+                    Todos
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {contas.pago > 0 && todos && <Aviso className="mt-3">Escolheu tudo: a comanda fecha no PDV e o que já foi pago por valor vai junto.</Aviso>}
+          {sobraPequena && sobra !== null && (
+            <Aviso tom="erro" className="mt-3">
+              Já pagaram {moeda(contas.pago)} por valor. Com esses produtos, o que sobra na mesa ({moeda(sobra)}) fica menor que isso. Escolha menos produtos ou escolha todos.
+            </Aviso>
+          )}
+        </>
+      ) : (
+        <div className="grid gap-3">
+          <Campo rotulo="Valor pago agora">
+            {(id) => (
+              <div className="flex items-center gap-2">
+                <Input id={id} autoFocus inputMode="decimal" placeholder="R$" value={valor} onChange={(e) => setValor(e.target.value)} className="min-w-0 flex-1" />
+                <button type="button" className="shrink-0 text-sm font-medium text-marrom underline" onClick={() => setValor(paraCampo(contas.falta, 2))}>
+                  Tudo que falta ({moeda(contas.falta)})
+                </button>
+              </div>
+            )}
+          </Campo>
+          <div role="radiogroup" aria-label="Forma de pagamento" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {FORMAS_VALOR.map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={forma === f}
+                onClick={() => setForma(f)}
+                className={cn("min-h-10 rounded-xl border px-2 text-sm font-semibold", forma === f ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+              >
+                {ROTULO_FORMA[f]}
               </button>
-              <span className="w-8 text-center text-lg font-bold tabular-nums">{numero(n)}</span>
-              <button type="button" aria-label={`Mais ${g.item.descricao}`} disabled={n >= g.quantidade} onClick={() => mudar(g.chave, n + 1, g.quantidade)} className="flex size-10 items-center justify-center rounded-lg border border-linha disabled:opacity-40">
-                <Plus className="size-4" />
-              </button>
-              <button type="button" className="text-xs font-medium text-marrom underline" onClick={() => mudar(g.chave, g.quantidade, g.quantidade)}>
-                Todos
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+            ))}
+          </div>
+          {forma === "dinheiro" && (
+            <Campo rotulo="Recebido em dinheiro (para o troco)">
+              {(id) => <Input id={id} inputMode="decimal" placeholder="Opcional" value={recebido} onChange={(e) => setRecebido(e.target.value)} />}
+            </Campo>
+          )}
+          {troco !== null && <p className="text-lg font-semibold text-sucesso">Troco {moeda(troco)}</p>}
+          {valorNum !== null && valorNum > 0 && valorNum <= contas.falta + 0.005 && (
+            <p className="text-sm text-verde">
+              Depois deste pagamento, falta <strong>{moeda(Math.max(0, contas.falta - valorNum))}</strong> na comanda.
+            </p>
+          )}
+          <p className="text-xs text-texto-suave">O valor fica anotado na comanda. Ao fechar a comanda no PDV, a venda sai com todos os itens e esse valor já entra no pagamento, sem cobrar de novo.</p>
+          {erro && <Aviso tom="erro">{erro}</Aviso>}
+        </div>
+      )}
     </Dialogo>
   );
+}
+
+// o total do que fica na mesa depois de receber esta parte (com as promoções)
+function restoDaComanda(c: Comanda, parte: Parte, calcular: Calcular): number {
+  const tirar = new Map(parte.parte.map((x) => [x.item_id, x.quantidade]));
+  const itens = c.itens
+    .map((i) => ({ ...i, quantidade: Number(i.quantidade) - (tirar.get(i.id) ?? 0) }))
+    .filter((i) => i.quantidade > 0);
+  const total = Math.round(itens.reduce((s, i) => s + i.quantidade * Number(i.preco_unitario), 0) * 100) / 100;
+  return calcular({ ...c, itens, total, pago: 0, pagamentos: [] }).total;
 }

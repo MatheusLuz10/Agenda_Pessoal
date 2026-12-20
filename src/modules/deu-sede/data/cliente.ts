@@ -98,6 +98,8 @@ export type FuncaoRPC =
   | "comanda_baixar_itens"
   | "comanda_config_salvar"
   | "comanda_renomear"
+  | "comanda_pagar_valor"
+  | "comanda_desfazer_pagamento"
   | "caixa_fechamento_previa"
   | "caixa_fechar"
   | "caixa_fechamentos"
@@ -196,6 +198,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_baixar_itens: "0088_comanda_receber_parte.sql",
   comanda_config_salvar: "0072_comandas_mesas.sql",
   comanda_renomear: "0075_comanda_nome.sql",
+  comanda_pagar_valor: "0103_comanda_pagar_valor.sql",
+  comanda_desfazer_pagamento: "0103_comanda_pagar_valor.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -428,6 +432,9 @@ const ESCRITAS = new Set<string>([
   "comanda_cancelar",
   "comanda_config_salvar",
   "comanda_renomear",
+  // pagar parte da comanda por valor (0103): só com internet
+  "comanda_pagar_valor",
+  "comanda_desfazer_pagamento",
   "caixa_fechar",
   "churrasquinho_salvar",
   // notas de gastos do BRASEIRO (0081): só com internet

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -48,5 +48,24 @@ describe("venda vira comanda", () => {
       { descricao: "gelo", quantidade: 3, preco_unitario: 5 },
     ]);
     expect(r.semPreco).toEqual(["p2"]);
+  });
+});
+
+// PAGAR POR VALOR (0103)
+describe("pago por valor na comanda", () => {
+  it("soma o que já foi pago", () => {
+    const pagamentos = [
+      { id: "a", forma: "pix" as const, valor: 50, feito_por: null, feito_em: "2026-12-20T00:00:00Z" },
+      { id: "b", forma: "dinheiro" as const, valor: 10.1, feito_por: null, feito_em: "2026-12-20T00:00:00Z" },
+    ];
+    expect(pagoComanda({ pagamentos })).toBe(60.1);
+    expect(pagoComanda({ pago: 20 })).toBe(20);
+    expect(pagoComanda({})).toBe(0);
+  });
+  it("junta o já pago com o que se cobra agora, sem partes vazias", () => {
+    expect(juntarPagamentos([{ forma: "pix", valor: 50 }], [{ forma: "dinheiro", valor: 30 }, { forma: "debito", valor: 0 }])).toEqual([
+      { forma: "pix", valor: 50 },
+      { forma: "dinheiro", valor: 30 },
+    ]);
   });
 });
