@@ -155,6 +155,9 @@ const GRAVA_SEM_SENHA = new Set<string>([
   "comanda_baixar_itens",
   // pedidos do site (0091): aceitar, saiu para entrega, concluir
   "site_pedido_status",
+  // cliente fiel (0102): trocar pontos pelo prêmio e o WhatsApp na venda
+  "fidelidade_trocar",
+  "fidelidade_venda_balcao",
   "registrar_atividade",
   "salvar_rascunho",
   "apagar_rascunho",

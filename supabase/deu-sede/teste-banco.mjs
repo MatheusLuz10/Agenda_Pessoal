@@ -3009,5 +3009,124 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   else await db.query("delete from deusede.site_produtos where produto_id = $1", [alvo.id]);
 }
 
+// 0102: CLIENTE FIEL (PONTOS)
+{
+  console.log("\n102) CLIENTE FIEL: PONTOS E TROCA POR LATINHA (0102)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0102_cliente_fiel_pontos.sql", dir), "utf8")); pass("0102 roda (de novo) sem erro"); } catch (e) { bad("0102", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const TEL = "(93) 98888-1020";
+  const pontos = async (t = TEL) => { await as(SEM_PERFIL); return rpc("fidelidade_cliente", { telefone: t }); };
+  const site = async (t) => { await as(null); return (await db.query("select public.deusede_site_pontos($1) as r", [t])).rows[0].r; };
+  const f = await one("select deusede.fone_fidelidade('5593988881020') a, deusede.fone_fidelidade('(93) 98888-1020') b, deusede.fone_fidelidade('123') c");
+  f.a === "93988881020" && f.b === "93988881020" && f.c === null ? pass("WhatsApp com ou sem 55 vira o mesmo número") : bad("telefone", JSON.stringify(f));
+
+  await as(ADMIN);
+  const lata = await rpcOk("lata do prêmio a R$ 5", "salvar_produto", { nome: "Lata Prêmio 102", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 5 });
+  const prod = await rpcOk("produto vendido a R$ 20", "salvar_produto", { nome: "Produto Pontos 102", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 6, preco_venda: 20 });
+  await rpcOk("entrada de 10 latas a R$ 3", "registrar_movimento_estoque", { produto_id: lata.id, tipo: "entrada", quantidade: 10, custo: 3 });
+  await rpcOk("entrada de 30 produtos a R$ 10", "registrar_movimento_estoque", { produto_id: prod.id, tipo: "entrada", quantidade: 30, custo: 10 });
+  await asSuper();
+  await db.query("update deusede.produtos set custo_referencia = 3 where id = $1", [lata.id]);
+  await db.query("update deusede.produtos set custo_referencia = 10 where id = $1", [prod.id]);
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, mostrar_produtos: true, categorias_ocultas: [] });
+  await rpcOk("pedido pelo app ligado", "site_entrega_salvar", { ativo: false, pedido_app: true, pedido_whatsapp: true });
+  const cfg0 = await rpcOk("ADM vê o programa", "fidelidade_dados", {});
+  cfg0?.config?.ativo === true && Number(cfg0.config.pontos_por_real) === 1 && cfg0.config.pontos_premio === 100 && cfg0.config.validade_dias === 90 && cfg0.config.balcao_ativo === false && cfg0.premio === null
+    ? pass("padrão: ligado, 1 ponto por real, 100 pontos, 90 dias, balcão desligado, sem prêmio") : bad("padrão", JSON.stringify(cfg0?.config));
+  cfg0?.sugestao?.nome ? pass(`sugere a lata mais barata: ${cfg0.sugestao.nome} (nada gravado)`) : bad("sugestão", JSON.stringify(cfg0?.sugestao));
+  let sp = await site(null);
+  sp.ativo === true && sp.pontos_premio === 100 && sp.saldo === undefined ? pass("site mostra as regras sem WhatsApp") : bad("site sem tel", JSON.stringify(sp));
+
+  // pedido do site de R$ 60 (3 x R$ 20)
+  await as(null);
+  const ped = (await db.query("select public.deusede_site_enviar_pedido($1::jsonb) as r", [JSON.stringify({ nome: "Cliente Fiel", telefone: TEL, tipo: "retirada", forma_pagamento: "pix", itens: [{ produto_id: prod.id, quantidade: 3 }] })])).rows[0].r;
+  (await pontos()).saldo === 0 ? pass("pedido sozinho não dá ponto") : bad("pedido deu ponto");
+  await as(SEM_PERFIL);
+  const K1 = "00000000-0000-0000-0000-00000000f102";
+  const v1 = await rpcOk("venda do pedido no PDV", "registrar_venda", { chave_idempotencia: K1, forma_pagamento: "pix", cliente: "Cliente Fiel (site)", itens: [{ produto_id: prod.id, quantidade: 3 }] });
+  (await pontos()).saldo === 0 ? pass("venda sem ligar ao pedido ainda não dá ponto") : bad("venda deu ponto cedo");
+  await as(SEM_PERFIL);
+  await rpcOk("pedido concluído com a venda", "site_pedido_status", { id: ped.id, status: "concluido", venda_chave: K1 });
+  let c = await pontos();
+  c.saldo === 60 && c.falta === 40 && c.pode_trocar === false && c.nome === "Cliente Fiel" ? pass("pedido virou venda: 60 pontos (faltam 40)") : bad("60 pontos", JSON.stringify(c));
+  await as(SEM_PERFIL);
+  await rpc("site_pedido_status", { id: ped.id, status: "concluido", venda_chave: K1 });
+  (await pontos("5593988881020")).saldo === 60 ? pass("concluir de novo não dá ponto duas vezes") : bad("duplicou");
+  sp = await site("93 98888-1020");
+  sp.saldo === 60 && sp.falta === 40 && sp.premios === 0 && sp.nome === undefined ? pass("cliente vê 60 pontos no site (sem nome nem compras)") : bad("site com tel", JSON.stringify(sp));
+  await as(null);
+  await expectErr("visitante não lê a tabela de pontos", "select * from deusede.fidelidade_movimentos", /permission denied/);
+
+  // troca
+  await as(SEM_PERFIL);
+  await rpcErr("sem prêmio escolhido não troca", "fidelidade_trocar", { telefone: TEL }, /Escolha o produto do prêmio/);
+  await as(LEITOR);
+  await rpcErr("leitor não muda o programa", "fidelidade_salvar", { pontos_premio: 50 }, /administrador/);
+  await as(ADMIN);
+  await rpcErr("prêmio precisa ser produto ativo", "fidelidade_salvar", { premio_produto_id: "00000000-0000-0000-0000-000000000999" }, /produto ativo/);
+  const cfg1 = await rpcOk("ADM escolhe a lata e 50 pontos", "fidelidade_salvar", { premio_produto_id: lata.id, pontos_premio: 50, quem: "Matheus" });
+  cfg1?.premio?.nome === "Lata Prêmio 102" && Number(cfg1.premio.custo) === 3 ? pass("prêmio salvo com o custo da lata") : bad("prêmio", JSON.stringify(cfg1?.premio));
+  c = await pontos();
+  c.pode_trocar === true && c.premios === 1 ? pass("PDV avisa: cliente tem 1 prêmio para trocar") : bad("aviso", JSON.stringify(c));
+  sp = await site(TEL);
+  sp.premios === 1 && sp.premio === "Lata Prêmio 102" ? pass("site: 'Você ganhou 1 latinha!'") : bad("site prêmio", JSON.stringify(sp));
+  await asSuper();
+  const vendasAntes = (await one("select count(*)::int n from deusede.vendas")).n;
+  await as(SEM_PERFIL);
+  const t1 = await rpcOk("atendente troca em um toque", "fidelidade_trocar", { telefone: TEL, quem: "Atendente" });
+  t1?.saldo === 10 && t1.trocou === "Lata Prêmio 102" ? pass("troca baixa 50 pontos (sobram 10)") : bad("troca", JSON.stringify(t1));
+  await asSuper();
+  const est = await one("select sum(quantidade_unidades)::int s from deusede.estoque_movimentos where produto_id = $1", [lata.id]);
+  est.s === 9 ? pass("troca baixa 1 lata do estoque") : bad("estoque", JSON.stringify(est));
+  const mv = await one("select origem, motivo, custo_unitario::float8 custo from deusede.estoque_movimentos where produto_id = $1 and tipo = 'saida' order by id desc limit 1", [lata.id]);
+  mv.origem === "saida_manual" && /^Prêmio cliente fiel/.test(mv.motivo) && mv.custo === 3 ? pass("saída do estoque 'Prêmio cliente fiel' com o custo") : bad("saída", JSON.stringify(mv));
+  const pl = await one("select preco_venda::float8 p from deusede.produtos where id = $1", [lata.id]);
+  const vendasDepois = (await one("select count(*)::int n from deusede.vendas")).n;
+  pl.p === 5 && vendasDepois === vendasAntes ? pass("troca não é venda: preço da lata e vendas iguais (sem trava de lucro)") : bad("troca mexeu", JSON.stringify({ pl, vendasAntes, vendasDepois }));
+  await as(SEM_PERFIL);
+  await rpcErr("sem pontos suficientes não troca", "fidelidade_trocar", { telefone: TEL }, /Pontos insuficientes: o cliente tem 10/);
+
+  // balcão
+  const K2 = "00000000-0000-0000-0000-00000000f202";
+  await rpcOk("venda no balcão de R$ 40", "registrar_venda", { chave_idempotencia: K2, forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 2 }] });
+  const b1 = await rpcOk("WhatsApp na venda do balcão", "fidelidade_venda_balcao", { venda_chave: K2, telefone: TEL });
+  b1?.pontos === 0 && (await pontos()).saldo === 10 ? pass("balcão desligado: não ganha ponto") : bad("balcão desligado", JSON.stringify(b1));
+  await as(ADMIN);
+  await rpcOk("ADM liga pontos no balcão", "fidelidade_salvar", { balcao_ativo: true });
+  await as(SEM_PERFIL);
+  const K3 = "00000000-0000-0000-0000-00000000f302";
+  const v3 = await rpcOk("outra venda no balcão de R$ 40", "registrar_venda", { chave_idempotencia: K3, forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 2 }] });
+  const b2 = await rpcOk("WhatsApp na venda", "fidelidade_venda_balcao", { venda_chave: K3, telefone: "5593988881020" });
+  b2?.pontos === 40 && (await pontos()).saldo === 50 ? pass("balcão ligado: +40 pontos (50)") : bad("balcão ligado", JSON.stringify(b2));
+  await as(SEM_PERFIL);
+  const b3 = await rpc("fidelidade_venda_balcao", { venda_chave: K1, telefone: TEL });
+  b3.pontos === 0 ? pass("venda do pedido do site não ganha de novo pelo balcão") : bad("dobrou", JSON.stringify(b3));
+  await as(ADMIN);
+  await rpcOk("cancela a venda do balcão", "cancelar_venda", { id: v3.id, motivo: "Cliente desistiu" });
+  (await pontos()).saldo === 10 ? pass("venda cancelada: os 40 pontos saem") : bad("estorno", JSON.stringify(await pontos()));
+
+  // validade
+  await asSuper();
+  await db.query("insert into deusede.fidelidade_movimentos (telefone, tipo, pontos, origem, validade) values ('93988881020', 'ganho', 500, 'site', current_date - 1)");
+  (await pontos()).saldo === 10 ? pass("pontos vencidos não contam") : bad("vencido contou");
+  await asSuper();
+  await expectErr("histórico de pontos não se altera", "update deusede.fidelidade_movimentos set pontos = 1", /não pode ser alterado/);
+  await expectErr("histórico de pontos não se apaga", "delete from deusede.fidelidade_movimentos", /não pode ser alterado/);
+  const off = await one("select 'fidelidade_venda_balcao' = any (deusede.funcoes_offline()) a, 'registrar_venda' = any (deusede.funcoes_offline()) b");
+  off.a && off.b ? pass("WhatsApp do balcão vai na fila sem internet (lista antiga mantida)") : bad("offline", JSON.stringify(off));
+  await as(ADMIN);
+  const d = await rpcOk("ADM vê clientes e trocas", "fidelidade_dados", {});
+  d?.clientes?.[0]?.telefone === "93988881020" && d.clientes[0].saldo === 10 && d.trocas?.length === 1 && Number(d.trocas[0].custo) === 3 ? pass("lista de clientes com pontos e a troca com custo") : bad("dados", JSON.stringify(d));
+  await rpcOk("ADM desliga o programa", "fidelidade_salvar", { ativo: false });
+  sp = await site(TEL);
+  sp.ativo === false ? pass("programa desligado some do site") : bad("desligado", JSON.stringify(sp));
+  await as(ADMIN);
+  await rpcOk("volta ao padrão", "fidelidade_salvar", { ativo: true, balcao_ativo: false, pontos_premio: 100, premio_produto_id: null });
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

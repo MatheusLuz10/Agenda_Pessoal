@@ -35,6 +35,8 @@ export const FUNCOES_OFFLINE = new Set([
   // pedidos do site e motoboys (0091/0092): confirmar, entregar, cancelar e cadastrar valem sem internet
   "site_pedido_status",
   "motoboy_salvar",
+  // cliente fiel (0102): o WhatsApp do cliente na venda do balcão vai junto com a venda
+  "fidelidade_venda_balcao",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */

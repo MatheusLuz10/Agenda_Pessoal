@@ -48,6 +48,7 @@ import { FotoProduto } from "@/pages/contato/FotoProduto";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
+import { MeusPontos } from "@/pages/contato/Pontos";
 import {
   AcompanharPedido,
   AvisoForaDoHorario,
@@ -558,6 +559,8 @@ function Site({
             </p>
           )}
           <AcompanharPedido info={info} />
+          {/* 0102: cliente fiel (pontos pelo WhatsApp) */}
+          <MeusPontos />
 
           {/* ordem pedida pelo dono: 1) cupons e promoções, 2) combos da semana
               em slides, 3) combos por grupo, que abrem e fecham ao tocar */}
