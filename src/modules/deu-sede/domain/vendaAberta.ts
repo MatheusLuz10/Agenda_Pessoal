@@ -15,6 +15,8 @@ export interface VendaAberta {
   forma: FormaPagamento;
   recebido: string;
   cliente: string;
+  /** WhatsApp do cliente (0102, pontos de cliente fiel) */
+  fone?: string;
   /** a mesma chave: se a venda já tinha ido para o banco, não duplica */
   chave: string;
   dividir: boolean;
@@ -43,7 +45,7 @@ export function lerVendaAberta(): Partial<VendaAberta> | null {
 export function guardarVendaAberta(v: VendaAberta) {
   try {
     // carrinho vazio e nada digitado: não há venda em andamento
-    const vazia = v.carrinho.length === 0 && !v.cliente && !v.recebido && !v.desconto && !v.entrega;
+    const vazia = v.carrinho.length === 0 && !v.cliente && !v.fone && !v.recebido && !v.desconto && !v.entrega;
     if (vazia) localStorage.removeItem(CHAVE);
     else localStorage.setItem(CHAVE, JSON.stringify(v));
   } catch {

@@ -115,6 +115,11 @@ export type FuncaoRPC =
   | "site_entrega_salvar"
   | "site_pedidos_listar"
   | "site_pedido_status"
+  | "fidelidade_dados"
+  | "fidelidade_salvar"
+  | "fidelidade_cliente"
+  | "fidelidade_trocar"
+  | "fidelidade_venda_balcao"
   | "saude_financeira"
   | "motoboys_listar"
   | "motoboy_salvar"
@@ -213,6 +218,11 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   site_entrega_salvar: "0091_site_entrega_pedidos.sql",
   site_pedidos_listar: "0091_site_entrega_pedidos.sql",
   site_pedido_status: "0091_site_entrega_pedidos.sql",
+  fidelidade_dados: "0102_cliente_fiel_pontos.sql",
+  fidelidade_salvar: "0102_cliente_fiel_pontos.sql",
+  fidelidade_cliente: "0102_cliente_fiel_pontos.sql",
+  fidelidade_trocar: "0102_cliente_fiel_pontos.sql",
+  fidelidade_venda_balcao: "0102_cliente_fiel_pontos.sql",
   saude_financeira: "0093_saude_financeira.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
@@ -395,6 +405,10 @@ const ESCRITAS = new Set<string>([
   // site para os clientes (0086): grava só com internet
   "site_salvar",
   "site_produto_salvar",
+  // cliente fiel (0102): mudar o programa e trocar pontos só com internet
+  // (a troca confere o saldo na hora)
+  "fidelidade_salvar",
+  "fidelidade_trocar",
   // contas pessoais (0044): nunca ficam guardadas no aparelho (nem a leitura)
   "cpe_dados",
   "cpe_salvar_lancamento",

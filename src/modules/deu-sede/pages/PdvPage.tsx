@@ -34,8 +34,10 @@ import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
 import { MarcaDagua } from "@/components/layout/MarcaDagua";
 import { DescansoPromocoes } from "@/modules/deu-sede/components/DescansoPromocoes";
 import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
+import { PontosClientePdv } from "@/modules/deu-sede/components/PontosClientePdv";
 import { VirarComandaDialogo } from "@/modules/deu-sede/pages/VirarComanda";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
+import { foneBonito, foneFidelidade } from "@/modules/deu-sede/domain/fidelidade";
 
 
 export function PdvPage() {
@@ -83,6 +85,7 @@ export function PdvPage() {
       forma: p.forma_pagamento === "cartao" ? "debito" : p.forma_pagamento,
       recebido: p.forma_pagamento === "dinheiro" && p.troco_para !== null ? String(p.troco_para).replace(".", ",") : "",
       cliente: `${p.nome} (site nº ${p.numero})`.slice(0, 80),
+      fone: p.telefone ?? "",
       chave: crypto.randomUUID(),
       dividir: false,
       partes: [],
@@ -174,7 +177,7 @@ export function PdvPage() {
 
 function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const { dados: produtos, erro: erroProdutos } = useConsulta<ProdutoPdv[]>("pdv_produtos");
-  const { pedirSenha, confirmarComSenha } = useSenha();
+  const { pedirSenha, confirmarComSenha, operador } = useSenha();
   // venda em andamento guardada no aparelho (volta ao abrir o PDV de novo)
   const [salvo] = useState(lerVendaAberta);
   const [carrinhoGuardado, setCarrinho] = useState<ItemCarrinho[]>(salvo?.carrinho ?? []);
@@ -184,6 +187,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   const [forma, setForma] = useState<FormaPagamento>(salvo?.forma ?? "dinheiro");
   const [recebido, setRecebido] = useState(salvo?.recebido ?? "");
   const [cliente, setCliente] = useState(salvo?.cliente ?? "");
+  // WhatsApp do cliente (0102): pontos de cliente fiel
+  const [fone, setFone] = useState(salvo?.fone ?? "");
   const [chave, setChave] = useState(() => salvo?.chave ?? crypto.randomUUID());
   // comanda sendo recebida (fecha quando a venda for concluída)
   const [comanda, setComanda] = useState<VendaAberta["comanda"]>(salvo?.comanda ?? null);
@@ -280,8 +285,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   // carrinho vazio: a tela de pagamento não aparece (e fecha ao limpar a venda, abaixo)
   const pagamentoNaTela = pagarAberto && carrinho.length > 0;
   useEffect(() => {
-    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite });
-  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite]);
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
     setPagarAberto(false);
@@ -294,6 +299,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     setDescontoLiberado(false);
     setRecebido("");
     setCliente("");
+    setFone("");
     setDividir(false);
     setPartes([]);
     setEntrega(false);
@@ -414,6 +420,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       else if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       // pedido do site: fica "concluído" (o cliente vê no site)
       if (pedidoSite) await executar("site_pedido_status", { id: pedidoSite.id, status: "concluido", venda_chave: chave }).catch(() => undefined);
+      // cliente fiel (0102): venda no balcão com o WhatsApp do cliente (o banco só dá pontos com a chave do balcão ligada)
+      else if (foneFidelidade(fone)) await executar("fidelidade_venda_balcao", { venda_chave: chave, telefone: foneFidelidade(fone) }).catch(() => undefined);
       limparVenda();
     } catch (e) {
       setErro((e as Error).message);
@@ -510,6 +518,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
           aria-label="Carrinho"
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-superficie lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-hidden"
         >
+          {foneFidelidade(fone) && <PontosClientePdv telefone={fone} nome={cliente} quem={operador?.nome} />}
           {pedidoSite && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amarelo bg-amarelo/20 px-4 py-2 text-sm text-verde sm:px-6">
               <span>
@@ -811,8 +820,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   <BotaoOpcao ativo={descontoManual > 0} onClick={async () => (descontoLiberado || (await pedirSenha("pdv_desconto"))) && (setDescontoLiberado(true), setJanela("desconto"))}>
                     {descontoManual > 0 ? `Desc. ${moeda(descontoManual)}` : "Desconto"}
                   </BotaoOpcao>
-                  <BotaoOpcao ativo={!!cliente.trim()} onClick={() => setJanela("cliente")}>
-                    <span className="truncate">{cliente.trim() || "Cliente"}</span>
+                  <BotaoOpcao ativo={!!cliente.trim() || !!foneFidelidade(fone)} onClick={() => setJanela("cliente")}>
+                    <span className="truncate">{cliente.trim() || (foneFidelidade(fone) ? foneBonito(fone) : "Cliente")}</span>
                   </BotaoOpcao>
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
@@ -950,6 +959,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   }
                 >
                   <Campo rotulo="Nome do cliente">{(id) => <Input id={id} autoFocus value={cliente} onChange={(e) => setCliente(e.target.value)} />}</Campo>
+                  <Campo rotulo="WhatsApp do cliente (pontos)" ajuda="Com DDD. Mostra os pontos de cliente fiel e se ele tem prêmio para trocar.">
+                    {(id) => <Input id={id} inputMode="tel" autoComplete="off" value={fone} maxLength={20} placeholder="(93) 9…" onChange={(e) => setFone(e.target.value)} />}
+                  </Campo>
                 </Dialogo>
               )}
               <div className="flex flex-col gap-3 lg:shrink-0 baixa:gap-2">
