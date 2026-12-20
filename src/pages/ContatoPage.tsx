@@ -1185,6 +1185,8 @@ function ItemPromocao({
 }) {
   const economia = economiaPromocao(p);
   const texto = `${p.quantidade} ${p.nome}${p.preco !== null ? ` por ${moeda(p.preco)}` : ""}`;
+  // promoção de cerveja 600ml também é só consumo no local (sem entrega)
+  const consumoNoLocal = soConsumoNoLocal({ nome: p.nome });
   return (
     <li
       className="flex items-center gap-3 rounded-2xl border-2 border-dashed p-3"
@@ -1233,6 +1235,11 @@ function ItemPromocao({
             Leve {p.quantidade} e pague menos
           </span>
         )}
+        {consumoNoLocal && (
+          <span className="mt-1.5 block">
+            <SeloConsumoNoLocal />
+          </span>
+        )}
       </span>
       {podeNoCarrinho(info, p) ? (
         <span className="w-28 shrink-0">
@@ -1246,6 +1253,7 @@ function ItemPromocao({
               embalagem: false,
               preco: info.mostrar_precos ? p.preco : null,
               quantidade: 1,
+              consumoNoLocal,
             }}
           />
         </span>
@@ -1270,6 +1278,10 @@ function ItemCombo({
   info: InfoSite;
   carrinho: Carrinho;
 }) {
+  // combo com cerveja 600ml também é só consumo no local (sem entrega)
+  const consumoNoLocal = (c.itens ?? []).some((i) =>
+    soConsumoNoLocal({ nome: i.nome }),
+  );
   return (
     <li
       className="flex items-center gap-3 rounded-2xl p-3 ring-1"
@@ -1313,6 +1325,11 @@ function ItemCombo({
             {moeda(c.preco)}
           </span>
         )}
+        {consumoNoLocal && (
+          <span className="mt-1.5 block">
+            <SeloConsumoNoLocal />
+          </span>
+        )}
       </span>
       {podeNoCarrinho(info, c) ? (
         <span className="w-28 shrink-0">
@@ -1328,6 +1345,7 @@ function ItemCombo({
               embalagem: false,
               preco: info.mostrar_precos ? c.preco : null,
               quantidade: 1,
+              consumoNoLocal,
             }}
           />
         </span>
