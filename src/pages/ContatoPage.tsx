@@ -22,6 +22,7 @@ import {
   economiaPromocao,
   foraDoSite,
   infoProduto,
+  itensComQuantidade,
   linkMapa,
   linkWhatsapp,
   mensagemPromocao,
@@ -1277,12 +1278,24 @@ function ItemCombo({
             {c.nome}
           </span>
         </span>
-        <span
-          className="mt-0.5 block text-[12.5px] leading-snug"
-          style={{ color: C.suave }}
-        >
-          {textoItensCombo(c.itens)}
-        </span>
+        {/* pedido do dono (20/12): a quantidade de cada produto bem à vista */}
+        <ul className="mt-1.5 flex flex-col gap-1" aria-label="Vem no combo">
+          {itensComQuantidade(c.itens).map((i, n) => (
+            <li
+              key={n}
+              className="flex items-center gap-2 text-[13px] leading-snug"
+              style={{ color: C.tinta }}
+            >
+              <span
+                className="flex h-6 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 text-[12px] font-black tabular-nums"
+                style={{ background: C.escuro, color: C.amarelo }}
+              >
+                {i.qtd}x
+              </span>
+              <span className="min-w-0">{i.nome}</span>
+            </li>
+          ))}
+        </ul>
         {c.preco !== null && (
           <span
             className="mt-1 block text-lg font-black tabular-nums"
@@ -1300,7 +1313,9 @@ function ItemCombo({
             item={{
               produto_id: c.id,
               tipo: "combo",
-              nome: c.nome,
+              nome: c.itens?.length
+                ? `${c.nome} (${textoItensCombo(c.itens)})`
+                : c.nome,
               embalagem: false,
               preco: info.mostrar_precos ? c.preco : null,
               quantidade: 1,

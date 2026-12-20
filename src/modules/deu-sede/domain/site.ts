@@ -97,9 +97,14 @@ export function rotuloCategoria(nome: string): string {
 
 /** "1 Eternity 900ml + 3 Gelo saborizado 200ml" */
 export function textoItensCombo(itens: ComboSite["itens"]): string {
-  return (itens ?? [])
-    .map((i) => `${String(numero(i.quantidade) ?? 1).replace(".", ",")} ${i.nome}`)
+  return itensComQuantidade(itens)
+    .map((i) => `${i.qtd} ${i.nome}`)
     .join(" + ");
+}
+
+/** Itens do combo com a quantidade pronta para mostrar: [{ qtd: "2", nome: "Monster 473ml" }]. */
+export function itensComQuantidade(itens: ComboSite["itens"]): { qtd: string; nome: string }[] {
+  return (itens ?? []).map((i) => ({ qtd: String(numero(i.quantidade) ?? 1).replace(".", ","), nome: i.nome }));
 }
 
 /** Combos por grupo (Whisky, Vodka...), na ordem em que vieram do banco; sem grupo vai para "Outros". */

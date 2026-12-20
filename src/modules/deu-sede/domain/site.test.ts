@@ -8,6 +8,7 @@ import {
   escondidosSemEstoque,
   foraDoSite,
   infoProduto,
+  itensComQuantidade,
   linkMapa,
   linkProcurarFoto,
   linkWhatsapp,
@@ -133,5 +134,10 @@ describe("rotuloCategoria", () => {
     expect(promocoesDaBusca(promos, "stella").map((p) => p.nome)).toEqual(["Stella Artois Long Neck 330ml"]);
     expect(promocoesDaBusca(promos, "heineken")).toEqual([]);
     expect(promocoesDaBusca(promos, " ")).toEqual([]);
+  });
+  it("combo mostra a quantidade de cada produto", () => {
+    const itens = [{ nome: "Eternity 900ml", quantidade: 1 }, { nome: "Monster 473ml", quantidade: "2" as unknown as number }];
+    expect(itensComQuantidade(itens)).toEqual([{ qtd: "1", nome: "Eternity 900ml" }, { qtd: "2", nome: "Monster 473ml" }]);
+    expect(textoItensCombo(itens)).toBe("1 Eternity 900ml + 2 Monster 473ml");
   });
 });
