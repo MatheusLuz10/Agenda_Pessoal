@@ -17,6 +17,8 @@ import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
   agruparProdutosSite,
+  combosDaBusca,
+  promocoesDaBusca,
   economiaPromocao,
   foraDoSite,
   infoProduto,
@@ -250,6 +252,17 @@ function Site({
     () => agruparProdutosSite(produtos).map((g) => g.categoria),
     [produtos],
   );
+  // pedido do dono (20/12): buscar uma bebida também mostra os combos e as
+  // promoções que levam ela
+  const combosBusca = useMemo(
+    () => combosDaBusca(combos, busca),
+    [combos, busca],
+  );
+  const promocoesBusca = useMemo(
+    () => promocoesDaBusca(promocoes, busca),
+    [promocoes, busca],
+  );
+  const ofertasBusca = combosBusca.length + promocoesBusca.length;
   const visiveis = categoria
     ? grupos.filter((g) => g.categoria === categoria)
     : grupos;
@@ -572,7 +585,45 @@ function Site({
                   })}
                 </div>
               )}
-              {visiveis.length === 0 && (
+              {ofertasBusca > 0 && (
+                <div className="flex flex-col gap-2.5">
+                  <h3
+                    className="flex items-center gap-2 px-1 text-sm font-extrabold tracking-wide"
+                    style={{ color: C.tinta }}
+                  >
+                    <span
+                      className="h-4 w-1 rounded-full"
+                      style={{ background: C.ouro }}
+                    />
+                    Combos e promoções
+                    <span
+                      className="text-xs font-medium"
+                      style={{ color: C.suave }}
+                    >
+                      ({ofertasBusca})
+                    </span>
+                  </h3>
+                  <ul className="flex flex-col gap-2.5">
+                    {promocoesBusca.map((p) => (
+                      <ItemPromocao
+                        key={p.id}
+                        p={p}
+                        info={info}
+                        carrinho={carrinho}
+                      />
+                    ))}
+                    {combosBusca.map((c) => (
+                      <ItemCombo
+                        key={c.id}
+                        c={c}
+                        info={info}
+                        carrinho={carrinho}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {visiveis.length === 0 && ofertasBusca === 0 && (
                 <p className="py-8 text-center" style={{ color: C.suave }}>
                   Nenhum produto encontrado.
                 </p>
@@ -1012,84 +1063,14 @@ function CuponsPromocoes({
       {info.mostrar_precos && <AvisoPrecos />}
       {
         <ul className="flex flex-col gap-2.5">
-          {promocoes.map((p) => {
-            const economia = economiaPromocao(p);
-            const texto = `${p.quantidade} ${p.nome}${p.preco !== null ? ` por ${moeda(p.preco)}` : ""}`;
-            return (
-              <li
-                key={p.id}
-                className="flex items-center gap-3 rounded-2xl border-2 border-dashed p-3"
-                style={{ background: C.cartao, borderColor: C.ouro }}
-              >
-                <span
-                  className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
-                  style={{ background: C.escuro, color: C.amarelo }}
-                >
-                  <span className="text-[10px] font-bold tracking-wider uppercase">
-                    Leve
-                  </span>
-                  <span className="text-2xl font-black">{p.quantidade}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className="line-clamp-2 text-[14px] leading-snug font-bold"
-                      style={{ color: C.tinta }}
-                    >
-                      {p.nome}
-                    </span>
-                  </span>
-                  {p.preco !== null ? (
-                    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                      <span
-                        className="text-lg font-black tabular-nums"
-                        style={{ color: C.preco }}
-                      >
-                        {p.quantidade} por {moeda(p.preco)}
-                      </span>
-                      {economia !== null && (
-                        <span
-                          className="text-[12px] font-bold"
-                          style={{ color: C.dourado }}
-                        >
-                          economize {moeda(economia)}
-                        </span>
-                      )}
-                    </span>
-                  ) : (
-                    <span
-                      className="mt-0.5 block text-[13px] font-semibold"
-                      style={{ color: C.suave }}
-                    >
-                      Leve {p.quantidade} e pague menos
-                    </span>
-                  )}
-                </span>
-                {podeNoCarrinho(info, p) ? (
-                  <span className="w-28 shrink-0">
-                    <BotaoAdicionar
-                      carrinho={carrinho}
-                      rotulo={`promoção ${texto}`}
-                      item={{
-                        produto_id: p.id,
-                        tipo: "promocao",
-                        nome: texto,
-                        embalagem: false,
-                        preco: info.mostrar_precos ? p.preco : null,
-                        quantidade: 1,
-                      }}
-                    />
-                  </span>
-                ) : (
-                  <BotaoPedir
-                    info={info}
-                    mensagem={mensagemPromocao(texto)}
-                    rotulo={`Pedir a promoção de ${p.nome}`}
-                  />
-                )}
-              </li>
-            );
-          })}
+          {promocoes.map((p) => (
+            <ItemPromocao
+              key={p.id}
+              p={p}
+              info={info}
+              carrinho={carrinho}
+            />
+          ))}
         </ul>
       }
     </section>
@@ -1165,63 +1146,12 @@ function CombosPorGrupo({
               {abre && (
                 <ul id={id} className="flex flex-col gap-2 p-2.5">
                   {g.combos.map((c) => (
-                    <li
+                    <ItemCombo
                       key={c.id}
-                      className="flex items-center gap-3 rounded-2xl p-3 ring-1"
-                      style={{
-                        background: C.cartao,
-                        ["--tw-ring-color" as string]: C.linha,
-                      }}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="text-[14px] leading-snug font-bold"
-                            style={{ color: C.tinta }}
-                          >
-                            {c.nome}
-                          </span>
-                        </span>
-                        <span
-                          className="mt-0.5 block text-[12.5px] leading-snug"
-                          style={{ color: C.suave }}
-                        >
-                          {textoItensCombo(c.itens)}
-                        </span>
-                        {c.preco !== null && (
-                          <span
-                            className="mt-1 block text-lg font-black tabular-nums"
-                            style={{ color: C.preco }}
-                          >
-                            {moeda(c.preco)}
-                          </span>
-                        )}
-                      </span>
-                      {podeNoCarrinho(info, c) ? (
-                        <span className="w-28 shrink-0">
-                          <BotaoAdicionar
-                            carrinho={carrinho}
-                            rotulo={c.nome}
-                            item={{
-                              produto_id: c.id,
-                              tipo: "combo",
-                              nome: c.nome,
-                              embalagem: false,
-                              preco: info.mostrar_precos ? c.preco : null,
-                              quantidade: 1,
-                            }}
-                          />
-                        </span>
-                      ) : (
-                        <BotaoPedir
-                          info={info}
-                          mensagem={mensagemPromocao(
-                            `${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`,
-                          )}
-                          rotulo={`Pedir o ${c.nome}`}
-                        />
-                      )}
-                    </li>
+                      c={c}
+                      info={info}
+                      carrinho={carrinho}
+                    />
                   ))}
                 </ul>
               )}
@@ -1230,5 +1160,162 @@ function CombosPorGrupo({
         })}
       </div>
     </section>
+  );
+}
+
+/** Um cartão de promoção ("leve 6 por R$ 48"): na lista de cupons e na busca. */
+function ItemPromocao({
+  p,
+  info,
+  carrinho,
+}: {
+  p: PromocaoSite;
+  info: InfoSite;
+  carrinho: Carrinho;
+}) {
+  const economia = economiaPromocao(p);
+  const texto = `${p.quantidade} ${p.nome}${p.preco !== null ? ` por ${moeda(p.preco)}` : ""}`;
+  return (
+    <li
+      className="flex items-center gap-3 rounded-2xl border-2 border-dashed p-3"
+      style={{ background: C.cartao, borderColor: C.ouro }}
+    >
+      <span
+        className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
+        style={{ background: C.escuro, color: C.amarelo }}
+      >
+        <span className="text-[10px] font-bold tracking-wider uppercase">
+          Leve
+        </span>
+        <span className="text-2xl font-black">{p.quantidade}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="line-clamp-2 text-[14px] leading-snug font-bold"
+            style={{ color: C.tinta }}
+          >
+            {p.nome}
+          </span>
+        </span>
+        {p.preco !== null ? (
+          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+            <span
+              className="text-lg font-black tabular-nums"
+              style={{ color: C.preco }}
+            >
+              {p.quantidade} por {moeda(p.preco)}
+            </span>
+            {economia !== null && (
+              <span
+                className="text-[12px] font-bold"
+                style={{ color: C.dourado }}
+              >
+                economize {moeda(economia)}
+              </span>
+            )}
+          </span>
+        ) : (
+          <span
+            className="mt-0.5 block text-[13px] font-semibold"
+            style={{ color: C.suave }}
+          >
+            Leve {p.quantidade} e pague menos
+          </span>
+        )}
+      </span>
+      {podeNoCarrinho(info, p) ? (
+        <span className="w-28 shrink-0">
+          <BotaoAdicionar
+            carrinho={carrinho}
+            rotulo={`promoção ${texto}`}
+            item={{
+              produto_id: p.id,
+              tipo: "promocao",
+              nome: texto,
+              embalagem: false,
+              preco: info.mostrar_precos ? p.preco : null,
+              quantidade: 1,
+            }}
+          />
+        </span>
+      ) : (
+        <BotaoPedir
+          info={info}
+          mensagem={mensagemPromocao(texto)}
+          rotulo={`Pedir a promoção de ${p.nome}`}
+        />
+      )}
+    </li>
+  );
+}
+
+/** Um cartão de combo, com o que vem nele: nos grupos de combos e na busca. */
+function ItemCombo({
+  c,
+  info,
+  carrinho,
+}: {
+  c: ComboSite;
+  info: InfoSite;
+  carrinho: Carrinho;
+}) {
+  return (
+    <li
+      className="flex items-center gap-3 rounded-2xl p-3 ring-1"
+      style={{
+        background: C.cartao,
+        ["--tw-ring-color" as string]: C.linha,
+      }}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="text-[14px] leading-snug font-bold"
+            style={{ color: C.tinta }}
+          >
+            {c.nome}
+          </span>
+        </span>
+        <span
+          className="mt-0.5 block text-[12.5px] leading-snug"
+          style={{ color: C.suave }}
+        >
+          {textoItensCombo(c.itens)}
+        </span>
+        {c.preco !== null && (
+          <span
+            className="mt-1 block text-lg font-black tabular-nums"
+            style={{ color: C.preco }}
+          >
+            {moeda(c.preco)}
+          </span>
+        )}
+      </span>
+      {podeNoCarrinho(info, c) ? (
+        <span className="w-28 shrink-0">
+          <BotaoAdicionar
+            carrinho={carrinho}
+            rotulo={c.nome}
+            item={{
+              produto_id: c.id,
+              tipo: "combo",
+              nome: c.nome,
+              embalagem: false,
+              preco: info.mostrar_precos ? c.preco : null,
+              quantidade: 1,
+            }}
+          />
+        </span>
+      ) : (
+        <BotaoPedir
+          info={info}
+          mensagem={mensagemPromocao(
+            `${c.nome}${c.preco !== null ? ` por ${moeda(c.preco)}` : ""}`,
+          )}
+          rotulo={`Pedir o ${c.nome}`}
+        />
+      )}
+    </li>
   );
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   agruparCombosSite,
   agruparProdutosSite,
+  bateBusca,
+  combosDaBusca,
   economiaPromocao,
   escondidosSemEstoque,
   foraDoSite,
@@ -10,10 +12,12 @@ import {
   linkProcurarFoto,
   linkWhatsapp,
   numeroWhatsapp,
+  promocoesDaBusca,
   textoItensCombo,
   type ComboSite,
   type InfoSite,
   type ProdutoSite,
+  type PromocaoSite,
   type RespostaSite,
   rotuloCategoria,
 } from "@/modules/deu-sede/domain/site";
@@ -105,5 +109,29 @@ describe("rotuloCategoria", () => {
     expect(rotuloCategoria("gelo")).toBe("Gelo");
     expect(rotuloCategoria("Águas")).toBe("Águas");
     expect(rotuloCategoria("Cerveja Garrafão 600ml")).toBe("Cerveja Garrafão 600ml");
+  });
+  it("busca acha combos pelo nome e pelos itens (pedido de 20/12)", () => {
+    const combo = (nome: string, grupo: string, itens: string[], disponivel = true): ComboSite => ({
+      id: nome, nome, grupo, linha: null, preco: 50, itens: itens.map((n) => ({ nome: n, quantidade: 1 })), disponivel,
+    });
+    const combos = [
+      combo("Eternity + 2 Monster", "Bebida Mista", ["Bebida Mista Eternity 900ml", "Monster Energy 473ml"]),
+      combo("Combo Dreher", "Conhaque", ["Conhaque Dreher 900ml", "Baly Morango e Pêssego 2L", "Gelo saborizado"]),
+      combo("Red Label + 3 Red Bull", "Whisky", ["Whisky Red Label 1L", "Red Bull 250ml"]),
+      combo("Absolut + 2 Monster", "Vodka", ["Vodka Absolut 1L", "Monster Energy 473ml"], false),
+    ];
+    expect(combosDaBusca(combos, "monster").map((c) => c.nome)).toEqual(["Eternity + 2 Monster"]);
+    expect(combosDaBusca(combos, "BALY pessego").map((c) => c.nome)).toEqual(["Combo Dreher"]);
+    expect(combosDaBusca(combos, "whisky").map((c) => c.nome)).toEqual(["Red Label + 3 Red Bull"]);
+    expect(combosDaBusca(combos, "")).toEqual([]);
+    expect(combosDaBusca(combos, "skol")).toEqual([]);
+    expect(bateBusca("Água  Mineral", "  agua   mineral ")).toBe(true);
+  });
+  it("busca acha promoções pelo nome do produto", () => {
+    const promo = (nome: string, disponivel = true): PromocaoSite => ({ id: nome, produto_id: nome, nome, quantidade: 6, preco: 48, preco_normal: 54, disponivel });
+    const promos = [promo("Stella Artois Long Neck 330ml"), promo("Heineken 250ml", false)];
+    expect(promocoesDaBusca(promos, "stella").map((p) => p.nome)).toEqual(["Stella Artois Long Neck 330ml"]);
+    expect(promocoesDaBusca(promos, "heineken")).toEqual([]);
+    expect(promocoesDaBusca(promos, " ")).toEqual([]);
   });
 });
