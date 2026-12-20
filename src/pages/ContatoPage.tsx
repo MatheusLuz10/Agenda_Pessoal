@@ -30,6 +30,7 @@ import {
   linkWhatsapp,
   mensagemPromocao,
   mensagemValor,
+  promocaoForaDoSite,
   textoItensCombo,
   type ComboSite,
   type InfoSite,
@@ -126,7 +127,7 @@ export function ContatoPage() {
     <Site
       info={dados.info}
       produtos={comEstoque(dados.produtos).filter((p) => !foraDoSite(p))}
-      promocoes={comEstoque(dados.promocoes ?? [])}
+      promocoes={comEstoque(dados.promocoes ?? []).filter((p) => !promocaoForaDoSite(p))}
       combos={comEstoque(dados.combos ?? [])}
     />
   );
