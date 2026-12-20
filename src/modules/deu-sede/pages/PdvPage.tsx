@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { CalculadoraPdv } from "@/modules/deu-sede/components/CalculadoraPdv";
 import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
 import { lerChurrasquinho } from "@/modules/deu-sede/domain/churrasquinho";
@@ -117,6 +118,8 @@ export function PdvPage() {
         </div>
         <div className="flex items-center gap-2">
           <PessoaAtual />
+          {/* calculadora: contas rápidas sem sair da venda */}
+          <CalculadoraPdv />
           {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}
           <DescansoPromocoes mostrarConfig={!semAdmin(operador, autorizador)} />
           {/* atalhos (só ícones): ADM da DEU SEDE! (não para a atendente, que fica só na
