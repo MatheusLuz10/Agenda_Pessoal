@@ -104,7 +104,7 @@ function Editor({ inicial, loja }: { inicial: DadosFidelidade; loja?: string }) 
       const novo = paraForm(r.config);
       setF(novo);
       setSalvo(novo);
-      setAviso(!r.config.ativo ? "Salvo. Programa de pontos desligado." : r.config.premio_produto_id ? "Programa de pontos salvo." : "Salvo. Falta escolher o produto do prêmio para liberar as trocas.");
+      setAviso(!r.config.ativo ? "Salvo. Programa de pontos desligado." : r.config.premio_produto_id ? "Programa de pontos salvo." : "Salvo. Falta escolher o produto do prêmio para liberar as trocas e mostrar os pontos no site.");
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -144,7 +144,7 @@ function Editor({ inicial, loja }: { inicial: DadosFidelidade; loja?: string }) 
 
       <Campo
         rotulo="Produto do prêmio"
-        ajuda={escolhido ? `Custo: ${moeda(custoPremio)} · Preço de venda: ${moeda(escolhido.preco_venda)} (não muda)` : "Escolha a latinha (ou outro produto) que o cliente ganha."}
+        ajuda={escolhido ? `Custo: ${moeda(custoPremio)} · Preço de venda: ${moeda(escolhido.preco_venda)} (não muda)` : "Escolha a latinha (ou outro produto) que o cliente ganha. Sem prêmio escolhido, os pontos não aparecem no site."}
       >
         {(id) => (
           <select

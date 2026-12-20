@@ -14,7 +14,10 @@
 --     não muda.
 --   * Validade: cada compra gera pontos que vencem em D dias (padrão 90).
 --     A troca usa primeiro os pontos mais antigos.
---   * Venda cancelada: os pontos dela saem.
+--   * Venda cancelada ou excluída: os pontos dela saem.
+--   * Juntar produtos e excluir produto de vez continuam funcionando com
+--     o prêmio: o histórico de pontos guarda o produto sem travar, e o
+--     prêmio escolhido fica vazio se o produto sumir (o ADM escolhe outro).
 --
 -- Tabelas NOVAS: fidelidade_config (1 linha) e fidelidade_movimentos.
 -- NÃO MUDA: produtos, preços, estoque, vendas, caixa, pedidos já feitos.
@@ -27,7 +30,7 @@ create table if not exists deusede.fidelidade_config (
   ativo boolean not null default true,
   pontos_por_real numeric not null default 1 check (pontos_por_real > 0 and pontos_por_real <= 100),
   pontos_premio int not null default 100 check (pontos_premio between 1 and 100000),
-  premio_produto_id uuid references deusede.produtos(id),
+  premio_produto_id uuid references deusede.produtos(id) on delete set null,
   validade_dias int not null default 90 check (validade_dias between 1 and 3650),
   balcao_ativo boolean not null default false,
   atualizado_em timestamptz not null default now(),
@@ -44,8 +47,10 @@ create table if not exists deusede.fidelidade_movimentos (
   venda_id uuid,
   valor_compra numeric,
   validade date,
-  produto_id uuid references deusede.produtos(id),
-  estoque_movimento_id bigint references deusede.estoque_movimentos(id),
+  -- sem chave estrangeira: o histórico não se altera, então não pode travar
+  -- juntar produtos nem excluir produto de vez (o prêmio trocado fica anotado)
+  produto_id uuid,
+  estoque_movimento_id bigint,
   quem text,
   criado_em timestamptz not null default now(),
   criado_por uuid default auth.uid()
@@ -180,7 +185,7 @@ drop trigger if exists fidelidade_site_pedido on deusede.site_pedidos;
 create trigger fidelidade_site_pedido after update of status, venda_chave on deusede.site_pedidos
   for each row execute function deusede.tg_fidelidade_site_pedido();
 
--- venda que chegou depois do pedido (envio atrasado) e venda cancelada
+-- venda que chegou depois do pedido (envio atrasado) e venda cancelada ou excluída
 create or replace function deusede.tg_fidelidade_venda()
 returns trigger language plpgsql security definer set search_path = deusede as $$
 declare
@@ -190,11 +195,13 @@ begin
   if tg_op = 'INSERT' then
     select * into s from deusede.site_pedidos where venda_chave = new.chave_idempotencia and status = 'concluido' limit 1;
     if found then perform deusede.fidelidade_creditar(new.id, s.telefone, 'site'); end if;
-  elsif new.status = 'cancelada' and old.status is distinct from 'cancelada' then
-    select * into g from deusede.fidelidade_movimentos where venda_id = new.id and tipo = 'ganho';
+  elsif tg_op = 'DELETE' or (new.status = 'cancelada' and old.status is distinct from 'cancelada') then
+    -- excluir venda (0059) apaga a venda: os pontos dela saem também
+    select * into g from deusede.fidelidade_movimentos where venda_id = old.id and tipo = 'ganho';
     if found then
       insert into deusede.fidelidade_movimentos (telefone, tipo, pontos, origem, venda_id, quem)
-      values (g.telefone, 'estorno', -g.pontos, g.origem, new.id, 'Venda cancelada')
+      values (g.telefone, 'estorno', -g.pontos, g.origem, old.id,
+              case when tg_op = 'DELETE' then 'Venda excluída' else 'Venda cancelada' end)
       on conflict do nothing;
     end if;
   end if;
@@ -202,7 +209,7 @@ begin
 end $$;
 -- confere no fim da gravação, com os itens da venda já gravados
 drop trigger if exists fidelidade_venda on deusede.vendas;
-create constraint trigger fidelidade_venda after insert or update of status on deusede.vendas
+create constraint trigger fidelidade_venda after insert or update of status or delete on deusede.vendas
   deferrable initially deferred
   for each row execute function deusede.tg_fidelidade_venda();
 

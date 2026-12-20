@@ -3128,5 +3128,59 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0102 (revisão): excluir venda tira os pontos; juntar e excluir produto não travam no prêmio
+{
+  console.log("\n102b) CLIENTE FIEL: EXCLUIR VENDA, JUNTAR E EXCLUIR O PRODUTO DO PRÊMIO (0102)");
+  const TEL = "(93) 97777-2020";
+  const saldo = async () => { await as(SEM_PERFIL); return (await rpc("fidelidade_cliente", { telefone: TEL })).saldo; };
+  await as(ADMIN);
+  const pa = await rpcOk("prêmio A", "salvar_produto", { nome: "Prêmio A 102b", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 5 });
+  const pb = await rpcOk("prêmio B (o mesmo, repetido)", "salvar_produto", { nome: "Prêmio B 102b", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 12, preco_venda: 5 });
+  const pv = await rpcOk("produto vendido a R$ 20", "salvar_produto", { nome: "Venda 102b", categoria_id: catBebida, tipo_embalagem: "caixa", unidades_por_embalagem: 6, preco_venda: 20 });
+  await rpcOk("entrada de 5 do prêmio A", "registrar_movimento_estoque", { produto_id: pa.id, tipo: "entrada", quantidade: 5, custo: 3 });
+  await rpcOk("entrada de 10 do vendido", "registrar_movimento_estoque", { produto_id: pv.id, tipo: "entrada", quantidade: 10, custo: 10 });
+  await asSuper();
+  await db.query("update deusede.produtos set custo_referencia = 3 where id = any($1::uuid[])", [[pa.id, pb.id]]);
+  await db.query("update deusede.produtos set custo_referencia = 10 where id = $1", [pv.id]);
+  await as(ADMIN);
+  await rpcOk("prêmio A, 20 pontos, balcão ligado", "fidelidade_salvar", { premio_produto_id: pa.id, pontos_premio: 20, balcao_ativo: true });
+
+  // excluir venda
+  await as(SEM_PERFIL);
+  const v1 = await rpcOk("venda de R$ 40", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000b102", forma_pagamento: "dinheiro", itens: [{ produto_id: pv.id, quantidade: 2 }] });
+  await rpcOk("WhatsApp na venda", "fidelidade_venda_balcao", { venda_chave: "00000000-0000-0000-0000-00000000b102", telefone: TEL });
+  (await saldo()) === 40 ? pass("venda deu 40 pontos") : bad("40 pontos", String(await saldo()));
+  await as(ADMIN);
+  await rpcOk("ADM exclui a venda", "excluir_venda", { id: v1.id });
+  (await saldo()) === 0 ? pass("venda excluída: os 40 pontos saem") : bad("excluir venda deixou pontos", String(await saldo()));
+  await asSuper();
+  const est = await one("select quem from deusede.fidelidade_movimentos where venda_id = $1 and tipo = 'estorno'", [v1.id]);
+  est?.quem === "Venda excluída" ? pass("estorno anotado como 'Venda excluída'") : bad("estorno", JSON.stringify(est));
+
+  // troca, depois juntar o prêmio no repetido
+  await as(SEM_PERFIL);
+  await rpcOk("outra venda de R$ 40", "registrar_venda", { chave_idempotencia: "00000000-0000-0000-0000-00000000b202", forma_pagamento: "dinheiro", itens: [{ produto_id: pv.id, quantidade: 2 }] });
+  await rpcOk("WhatsApp na venda", "fidelidade_venda_balcao", { venda_chave: "00000000-0000-0000-0000-00000000b202", telefone: TEL });
+  const t = await rpcOk("troca 20 pontos pelo prêmio A", "fidelidade_trocar", { telefone: TEL, quem: "Atendente" });
+  t?.saldo === 20 ? pass("troca feita (sobram 20)") : bad("troca", JSON.stringify(t));
+  await as(ADMIN);
+  await rpcOk("junta o prêmio A no B (A some)", "juntar_produtos", { origem_id: pa.id, destino_id: pb.id });
+  let d = await rpcOk("ADM abre o programa", "fidelidade_dados", {});
+  d?.config?.premio_produto_id === null ? pass("prêmio que sumiu fica vazio (ADM escolhe de novo)") : bad("prêmio depois de juntar", JSON.stringify(d?.config));
+  d?.trocas?.some((x) => x.custo !== null && Number(x.custo) === 3) ? pass("a troca continua no histórico") : bad("troca sumiu", JSON.stringify(d?.trocas));
+
+  // excluir de vez o produto que recebeu a troca (nunca vendido)
+  await rpcOk("prêmio B", "fidelidade_salvar", { premio_produto_id: pb.id });
+  const ex = await rpcOk("exclui de vez o prêmio B", "excluir_produtos_de_vez", { ids: [pb.id] });
+  ex?.excluidos?.includes("Prêmio B 102b") ? pass("produto do prêmio sai sem travar nos pontos") : bad("excluir de vez", JSON.stringify(ex));
+  d = await rpcOk("ADM abre o programa", "fidelidade_dados", {});
+  d?.config?.premio_produto_id === null && d?.trocas?.length >= 1 ? pass("prêmio vazio e histórico guardado") : bad("depois de excluir", JSON.stringify(d?.config));
+  (await saldo()) === 20 ? pass("saldo do cliente não muda (20)") : bad("saldo mudou", String(await saldo()));
+
+  await as(ADMIN);
+  await rpcOk("volta ao padrão", "fidelidade_salvar", { ativo: true, balcao_ativo: false, pontos_premio: 100, premio_produto_id: null });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

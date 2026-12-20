@@ -420,9 +420,11 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       else if (comanda) await executar("comanda_fechar", { id: comanda.id, venda_chave: chave }).catch(() => undefined);
       // pedido do site: fica "concluído" (o cliente vê no site)
       if (pedidoSite) await executar("site_pedido_status", { id: pedidoSite.id, status: "concluido", venda_chave: chave }).catch(() => undefined);
-      // cliente fiel (0102): venda no balcão com o WhatsApp do cliente (o banco só dá pontos com a chave do balcão ligada)
-      else if (foneFidelidade(fone)) await executar("fidelidade_venda_balcao", { venda_chave: chave, telefone: foneFidelidade(fone) }).catch(() => undefined);
+      const foneVenda = pedidoSite ? null : foneFidelidade(fone);
       limparVenda();
+      // cliente fiel (0102): venda no balcão com o WhatsApp do cliente (o banco só dá pontos com a chave do balcão ligada).
+      // Vai depois de limpar e sem esperar: com internet lenta, a próxima venda já começada não perde os itens.
+      if (foneVenda) void executar("fidelidade_venda_balcao", { venda_chave: chave, telefone: foneVenda }).catch(() => undefined);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -724,6 +726,12 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                 {carrinho.length} {carrinho.length === 1 ? "item" : "itens"}
               </span>
             </div>
+            {/* cliente fiel (0102): no celular o pagamento cobre o carrinho; o aviso de prêmio aparece aqui também */}
+            {foneFidelidade(fone) && (
+              <div className="-mx-4 -mt-3 mb-3 sm:-mx-6 lg:hidden">
+                <PontosClientePdv telefone={fone} nome={cliente} quem={operador?.nome} />
+              </div>
+            )}
             <div ref={pagamentoMioloRef} className="grid gap-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 baixa:gap-2">
               {/* opções: tudo cabe na coluna (sem rolagem); o que é raro abre numa janela */}
               <div className="flex flex-col gap-2.5 lg:shrink-0 baixa:gap-2">

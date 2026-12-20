@@ -58,7 +58,8 @@ export function MeusPontos() {
     };
   }, [fone]);
 
-  if (!p?.ativo) return null;
+  // sem o prêmio escolhido no ADM o site não anuncia "1 prêmio grátis" vago
+  if (!p?.ativo || !p.premio?.trim()) return null;
   const premio = p.premio?.trim() || "prêmio";
   const ganhou = fone && (p.premios ?? 0) > 0;
 
