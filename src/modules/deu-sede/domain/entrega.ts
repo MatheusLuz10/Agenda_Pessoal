@@ -75,6 +75,11 @@ export interface PedidoSite {
   motoboy?: string | null;
   motoboy_telefone?: string | null;
   entregue_em?: string | null;
+  /** 0107: pedido agendado, pago antes no Pix (comprovante = caminho no Storage privado) */
+  agendado_para?: string | null;
+  pix_valor?: number | null;
+  comprovante?: string | null;
+  comprovante_em?: string | null;
 }
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));

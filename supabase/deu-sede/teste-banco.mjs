@@ -3286,5 +3286,119 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
+// 0107: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
+{
+  console.log("\n104) AGENDAR PEDIDO COM PIX PAGO ANTES (0107)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0107_site_agendar_pedido_pix.sql", dir), "utf8")); pass("0107 roda (de novo) sem erro"); } catch (e) { bad("0107", e.message); }
+  await db.exec("set search_path = deusede, public");
+  // a trava contra robô conta os pedidos da última hora: os dos testes de cima ficam para trás
+  await db.exec("update deusede.site_pedidos set criado_em = criado_em - interval '2 hours' where criado_em > now() - interval '1 hour'");
+  const pub = async (sql, params) => { await as(null); return db.query(sql, params).then((r) => r.rows[0].r, (e) => ({ erro: e.message })); };
+  const agendar = (p) => pub("select public.deusede_site_agendar_pedido($1::jsonb) r", [JSON.stringify(p)]);
+  const prod = await one("select id, preco_venda::float8 preco from deusede.produtos where ativo and preco_venda is not null and coalesce((select sp.mostrar_no_site from deusede.site_produtos sp where sp.produto_id = produtos.id), true) order by nome limit 1");
+  // amanhã às 19:30 em Belém
+  const belem = new Date(Date.now() - 3 * 3600e3);
+  const amanha = new Date(Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 1)).toISOString().slice(0, 10);
+  const longe = new Date(Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 9)).toISOString().slice(0, 10);
+  const quando = `${amanha}T19:30:00-03:00`;
+  const base = { nome: "Cliente Agenda", telefone: "93944440107", tipo: "retirada", forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 2 }], agendado_para: quando };
+
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, mostrar_produtos: true, categorias_ocultas: [] });
+  await rpcOk("entrega e pedido pelo app ligados", "site_entrega_salvar", { ativo: true, pedido_app: true, pedido_whatsapp: true, loja_lat: -3.68, loja_lng: -53.73, faixas: [{ ate_km: 3, taxa: 5 }] });
+  let r = await pub("select public.deusede_site_agendamento() r");
+  r?.ativo === false ? pass("agendamento começa desligado") : bad("agendamento ligado de início", JSON.stringify(r));
+  r = await agendar(base);
+  /desligado/.test(r?.erro ?? "") ? pass("agendar com tudo desligado: barrado") : bad("agendou desligado", JSON.stringify(r));
+  await as(SEM_PERFIL);
+  await expectErr("vendedor não vê a chave Pix", "select deusede.site_pix_config('{}')", /administrador/);
+  await as(ADMIN);
+  await rpcErr("não liga sem chave Pix", "site_pix_salvar", { agendar: true, chave_tipo: "telefone", chave: "", nome: "Loja", cidade: "Uruara" }, /chave Pix/);
+  await rpcErr("CPF errado barrado", "site_pix_salvar", { chave_tipo: "cpf", chave: "123" }, /11 números/);
+  await rpcErr("chave aleatória errada barrada", "site_pix_salvar", { chave_tipo: "aleatoria", chave: "abc" }, /aleatória/);
+  const cfg = await rpcOk("ADM liga com chave telefone", "site_pix_salvar", { agendar: true, chave_tipo: "telefone", chave: "(93) 98413-3489", nome: "Deu Sede", cidade: "Uruará", dias: 7, antecedencia_min: 60, quem: "Matheus" });
+  cfg?.chave === "+5593984133489" ? pass("telefone vira +55 com DDD") : bad("chave telefone", JSON.stringify(cfg));
+  r = await pub("select public.deusede_site_agendamento() r");
+  r?.ativo && r.chave === "+5593984133489" && r.dias === 7 ? pass("site recebe a chave e os dias") : bad("agendamento público", JSON.stringify(r));
+
+  r = await agendar({ ...base, agendado_para: `${amanha}T15:00:00-03:00` });
+  /18h e 22h30/.test(r?.erro ?? "") ? pass("fora das 18h–22h30: barrado") : bad("15h", JSON.stringify(r));
+  r = await agendar({ ...base, agendado_para: `${amanha}T19:15:00-03:00` });
+  /18h e 22h30/.test(r?.erro ?? "") ? pass("só de 30 em 30 minutos") : bad("19:15", JSON.stringify(r));
+  r = await agendar({ ...base, agendado_para: `${longe}T19:00:00-03:00` });
+  /dia\(s\) à frente/.test(r?.erro ?? "") ? pass("longe demais: barrado") : bad("9 dias", JSON.stringify(r));
+  r = await agendar({ ...base, agendado_para: new Date(Date.now() - 3600e3).toISOString() });
+  /antecedência|18h/.test(r?.erro ?? "") ? pass("horário que já passou: barrado") : bad("passado", JSON.stringify(r));
+  r = await agendar({ ...base, tipo: "entrega", endereco: "Rua A, 1" });
+  /localização/.test(r?.erro ?? "") ? pass("entrega agendada pede a localização") : bad("entrega sem gps", JSON.stringify(r));
+
+  const a1 = await agendar(base);
+  a1?.id && a1.forma_pagamento === undefined && Number(a1.pix_valor) === Math.round(prod.preco * 2 * 100) / 100 && a1.txid === `DEUSEDE${a1.numero}` && a1.comprovante_caminho?.startsWith(`pedido-${a1.id}/`)
+    ? pass(`agendado: Pix de R$ ${a1.pix_valor}, identificador ${a1.txid}`) : bad("agendar", JSON.stringify(a1));
+  const a2 = await agendar({ ...base, telefone: "93944440108", tipo: "entrega", endereco: "Rua B, 2", lat: -3.70, lng: -53.73 });
+  Number(a2?.pix_valor) === Math.round((prod.preco * 2 + 5) * 100) / 100 ? pass("entrega agendada: Pix já com a taxa (R$ 5)") : bad("pix com taxa", JSON.stringify(a2));
+  await asSuper();
+  const g1 = await one("select forma_pagamento, troco_para, agendado_para from deusede.site_pedidos where id = $1", [a1.id]);
+  g1.forma_pagamento === "pix" && g1.troco_para === null && new Date(g1.agendado_para).getTime() === new Date(quando).getTime() ? pass("forma vira Pix e guarda o horário") : bad("gravado", JSON.stringify(g1));
+
+  await as(SEM_PERFIL);
+  let l = await rpcOk("PDV lista", "site_pedidos_listar", { abertos: true });
+  const novos0 = l?.novos;
+  const la1 = l?.pedidos?.find((x) => x.id === a1.id);
+  la1 && la1.comprovante === null && !("comprovante_vaga" in la1) ? pass("PDV vê o agendado esperando comprovante (sem o lugar reservado)") : bad("lista agendado", JSON.stringify(la1));
+  await rpcErr("vendedor não aceita agendado", "site_pedido_status", { id: a1.id, status: "aceito" }, /administrador/);
+  await as(ADMIN);
+  await rpcErr("ADM não aceita sem comprovante", "site_pedido_status", { id: a1.id, status: "aceito" }, /comprovante/);
+
+  // comprovante: só no lugar reservado, e confirma
+  const liberado = (nome) => pub("select public.deusede_site_comprovante_liberado($1) r", [nome]);
+  (await liberado(a1.comprovante_caminho)) === true && (await liberado(`pedido-${a1.id}/outro`)) === false ? pass("Storage: só grava no lugar reservado") : bad("liberado");
+  r = await pub("select public.deusede_site_comprovante_confirmar($1) r", [a1.id]);
+  r?.ok ? pass("cliente confirma o comprovante") : bad("confirmar", JSON.stringify(r));
+  (await liberado(a1.comprovante_caminho)) === false ? pass("depois de confirmar, o lugar fecha") : bad("lugar aberto");
+  r = await pub("select public.deusede_site_pedido_situacao($1) r", [a1.id]);
+  r?.tem_comprovante === true && r.agendado_para && Number(r.pix_valor) > 0 ? pass("cliente acompanha: agendado, com comprovante") : bad("situação", JSON.stringify(r));
+  await as(SEM_PERFIL);
+  l = await rpcOk("PDV lista de novo", "site_pedidos_listar", { abertos: true });
+  l?.novos === novos0 + 1 ? pass("com o comprovante, o agendado conta como novo (toca no PDV)") : bad("novos", `${novos0} → ${l?.novos}`);
+
+  await as(ADMIN);
+  await rpcOk("ADM aceita o agendado com comprovante", "site_pedido_status", { id: a1.id, status: "aceito", quem: "Matheus" });
+  r = await pub("select public.deusede_site_comprovante_vaga($1) r", [a1.id]);
+  /já respondeu/.test(r?.erro ?? "") ? pass("depois de aceito, não troca o comprovante") : bad("vaga depois de aceito", JSON.stringify(r));
+  await as(ADMIN);
+  await rpcErr("recusar sem motivo", "site_pedido_status", { id: a2.id, status: "cancelado" }, /motivo/);
+  await rpcOk("ADM recusa o outro (devolve o Pix no banco)", "site_pedido_status", { id: a2.id, status: "cancelado", motivo: "Pix não caiu" });
+
+  // motoboy: agendado aceito só aparece 1 hora antes
+  const a3 = await agendar({ ...base, telefone: "93944440109", tipo: "entrega", endereco: "Rua C, 3", lat: -3.69, lng: -53.73 });
+  await asSuper();
+  await db.query("update deusede.site_pedidos set comprovante = 'x', status = 'aceito' where id = $1", [a3.id]);
+  const moto = await one("insert into deusede.motoboys (nome, telefone, status, origem) values ('Moto 0107', '93933330107', 'ativo', 'adm') returning acesso");
+  let pm = await pub("select public.deusede_motoboy_painel($1) r", [moto.acesso]);
+  !pm?.disponiveis?.some((x) => x.id === a3.id) ? pass("agendado para amanhã: motoboy ainda não vê") : bad("motoboy viu cedo", JSON.stringify(pm));
+  r = await pub("select public.deusede_motoboy_pegar($1, $2) r", [moto.acesso, a3.id]);
+  r?.erro ? pass("e não consegue pegar antes da hora") : bad("pegou cedo", JSON.stringify(r));
+  await asSuper();
+  await db.query("update deusede.site_pedidos set agendado_para = now() + interval '30 minutes' where id = $1", [a3.id]);
+  pm = await pub("select public.deusede_motoboy_painel($1) r", [moto.acesso]);
+  pm?.disponiveis?.some((x) => x.id === a3.id && x.agendado_para) ? pass("1 hora antes: aparece para o motoboy, com o horário") : bad("motoboy na hora", JSON.stringify(pm));
+  await pub("select public.deusede_motoboy_pegar($1, $2) r", [moto.acesso, a3.id]);
+  pm = await pub("select public.deusede_motoboy_painel($1) r", [moto.acesso]);
+  pm?.minhas?.find((x) => x.id === a3.id)?.pago_antes === true ? pass("motoboy vê que já foi pago no Pix") : bad("pago antes", JSON.stringify(pm?.minhas));
+
+  // pedido normal continua igual
+  await as(null);
+  const n1 = await pub("select public.deusede_site_enviar_pedido($1::jsonb) r", [JSON.stringify({ nome: "Normal", telefone: "93944440110", tipo: "retirada", forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 1 }] })]);
+  await as(SEM_PERFIL);
+  n1?.id ? await rpcOk("pedido normal: vendedor aceita como antes", "site_pedido_status", { id: n1.id, status: "aceito" }) : bad("pedido normal", JSON.stringify(n1));
+
+  await as(ADMIN);
+  await rpcOk("desliga o agendamento", "site_pix_salvar", { ...cfg, agendar: false });
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

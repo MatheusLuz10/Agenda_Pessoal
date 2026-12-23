@@ -58,7 +58,7 @@ import {
   SeloConsumoNoLocal,
   TelaPedido,
 } from "@/pages/contato/Pedido";
-import { guardar, ler, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
+import { guardar, ler, useAgendamento, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
 import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
@@ -327,6 +327,7 @@ function Site({
   // 0091: pedido pelo site (carrinho) e entrega por distância
   const carrinho = useCarrinho();
   const entrega = useEntrega();
+  const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
@@ -558,7 +559,7 @@ function Site({
               </span>
             </p>
           )}
-          <AcompanharPedido info={info} />
+          <AcompanharPedido info={info} agendamento={agendamento} />
           {/* 0102: cliente fiel (pontos pelo WhatsApp) */}
           <MeusPontos />
 
@@ -837,11 +838,12 @@ function Site({
               info={info}
               entrega={entrega}
               carrinho={carrinho}
+              agendamento={agendamento}
               aoFechar={() => setPedidoAberto(false)}
             />
           </div>
         )}
-        <AvisoForaDoHorario info={info} carrinho={carrinho} />
+        <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {zap && carrinho.itens.length === 0 && (
           <div
             className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]"

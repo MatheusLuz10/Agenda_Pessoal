@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Bike, Check, LoaderCircle, Receipt, LogIn, LogOut, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { textoAgendado } from "@/modules/deu-sede/domain/agendamento";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSite } from "@/modules/deu-sede/domain/entrega";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
@@ -28,6 +29,8 @@ interface Disponivel {
   distancia_km: number | null;
   taxa_entrega: number | null;
   qtd_itens: number;
+  /** 0107: pedido agendado (aparece 1 hora antes) */
+  agendado_para?: string | null;
 }
 interface Minha {
   id: string;
@@ -46,6 +49,9 @@ interface Minha {
   observacao: string;
   itens: { nome: string; quantidade: number; embalagem: string | null; preco?: number | null }[];
   entregue_em: string | null;
+  /** 0107: agendado e já pago no Pix: não cobrar */
+  agendado_para?: string | null;
+  pago_antes?: boolean;
 }
 interface Painel {
   nome: string;
@@ -279,6 +285,13 @@ export function EntregadorPage() {
                         </li>
                       ))}
                     </ul>
+                    {p.pago_antes ? (
+                    <div className="rounded-xl px-3 py-2.5" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
+                      <p className="text-[12px] font-bold tracking-wider uppercase">Já pago no Pix: não cobrar</p>
+                      <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>
+                      {p.agendado_para && <p className="text-[13px] font-semibold">Agendado para {textoAgendado(p.agendado_para)}</p>}
+                    </div>
+                    ) : (
                     <div className="rounded-xl px-3 py-2.5" style={{ background: C.escuro, color: C.creme }}>
                       <p className="text-[12px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
                         Cobrar do cliente
@@ -298,6 +311,7 @@ export function EntregadorPage() {
                         {p.taxa_entrega === null && " · taxa de entrega a combinar"}
                       </p>
                     </div>
+                    )}
                     {p.observacao && <p className="text-[14px]">📝 {p.observacao}</p>}
                     <button
                       type="button"
@@ -378,6 +392,11 @@ export function EntregadorPage() {
                     <Package className="mr-1 inline size-4 align-[-3px]" />
                     {p.qtd_itens} {num(p.qtd_itens) === 1 ? "item" : "itens"}
                   </p>
+                  {p.agendado_para && (
+                    <p className="text-[14px] font-bold" style={{ color: C.dourado }}>
+                      Agendado para {textoAgendado(p.agendado_para)} · já pago no Pix
+                    </p>
+                  )}
                   <button
                     type="button"
                     disabled={ocupado === p.id}
