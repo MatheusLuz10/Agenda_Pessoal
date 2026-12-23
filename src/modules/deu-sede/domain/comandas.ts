@@ -20,9 +20,13 @@ export interface Comanda {
   numero: number;
   mesa: number | null;
   nome: string | null;
-  status: "aberta" | "fechada" | "cancelada";
+  /** fiado (0104): o cliente levou e paga depois; sai da mesa e vai para a aba FIADO */
+  status: "aberta" | "fiado" | "fechada" | "cancelada";
   aberta_por: string | null;
   aberta_em: string;
+  fiado_em?: string | null;
+  fiado_por?: string | null;
+  fiado_obs?: string | null;
   total: number;
   itens: ItemComanda[];
   /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
@@ -60,6 +64,13 @@ export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
 export interface ListaComandas {
   qtd_mesas: number;
   comandas: Comanda[];
+}
+
+/** FIADO (0104): os fiados, do mais antigo para o mais novo */
+export function listaFiados(comandas: Comanda[]): Comanda[] {
+  return comandas
+    .filter((c) => c.status === "fiado")
+    .sort((a, b) => (a.fiado_em ?? a.aberta_em).localeCompare(b.fiado_em ?? b.aberta_em));
 }
 
 export function rotuloComanda(c: Pick<Comanda, "mesa" | "nome">): string {

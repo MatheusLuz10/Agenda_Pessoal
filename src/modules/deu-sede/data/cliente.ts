@@ -100,6 +100,7 @@ export type FuncaoRPC =
   | "comanda_renomear"
   | "comanda_pagar_valor"
   | "comanda_desfazer_pagamento"
+  | "comanda_virar_fiado"
   | "caixa_fechamento_previa"
   | "caixa_fechar"
   | "caixa_fechamentos"
@@ -200,6 +201,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_renomear: "0075_comanda_nome.sql",
   comanda_pagar_valor: "0103_comanda_pagar_valor.sql",
   comanda_desfazer_pagamento: "0103_comanda_pagar_valor.sql",
+  comanda_virar_fiado: "0104_comanda_fiado.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -435,6 +437,8 @@ const ESCRITAS = new Set<string>([
   // pagar parte da comanda por valor (0103): só com internet
   "comanda_pagar_valor",
   "comanda_desfazer_pagamento",
+  // comanda vira fiado (0104): só com internet
+  "comanda_virar_fiado",
   "caixa_fechar",
   "churrasquinho_salvar",
   // notas de gastos do BRASEIRO (0081): só com internet

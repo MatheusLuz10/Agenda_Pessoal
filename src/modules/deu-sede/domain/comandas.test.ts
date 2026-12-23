@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, listaFiados, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -67,5 +67,17 @@ describe("pago por valor na comanda", () => {
       { forma: "pix", valor: 50 },
       { forma: "dinheiro", valor: 30 },
     ]);
+  });
+});
+
+describe("fiado", () => {
+  it("lista só os fiados, do mais antigo para o mais novo", () => {
+    const base: Comanda = { id: "", numero: 1, mesa: null, nome: "x", status: "aberta", aberta_por: null, aberta_em: "2026-12-01T10:00:00Z", total: 10, itens: [] };
+    const lista = [
+      { ...base, id: "a", status: "aberta" as const },
+      { ...base, id: "b", status: "fiado" as const, fiado_em: "2026-12-20T22:00:00Z" },
+      { ...base, id: "c", status: "fiado" as const, fiado_em: "2026-12-18T21:00:00Z" },
+    ];
+    expect(listaFiados(lista).map((c) => c.id)).toEqual(["c", "b"]);
   });
 });
