@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
-import { ArrowLeft, Ban, Check, HandCoins, Minus, Pencil, Plus, Receipt, Settings2, Trash2, Users, Wallet, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Minus, Move, Pencil, Plus, Receipt, Settings2, Trash2, Users, Wallet, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, linhasPromocaoComanda, listaFiados, pagoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
 import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
+import { useArrastarMesas } from "@/modules/deu-sede/components/useArrastarMesas";
 import { aplicarPromocoes, descreverPromocao, precoItem, soCarteira, ROTULO_FORMA, type ItemCarrinho, type PromocaoProduto } from "@/modules/deu-sede/domain/pdv";
 
 // Promoção por produto (0083): o total da comanda já mostra o desconto
@@ -62,6 +63,27 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
   const aberta = comandas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
   const totalFiado = Math.round(fiados.reduce((s, c) => s + promo.calcular(c).falta, 0) * 100) / 100;
+  // ORGANIZAR MESAS (0107): arrastar e soltar; a ordem fica no banco para todos os aparelhos
+  const [organizando, setOrganizando] = useState(false);
+  const [ordemLocal, setOrdemLocal] = useState<number[] | null>(null);
+  const [salvandoOrdem, setSalvandoOrdem] = useState(0);
+  const filaOrdem = useRef<Promise<unknown>>(Promise.resolve());
+  const ordemSalva = useMemo(() => ordenarMesas(qtdMesas, lista.dados?.ordem_mesas), [qtdMesas, lista.dados?.ordem_mesas]);
+  const ordem = ordemLocal && ordemLocal.length === ordemSalva.length ? ordemLocal : ordemSalva;
+  function salvarOrdem(nova: number[]) {
+    setOrdemLocal(nova);
+    setErro(null);
+    setSalvandoOrdem((n) => n + 1);
+    // uma gravação de cada vez, na ordem em que a pessoa soltou
+    filaOrdem.current = filaOrdem.current
+      .then(() => executar("comanda_mesas_ordem_salvar", { ordem: ordemPadrao(nova) ? null : nova }))
+      .catch((e: Error) => {
+        setErro(e.message);
+        setOrdemLocal(null);
+      })
+      .finally(() => setSalvandoOrdem((n) => n - 1));
+  }
+  const arraste = useArrastarMesas(ordem, salvarOrdem);
 
   async function abrir(dados: { mesa?: number; nome?: string }) {
     setErro(null);
@@ -121,26 +143,64 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-verde">Mesas</h2>
-          <button type="button" className="flex items-center gap-1.5 text-sm font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setMesas(true)}>
-            <Settings2 className="size-4" /> Quantas mesas ({qtdMesas})
-          </button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {organizando ? (
+              <>
+                {!ordemPadrao(arraste.lista) && (
+                  <button type="button" className="text-sm font-medium text-marrom underline" disabled={salvandoOrdem > 0} onClick={() => salvarOrdem(ordenarMesas(qtdMesas, null))}>
+                    Voltar para 1, 2, 3…
+                  </button>
+                )}
+                <Button
+                  size="sm"
+                  disabled={salvandoOrdem > 0}
+                  onClick={() => {
+                    setOrganizando(false);
+                    setOrdemLocal(null);
+                  }}
+                >
+                  <Check className="size-4" /> {salvandoOrdem > 0 ? "Salvando…" : "Pronto"}
+                </Button>
+              </>
+            ) : (
+              <>
+                {qtdMesas > 1 && (
+                  <button type="button" className="flex items-center gap-1.5 text-sm font-medium text-marrom underline" onClick={() => setOrganizando(true)}>
+                    <Move className="size-4" /> Organizar mesas
+                  </button>
+                )}
+                <button type="button" className="flex items-center gap-1.5 text-sm font-medium text-marrom underline" onClick={async () => (await pedirSenha("pdv_desconto")) && setMesas(true)}>
+                  <Settings2 className="size-4" /> Quantas mesas ({qtdMesas})
+                </button>
+              </>
+            )}
+          </div>
         </div>
+        {organizando && qtdMesas > 0 && (
+          <p className="rounded-xl border border-amarelo bg-amarelo/15 px-3 py-2 text-sm text-verde">
+            Arraste cada mesa para o lugar que quiser. A ordem fica salva e aparece igual em todos os aparelhos.
+          </p>
+        )}
         {qtdMesas === 0 ? (
           <p className="text-sm text-texto-suave">Nenhuma mesa. Toque em “Quantas mesas” para colocar.</p>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
-            {Array.from({ length: qtdMesas }, (_, i) => i + 1).map((m) => {
+            {arraste.lista.map((m) => {
               const c = porMesa.get(m);
               return (
-                <div key={m} className="group relative grid min-w-0 grid-cols-1 hover:z-40">
+                <div key={m} className={cn("group relative grid min-w-0 grid-cols-1", !organizando && "hover:z-40", arraste.arrastando === m && "z-50")}>
                   <button
                     type="button"
-                    onClick={() => (c ? setAbertaId(c.id) : void abrir({ mesa: m }))}
+                    {...(organizando ? { ...arraste.props(m), "aria-label": `Mesa ${m}: arraste ou use as setas para mudar de lugar` } : { onClick: () => (c ? setAbertaId(c.id) : void abrir({ mesa: m })) })}
                     className={cn(
-                      "flex min-h-20 min-w-0 flex-col items-center justify-center rounded-2xl border p-2 text-center transition-colors",
+                      "relative flex min-h-20 min-w-0 flex-col items-center justify-center rounded-2xl border p-2 text-center transition-colors",
                       c ? "border-amarelo bg-amarelo/25 text-verde hover:border-verde" : "border-linha bg-superficie text-texto-suave hover:border-verde hover:text-verde",
+                      // no modo organizar o dedo arrasta a mesa (não rola a tela nem seleciona texto)
+                      organizando && "cursor-grab touch-none border-dashed select-none",
+                      arraste.arrastando === m && "scale-105 cursor-grabbing border-solid border-verde shadow-lg ring-2 ring-verde",
                     )}
                   >
+                    {organizando && <GripVertical aria-hidden className="absolute top-1 left-1 size-4 opacity-60" />}
                     <span className="text-lg font-black">Mesa {m}</span>
                     <span className="text-xs font-medium">{c ? (promo.calcular(c).pago > 0 ? `falta ${moeda(promo.calcular(c).falta)}` : moeda(promo.calcular(c).total)) : "livre"}</span>
                     {/* nome grande quebra em até 2 linhas e corta com "…", sem passar para a mesa do lado */}
@@ -151,7 +211,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
                     )}
                   </button>
                   {/* passar o mouse mostra os itens da mesa sem abrir a comanda (só em aparelho com mouse) */}
-                  {c && <ItensDaMesa comanda={c} total={promo.calcular(c).total} pago={promo.calcular(c).pago} />}
+                  {c && !organizando && <ItensDaMesa comanda={c} total={promo.calcular(c).total} pago={promo.calcular(c).pago} />}
                 </div>
               );
             })}
