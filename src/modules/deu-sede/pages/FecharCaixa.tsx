@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 // FECHAR O CAIXA DO DIA (0076): confere o dinheiro da gaveta.
 // Dinheiro esperado = troco do início + vendas em dinheiro do dia. As saídas
 // de caixa NÃO entram na conta do dia (saem do saldo total); aparecem só
-// para informação. As entradas extras (0102) também: entram no saldo total
+// para informação. As entradas extras (0106) também: entram no saldo total
 // e aparecem só para informação. Fechar não trava o PDV: dá para fechar o dia de novo.
 
 interface Fechamento {
