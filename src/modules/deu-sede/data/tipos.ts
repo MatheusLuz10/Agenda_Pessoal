@@ -527,7 +527,7 @@ export interface ContasPagarResumo {
 
 export interface MovimentoCaixa {
   data: string;
-  origem: "vendas" | "pagamento_conta" | "estorno_pagamento" | "entrada_manual" | "saida_manual";
+  origem: "vendas" | "pagamento_conta" | "estorno_pagamento" | "entrada_manual" | "saida_manual" | "saida_pdv";
   descricao: string;
   valor: number;
   quantidade: number;

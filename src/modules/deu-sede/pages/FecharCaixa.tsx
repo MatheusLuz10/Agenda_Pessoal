@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 // FECHAR O CAIXA DO DIA (0076): confere o dinheiro da gaveta.
 // Dinheiro esperado = troco do início + vendas em dinheiro do dia. As saídas
 // de caixa NÃO entram na conta do dia (saem do saldo total); aparecem só
-// para informação. Fechar não trava o PDV: dá para fechar o dia de novo.
+// para informação. As entradas extras (0102) também: entram no saldo total
+// e aparecem só para informação. Fechar não trava o PDV: dá para fechar o dia de novo.
 
 interface Fechamento {
   id: string;
@@ -56,6 +57,9 @@ interface Previa {
   saidas_dinheiro: number;
   saidas_pix: number;
   saidas_total: number;
+  entradas_dinheiro?: number;
+  entradas_pix?: number;
+  entradas_total?: number;
   troco_sugerido: number;
   fechamento: Fechamento | null;
   vendas_depois_do_fechamento: number | null;
@@ -215,6 +219,13 @@ export function FecharCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
                   Saídas de caixa no dia: {moeda(p.saidas_total)} (dinheiro{" "}
                   {moeda(p.saidas_dinheiro)} · PIX {moeda(p.saidas_pix)}). Elas
                   saem do saldo total do caixa e não entram nesta conta.
+                </p>
+              )}
+              {Number(p.entradas_total) > 0 && (
+                <p className="mt-1 text-xs text-texto-suave">
+                  Entradas extras no dia: {moeda(Number(p.entradas_total))} (dinheiro{" "}
+                  {moeda(Number(p.entradas_dinheiro))} · PIX {moeda(Number(p.entradas_pix))}). Elas
+                  entram no saldo total do caixa e não entram nesta conta.
                 </p>
               )}
             </section>
