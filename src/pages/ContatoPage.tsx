@@ -534,7 +534,7 @@ function Site({
             >
               <Bike className="size-5 shrink-0" aria-hidden />
               <span>
-                Fazemos entrega!
+                Fazemos entrega das 18h às 23h!
                 <span
                   className="block text-[12px] font-medium"
                   style={{ color: C.suave }}
