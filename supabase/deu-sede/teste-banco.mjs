@@ -1539,15 +1539,19 @@ const canc56 = await rpcOk("e cancela pelo pedido de compra", "mudar_status_pedi
 await as(LEITOR);
 await rpcErr("perfil consulta não devolve", "devolver_pedido_correcao", { id: ped56.id, motivo: "Tentando devolver" }, /permissão|pedido/);
 
-console.log("\n54) SALDO DO CAIXA SÓ DO PDV; CONTAS A PAGAR FORA DO CAIXA (0050)");
+console.log("\n54) SALDO DO CAIXA: PDV + ENTRADAS/SAÍDAS EXTRAS DESDE 13/12; CONTAS A PAGAR FORA DO CAIXA (0050/0106)");
 await as(ADMIN);
 const cx54 = async () => num((await rpc("contas_pagar", {})).saldo_caixa);
 await asSuper();
-const vendasPdv54 = num((await one("select coalesce(sum(valor), 0) n from deusede.caixa_movimentos where origem in ('venda', 'estorno_venda')")).n);
-const outros54 = (await one("select count(*)::int n from deusede.caixa_movimentos where origem not in ('venda', 'estorno_venda')")).n;
+// um movimento manual antigo (antes de 13/12) não entra no saldo (0106)
+await one("insert into deusede.caixa_movimentos (data, origem, valor, descricao, created_at) values ('2026-12-01', 'entrada_manual', 999, 'Troco antigo 54', timestamptz '2026-12-01 12:00:00-03') returning id");
+const conta54 = num((await one("select coalesce(sum(valor), 0) - deusede.credito_a_receber() n from deusede.caixa_movimentos m where deusede.caixa_conta_no_saldo(m.origem, m.created_at)")).n);
+const fora54 = (await one("select count(*)::int n from deusede.caixa_movimentos m where not deusede.caixa_conta_no_saldo(m.origem, m.created_at)")).n;
+const regra54 = await one("select deusede.caixa_conta_no_saldo('entrada_manual', timestamptz '2026-12-12 23:59:00-03') antes, deusede.caixa_conta_no_saldo('entrada_manual', timestamptz '2026-12-13 00:00:00-03') depois, deusede.caixa_conta_no_saldo('pagamento_conta', now()) conta");
 await as(ADMIN);
 let s54 = await cx54();
-Math.abs(s54 - vendasPdv54) < 0.005 && outros54 > 0 ? pass(`saldo = só as vendas do PDV (R$ ${s54.toFixed(2)}); pagamentos, troco e retiradas antigos ficam fora`) : bad("saldo só PDV", JSON.stringify([s54, vendasPdv54, outros54]));
+Math.abs(s54 - conta54) < 0.005 && fora54 > 0 ? pass(`saldo = PDV + extras desde 13/12 (R$ ${s54.toFixed(2)}); pagamentos de contas e o troco antigo ficam fora`) : bad("saldo do caixa", JSON.stringify([s54, conta54, fora54]));
+!regra54.antes && regra54.depois && !regra54.conta ? pass("regra: manual de 12/12 fora, de 13/12 dentro; pagamento de conta fora") : bad("regra 0106", JSON.stringify(regra54));
 const p54 = await rpcOk("produto para vender", "salvar_produto", { nome: "Produto caixa 54", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
 await rpcOk("entrada de 5", "registrar_movimento_estoque", { produto_id: p54.id, tipo: "entrada", quantidade: 5, custo: 4 });
 const v54 = await rpcOk("venda no PDV de R$ 20,00", "registrar_venda", { forma_pagamento: "pix", itens: [{ produto_id: p54.id, quantidade: 2 }] });
@@ -1562,11 +1566,13 @@ await rpcOk("desfaz o pagamento", "estornar_parcela", { parcela_id: c54b.parcela
 await rpcOk("cancela a conta à vista", "cancelar_conta_pagar", { id: c54.id, motivo: "Teste 54" });
 (await cx54()) === s54 ? pass("desfazer pagamento e cancelar conta não mexem no caixa") : bad("estorno no caixa", await cx54());
 await rpcOk("retirada manual", "movimentar_caixa", { tipo: "saida", valor: 50, descricao: "Retirada 54" });
-(await cx54()) === s54 ? pass("movimento manual não entra no saldo do caixa") : bad("manual no caixa", await cx54());
+(await cx54()) === Math.round((s54 - 50) * 100) / 100 ? pass("retirada manual de hoje sai do saldo do caixa (0106)") : bad("manual no caixa", await cx54());
 await rpcOk("cancela a venda", "cancelar_venda", { id: v54.id, motivo: "Teste 54" });
-(await cx54()) === Math.round((s54 - 20) * 100) / 100 ? pass("venda cancelada no PDV sai do caixa") : bad("cancelar venda", await cx54());
+(await cx54()) === Math.round((s54 - 50 - 20) * 100) / 100 ? pass("venda cancelada no PDV sai do caixa") : bad("cancelar venda", await cx54());
 const ext54 = await rpcOk("extrato do caixa", "caixa", {});
-(ext54?.movimentos ?? []).every((m) => m.origem === "vendas") && num(ext54.saldo) === (await cx54()) ? pass("extrato do caixa só com as vendas do PDV") : bad("extrato", JSON.stringify(ext54?.movimentos?.slice(0, 3)));
+const mov54 = ext54?.movimentos ?? [];
+mov54.every((m) => ["vendas", "saida_pdv", "entrada_manual", "saida_manual"].includes(m.origem)) && mov54.some((m) => m.descricao === "Retirada 54") && !mov54.some((m) => m.descricao === "Troco antigo 54") && num(ext54.saldo) === (await cx54())
+  ? pass("extrato do caixa: vendas, saídas do PDV e extras de hoje (sem o troco antigo)") : bad("extrato", JSON.stringify(mov54.slice(0, 3)));
 await asSuper();
 
 console.log("\n50) PRODUTO DE CONSUMO INTERNO (0046)");
