@@ -20,16 +20,57 @@ export interface Comanda {
   numero: number;
   mesa: number | null;
   nome: string | null;
-  status: "aberta" | "fechada" | "cancelada";
+  /** fiado (0104): o cliente levou e paga depois; sai da mesa e vai para a aba FIADO */
+  status: "aberta" | "fiado" | "fechada" | "cancelada";
   aberta_por: string | null;
   aberta_em: string;
+  fiado_em?: string | null;
+  fiado_por?: string | null;
+  fiado_obs?: string | null;
   total: number;
   itens: ItemComanda[];
+  /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
+  pago?: number;
+  pagamentos?: PagamentoComanda[];
+}
+
+/** PAGAR POR VALOR (0103): "toma R$ 50 por conta" */
+export interface PagamentoComanda {
+  id: string;
+  forma: "dinheiro" | "pix" | "debito" | "credito" | "outro";
+  valor: number;
+  feito_por: string | null;
+  feito_em: string;
+}
+
+export type ParteDoPagamento = { forma: PagamentoComanda["forma"]; valor: number };
+
+/**
+ * Venda que fecha a comanda com valor já pago (0103): o pagamento da venda é
+ * o que já foi pago na comanda + o que se cobra agora. Partes sem valor saem.
+ */
+export function juntarPagamentos(jaPago: ParteDoPagamento[], agora: ParteDoPagamento[]): ParteDoPagamento[] {
+  return [...jaPago, ...agora]
+    .map((x) => ({ forma: x.forma, valor: Math.round(Number(x.valor) * 100) / 100 }))
+    .filter((x) => x.valor > 0);
+}
+
+/** quanto já foi pago por valor nesta comanda */
+export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
+  const soma = (c.pagamentos ?? []).reduce((s, g) => s + Number(g.valor), 0);
+  return Math.round((c.pagamentos ? soma : Number(c.pago ?? 0)) * 100) / 100;
 }
 
 export interface ListaComandas {
   qtd_mesas: number;
   comandas: Comanda[];
+}
+
+/** FIADO (0104): os fiados, do mais antigo para o mais novo */
+export function listaFiados(comandas: Comanda[]): Comanda[] {
+  return comandas
+    .filter((c) => c.status === "fiado")
+    .sort((a, b) => (a.fiado_em ?? a.aberta_em).localeCompare(b.fiado_em ?? b.aberta_em));
 }
 
 export function rotuloComanda(c: Pick<Comanda, "mesa" | "nome">): string {

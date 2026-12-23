@@ -26,7 +26,8 @@ export interface VendaAberta {
   semAutomatico: boolean;
   /** comanda (0072) sendo recebida: fecha quando a venda for concluída */
   /** parte: só estes itens da comanda (receber parte); sem parte = a comanda toda */
-  comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[] } | null;
+  /** pago: o que já foi pago por valor na comanda (0103); vai junto no pagamento da venda */
+  comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[]; pago?: { forma: PartePagamento["forma"]; valor: number }[] } | null;
   /** pedido do site (0091) sendo recebido: fica "concluído" quando a venda for concluída */
   pedidoSite?: { id: string; numero: number } | null;
 }
