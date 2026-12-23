@@ -3109,7 +3109,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 
   // validade
   await asSuper();
-  await db.query("insert into deusede.fidelidade_movimentos (telefone, tipo, pontos, origem, validade) values ('93988881020', 'ganho', 500, 'site', current_date - 1)");
+  await db.query("insert into deusede.fidelidade_movimentos (telefone, tipo, pontos, origem, validade) values ('93988881020', 'ganho', 500, 'site', deusede.data_brasil(now()) - 1)");
   (await pontos()).saldo === 10 ? pass("pontos vencidos não contam") : bad("vencido contou");
   await asSuper();
   await expectErr("histórico de pontos não se altera", "update deusede.fidelidade_movimentos set pontos = 1", /não pode ser alterado/);
@@ -3180,6 +3180,104 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await as(ADMIN);
   await rpcOk("volta ao padrão", "fidelidade_salvar", { ativo: true, balcao_ativo: false, pontos_premio: 100, premio_produto_id: null });
   await asSuper();
+}
+
+// 0103 + 0104: PAGAR PARTE DA COMANDA POR VALOR E COMANDA QUE VIRA FIADO
+{
+  console.log("\n103) COMANDA: PAGAR UM VALOR (0103) E FIADO (0104)");
+  await asSuper();
+  for (const f of ["0103_comanda_pagar_valor.sql", "0104_comanda_fiado.sql"]) {
+    try { await db.exec(readFileSync(new URL(f, dir), "utf8")); pass(`${f} roda (de novo) sem erro`); } catch (e) { bad(f, e.message); }
+  }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const pc = await rpcOk("produto 103 a R$ 10", "salvar_produto", { nome: "Cerveja 103", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 20", "registrar_movimento_estoque", { produto_id: pc.id, tipo: "entrada", quantidade: 20, custo: 5 });
+  const est = async () => { await asSuper(); const r = num((await one(`select coalesce(sum(quantidade_unidades),0) s from deusede.estoque_movimentos where produto_id='${pc.id}'`)).s); await as(ADMIN); return r; };
+  const caixa = async () => num((await rpc("contas_pagar", {})).saldo_caixa);
+  const lista = async (id) => (await rpc("comandas_listar", {})).comandas.find((c) => c.id === id);
+  const item = (n) => ({ produto_id: pc.id, quantidade: n, preco_unitario: 10 });
+
+  // ---- pagar um valor (0103)
+  const c1 = await rpcOk("comanda com nome", "comanda_abrir", { nome: "Valor 103", quem: "Ana" });
+  await rpcOk("lança 3 cervejas (R$ 30)", "comanda_adicionar_itens", { comanda_id: c1.id, itens: [item(3)] });
+  const est0 = await est(); const cx0 = await caixa();
+  const K1 = "00000000-0000-0000-0000-0000000a0103";
+  let r = await rpcOk("paga R$ 12 no PIX", "comanda_pagar_valor", { comanda_id: c1.id, forma: "pix", valor: 12, quem: "Ana", chave_idempotencia: K1 });
+  num(r?.pago) === 12 && num(r?.falta) === 18 ? pass("pago 12, falta 18") : bad("pagar valor", JSON.stringify(r));
+  await rpcOk("reenvio do mesmo pagamento", "comanda_pagar_valor", { comanda_id: c1.id, forma: "pix", valor: 12, chave_idempotencia: K1 });
+  let l = await lista(c1.id);
+  num(l?.pago) === 12 && l?.pagamentos?.length === 1 && l.pagamentos[0].forma === "pix" ? pass("reenvio não duplica; lista mostra pago 12 e o pagamento") : bad("lista pago", JSON.stringify(l));
+  await rpcErr("valor maior que o que falta", "comanda_pagar_valor", { comanda_id: c1.id, forma: "dinheiro", valor: 19 }, /passa do que falta/);
+  await rpcErr("sem forma", "comanda_pagar_valor", { comanda_id: c1.id, forma: "cheque", valor: 5 }, /forma de pagamento/);
+  await rpcErr("valor zero", "comanda_pagar_valor", { comanda_id: c1.id, forma: "pix", valor: 0 }, /valor pago/);
+  await as(LEITOR);
+  await rpcErr("perfil consulta não recebe", "comanda_pagar_valor", { comanda_id: c1.id, forma: "pix", valor: 1 }, /permissão/);
+  await as(ADMIN);
+  (await est()) === est0 && (await caixa()) === cx0 ? pass("pagar valor não mexe no estoque nem no caixa (só na venda)") : bad("valor mexeu no estoque/caixa");
+  await rpcErr("não cancela comanda com valor pago", "comanda_cancelar", { id: c1.id, motivo: "teste de cancelar" }, /Desfaça os pagamentos/);
+  await rpcOk("paga mais R$ 5 em dinheiro", "comanda_pagar_valor", { comanda_id: c1.id, forma: "dinheiro", valor: 5 });
+  l = await lista(c1.id);
+  const g5 = l.pagamentos.find((g) => num(g.valor) === 5);
+  r = await rpcOk("desfaz o de R$ 5", "comanda_desfazer_pagamento", { id: g5.id, quem: "Matheus", motivo: "lançado errado" });
+  num(r?.pago) === 12 ? pass("desfeito: volta a pago 12") : bad("desfazer", JSON.stringify(r));
+  await asSuper();
+  const des = await one("select status, desfeito_por, motivo from deusede.comanda_pagamentos where id = $1", [g5.id]);
+  des.status === "desfeito" && des.desfeito_por === "Matheus" ? pass("desfeito fica guardado (não apaga)") : bad("desfeito", JSON.stringify(des));
+  await as(ADMIN);
+  // fecha no PDV: a venda leva os 30 e o pagamento já tem os 12 do PIX
+  const V1 = "00000000-0000-0000-0000-0000000b0103";
+  await rpcOk("venda do PDV: 12 PIX (já pago) + 18 dinheiro", "registrar_venda", { chave_idempotencia: V1, forma_pagamento: "misto", pagamentos: [{ forma: "pix", valor: 12 }, { forma: "dinheiro", valor: 18 }], valor_recebido: 20, itens: [item(3)] });
+  await rpcOk("fecha a comanda", "comanda_fechar", { id: c1.id, venda_chave: V1 });
+  await asSuper();
+  const us = await one("select count(*) filter (where status = 'usado' and venda_chave = $2)::int usados, count(*) filter (where status = 'aberto')::int abertos from deusede.comanda_pagamentos where comanda_id = $1", [c1.id, V1]);
+  const vd = await one("select total::float8 total, troco::float8 troco, forma_pagamento from deusede.vendas where chave_idempotencia = $1", [V1]);
+  await as(ADMIN);
+  us.usados === 1 && us.abertos === 0 ? pass("comanda fechada: o pagamento vira 'usado' com a chave da venda") : bad("usado", JSON.stringify(us));
+  vd.total === 30 && vd.troco === 2 && vd.forma_pagamento === "misto" ? pass("venda de R$ 30, troco R$ 2 só do dinheiro de agora") : bad("venda", JSON.stringify(vd));
+  (await est()) === est0 - 3 && (await caixa()) === cx0 + 30 ? pass("estoque −3 e caixa +R$ 30 só na venda (nada cobrado duas vezes)") : bad("estoque/caixa depois", JSON.stringify({ est: await est(), cx: await caixa(), cx0 }));
+  await rpcErr("não desfaz pagamento que já foi para a venda", "comanda_desfazer_pagamento", { id: l.pagamentos.find((g) => num(g.valor) === 12).id }, /já foi para uma venda/);
+
+  // ---- fiado (0104)
+  await asSuper();
+  const mesaLivre = (await one("select min(m)::int m from generate_series(1, (select qtd_mesas from deusede.comanda_config where id = 1)) m where not exists (select 1 from deusede.comandas c where c.mesa = m and c.status = 'aberta')")).m;
+  await as(ADMIN);
+  const f1 = await rpcOk(`abre a mesa ${mesaLivre}`, "comanda_abrir", { mesa: mesaLivre });
+  await rpcErr("comanda vazia não vira fiado", "comanda_virar_fiado", { id: f1.id, nome: "Seu Zé" }, /vazia/);
+  await rpcOk("lança 2 cervejas (R$ 20)", "comanda_adicionar_itens", { comanda_id: f1.id, itens: [item(2)] });
+  await rpcErr("fiado sem nome", "comanda_virar_fiado", { id: f1.id, nome: "  " }, /nome de quem vai pagar/);
+  r = await rpcOk("vira fiado (Seu Zé, paga sexta)", "comanda_virar_fiado", { id: f1.id, nome: "Seu Zé", obs: "paga sexta", quem: "Ana" });
+  r?.status === "fiado" && r?.fiado_obs === "paga sexta" && r?.fiado_por === "Ana" ? pass("comanda virou fiado com nome, obs e quem") : bad("virar fiado", JSON.stringify(r));
+  r = await rpcOk("virar de novo (reenvio)", "comanda_virar_fiado", { id: f1.id, nome: "Seu Zé" });
+  r?.status === "fiado" ? pass("reenvio não dá erro") : bad("reenvio fiado", JSON.stringify(r));
+  const outra = await rpcOk(`mesa ${mesaLivre} fica livre para outra comanda`, "comanda_abrir", { mesa: mesaLivre });
+  await rpcOk("cancela a outra", "comanda_cancelar", { id: outra.id, motivo: "só testando a mesa" });
+  l = await lista(f1.id);
+  l?.status === "fiado" && l.nome === "Seu Zé" && l.fiado_obs === "paga sexta" && num(l.total) === 20 ? pass("lista traz o fiado com nome, obs e total") : bad("lista fiado", JSON.stringify(l));
+  await rpcErr("no fiado não se lança item", "comanda_adicionar_itens", { comanda_id: f1.id, itens: [item(1)] }, /fiado/);
+  await rpcErr("fiado não fica sem nome", "comanda_renomear", { id: f1.id, nome: "" }, /precisa do nome/);
+  await rpcOk("corrige o nome do fiado", "comanda_renomear", { id: f1.id, nome: "José da Silva" });
+  await rpcOk("fiado: paga R$ 5 em dinheiro", "comanda_pagar_valor", { comanda_id: f1.id, forma: "dinheiro", valor: 5 });
+  await rpcErr("não cancela fiado com valor pago", "comanda_cancelar", { id: f1.id, motivo: "teste" }, /Desfaça os pagamentos/);
+  const est1 = await est(); const cx1 = await caixa();
+  const V2 = "00000000-0000-0000-0000-0000000c0103";
+  await rpcOk("recebe o fiado no PDV: 5 dinheiro (já pago) + 15 PIX", "registrar_venda", { chave_idempotencia: V2, forma_pagamento: "misto", pagamentos: [{ forma: "dinheiro", valor: 5 }, { forma: "pix", valor: 15 }], itens: [item(2)] });
+  await rpcOk("fecha o fiado", "comanda_fechar", { id: f1.id, venda_chave: V2 });
+  (await lista(f1.id)) === undefined && (await est()) === est1 - 2 && (await caixa()) === cx1 + 20 ? pass("fiado recebido: sai da lista; estoque −2 e caixa +R$ 20") : bad("receber fiado");
+  // fiado já todo pago não vira fiado; fiado sem pagamento cancela com motivo
+  const f2 = await rpcOk("outra comanda", "comanda_abrir", { nome: "Fiado 103b" });
+  await rpcOk("lança 1 (R$ 10)", "comanda_adicionar_itens", { comanda_id: f2.id, itens: [item(1)] });
+  await rpcOk("paga os R$ 10", "comanda_pagar_valor", { comanda_id: f2.id, forma: "pix", valor: 10 });
+  await rpcErr("comanda já paga não vira fiado", "comanda_virar_fiado", { id: f2.id, nome: "Fulano" }, /já está paga/);
+  const gf2 = (await lista(f2.id)).pagamentos[0];
+  await rpcOk("desfaz o pagamento", "comanda_desfazer_pagamento", { id: gf2.id });
+  await rpcOk("vira fiado", "comanda_virar_fiado", { id: f2.id, nome: "Fulano" });
+  await rpcErr("cancelar fiado sem motivo", "comanda_cancelar", { id: f2.id }, /motivo/);
+  await rpcOk("cancela o fiado com motivo", "comanda_cancelar", { id: f2.id, motivo: "pagou em outra conta" });
+  (await lista(f2.id)) === undefined ? pass("fiado cancelado sai da lista") : bad("fiado cancelado");
+  await asSuper();
+  const tz = await one("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede' and p.proname in ('comanda_virar_fiado', 'comanda_pagar_valor', 'comanda_desfazer_pagamento') and exists (select 1 from unnest(p.proconfig) c where c ilike 'timezone=%')");
+  tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
