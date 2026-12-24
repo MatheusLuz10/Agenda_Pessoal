@@ -55,10 +55,10 @@ insert into deusede.caixinhas (id, nome, detalhe, ordem) values
   ('matheus', 'Matheus', 'Retirada do Matheus', 2),
   ('eron', 'Eron', 'Retirada do Eron', 3),
   ('impostos', 'Impostos', 'DAS e outras guias', 4),
-  ('contas', 'Contas da loja', 'Aluguel, internet, Kátia', 5)
+  ('contas', 'Contas da loja', 'Aluguel, energia, internet, Kátia', 5)
 on conflict (id) do nothing;
 insert into deusede.caixinha_percentuais (caixinha_id, a_partir_de, percentual)
-select x.id, date '2026-12-24', x.p from (values ('lucro', 5), ('matheus', 3), ('eron', 3), ('impostos', 1), ('contas', 10)) x(id, p)
+select x.id, date '2026-12-24', x.p from (values ('lucro', 5), ('matheus', 3), ('eron', 3), ('impostos', 1), ('contas', 12)) x(id, p)
  where not exists (select 1 from deusede.caixinha_percentuais);
 
 -- Uma linha por caixinha e por dia: quanto separar, quanto já foi retirado e quanto falta.
