@@ -43,6 +43,8 @@ import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-
 import { foneBonito, foneFidelidade } from "@/modules/deu-sede/domain/fidelidade";
 
 
+const agoraISO = () => new Date().toISOString();
+
 export function PdvPage() {
   const [abaEscolhida, setAba] = useState<"vender" | "comandas" | "site" | "vendas">("vender");
   // pedidos do site (0091): quantos novos e aviso sonoro quando chega
@@ -71,6 +73,7 @@ export function PdvPage() {
       entrega: false,
       frete: "",
       semAutomatico: false,
+      aberta_em: c.aberta_em || null,
       comanda: {
         id: c.id,
         rotulo: rotuloComanda(c),
@@ -103,6 +106,7 @@ export function PdvPage() {
       semAutomatico: false,
       comanda: null,
       pedidoSite: { id: p.id, numero: p.numero },
+      aberta_em: p.criado_em || null,
     });
     setAba("vender");
   }
@@ -240,6 +244,9 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     [combosLidos.dados],
   );
   const [semAutomatico, setSemAutomatico] = useState(salvo?.semAutomatico ?? false);
+  // hora em que a venda foi aberta (0112): marca quando entra o primeiro item
+  const [abertaEm, setAbertaEm] = useState<string | null>(salvo?.aberta_em ?? null);
+  if (carrinhoGuardado.length > 0 && !abertaEm) setAbertaEm(agoraISO());
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   // taxa da maquininha (guardada no aparelho)
   const [taxas, setTaxas] = useState<ConfigTaxas>(lerTaxas);
@@ -296,8 +303,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
   // carrinho vazio: a tela de pagamento não aparece (e fecha ao limpar a venda, abaixo)
   const pagamentoNaTela = pagarAberto && carrinho.length > 0;
   useEffect(() => {
-    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite });
-  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite]);
+    guardarVendaAberta({ carrinho: carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite, aberta_em: abertaEm });
+  }, [carrinhoGuardado, desconto, descontoTipo, descontoLiberado, forma, recebido, cliente, fone, chave, dividir, partes, entrega, frete, semAutomatico, comanda, pedidoSite, abertaEm]);
   // depois de concluir ou cancelar: carrinho e campos zerados, chave nova
   function limparVenda() {
     setPagarAberto(false);
@@ -316,6 +323,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
     setEntrega(false);
     setFrete("");
     setSemAutomatico(false);
+    setAbertaEm(null);
     setErro(null);
     setChave(crypto.randomUUID());
     apagarVendaAberta();
@@ -421,6 +429,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
         desconto: t.desconto,
         taxa_entrega: valorFrete,
         cliente,
+        // hora em que a venda foi aberta (0112): vai para o recibo
+        aberta_em: abertaEm ?? undefined,
         // só para a lista de pendências do modo offline (o banco ignora)
         total_previsto: t.total,
         itens: carrinho.map((i) =>
@@ -445,7 +455,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
         if (e instanceof PendenteOffline) return vendaOffline(e.item.chave, pagamentos);
         throw e;
       });
-      setComprovante(venda);
+      // sem a 0112 no banco (ou antes de a comanda fechar), a abertura vem da tela
+      setComprovante({ ...venda, aberta_em: venda.aberta_em ?? abertaEm });
       setPagarAberto(false);
       // comanda recebida: fecha agora (sem internet, vai na fila logo depois da venda)
       // receber parte: só tira da comanda os itens pagos (ela continua aberta com o resto)
@@ -484,6 +495,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       observacoes: "Venda feita sem internet: será enviada quando a conexão voltar.",
       motivo_cancelamento: null,
       created_at: agora.toISOString(),
+      aberta_em: abertaEm,
       data: agora.toISOString().slice(0, 10),
       empresa: null,
       itens: carrinho.map((i, n) => {
@@ -1507,7 +1519,10 @@ function textoComprovante(v: Venda): string {
   l.push(v.empresa?.nome || "DEU SEDE!");
   if (v.empresa?.cnpj) l.push(`CNPJ ${v.empresa.cnpj}`);
   if (v.empresa?.inscricao_estadual) l.push(`IE ${v.empresa.inscricao_estadual}`);
-  l.push(`Venda ${v.numero_formatado} · ${dataHoraBR(v.created_at)}`);
+  l.push(`Venda ${v.numero_formatado}`);
+  // abertura e fechamento (0112); vendas antigas de balcão não têm a abertura
+  if (v.aberta_em) l.push(`Aberta:  ${dataHoraBR(v.aberta_em)}`);
+  l.push(`Fechada: ${dataHoraBR(v.created_at)}`);
   l.push("--------------------------------");
   // a taxa paga pela loja (R$ 0,00) não aparece para o cliente
   for (const i of v.itens.filter((x) => !(x.produto_nome.startsWith(DESCRICAO_TAXA) && Number(x.subtotal) === 0))) {
