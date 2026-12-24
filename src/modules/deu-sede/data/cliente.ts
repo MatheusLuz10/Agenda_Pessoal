@@ -118,6 +118,8 @@ export type FuncaoRPC =
   | "site_buscas_resumo"
   | "site_entrega_config"
   | "site_entrega_salvar"
+  | "site_pix_config"
+  | "site_pix_salvar"
   | "site_pedidos_listar"
   | "site_pedido_status"
   | "fidelidade_dados"
@@ -229,6 +231,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   site_buscas_resumo: "0090_site_buscas.sql",
   site_entrega_config: "0091_site_entrega_pedidos.sql",
   site_entrega_salvar: "0091_site_entrega_pedidos.sql",
+  site_pix_config: "0112_site_agendar_pedido_pix.sql",
+  site_pix_salvar: "0112_site_agendar_pedido_pix.sql",
   site_pedidos_listar: "0091_site_entrega_pedidos.sql",
   site_pedido_status: "0091_site_entrega_pedidos.sql",
   fidelidade_dados: "0102_cliente_fiel_pontos.sql",

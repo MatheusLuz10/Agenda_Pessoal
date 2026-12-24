@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Bike, Check, HandCoins, MapPin, Phone, Store, X } from "lucide-react";
+import { Bike, CalendarClock, Check, FileText, HandCoins, MapPin, Phone, Store, X } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -10,6 +11,7 @@ import { PendenteOffline } from "@/modules/deu-sede/data/offline";
 import type { ListaPedidosSite } from "@/modules/deu-sede/data/pedidosSite";
 import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type PedidoSite, type StatusPedidoSite } from "@/modules/deu-sede/domain/entrega";
 import { dataHoraBR, moeda } from "@/modules/deu-sede/domain/formatos";
+import { liberadoParaMotoboy, textoAgendado } from "@/modules/deu-sede/domain/agendamento";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { avisarMotoboys } from "@/pages/entregador/avisos";
@@ -27,7 +29,10 @@ const ETIQUETA: Record<StatusPedidoSite, { texto: string; tom: "amarelo" | "verd
 };
 
 const AVISO_CLIENTE: Partial<Record<StatusPedidoSite, (p: PedidoSite) => string>> = {
-  aceito: (p) => `Olá, ${p.nome.split(" ")[0]}! Seu pedido nº ${p.numero} foi aceito e já estamos separando.`,
+  aceito: (p) =>
+    p.agendado_para
+      ? `Olá, ${p.nome.split(" ")[0]}! Recebemos o seu Pix. O pedido nº ${p.numero} está confirmado para ${textoAgendado(p.agendado_para)}.`
+      : `Olá, ${p.nome.split(" ")[0]}! Seu pedido nº ${p.numero} foi aceito e já estamos separando.`,
   saiu: (p) => `Olá, ${p.nome.split(" ")[0]}! Seu pedido nº ${p.numero} saiu para entrega.`,
 };
 
@@ -70,6 +75,21 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
   const subtotal = Number(p.subtotal);
   const zapCliente = (msg: string) => linkWhatsapp(p.telefone, msg);
   const avisoAtual = AVISO_CLIENTE[p.status]?.(p);
+  // 0112: agendado, pago antes no Pix (só o administrador aceita ou recusa)
+  const agendado = !!p.agendado_para;
+  const motoboyJaVe = liberadoParaMotoboy(p.agendado_para);
+
+  async function verComprovante() {
+    if (!p.comprovante || !supabase) return;
+    const janela = window.open("", "_blank");
+    const { data, error } = await supabase.storage.from("deusede-comprovantes").createSignedUrl(p.comprovante, 300);
+    if (error || !data?.signedUrl) {
+      janela?.close();
+      return setErro("Não deu para abrir o comprovante agora. Tente de novo.");
+    }
+    if (janela) janela.location.href = data.signedUrl;
+    else window.location.href = data.signedUrl;
+  }
 
   async function mudar(status: StatusPedidoSite, extra: object = {}) {
     setErro(null);
@@ -77,7 +97,8 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
     try {
       await executar("site_pedido_status", { id: p.id, status, quem: operador?.nome, ...extra });
       // confirmado e é entrega: avisa os motoboys na barra do celular (0092)
-      if (status === "aceito" && p.tipo === "entrega") avisarMotoboys(p.id);
+      // agendado: os motoboys só veem 1 hora antes (o aviso vai pelo botão, na hora)
+      if (status === "aceito" && p.tipo === "entrega" && motoboyJaVe) avisarMotoboys(p.id);
       setCancelando(false);
     } catch (e) {
       // sem internet: ficou guardado no aparelho e vai sozinho quando a internet voltar
@@ -92,7 +113,7 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
   }
 
   return (
-    <Card className={`grid gap-3 p-4 ${p.status === "novo" ? "border-2 border-perigo" : ""}`}>
+    <Card className={`grid gap-3 p-4 ${p.status === "novo" && (!agendado || p.comprovante) ? "border-2 border-perigo" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-verde">
@@ -101,6 +122,11 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
           </p>
           <p className="text-xs text-texto-suave">{dataHoraBR(p.criado_em)}</p>
         </div>
+        {agendado && (
+          <Badge tone="amarelo" className="gap-1 text-sm">
+            <CalendarClock className="size-4" /> Agendado: {textoAgendado(p.agendado_para!)}
+          </Badge>
+        )}
         <Badge tone={p.tipo === "entrega" ? "marrom" : "neutro"} className="gap-1 text-sm">
           {p.tipo === "entrega" ? <Bike className="size-4" /> : <Store className="size-4" />} {p.tipo === "entrega" ? "Entrega" : "Retirar na loja"}
         </Badge>
@@ -130,6 +156,12 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
           <span>Total</span>
           <span className="tabular-nums">{moeda(subtotal + (taxa ?? 0))}</span>
         </li>
+        {agendado && p.pix_valor != null && (
+          <li className="flex justify-between font-semibold text-marrom">
+            <span>Pix pago antes (conferir no banco)</span>
+            <span className="tabular-nums">{moeda(Number(p.pix_valor))}</span>
+          </li>
+        )}
       </ul>
 
       <div className="grid gap-1 text-sm text-verde">
@@ -148,8 +180,26 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
             <strong>Obs.:</strong> {p.observacao}
           </p>
         )}
-        {p.status === "cancelado" && p.motivo && <p className="text-perigo">Cancelado: {p.motivo}</p>}
-        {p.tipo === "entrega" && p.status === "aceito" && !p.motoboy && <p className="font-semibold text-marrom">🛵 Aguardando um motoboy pegar (já aparece na tela dos motoboys).</p>}
+        {agendado && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-offwhite p-2.5">
+            {p.comprovante ? (
+              <>
+                <Button variant="secundario" size="sm" onClick={() => void verComprovante()}>
+                  <FileText className="size-4" /> Ver comprovante do Pix
+                </Button>
+                {p.comprovante_em && <span className="text-xs text-texto-suave">enviado {dataHoraBR(p.comprovante_em)}</span>}
+              </>
+            ) : (
+              <span className="font-semibold text-marrom">Esperando o cliente pagar o Pix e mandar o comprovante.</span>
+            )}
+          </div>
+        )}
+        {p.status === "cancelado" && p.motivo && <p className="text-perigo">Cancelado: {p.motivo}{agendado && p.comprovante ? " · devolva o Pix pelo banco" : ""}</p>}
+        {p.tipo === "entrega" && p.status === "aceito" && !p.motoboy && (
+          <p className="font-semibold text-marrom">
+            {motoboyJaVe ? "🛵 Aguardando um motoboy pegar (já aparece na tela dos motoboys)." : "🛵 Aparece para os motoboys 1 hora antes do horário agendado."}
+          </p>
+        )}
         {p.motoboy && (
           <p>
             <strong>Motoboy:</strong> {p.motoboy}
@@ -174,8 +224,13 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
       {aberto && !cancelando && (
         <div className="flex flex-wrap gap-2">
           {p.status === "novo" && (
-            <Button onClick={() => void mudar("aceito")} disabled={gravando}>
-              <Check className="size-4" /> Confirmar pedido
+            <Button onClick={() => void mudar("aceito")} disabled={gravando || (agendado && !p.comprovante)}>
+              <Check className="size-4" /> {agendado ? "Pix conferido: aceitar" : "Confirmar pedido"}
+            </Button>
+          )}
+          {agendado && p.status === "aceito" && p.tipo === "entrega" && !p.motoboy && motoboyJaVe && (
+            <Button variant="secundario" onClick={() => avisarMotoboys(p.id)}>
+              <Bike className="size-4" /> Avisar os motoboys
             </Button>
           )}
           {p.status !== "novo" && (
@@ -194,16 +249,17 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
             </a>
           )}
           <Button variant="fantasma" onClick={() => setCancelando(true)}>
-            <X className="size-4" /> Não entregue / cancelar
+            <X className="size-4" /> {agendado && p.status === "novo" ? "Recusar" : "Não entregue / cancelar"}
           </Button>
         </div>
       )}
       {cancelando && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Motivo do cancelamento" className="min-w-0 flex-1" placeholder="Motivo (ex.: cliente desistiu, não atendeu)" maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <Input aria-label="Motivo do cancelamento" className="min-w-0 flex-1" placeholder={agendado ? "Motivo (ex.: Pix não caiu, sem o produto)" : "Motivo (ex.: cliente desistiu, não atendeu)"} maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <Button variant="perigo" onClick={() => void mudar("cancelado", { motivo })} disabled={gravando || motivo.trim().length < 3}>
-            Cancelar pedido
+            {agendado && p.status === "novo" ? "Recusar pedido" : "Cancelar pedido"}
           </Button>
+          {agendado && p.comprovante && <p className="w-full text-xs text-texto-suave">O cliente já pagou: devolva o Pix pelo app do banco.</p>}
           <Button variant="contorno" onClick={() => setCancelando(false)}>
             Voltar
           </Button>
