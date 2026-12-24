@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gift, TrendingUp, Undo2 } from "lucide-react";
+import { TrendingUp, Undo2 } from "lucide-react";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -16,41 +16,6 @@ import { cn } from "@/lib/utils";
 // já saiu do caixa quando foi retirado para a caixinha.
 
 export type Gravar = (acao: () => Promise<unknown>, sucesso: string) => Promise<void>;
-
-/** Prêmio do trimestre: metade do lucro guardado. */
-export function Premio({ p, ocupado, gravar, quem }: { p: PlanoCaixinha["premio"]; ocupado: boolean; gravar: Gravar; quem: string }) {
-  const pode = p.liberado && p.tirado === null && p.valor > 0;
-  return (
-    <Card className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-      <Gift className="size-8 shrink-0 text-verde" />
-      <div className="min-w-0 flex-1 basis-52">
-        <h2 className="text-base font-semibold text-verde">Prêmio do trimestre</h2>
-        {pode ? (
-          <p className="text-sm text-texto-suave">
-            Metade do lucro guardado: <strong className="text-verde tabular-nums">{moeda(p.valor)}</strong>. A outra metade fica de reserva.
-          </p>
-        ) : (
-          <p className="text-sm text-texto-suave">
-            {p.tirado !== null ? `Você já tirou ${moeda(p.tirado)} neste trimestre. ` : ""}
-            Próximo em {dataBR(p.proximo)}: metade do lucro que estiver guardado.
-          </p>
-        )}
-      </div>
-      {pode && (
-        <Button
-          className="min-h-11"
-          disabled={ocupado}
-          onClick={() => {
-            if (window.confirm(`Tirar o prêmio de ${moeda(p.valor)} da caixinha Lucro?`))
-              void gravar(() => executar("caixinha_usar", { chave: crypto.randomUUID(), tipo: "premio", valor: p.valor, quem }), `Prêmio de ${moeda(p.valor)} tirado da caixinha Lucro. Parabéns!`);
-          }}
-        >
-          Tirei o prêmio
-        </Button>
-      )}
-    </Card>
-  );
-}
 
 /** Lucro subindo aos poucos, um degrau por trimestre. */
 export function Subida({ d, ocupado, gravar }: { d: PlanoCaixinha; ocupado: boolean; gravar: Gravar }) {
@@ -129,7 +94,7 @@ export function UsarDialogo({ caixinha, guardado, ocupado, aoFechar, gravar, que
           e.preventDefault();
           if (!ok) return;
           aoFechar();
-          void gravar(() => executar("caixinha_usar", { chave: crypto.randomUUID(), tipo: "uso", caixinha: caixinha.id, valor: v, descricao, quem }), `Anotado: ${moeda(v)} usados da caixinha ${caixinha.nome}.`);
+          void gravar(() => executar("caixinha_usar", { chave: crypto.randomUUID(), caixinha: caixinha.id, valor: v, descricao, quem }), `Anotado: ${moeda(v)} usados da caixinha ${caixinha.nome}.`);
         }}
       >
         <p className="text-sm text-texto-suave">

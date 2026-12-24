@@ -9,7 +9,7 @@ import { Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { lerCaixinha, semanaDaRetirada, somarPercentuais, type Caixinha, type DadosCaixinha, type RetiradaCaixinha } from "@/modules/deu-sede/domain/caixinha";
 import { lerPlano, type PlanoCaixinha } from "@/modules/deu-sede/domain/caixinhaPlano";
-import { Premio, Subida, UsarDialogo, Usos } from "@/modules/deu-sede/pages/CaixinhaPlano";
+import { Subida, UsarDialogo, Usos } from "@/modules/deu-sede/pages/CaixinhaPlano";
 import { dataBR, dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -153,8 +153,6 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
           </li>
         ))}
       </ul>
-
-      {plano && <Premio p={plano.premio} ocupado={ocupado} gravar={gravar} quem={quem} />}
 
       <Card className="p-4 sm:p-5">
         <h2 className="mb-3 text-base font-semibold text-verde">Dia por dia</h2>

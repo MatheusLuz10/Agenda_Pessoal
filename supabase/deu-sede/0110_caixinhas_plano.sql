@@ -1,13 +1,13 @@
 -- =====================================================================
 -- 0110: CAIXINHAS, SEGUNDA PARTE (ideias do livro "Lucro Primeiro").
--- Pedido do dono (24/12): lucro subindo 1% a cada trimestre, o prêmio
--- trimestral (metade do lucro guardado) e quanto tem em cada caixinha.
+-- Pedido do dono (24/12): lucro subindo 1% a cada trimestre e quanto
+-- tem guardado em cada caixinha.
 --
 -- NOVO: caixinha_plano (a subida do lucro), caixinha_usos (dinheiro que saiu
---   da caixinha: conta paga ou prêmio); funções caixinha_plano_dados,
+--   da caixinha para pagar conta); funções caixinha_plano_dados,
 --   caixinha_plano_salvar, caixinha_usar e caixinha_uso_desfazer.
 -- MUDA: caixinha_percentuais_salvar também refaz a subida do lucro.
--- O dinheiro da caixinha JÁ saiu do caixa na retirada: usar ou tirar o prêmio
+-- O dinheiro da caixinha JÁ saiu do caixa na retirada: usar
 --   NÃO lança nada no caixa (senão contaria duas vezes).
 -- Rodar depois da 0108. Pode rodar de novo (idempotente).
 -- =====================================================================
@@ -22,35 +22,31 @@ create table if not exists deusede.caixinha_plano (
 create table if not exists deusede.caixinha_usos (
   id bigint generated always as identity primary key,
   caixinha_id text not null references deusede.caixinhas (id) on delete restrict,
-  tipo text not null check (tipo in ('uso', 'premio')),
   valor numeric(14, 2) not null check (valor > 0),
   descricao text not null default '',
-  trimestre date,
   chave uuid not null unique,
   quem text not null default '',
   criado_em timestamptz not null default now(),
   desfeito_em timestamptz
 );
--- um prêmio por trimestre
-create unique index if not exists caixinha_premio_trimestre on deusede.caixinha_usos (trimestre) where tipo = 'premio' and desfeito_em is null;
 alter table deusede.caixinha_plano enable row level security;
 alter table deusede.caixinha_usos enable row level security;
 revoke all on deusede.caixinha_plano, deusede.caixinha_usos from public, anon, authenticated;
 
 -- Quanto tem em cada caixinha: o que foi retirado do caixa menos o que já foi usado.
-create or replace function deusede.caixinha_guardado(p_antes_de date default null)
+create or replace function deusede.caixinha_guardado()
 returns table (caixinha_id text, guardado numeric)
 language sql stable security definer set search_path = deusede as $$
   select c.id,
          coalesce((select sum(r.valor) from caixinha_retiradas r
-                    where r.caixinha_id = c.id and (p_antes_de is null or data_brasil(r.criado_em) < p_antes_de)
+                    where r.caixinha_id = c.id
                       and not exists (select 1 from caixa_movimentos e where e.origem = 'saida_pdv' and e.valor > 0
                                         and e.descricao like 'Estorno da saída #' || r.movimento_id || ':%')), 0)
        - coalesce((select sum(u.valor) from caixinha_usos u
-                    where u.caixinha_id = c.id and u.desfeito_em is null and (p_antes_de is null or data_brasil(u.criado_em) < p_antes_de)), 0)
+                    where u.caixinha_id = c.id and u.desfeito_em is null), 0)
     from caixinhas c where c.ativo
 $$;
-revoke all on function deusede.caixinha_guardado(date) from public, anon, authenticated;
+revoke all on function deusede.caixinha_guardado() from public, anon, authenticated;
 
 -- Primeiro dia de trimestre (jan, abr, jul, out) com pelo menos 60 dias pela frente.
 create or replace function deusede.caixinha_proximo_trimestre(p_hoje date)
@@ -91,24 +87,13 @@ end $$;
 
 create or replace function deusede.caixinha_plano_dados(p jsonb default '{}')
 returns jsonb language plpgsql stable security definer set search_path = deusede set "TimeZone" to 'America/Sao_Paulo' as $$
-declare v_tri date := date_trunc('quarter', current_date)::date; v_inicio date; v_base numeric;
 begin
   if not deusede.pode_ver_financeiro() then raise exception 'Seu usuário não tem acesso ao caixa.'; end if;
-  select min(a_partir_de) into v_inicio from caixinha_percentuais;
-  select greatest(g.guardado, 0) into v_base from caixinha_guardado(v_tri) g where g.caixinha_id = 'lucro';
   return jsonb_build_object(
     'guardado', (select jsonb_object_agg(g.caixinha_id, g.guardado) from caixinha_guardado() g),
     'plano', (select jsonb_build_object('ativa', pl.ativa, 'passo', pl.passo, 'teto', pl.teto, 'comeca_em', pl.comeca_em,
         'degraus', coalesce((select jsonb_agg(jsonb_build_object('dia', q.a_partir_de, 'percentual', q.percentual) order by q.a_partir_de)
                      from caixinha_percentuais q where q.caixinha_id = 'lucro' and q.a_partir_de > current_date), '[]')) from caixinha_plano pl),
-    -- o primeiro prêmio espera um trimestre quase inteiro de caixinha
-    'premio', jsonb_build_object(
-        'trimestre', v_tri,
-        'liberado', v_inicio <= v_tri - 60,
-        'proximo', case when v_inicio <= v_tri - 60 then (v_tri + interval '3 months')::date else caixinha_proximo_trimestre(v_inicio) end,
-        'base', v_base,
-        'valor', round(v_base / 2, 2),
-        'tirado', (select u.valor from caixinha_usos u where u.tipo = 'premio' and u.trimestre = v_tri and u.desfeito_em is null)),
     -- a mercadoria está cabendo no que sobra? (últimos 30 dias)
     'giro', jsonb_build_object(
         'vendas', coalesce((select sum(total) from vendas where status = 'concluida' and data_brasil(created_at) > current_date - 30), 0),
@@ -116,7 +101,7 @@ begin
         'percentual', coalesce((select sum(x.percentual) from caixinhas c cross join lateral (select q.percentual from caixinha_percentuais q
                          where q.caixinha_id = c.id and q.a_partir_de <= current_date order by q.a_partir_de desc limit 1) x where c.ativo), 0)),
     'usos', coalesce((select jsonb_agg(to_jsonb(s) order by s.id desc) from (
-        select u.id, u.criado_em, c.nome, u.tipo, u.valor, u.descricao, u.quem, u.desfeito_em is not null desfeito
+        select u.id, u.criado_em, c.nome, u.valor, u.descricao, u.quem, u.desfeito_em is not null desfeito
           from caixinha_usos u join caixinhas c on c.id = u.caixinha_id order by u.id desc limit 40) s), '[]'));
 end $$;
 
@@ -137,34 +122,26 @@ begin
   return caixinha_plano_dados();
 end $$;
 
--- p: { chave, tipo: 'uso'|'premio', caixinha (uso), valor, descricao, quem }. Não mexe no caixa.
+-- p: { chave, caixinha, valor, descricao, quem }. Não mexe no caixa.
 create or replace function deusede.caixinha_usar(p jsonb)
 returns jsonb language plpgsql security definer set search_path = deusede set "TimeZone" to 'America/Sao_Paulo' as $$
 declare
-  v_chave uuid := deusede.uid(p, 'chave'); v_tipo text := coalesce(deusede.txt(p, 'tipo'), 'uso'); v_valor numeric := deusede.num(p, 'valor');
-  v_id text; v_tem numeric; v_premio jsonb; v_desc text := left(btrim(coalesce(deusede.txt(p, 'descricao'), '')), 120);
+  v_chave uuid := deusede.uid(p, 'chave'); v_valor numeric := deusede.num(p, 'valor');
+  v_id text; v_tem numeric; v_desc text := left(btrim(coalesce(deusede.txt(p, 'descricao'), '')), 120);
 begin
   perform deusede.exigir_edicao();
   if v_chave is null then raise exception 'Falta a chave do envio.'; end if;
   perform pg_advisory_xact_lock(hashtext('deusede.caixinha_usos'));
   if exists (select 1 from caixinha_usos where chave = v_chave) then return caixinha_plano_dados(); end if;
-  if v_tipo = 'premio' then
-    v_id := 'lucro'; v_desc := 'Prêmio do trimestre';
-    v_premio := caixinha_plano_dados() -> 'premio';
-    if not (v_premio ->> 'liberado')::boolean then raise exception 'O primeiro prêmio é só depois de um trimestre de caixinha.'; end if;
-    if v_premio ->> 'tirado' is not null then raise exception 'O prêmio deste trimestre já foi tirado.'; end if;
-    if v_valor is null or v_valor <> (v_premio ->> 'valor')::numeric then raise exception 'O valor do prêmio mudou. Confira e toque de novo.'; end if;
-  elsif v_tipo = 'uso' then
-    select id into v_id from caixinhas where id = deusede.txt(p, 'caixinha') and ativo;
-    if v_id is null then raise exception 'Escolha a caixinha.'; end if;
-    if v_desc = '' then raise exception 'Escreva com o que usou.'; end if;
-  else raise exception 'Tipo inválido.'; end if;
+  select id into v_id from caixinhas where id = deusede.txt(p, 'caixinha') and ativo;
+  if v_id is null then raise exception 'Escolha a caixinha.'; end if;
+  if v_desc = '' then raise exception 'Escreva com o que usou.'; end if;
   if v_valor is null or v_valor <= 0 then raise exception 'Informe o valor.'; end if;
   v_valor := round(v_valor, 2);
   select guardado into v_tem from caixinha_guardado() where caixinha_id = v_id;
   if v_valor > v_tem then raise exception 'Esta caixinha tem só R$ %.', replace(to_char(greatest(v_tem, 0), 'FM999999990.00'), '.', ','); end if;
-  insert into caixinha_usos (caixinha_id, tipo, valor, descricao, trimestre, chave, quem)
-  values (v_id, v_tipo, v_valor, v_desc, case when v_tipo = 'premio' then date_trunc('quarter', current_date)::date end, v_chave, left(coalesce(deusede.txt(p, 'quem'), ''), 40));
+  insert into caixinha_usos (caixinha_id, valor, descricao, chave, quem)
+  values (v_id, v_valor, v_desc, v_chave, left(coalesce(deusede.txt(p, 'quem'), ''), 40));
   return caixinha_plano_dados();
 end $$;
 
