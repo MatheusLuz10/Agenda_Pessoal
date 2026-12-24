@@ -21,6 +21,7 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
+  cervejasDoSlide,
   agruparProdutosSite,
   combosDaBusca,
   promocoesDaBusca,
@@ -47,6 +48,8 @@ import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { FotoProduto } from "@/pages/contato/FotoProduto";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
+import { CartaoCerveja } from "@/pages/contato/SlideCervejas";
+import type { ArteVitrine } from "@/modules/promocoes/Vitrine";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { MeusPontos } from "@/pages/contato/Pontos";
 import {
@@ -298,6 +301,21 @@ function useRegistrarBusca(busca: string) {
   }, [enviar]);
 }
 
+/** As cervejas do site como slides (vazio se o site estiver sem preços). */
+function slidesCervejas(produtos: ProdutoSite[], mostrarPrecos: boolean): ArteVitrine[] {
+  if (!mostrarPrecos) return [];
+  return cervejasDoSlide(produtos).map((p) => {
+    const preco = p.preco ?? p.preco_embalagem;
+    return {
+      id: `cerveja-${p.id}`,
+      rotulo: `${p.nome} ${moeda(preco ?? 0)}`,
+      src: urlFotoSite(p.foto),
+      alt: p.nome,
+      conteudo: <CartaoCerveja p={p} />,
+    };
+  });
+}
+
 // Feita para o CELULAR: uma coluna só (no computador fica no meio, do
 // tamanho de um celular), botões grandes para o dedo, busca e categorias
 // grudadas no topo da lista e o WhatsApp sempre à mão embaixo.
@@ -349,6 +367,11 @@ function Site({
     [promocoes, busca],
   );
   const ofertasBusca = combosBusca.length + promocoesBusca.length;
+  // o slide passa primeiro as cervejas do site (com preço) e depois as artes
+  const slidesVitrine = useMemo(
+    () => [...slidesCervejas(produtos, info.mostrar_precos), ...ARTES_DEU_SEDE],
+    [produtos, info.mostrar_precos],
+  );
   const visiveis = categoria
     ? grupos.filter((g) => g.categoria === categoria)
     : grupos;
@@ -572,17 +595,18 @@ function Site({
             />
           )}
 
-          {/* ofertas da semana: as artes do Instagram, a mesma vitrine (slides) do Início do app */}
+          {/* ofertas da semana: as cervejas do site com o preço do app (24/12) e
+              depois as artes do Instagram, na mesma vitrine (slides) do Início do app */}
           <section
             aria-labelledby="promocoes"
             className="-mx-4 flex flex-col gap-3"
           >
             <div className="px-4">
-              <Titulo id="promocoes" etiqueta="Do nosso Instagram">
+              <Titulo id="promocoes" etiqueta="Cervejas e combos">
                 Ofertas da semana
               </Titulo>
             </div>
-            <Vitrine artes={ARTES_DEU_SEDE} celular />
+            <Vitrine artes={slidesVitrine} celular />
           </section>
 
           {combos.length > 0 && (
