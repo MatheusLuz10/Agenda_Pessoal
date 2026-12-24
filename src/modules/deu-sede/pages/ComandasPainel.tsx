@@ -217,7 +217,8 @@ function ListaFiado({ fiados, total, calcular, aoAbrir }: { fiados: Comanda[]; t
         {fiados.map((c) => {
           const contas = calcular(c);
           return (
-            <li key={c.id}>
+            // passar o mouse mostra os produtos sem abrir (igual à mesa)
+            <li key={c.id} className="group relative hover:z-40">
               <button type="button" onClick={() => aoAbrir(c.id)} className="flex w-full items-center gap-3 rounded-2xl border border-marrom/40 bg-superficie px-4 py-3 text-left hover:border-verde">
                 <Wallet className="size-5 shrink-0 text-marrom" />
                 <span className="min-w-0 flex-1">
@@ -229,9 +230,16 @@ function ListaFiado({ fiados, total, calcular, aoAbrir }: { fiados: Comanda[]; t
                     {contas.pago > 0 ? ` · já pagou ${moeda(contas.pago)}` : ""}
                   </span>
                   {c.fiado_obs && <span className="block truncate text-xs text-marrom">{c.fiado_obs}</span>}
+                  {/* celular (sem mouse): os produtos aparecem direto no cartão */}
+                  <span className="hidden text-xs text-verde [@media(hover:none)]:line-clamp-2">
+                    {agruparItensComanda(c.itens)
+                      .map((g) => `${numero(g.quantidade)} × ${g.item.descricao}`)
+                      .join(" · ")}
+                  </span>
                 </span>
                 <span className="font-bold text-verde tabular-nums">{moeda(contas.falta)}</span>
               </button>
+              <ItensDaMesa comanda={c} total={contas.total} pago={contas.pago} />
             </li>
           );
         })}
