@@ -3,7 +3,9 @@ import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { FotoProduto } from "@/pages/contato/FotoProduto";
 
-/** Slide da TV com vários produtos: foto, nome e valor de cada um. */
+/** Slide da TV com vários produtos: foto, nome e valor de cada um.
+ * O cartão usa fundo branco fixo (style), não "bg-white": no modo escuro o app
+ * troca "bg-white" por fundo escuro e o preço escuro sumia. */
 export function CartaoGrupoTv({ g }: { g: GrupoTv }) {
   const n = g.itens.length;
   const colunas = n <= 3 ? n : Math.ceil(n / 2);
@@ -17,7 +19,7 @@ export function CartaoGrupoTv({ g }: { g: GrupoTv }) {
         {linha.map((i) => {
           const foto = urlFotoSite(i.foto);
           return (
-            <div key={i.id} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-white" style={{ width: `calc((100% - ${(colunas - 1) * 1.2}dvh) / ${colunas})` }}>
+            <div key={i.id} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl" style={{ background: "#fff", width: `calc((100% - ${(colunas - 1) * 1.2}dvh) / ${colunas})` }}>
               <div className="min-h-0 flex-1 p-[0.6dvh]">{foto && <FotoProduto key={foto} src={foto} alt={i.nome} />}</div>
               <p className={`truncate px-[0.8dvh] leading-tight font-bold text-[#1b1d1f] ${umaLinha ? "text-[3.4dvh]" : "text-[2.5dvh]"}`}>
                 {i.nome}
