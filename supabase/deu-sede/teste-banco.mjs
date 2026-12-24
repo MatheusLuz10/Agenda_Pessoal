@@ -3339,5 +3339,56 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0110: CAIXINHAS, SUBIDA, PRÊMIO E USO
+{
+  console.log("\n110) CAIXINHAS: SUBIDA DO LUCRO, PRÊMIO E USO (0110)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0110_caixinhas_plano.sql", dir), "utf8")); pass("0110 roda de novo sem erro"); } catch (e) { bad("0110", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const N = Number, U = (n) => `00000000-0000-0000-0110-00000000000${n}`;
+  const tri = await one("select deusede.caixinha_proximo_trimestre('2026-12-24')::text a, deusede.caixinha_proximo_trimestre('2027-01-05')::text b, deusede.caixinha_proximo_trimestre('2027-02-20')::text c");
+  tri.a === "2027-04-01" && tri.b === "2027-04-01" && tri.c === "2027-07-01" ? pass("a subida começa no trimestre com 60 dias ou mais pela frente") : bad("trimestre", JSON.stringify(tri));
+  // caixinha com 5 meses de uso; a retirada do lucro foi antes deste trimestre
+  await db.exec("delete from deusede.caixinha_retiradas; delete from deusede.caixinha_usos; delete from deusede.caixinha_percentuais; insert into deusede.caixinha_percentuais (caixinha_id, a_partir_de, percentual) select x.id, deusede.data_brasil(now()) - 200, x.p from (values ('lucro',5),('matheus',3),('eron',3),('impostos',1),('contas',10)) x(id,p)");
+  await db.exec(`with m as (insert into deusede.caixa_movimentos (origem, valor, descricao) values ('saida_pdv', -300.01, 'Caixinha teste') returning id)
+    insert into deusede.caixinha_retiradas (caixinha_id, dia, valor, movimento_id, chave, criado_em) select x.c, current_date - 150, x.v, m.id, '${U(9)}', now() - interval '150 days' from m, (values ('lucro', 200.01), ('contas', 100)) x(c, v)`);
+  const caixa0 = N((await one("select deusede.saldo_caixa() s")).s);
+  await as(ADMIN);
+  let d = await rpcOk("salva a subida: 1% até 8%", "caixinha_plano_salvar", { ativa: true, passo: 1, teto: 8 });
+  const g = d.plano.degraus;
+  g.map((x) => N(x.percentual)).join() === "6,7,8" && g.every((x) => /-(01|04|07|10)-01$/.test(x.dia)) ? pass("6, 7 e 8%, um degrau por trimestre") : bad("degraus", JSON.stringify(g));
+  const antes = g[0].dia, segundo = g[1].dia;
+  d = await rpcOk("adia 3 meses", "caixinha_plano_salvar", { ativa: true, passo: 1, teto: 8, adiar: true });
+  d.plano.degraus[0].dia === segundo && antes < segundo ? pass("adiar empurra um trimestre") : bad("adiar", JSON.stringify(d.plano));
+  await rpcErr("limite alto demais com as outras", "caixinha_percentuais_salvar", { percentuais: { lucro: 5, matheus: 20, eron: 20, impostos: 5, contas: 10 } }, /passam de 60%/);
+  await rpcOk("muda o lucro na mão", "caixinha_percentuais_salvar", { percentuais: { lucro: 7, matheus: 3, eron: 3, impostos: 1, contas: 10 } });
+  d = await rpcOk("lê o plano", "caixinha_plano_dados", {});
+  d.plano.degraus.map((x) => N(x.percentual)).join() === "8" ? pass("a subida continua do novo percentual") : bad("refaz", JSON.stringify(d.plano));
+  d = await rpcOk("desliga a subida", "caixinha_plano_salvar", { ativa: false, passo: 1, teto: 8 });
+  d.plano.degraus.length === 0 ? pass("desligada: nenhum degrau") : bad("desligar");
+  N(d.guardado.lucro) === 200.01 && N(d.guardado.contas) === 100 ? pass("mostra quanto tem em cada caixinha") : bad("guardado", JSON.stringify(d.guardado));
+  d.premio.liberado && N(d.premio.valor) === 100.01 ? pass("prêmio = metade do lucro guardado até o trimestre anterior") : bad("prêmio", JSON.stringify(d.premio));
+  await rpcErr("prêmio com outro valor", "caixinha_usar", { chave: U(1), tipo: "premio", valor: 150 }, /mudou/);
+  d = await rpcOk("tira o prêmio", "caixinha_usar", { chave: U(1), tipo: "premio", valor: 100.01 });
+  N(d.guardado.lucro) === 100 && N(d.premio.tirado) === 100.01 ? pass("sai da caixinha do lucro; o resto fica de reserva") : bad("tirar prêmio", JSON.stringify(d));
+  await rpcErr("um prêmio por trimestre", "caixinha_usar", { chave: U(2), tipo: "premio", valor: 50 }, /já foi tirado/);
+  d = await rpcOk("usa a de contas", "caixinha_usar", { chave: U(3), tipo: "uso", caixinha: "contas", valor: 60, descricao: "Aluguel" });
+  d = await rpcOk("toque duplo", "caixinha_usar", { chave: U(3), tipo: "uso", caixinha: "contas", valor: 60, descricao: "Aluguel" });
+  N(d.guardado.contas) === 40 ? pass("usa uma vez só") : bad("uso", JSON.stringify(d.guardado));
+  await rpcErr("não usa mais do que tem", "caixinha_usar", { chave: U(4), tipo: "uso", caixinha: "contas", valor: 41, descricao: "Luz" }, /tem só R\$ 40,00/);
+  await rpcErr("uso sem dizer com o quê", "caixinha_usar", { chave: U(4), tipo: "uso", caixinha: "contas", valor: 1 }, /com o que usou/);
+  d = await rpcOk("desfaz o uso", "caixinha_uso_desfazer", { id: d.usos[0].id });
+  N(d.guardado.contas) === 100 ? pass("desfeito volta para a caixinha") : bad("desfazer uso");
+  await asSuper();
+  N((await one("select deusede.saldo_caixa() s")).s) === caixa0 ? pass("prêmio e uso não mexem no caixa") : bad("mexeu no caixa");
+  await db.exec("update deusede.caixinha_percentuais set a_partir_de = date_trunc('quarter', now())::date - 10 where a_partir_de < current_date");
+  await as(ADMIN);
+  d = await rpcOk("caixinha nova", "caixinha_plano_dados", {});
+  !d.premio.liberado ? pass("o primeiro prêmio espera um trimestre") : bad("primeiro prêmio");
+  await as(LEITOR);
+  await rpcErr("quem só consulta não usa", "caixinha_usar", { chave: U(5), tipo: "uso", caixinha: "contas", valor: 1, descricao: "x" }, /permissão/);
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

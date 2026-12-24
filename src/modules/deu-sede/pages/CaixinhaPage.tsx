@@ -8,6 +8,8 @@ import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { lerCaixinha, semanaDaRetirada, somarPercentuais, type Caixinha, type DadosCaixinha, type RetiradaCaixinha } from "@/modules/deu-sede/domain/caixinha";
+import { lerPlano, type PlanoCaixinha } from "@/modules/deu-sede/domain/caixinhaPlano";
+import { Premio, Subida, UsarDialogo, Usos } from "@/modules/deu-sede/pages/CaixinhaPlano";
 import { dataBR, dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -16,6 +18,9 @@ import { cn } from "@/lib/utils";
 // CAIXINHAS (0108): quanto tirar do caixa e guardar em cada caixinha.
 // Vai somando dia por dia; na segunda mostra o total da semana que fechou.
 // "Retirei" lança uma saída no caixa para cada caixinha.
+
+// o dinheiro destas é da pessoa: não tem "Usei"
+const DE_PESSOA = ["matheus", "eron"];
 
 export function CaixinhaPage() {
   const { dados, erro } = useConsulta<DadosCaixinha>("caixinha_dados", {});
@@ -30,6 +35,10 @@ export function CaixinhaPage() {
 
 function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }) {
   const { confirmarComSenha, pedirSenha, operador } = useSenha();
+  const consultaPlano = useConsulta<PlanoCaixinha>("caixinha_plano_dados", {});
+  const plano = useMemo(() => (consultaPlano.dados ? lerPlano(consultaPlano.dados) : null), [consultaPlano.dados]);
+  const [usando, setUsando] = useState<Caixinha | null>(null);
+  const quem = operador?.nome ?? "";
   const [forma, setForma] = useState<FormaSaida>("pix");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -56,7 +65,7 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
     if (!(await confirmarComSenha(`Retirar ${moeda(valor)} do caixa (${ROTULO_FORMA_SAIDA[forma]}) para ${onde}`))) return;
     const chave = crypto.randomUUID();
     await gravar(
-      () => executar("caixinha_retirar", { chave, forma, valor, caixinha: alvo.caixinha?.id ?? null, dia: alvo.dia ?? null, ate: alvo.dia ? null : semana.ate, quem: operador?.nome ?? "" }),
+      () => executar("caixinha_retirar", { chave, forma, valor, caixinha: alvo.caixinha?.id ?? null, dia: alvo.dia ?? null, ate: alvo.dia ? null : semana.ate, quem }),
       `Retirado: ${moeda(valor)} saíram do caixa em ${ROTULO_FORMA_SAIDA[forma]} para ${onde}.`,
     );
   }
@@ -69,7 +78,7 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
 
   return (
     <div className="grid gap-4">
-      {erroConsulta && <Aviso tom="atencao">{erroConsulta}</Aviso>}
+      {(erroConsulta ?? consultaPlano.erro) && <Aviso tom="atencao">{erroConsulta ?? consultaPlano.erro}</Aviso>}
       <Card className="grid gap-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div>
@@ -122,8 +131,11 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
                 </span>
                 <span className="block text-xs text-texto-suave">{c.detalhe}</span>
                 <strong className="mt-1 block text-xl text-verde tabular-nums">{moeda(deCada(c))}</strong>
-                <span className="block text-xs text-texto-suave tabular-nums">já retirado {moeda(c.retirado)}</span>
+                <span className="block text-xs text-texto-suave tabular-nums">
+                  {DE_PESSOA.includes(c.id) ? `já recebeu ${moeda(c.retirado)}` : `guardado ${moeda(plano?.guardado[c.id] ?? c.retirado)}`}
+                </span>
               </span>
+              <span className="flex shrink-0 flex-col items-end gap-1.5">
               {deCada(c) > 0 ? (
                 <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => void retirar(deCada(c), { caixinha: c })} aria-label={`Retirei ${moeda(deCada(c))} da caixinha ${c.nome}`}>
                   Retirei
@@ -131,10 +143,18 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
               ) : (
                 c.retirado > 0 && <Check className="size-5 shrink-0 text-sucesso" aria-label="Tudo retirado" />
               )}
+              {!DE_PESSOA.includes(c.id) && c.id !== "lucro" && (plano?.guardado[c.id] ?? 0) > 0 && (
+                <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => setUsando(c)} aria-label={`Usei da caixinha ${c.nome}`}>
+                  Usei
+                </Button>
+              )}
+              </span>
             </Card>
           </li>
         ))}
       </ul>
+
+      {plano && <Premio p={plano.premio} ocupado={ocupado} gravar={gravar} quem={quem} />}
 
       <Card className="p-4 sm:p-5">
         <h2 className="mb-3 text-base font-semibold text-verde">Dia por dia</h2>
@@ -219,6 +239,19 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
           </ul>
         </Card>
       )}
+
+      {plano && (
+        <Usos
+          usos={plano.usos}
+          ocupado={ocupado}
+          desfazer={(u) => {
+            if (window.confirm(`Desfazer "${u.descricao}" (${moeda(u.valor)})? O valor volta para a caixinha.`)) void gravar(() => executar("caixinha_uso_desfazer", { id: u.id }), "Desfeito: o valor voltou para a caixinha.");
+          }}
+        />
+      )}
+
+      {plano && <Subida key={JSON.stringify(plano.plano)} d={plano} ocupado={ocupado} gravar={gravar} />}
+      {usando && plano && <UsarDialogo caixinha={usando} guardado={plano.guardado[usando.id] ?? 0} ocupado={ocupado} aoFechar={() => setUsando(null)} gravar={gravar} quem={quem} />}
 
       <Percentuais
         key={d.caixinhas.map((c) => `${c.id}:${c.percentual}`).join("|")}
