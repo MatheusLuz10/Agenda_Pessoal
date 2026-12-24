@@ -41,7 +41,7 @@ export function Dados({ itens }: { itens: [string, ReactNode][] }) {
         .filter(([, v]) => v !== null && v !== undefined && v !== "")
         .map(([rotulo, valor]) => (
           <div key={rotulo} className="min-w-0">
-            <dt className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</dt>
+            <dt className="text-xs font-medium tracking-wide text-texto-suave">{rotulo}</dt>
             <dd className="text-sm break-words text-verde">{valor}</dd>
           </div>
         ))}
@@ -90,7 +90,7 @@ export function Tabela({
   });
   const tabela = (
     <div ref={ref} className={cn("tabela-app overflow-x-auto", className)}>
-      <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-linha [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-texto-suave [&_th]:uppercase [&_td.num]:text-right [&_th.num]:text-right [&_td.num]:tabular-nums">
+      <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-linha [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-texto-suave [&_td.num]:text-right [&_th.num]:text-right [&_td.num]:tabular-nums">
         {children}
       </table>
     </div>

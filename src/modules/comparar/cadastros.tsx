@@ -134,7 +134,7 @@ export function Fornecedores({ dados }: { dados: CpDados }) {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-linha bg-superficie">
           <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave uppercase">
+            <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave">
               <tr>
                 <th className="px-4 py-2">Fornecedor</th>
                 <th className="px-4 py-2">Categorias</th>
@@ -475,7 +475,7 @@ export function LancarPrecos({ dados }: { dados: CpDados }) {
       <Mensagens erro={g.erro} aviso={g.aviso} />
       <div className="overflow-x-auto rounded-2xl border border-linha bg-superficie">
         <table className="w-full min-w-[40rem] text-sm">
-          <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave uppercase">
+          <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave">
             <tr>
               <th className="px-3 py-2">Produto</th>
               <th className="px-3 py-2">Último preço</th>

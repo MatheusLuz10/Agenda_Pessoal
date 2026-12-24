@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-// Usado no descanso do PDV e na aba PLAY (TV da loja).
+// Usado no descanso do PDV e na aba Play (TV da loja).
 
 /** Mantém a tela acesa enquanto o componente está na tela. */
 export function useTelaAcesa() {

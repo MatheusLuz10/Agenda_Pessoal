@@ -26,7 +26,7 @@ function useDadosSite() {
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
   const carregar = useCallback(async () => {
     try {
-      if (!supabase) throw new Error("A aba PLAY só funciona com o banco on-line.");
+      if (!supabase) throw new Error("A aba Play só funciona com o banco on-line.");
       const { data, error } = await supabase.rpc("deusede_site_cliente");
       if (error) throw new Error(error.message);
       setEstado({ tipo: "pronto", dados: (data ?? { publicado: false }) as RespostaSite });
@@ -51,7 +51,7 @@ export function TvPlayPage() {
 
   return (
     <div>
-      <PageHeader title="PLAY na TV" description="As cervejas com o preço do app, em tela cheia, para passar na TV da loja." />
+      <PageHeader title="Play na TV" description="As cervejas com o preço do app, em tela cheia, para passar na TV da loja." />
       <Card className="flex flex-col items-center gap-5 p-6 text-center sm:p-10">
         {estado.tipo === "carregando" && <Carregando texto="Buscando as cervejas e os preços…" />}
         {estado.tipo === "erro" && <Aviso tom="erro">Não foi possível buscar as cervejas: {estado.msg}</Aviso>}
@@ -72,7 +72,7 @@ export function TvPlayPage() {
           onClick={() => setTocando(true)}
           className="flex items-center gap-3 rounded-full bg-amarelo px-10 py-5 text-3xl font-black tracking-wider text-verde shadow-lg transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Play className="size-9 fill-current" aria-hidden /> PLAY
+          <Play className="size-9 fill-current" aria-hidden /> Play
         </button>
         <p className="max-w-md text-sm text-texto-suave">
           A tela fica cheia e os slides passam sozinhos. Para sair, aperte Esc (ou voltar no controle) ou toque na tela.

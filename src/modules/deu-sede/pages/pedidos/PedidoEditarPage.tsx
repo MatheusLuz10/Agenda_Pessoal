@@ -206,7 +206,7 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
   const grupo = (titulo: string, itens: typeof visiveis) =>
     itens.length > 0 && (
       <>
-        <li className="bg-fundo px-3 py-1.5 text-xs font-semibold tracking-wide text-texto-suave uppercase">{titulo}</li>
+        <li className="bg-fundo px-3 py-1.5 text-xs font-semibold tracking-wide text-texto-suave">{titulo}</li>
         {itens.map(({ l, m, total }) => (
           <li
             key={l.chave}
@@ -289,7 +289,7 @@ function Editor({ pedido, cad, vinculos, estoque }: { pedido: PedidoDetalhe; cad
             </label>
           </div>
           <div className="overflow-hidden rounded-xl border border-linha">
-            <div className="hidden grid-cols-[auto_minmax(0,1fr)_7.5rem_9rem_7rem] gap-x-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave uppercase sm:grid">
+            <div className="hidden grid-cols-[auto_minmax(0,1fr)_7.5rem_9rem_7rem] gap-x-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave sm:grid">
               <span className="w-5" />
               <span>Produto</span>
               <span>Valor/emb.</span>

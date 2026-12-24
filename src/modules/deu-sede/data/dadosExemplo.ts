@@ -103,7 +103,7 @@ export async function carregarDadosExemplo(rpc: Rpc) {
     ],
     fornecedores: [
       { fornecedor_id: fA.id, condicao_pagamento: "Boleto 21 dias (exemplo)", previsao_entrega: somarDias(hoje, 2) },
-      { fornecedor_id: fB.id, frete: 25, condicao_pagamento: "PIX à vista (exemplo)" },
+      { fornecedor_id: fB.id, frete: 25, condicao_pagamento: "Pix à vista (exemplo)" },
     ],
   });
   const pedA = lote.pedidos.find((p) => p.fornecedor_id === fA.id)!;

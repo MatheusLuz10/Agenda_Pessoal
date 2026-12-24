@@ -378,7 +378,7 @@ export function DesenhoProduto({ desenho, className, desenhado }: { desenho: Des
             <rect x="104" y="24" width="50" height="20" rx="10" fill="#a33a24" />
           </g>
           <Lata cor="#c8102e" faixa="#1a1a1a" x={52} />
-          <text x="44" y="66" fontSize="11" fontWeight="800" fill="#ffb000">COMBO</text>
+          <text x="44" y="66" fontSize="11" fontWeight="800" fill="#ffb000">Combo</text>
         </g>
       )}
     </svg>

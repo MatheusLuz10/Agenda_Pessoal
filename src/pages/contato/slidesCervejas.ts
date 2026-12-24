@@ -7,7 +7,7 @@ import { CartaoCerveja } from "@/pages/contato/SlideCervejas";
 
 /**
  * As cervejas do site como slides (vazio se o site estiver sem preços).
- * Usado no slide do site (/contato) e na aba PLAY do app (TV da loja).
+ * Usado no slide do site (/contato) e na aba Play do app (TV da loja).
  */
 export function slidesCervejas(produtos: ProdutoSite[], mostrarPrecos: boolean, grande = false): ArteVitrine[] {
   if (!mostrarPrecos) return [];

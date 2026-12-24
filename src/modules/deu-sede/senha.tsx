@@ -59,7 +59,7 @@ const AREAS: { area: AreaSensivel; rotulo: string }[] = [
   { area: "pedidos", rotulo: "Pedidos de compra" },
   { area: "relatorios", rotulo: "Relatórios" },
   { area: "configuracoes", rotulo: "Configurações" },
-  { area: "braseiro", rotulo: "BRASEIRO: Gerenciar" },
+  { area: "braseiro", rotulo: "Braseiro: Gerenciar" },
 ];
 
 export interface Operador {

@@ -88,7 +88,7 @@ export function RiscoPage() {
                   filtro === n ? COR[n].fundo + " ring-2 ring-verde/30" : "bg-superficie",
                 )}
               >
-                <span className="block text-xs font-medium tracking-wide text-texto-suave uppercase">{NIVEL_ROTULO[n]}</span>
+                <span className="block text-xs font-medium tracking-wide text-texto-suave">{NIVEL_ROTULO[n]}</span>
                 <span className="mt-1 block text-2xl font-bold text-verde tabular-nums">{conta(n)}</span>
                 <span className="block text-xs text-texto-suave">
                   {n === "critico" ? `acaba em menos de ${LIMITES.critico} dias` : n === "alto" ? `menos de ${LIMITES.alto} dias` : `menos de ${LIMITES.atencao} dias`}

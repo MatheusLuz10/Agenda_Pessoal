@@ -85,7 +85,7 @@ function Editor({ inicial }: { inicial: CatalogoChurrasquinho }) {
         <div className="text-sm">
           <p className="text-base font-bold text-verde">Churrasquinho — produto especial</p>
           <p className="text-texto-suave">
-            Não tem estoque. No PDV, toque em <strong>Churrasquinho</strong>, escolha o tipo e o sabor. Cada venda conta na aba <strong>BRASEIRO → Vendas Braseiro</strong>.
+            Não tem estoque. No PDV, toque em <strong>Churrasquinho</strong>, escolha o tipo e o sabor. Cada venda conta na aba <strong>Braseiro → Vendas Braseiro</strong>.
           </p>
         </div>
       </Card>

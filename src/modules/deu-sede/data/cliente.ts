@@ -312,7 +312,8 @@ function mensagemDeErro(e: unknown, fn?: FuncaoRPC): string {
     return "O banco do DEU SEDE! ainda não foi instalado no Supabase: rode os arquivos de supabase/deu-sede no SQL Editor.";
   }
   if (/Failed to fetch|NetworkError/i.test(msg)) return "Sem conexão com o servidor. Verifique a internet e tente de novo.";
-  return msg;
+  // o banco (0098) escreve este aviso em maiúsculas; na tela segue o padrão do app
+  return msg.replace("ALERTA DE EMERGÊNCIA", "Alerta de emergência").replace(/\bNÃO\b/g, "não").replace(/([.!?] )não\b/g, "$1Não");
 }
 
 export async function chamar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {

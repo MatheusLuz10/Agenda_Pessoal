@@ -118,7 +118,7 @@ function ConfiguracoesGerais() {
       <Confirmar
         aberto={apagar}
         titulo="Apagar os dados de teste?"
-        mensagem="Todos os produtos, fornecedores, pedidos e recebimentos cadastrados NESTE navegador serão apagados. Não afeta o banco do Supabase."
+        mensagem="Todos os produtos, fornecedores, pedidos e recebimentos cadastrados neste navegador serão apagados. Não afeta o banco do Supabase."
         perigo
         textoConfirmar="Apagar tudo"
         aoFechar={() => setApagar(false)}

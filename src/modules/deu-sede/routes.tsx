@@ -79,7 +79,7 @@ export const deuSedeRoutes = (
     {/* "Avisos ADM" em standby: liga/desliga em config/modules.ts (AVISOS_ADM_ATIVO) */}
     <Route path="avisos" element={AVISOS_ADM_ATIVO ? <AvisosAdmPage /> : <Navigate to={rota()} replace />} />
     <Route path="site" element={<SitePage />} />
-    {/* aba PLAY: cervejas com preço em tela cheia para a TV da loja */}
+    {/* aba Play: cervejas com preço em tela cheia para a TV da loja */}
     <Route path="tv" element={<TvPlayPage />} />
     <Route path="motoboys" element={<MotoboysPage />} />
     {/* Registros agora ficam dentro de Configurações */}

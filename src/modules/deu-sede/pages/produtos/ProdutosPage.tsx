@@ -498,7 +498,7 @@ export function ProdutosPage() {
       aoMudar={mudarAba}
       opcoes={[
         { valor: "produtos", rotulo: `Produtos (${porAba.produtos})` },
-        { valor: "combo", rotulo: `COMBO (${qtdCombos})` },
+        { valor: "combo", rotulo: `Combo (${qtdCombos})` },
         { valor: "churrasquinho", rotulo: "Churrasquinho" },
         { valor: "copao", rotulo: "Copão" },
       ]}
@@ -643,7 +643,7 @@ export function ProdutosPage() {
           {aba === "interno" ? (
             <section aria-label="Total do consumo interno" className="grid gap-2">
               <div className="rounded-2xl border border-linha bg-superficie p-3 sm:max-w-sm">
-                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Custo do consumo interno</p>
+                <p className="text-xs font-semibold tracking-wide text-texto-suave">Custo do consumo interno</p>
                 <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.custo)}</p>
                 <p className="text-xs text-texto-suave">o que está no estoque, pelo custo (não é vendido)</p>
               </div>
@@ -656,17 +656,17 @@ export function ProdutosPage() {
           <section aria-label="Totais do estoque" className="grid gap-2">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className="rounded-2xl border border-linha bg-superficie p-3">
-                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Custo das mercadorias</p>
+                <p className="text-xs font-semibold tracking-wide text-texto-suave">Custo das mercadorias</p>
                 <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.custo)}</p>
                 <p className="text-xs text-texto-suave">o que está no estoque, pelo custo</p>
               </div>
               <div className="rounded-2xl border border-linha bg-superficie p-3">
-                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Total em venda</p>
+                <p className="text-xs font-semibold tracking-wide text-texto-suave">Total em venda</p>
                 <p className="text-xl font-black text-verde tabular-nums">{moeda(totais.venda)}</p>
                 <p className="text-xs text-texto-suave">vendendo tudo pelo preço de venda</p>
               </div>
               <div className={cn("rounded-2xl border p-3", totais.lucro < 0 ? "border-perigo/50 bg-perigo/5" : "border-amarelo bg-offwhite")}>
-                <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Lucro (sem despesas)</p>
+                <p className="text-xs font-semibold tracking-wide text-texto-suave">Lucro (sem despesas)</p>
                 <p className={cn("text-xl font-black tabular-nums", totais.lucro < 0 ? "text-perigo" : "text-verde")}>{moeda(totais.lucro)}</p>
                 <p className="text-xs text-texto-suave">
                   venda − custo{totais.margem !== null && ` · ${numero(arredondar(totais.margem, 1))}% da venda`}
@@ -766,7 +766,7 @@ export function ProdutosPage() {
             </Vazio>
           ) : (
             <div className="overflow-hidden rounded-xl border border-linha bg-superficie">
-              <div className="flex items-center gap-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave uppercase">
+              <div className="flex items-center gap-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave">
                 <input
                   type="checkbox"
                   className="size-5 shrink-0 accent-verde"

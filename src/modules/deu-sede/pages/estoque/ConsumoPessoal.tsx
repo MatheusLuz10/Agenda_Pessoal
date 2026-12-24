@@ -53,7 +53,7 @@ export function ConsumoPessoal() {
   function relatorio(): Relatorio {
     return {
       titulo: "Consumo pessoal",
-      empresa: "Distribuidora DEU SEDE! e BRASEIRO",
+      empresa: "Distribuidora DEU SEDE! e Braseiro",
       subtitulo: "Consumo pessoal",
       periodo: `${dataBR(periodo.de)} a ${dataBR(periodo.ate)}`,
       filtros: [pessoa && `Pessoa: ${pessoa === "ambos" ? "os dois" : pessoa}`, origem && `Origem: ${origem === "deusede" ? "DEU SEDE!" : "Braseiro"}`].filter(Boolean) as string[],
@@ -162,13 +162,13 @@ export function ConsumoPessoal() {
           {/* totais */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-2xl border border-linha bg-superficie p-3">
-              <p className="text-xs text-texto-suave uppercase">Total do período</p>
+              <p className="text-xs text-texto-suave">Total do período</p>
               <p className="text-xl font-black text-verde">{moeda(totalCusto)}</p>
               <p className="text-xs text-texto-suave">de custo · {moeda(totalVenda)} se fosse vendido</p>
             </div>
             {totais.map((t) => (
               <div key={t.nome} className="rounded-2xl border border-linha bg-superficie p-3">
-                <p className="text-xs text-texto-suave uppercase">{t.nome}</p>
+                <p className="text-xs text-texto-suave">{t.nome}</p>
                 <p className="text-xl font-black text-verde">{moeda(t.custo)}</p>
                 <p className="text-xs text-texto-suave">
                   de custo · {moeda(t.venda)} de venda · {t.sozinho} sozinho{t.dividido ? `, ${t.dividido} com o outro (metade)` : ""}
@@ -180,7 +180,7 @@ export function ConsumoPessoal() {
           <ComBusca recuo={false} placeholder="Pesquisar produto, pessoa ou motivo">
           <div className="overflow-x-auto rounded-2xl border border-linha bg-superficie">
             <table className="w-full min-w-[42rem] text-sm">
-              <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave uppercase">
+              <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave">
                 <tr>
                   <th className="px-3 py-2">Data</th>
                   <th className="px-3 py-2">Quem</th>
