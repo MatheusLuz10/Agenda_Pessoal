@@ -28,6 +28,7 @@ const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/Compa
 const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/DocumentosPage"), "DocumentosPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
+const CaixinhaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/CaixinhaPage"), "CaixinhaPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
 const TvPlayPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/TvPlayPage"), "TvPlayPage");
 const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
@@ -66,6 +67,7 @@ export const deuSedeRoutes = (
     <Route path="risco" element={<Navigate to={rota()} replace />} />
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="saude-financeira" element={<SaudeFinanceiraPage />} />
+    <Route path="caixinha" element={<CaixinhaPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="vendas" element={<GestaoVendasPage />} />
     <Route path="comparar-precos" element={<CompararPrecosPage />} />
