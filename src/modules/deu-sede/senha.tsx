@@ -160,6 +160,8 @@ const GRAVA_SEM_SENHA = new Set<string>([
   // cliente fiel (0102): trocar pontos pelo prêmio e o WhatsApp na venda
   "fidelidade_trocar",
   "fidelidade_venda_balcao",
+  // marcar a rotina do dia (0111); mudar a lista pede senha
+  "rotina_marcar",
   "registrar_atividade",
   "salvar_rascunho",
   "apagar_rascunho",

@@ -170,7 +170,11 @@ export type FuncaoRPC =
   | "cpe_marcar_pago"
   | "cpe_excluir_lancamento"
   | "cpe_salvar_categoria"
-  | "cpe_excluir_categoria";
+  | "cpe_excluir_categoria"
+  | "rotinas_dados"
+  | "rotina_marcar"
+  | "rotina_item_salvar"
+  | "rotina_item_tirar";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -230,6 +234,10 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   fidelidade_trocar: "0102_cliente_fiel_pontos.sql",
   fidelidade_venda_balcao: "0102_cliente_fiel_pontos.sql",
   saude_financeira: "0093_saude_financeira.sql",
+  rotinas_dados: "0111_rotinas.sql",
+  rotina_marcar: "0111_rotinas.sql",
+  rotina_item_salvar: "0111_rotinas.sql",
+  rotina_item_tirar: "0111_rotinas.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
   motoboy_novo_codigo: "0096_motoboy_codigo_senha_foto.sql",
@@ -408,6 +416,10 @@ function lerOperadoresOffline(): Record<string, unknown> {
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
+  // rotinas (0111): marca só com internet
+  "rotina_marcar",
+  "rotina_item_salvar",
+  "rotina_item_tirar",
   // site para os clientes (0086): grava só com internet
   "site_salvar",
   "site_produto_salvar",
