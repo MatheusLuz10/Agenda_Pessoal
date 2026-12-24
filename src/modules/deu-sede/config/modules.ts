@@ -6,6 +6,7 @@ import {
   HeartPulse,
   Globe,
   LayoutDashboard,
+  MonitorPlay,
   Scale,
   Megaphone,
   Package,
@@ -62,6 +63,8 @@ export const MODULES: ModuleInfo[] = [
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },
   { key: "comparar", to: rota("comparar-precos"), label: "Comparar preços", shortLabel: "Comparar", icon: Scale, noCelular: false, oculto: true },
   { key: "avisos", to: rota("avisos"), label: "Avisos ADM", shortLabel: "Avisos", icon: Megaphone, noCelular: false, oculto: !AVISOS_ADM_ATIVO },
+  // aba PLAY (24/12): cervejas com preço em tela cheia, para a TV da loja
+  { key: "tv", to: rota("tv"), label: "PLAY na TV", shortLabel: "PLAY", icon: MonitorPlay, noCelular: false },
   { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
   { key: "motoboys", to: rota("motoboys"), label: "Motoboys", shortLabel: "Motoboys", icon: Bike, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)

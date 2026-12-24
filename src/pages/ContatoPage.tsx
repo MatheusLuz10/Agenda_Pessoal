@@ -21,7 +21,6 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
-  cervejasDoSlide,
   agruparProdutosSite,
   combosDaBusca,
   promocoesDaBusca,
@@ -48,8 +47,7 @@ import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { FotoProduto } from "@/pages/contato/FotoProduto";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
-import { CartaoCerveja } from "@/pages/contato/SlideCervejas";
-import type { ArteVitrine } from "@/modules/promocoes/Vitrine";
+import { slidesCervejas } from "@/pages/contato/slidesCervejas";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { MeusPontos } from "@/pages/contato/Pontos";
 import {
@@ -299,21 +297,6 @@ function useRegistrarBusca(busca: string) {
   return useCallback(() => {
     if (pendente.current) enviar(pendente.current);
   }, [enviar]);
-}
-
-/** As cervejas do site como slides (vazio se o site estiver sem preços). */
-function slidesCervejas(produtos: ProdutoSite[], mostrarPrecos: boolean): ArteVitrine[] {
-  if (!mostrarPrecos) return [];
-  return cervejasDoSlide(produtos).map((p) => {
-    const preco = p.preco ?? p.preco_embalagem;
-    return {
-      id: `cerveja-${p.id}`,
-      rotulo: `${p.nome} ${moeda(preco ?? 0)}`,
-      src: urlFotoSite(p.foto),
-      alt: p.nome,
-      conteudo: <CartaoCerveja p={p} />,
-    };
-  });
 }
 
 // Feita para o CELULAR: uma coluna só (no computador fica no meio, do
