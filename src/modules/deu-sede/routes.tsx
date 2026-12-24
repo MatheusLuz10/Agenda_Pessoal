@@ -29,6 +29,7 @@ const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Doc
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
+const TvPlayPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/TvPlayPage"), "TvPlayPage");
 const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
 const ContasPagarPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/financeiro/ContasPagarPage"), "ContasPagarPage");
 
@@ -76,6 +77,8 @@ export const deuSedeRoutes = (
     {/* "Avisos ADM" em standby: liga/desliga em config/modules.ts (AVISOS_ADM_ATIVO) */}
     <Route path="avisos" element={AVISOS_ADM_ATIVO ? <AvisosAdmPage /> : <Navigate to={rota()} replace />} />
     <Route path="site" element={<SitePage />} />
+    {/* aba PLAY: cervejas com preço em tela cheia para a TV da loja */}
+    <Route path="tv" element={<TvPlayPage />} />
     <Route path="motoboys" element={<MotoboysPage />} />
     {/* Registros agora ficam dentro de Configurações */}
     <Route path="registros" element={<Navigate to={`${rota("configuracoes")}?aba=registros`} replace />} />

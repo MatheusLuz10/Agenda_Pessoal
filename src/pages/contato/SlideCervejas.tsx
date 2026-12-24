@@ -10,7 +10,7 @@ import { FotoProduto } from "@/pages/contato/FotoProduto";
 // cartão na mesma vitrine das artes do Instagram: foto, nome e o preço que
 // está no app (unidade e, se tiver, o da caixa). Nada é gravado no banco.
 
-// O slide é montado em ContatoPage (slidesCervejas).
+// Os slides são montados em slidesCervejas.ts (site e aba PLAY do app).
 
 // mesmas cores do site (página só no modo escuro)
 const COR = {
@@ -23,7 +23,11 @@ const COR = {
 };
 
 /** Cartão de uma cerveja no slide do site: foto, nome e preço do app. */
-export function CartaoCerveja({ p }: { p: ProdutoSite }) {
+export function CartaoCerveja({ p, grande = false }: { p: ProdutoSite; grande?: boolean }) {
+  // grande: na TV (aba PLAY do app), o cartão ocupa quase a tela toda
+  const t = grande
+    ? { selo: "px-[1.6dvh] py-[0.6dvh] text-[2.2dvh] top-[1.6dvh] left-[1.6dvh]", corpo: "px-[2.4dvh] pt-[1.6dvh] pb-[2dvh]", nome: "text-[3.4dvh]", preco: "text-[8dvh]", emb: "text-[2.4dvh]", caixa: "text-[3dvh]" }
+    : { selo: "px-2 py-0.5 text-[10.5px] top-2 left-2", corpo: "px-3 pt-2 pb-2.5", nome: "text-[13px]", preco: "text-[22px]", emb: "text-[11px]", caixa: "text-[11.5px]" };
   const foto = urlFotoSite(p.foto);
   const caixa =
     p.preco !== null && p.preco_embalagem !== null && p.unidades_por_embalagem > 1
@@ -38,27 +42,27 @@ export function CartaoCerveja({ p }: { p: ProdutoSite }) {
         {foto && <FotoProduto key={foto} src={foto} alt={p.nome} />}
         {soConsumoNoLocal(p) && (
           <span
-            className="absolute top-2 left-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide uppercase shadow"
+            className={`absolute flex items-center gap-1 rounded-full font-extrabold ${t.selo} tracking-wide uppercase shadow`}
             style={{ background: COR.ouro, color: "#1b1300" }}
           >
-            <Store className="size-3" aria-hidden /> {TEXTO_CONSUMO_NO_LOCAL}
+            <Store className={grande ? "size-[2.4dvh]" : "size-3"} aria-hidden /> {TEXTO_CONSUMO_NO_LOCAL}
           </span>
         )}
       </div>
-      <div className="flex flex-col gap-0.5 px-3 pt-2 pb-2.5">
-        <p className="line-clamp-2 text-[13px] leading-snug font-bold" style={{ color: COR.tinta }}>
+      <div className={`flex flex-col gap-0.5 ${t.corpo}`}>
+        <p className={`line-clamp-2 leading-snug font-bold ${t.nome}`} style={{ color: COR.tinta }}>
           {p.nome}
         </p>
-        <p className="text-[22px] leading-tight font-black tabular-nums" style={{ color: COR.preco }}>
+        <p className={`leading-tight font-black tabular-nums ${t.preco}`} style={{ color: COR.preco }}>
           {moeda(p.preco ?? p.preco_embalagem ?? 0)}
           {p.preco === null && p.unidades_por_embalagem > 1 && (
-            <span className="ml-1 text-[11px] font-bold" style={{ color: COR.suave }}>
+            <span className={`ml-1 font-bold ${t.emb}`} style={{ color: COR.suave }}>
               {descreverEmbalagem(p.tipo_embalagem as Parameters<typeof descreverEmbalagem>[0], p.unidades_por_embalagem)}
             </span>
           )}
         </p>
         {caixa && (
-          <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: COR.suave }}>
+          <p className={`font-semibold tabular-nums ${t.caixa}`} style={{ color: COR.suave }}>
             {caixa}
           </p>
         )}
