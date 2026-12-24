@@ -3,7 +3,7 @@ import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { carrinhoParaComanda, rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { carrinhoParaComanda, ordenarMesas, rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
 import type { ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function VirarComandaDialogo({
               <section className="grid gap-2">
                 <p className="text-sm font-semibold text-verde">Mesa livre</p>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                  {Array.from({ length: qtdMesas }, (_, i) => i + 1).map((m) => {
+                  {ordenarMesas(qtdMesas, lista.dados?.ordem_mesas).map((m) => {
                     const c = porMesa.get(m);
                     return (
                       <button

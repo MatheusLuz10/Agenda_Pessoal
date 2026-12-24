@@ -63,6 +63,8 @@ export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
 
 export interface ListaComandas {
   qtd_mesas: number;
+  /** ordem das mesas na tela (0107); null = 1, 2, 3... */
+  ordem_mesas?: number[] | null;
   comandas: Comanda[];
 }
 
@@ -192,4 +194,40 @@ export function separarParte(c: Comanda, escolhidos: Map<string, number>): { par
     }
   }
   return { parte, itens };
+}
+
+/**
+ * ORGANIZAR MESAS (0107): a ordem em que as mesas aparecem na tela.
+ * Usa a ordem guardada; mesa que não está nela (ex.: mesas novas) vem no fim,
+ * pelo número; mesa acima da quantidade sai.
+ */
+export function ordenarMesas(qtd: number, ordem?: number[] | null): number[] {
+  const n = Math.max(0, Math.floor(Number(qtd) || 0));
+  const vistas = new Set<number>();
+  const lista: number[] = [];
+  for (const m of ordem ?? []) {
+    if (Number.isInteger(m) && m >= 1 && m <= n && !vistas.has(m)) {
+      vistas.add(m);
+      lista.push(m);
+    }
+  }
+  for (let m = 1; m <= n; m++) if (!vistas.has(m)) lista.push(m);
+  return lista;
+}
+
+/** tira a mesa do lugar dela e põe no lugar de "para" (as outras andam uma casa) */
+export function moverMesa(lista: number[], mesa: number, para: number): number[] {
+  const de = lista.indexOf(mesa);
+  if (de < 0) return lista;
+  const destino = Math.max(0, Math.min(lista.length - 1, para));
+  if (de === destino) return lista;
+  const nova = lista.slice();
+  nova.splice(de, 1);
+  nova.splice(destino, 0, mesa);
+  return nova;
+}
+
+/** a ordem é a de sempre (1, 2, 3...)? */
+export function ordemPadrao(lista: number[]): boolean {
+  return lista.every((m, i) => m === i + 1);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, listaFiados, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -79,5 +79,29 @@ describe("fiado", () => {
       { ...base, id: "c", status: "fiado" as const, fiado_em: "2026-12-18T21:00:00Z" },
     ];
     expect(listaFiados(lista).map((c) => c.id)).toEqual(["c", "b"]);
+  });
+});
+
+describe("organizar mesas (0107)", () => {
+  it("sem ordem guardada: 1, 2, 3...", () => {
+    expect(ordenarMesas(4, null)).toEqual([1, 2, 3, 4]);
+    expect(ordenarMesas(0, [2, 1])).toEqual([]);
+  });
+  it("usa a ordem guardada; mesa nova vai pro fim; mesa que não existe mais sai", () => {
+    expect(ordenarMesas(4, [3, 1, 4, 2])).toEqual([3, 1, 4, 2]);
+    expect(ordenarMesas(5, [3, 1])).toEqual([3, 1, 2, 4, 5]);
+    expect(ordenarMesas(3, [5, 3, 4, 1, 3])).toEqual([3, 1, 2]);
+  });
+  it("arrastar: a mesa vai para o lugar e as outras andam", () => {
+    expect(moverMesa([1, 2, 3, 4], 4, 0)).toEqual([4, 1, 2, 3]);
+    expect(moverMesa([1, 2, 3, 4], 1, 2)).toEqual([2, 3, 1, 4]);
+    expect(moverMesa([1, 2, 3], 2, 9)).toEqual([1, 3, 2]);
+    const l = [1, 2, 3];
+    expect(moverMesa(l, 2, 1)).toBe(l);
+    expect(moverMesa(l, 7, 0)).toBe(l);
+  });
+  it("sabe se está na ordem de sempre", () => {
+    expect(ordemPadrao([1, 2, 3])).toBe(true);
+    expect(ordemPadrao([2, 1, 3])).toBe(false);
   });
 });
