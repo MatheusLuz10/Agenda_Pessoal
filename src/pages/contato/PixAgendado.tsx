@@ -10,7 +10,7 @@ import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
 import { C } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 
-// PEDIDO AGENDADO (0107): QR Code e Pix copia e cola com o valor exato do
+// PEDIDO AGENDADO (0112): QR Code e Pix copia e cola com o valor exato do
 // pedido; o cliente paga no banco dele e manda o comprovante (foto ou PDF)
 // para uma pasta privada. A loja confere e confirma o pedido.
 
@@ -125,7 +125,7 @@ export function PagarPixAgendado({ pedido, agendamento, info, aoFechar }: { pedi
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <p className="text-[13px] font-bold tracking-wider uppercase" style={{ color: C.dourado }}>Pedido nº {pedido.numero} · {quando}</p>
+      <p className="text-[13px] font-bold tracking-wider" style={{ color: C.dourado }}>Pedido nº {pedido.numero} · {quando}</p>
       <p className="text-[15px]" style={{ color: C.suave }}>
         Para confirmar o agendamento, pague <strong style={{ color: C.tinta }}>{moeda(pedido.valor)}</strong> no Pix e mande o comprovante aqui.
       </p>

@@ -55,7 +55,7 @@ describe("entrega pelo site", () => {
 
   it("mensagem traz número do pedido, nome, WhatsApp e endereço com bairro", () => {
     const m = mensagemPedidoWhatsapp([brahma], dados, 12);
-    expect(m).toContain("PEDIDO Nº 12");
+    expect(m).toContain("Pedido nº 12");
     expect(m).toContain("Nome: Ana");
     expect(m).toContain("WhatsApp: (93) 99999-1234");
     expect(m).toContain("Endereço: Rua A, 10 — Centro");
@@ -99,7 +99,7 @@ describe("entrega pelo site", () => {
     const garrafa: ItemPedidoSite = { produto_id: "g6", nome: "Cerveja Império Pilsen 600ml", embalagem: false, preco: 12, quantidade: 2, consumoNoLocal: true };
     const m = mensagemPedidoWhatsapp([garrafa], { ...dados, tipo: "retirada" });
     expect(m).toContain("2x Cerveja Império Pilsen 600ml (consumo no local)");
-    expect(m).toContain("NA LOJA: CERVEJA 600ML É CONSUMO NO LOCAL");
-    expect(m).not.toContain("VOU RETIRAR NA LOJA");
+    expect(m).toContain("Na loja: cerveja 600ml é consumo no local");
+    expect(m).not.toContain("Vou retirar na loja");
   });
 });

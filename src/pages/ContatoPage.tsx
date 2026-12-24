@@ -47,6 +47,7 @@ import { urlFotoSite } from "@/modules/deu-sede/data/siteFotos";
 import { FotoProduto } from "@/pages/contato/FotoProduto";
 import { Vitrine } from "@/modules/promocoes/Vitrine";
 import { ARTES_DEU_SEDE } from "@/modules/promocoes/artesDeuSede";
+import { slidesCervejas } from "@/pages/contato/slidesCervejas";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { MeusPontos } from "@/pages/contato/Pontos";
 import {
@@ -194,7 +195,7 @@ function Titulo({
   return (
     <div className="px-1">
       <p
-        className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase"
+        className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em]"
         style={{ color: C.dourado }}
       >
         <Sparkles className="size-3.5" /> {etiqueta}
@@ -350,6 +351,11 @@ function Site({
     [promocoes, busca],
   );
   const ofertasBusca = combosBusca.length + promocoesBusca.length;
+  // o slide passa primeiro as cervejas do site (com preço) e depois as artes
+  const slidesVitrine = useMemo(
+    () => [...slidesCervejas(produtos, info.mostrar_precos), ...ARTES_DEU_SEDE],
+    [produtos, info.mostrar_precos],
+  );
   const visiveis = categoria
     ? grupos.filter((g) => g.categoria === categoria)
     : grupos;
@@ -518,7 +524,7 @@ function Site({
               </span>
               <span className="min-w-0 flex-1">
                 <span
-                  className="block text-[11px] font-bold tracking-wider uppercase"
+                  className="block text-[11px] font-bold tracking-wider"
                   style={{ color: C.suave }}
                 >
                   Onde estamos
@@ -573,17 +579,18 @@ function Site({
             />
           )}
 
-          {/* ofertas da semana: as artes do Instagram, a mesma vitrine (slides) do Início do app */}
+          {/* ofertas da semana: as cervejas do site com o preço do app (24/12) e
+              depois as artes do Instagram, na mesma vitrine (slides) do Início do app */}
           <section
             aria-labelledby="promocoes"
             className="-mx-4 flex flex-col gap-3"
           >
             <div className="px-4">
-              <Titulo id="promocoes" etiqueta="Do nosso Instagram">
+              <Titulo id="promocoes" etiqueta="Cervejas e combos">
                 Ofertas da semana
               </Titulo>
             </div>
-            <Vitrine artes={ARTES_DEU_SEDE} celular />
+            <Vitrine artes={slidesVitrine} celular />
           </section>
 
           {combos.length > 0 && (
@@ -603,7 +610,7 @@ function Site({
               >
                 <div className="px-1">
                   <p
-                    className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em] uppercase"
+                    className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.2em]"
                     style={{ color: C.ouro }}
                   >
                     <Sparkles className="size-3.5" /> Cardápio de bebidas
@@ -1004,7 +1011,7 @@ function ItemProdutoLinha({
             </p>
             {p.preco !== null && embalagem !== "" && (
               <p
-                className="text-[11px] font-bold tracking-wide uppercase"
+                className="text-[11px] font-bold tracking-wide"
                 style={{ color: C.suave }}
               >
                 Unidade
@@ -1167,7 +1174,7 @@ function ItemProduto({
               {p.preco !== null ? (
                 <p className="flex items-baseline gap-1.5">
                   <span
-                    className="text-[12px] font-bold tracking-wide uppercase"
+                    className="text-[12px] font-bold tracking-wide"
                     style={{ color: C.suave }}
                   >
                     Unidade
@@ -1513,7 +1520,7 @@ function FiltroCategorias({
           style={{ background: C.papel, border: `1px solid ${C.linha}` }}
         >
           <p
-            className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.15em] uppercase"
+            className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.15em]"
             style={{ color: C.suave }}
           >
             Categorias
@@ -1571,7 +1578,7 @@ function ItemPromocao({
         className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none"
         style={{ background: C.escuro, color: C.amarelo }}
       >
-        <span className="text-[10px] font-bold tracking-wider uppercase">
+        <span className="text-[10px] font-bold tracking-wider">
           Leve
         </span>
         <span className="text-2xl font-black">{p.quantidade}</span>

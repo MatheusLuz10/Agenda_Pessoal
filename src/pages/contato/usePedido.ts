@@ -35,7 +35,7 @@ export function useCarrinho() {
   });
   useEffect(() => guardar(CHAVE_CARRINHO, itens.length ? itens : null), [itens]);
   // fora do horário de pedidos (18h às 23h) não entra nada novo: abre o aviso
-  // (0107: se a loja liga o agendamento, o cliente escolhe "Agendar" e segue)
+  // (0112: se a loja liga o agendamento, o cliente escolhe "Agendar" e segue)
   const [avisoHorario, setAvisoHorario] = useState(false);
   const [agendar, setAgendar] = useState(false);
   const pendente = useRef<ItemPedidoSite | null>(null);
@@ -85,7 +85,7 @@ export function useEntrega(): ConfigEntregaSite {
 }
 
 
-/** 0107: dá para agendar pedido (Pix pago antes)? Sem a migração, fica desligado. */
+/** 0112: dá para agendar pedido (Pix pago antes)? Sem a migração, fica desligado. */
 export function useAgendamento(): ConfigAgendamento {
   const [c, setC] = useState<ConfigAgendamento>(AGENDAMENTO_DESLIGADO);
   useEffect(() => {
@@ -106,6 +106,6 @@ export function useAgendamento(): ConfigAgendamento {
 export interface UltimoPedido {
   id: string;
   numero: number;
-  /** 0107: pedido agendado, pago antes no Pix */
+  /** 0112: pedido agendado, pago antes no Pix */
   agendado?: { pix_valor: number; txid: string; agendado_para: string };
 }

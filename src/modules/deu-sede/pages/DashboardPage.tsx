@@ -130,7 +130,7 @@ export function DashboardPage() {
 function Numero({ rotulo, valor, destaque, detalhe, negativo }: { rotulo: string; valor: string; destaque?: boolean; detalhe?: string; negativo?: boolean }) {
   return (
     <div className={destaque ? "rounded-xl bg-verde px-4 py-3" : "rounded-xl border border-linha bg-superficie px-4 py-3"}>
-      <p className={destaque ? "text-xs font-medium tracking-wide text-ouro uppercase" : "text-xs font-medium tracking-wide text-texto-suave uppercase"}>
+      <p className={destaque ? "text-xs font-medium tracking-wide text-ouro" : "text-xs font-medium tracking-wide text-texto-suave"}>
         {rotulo}
       </p>
       <p

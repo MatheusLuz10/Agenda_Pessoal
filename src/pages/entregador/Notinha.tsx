@@ -82,7 +82,7 @@ export function Notinha({
         </p>
         {tracos}
         <p className="text-center text-[15px] font-bold">
-          PEDIDO Nº {p.numero}
+          Pedido nº {p.numero}
         </p>
         <p className="text-center text-[11px]">{quando}</p>
         {tracos}
@@ -126,7 +126,7 @@ export function Notinha({
           <span>{taxa === null ? "a combinar" : moeda(taxa)}</span>
         </p>
         <p className="mt-1 flex justify-between text-[17px] font-bold tabular-nums">
-          <span>TOTAL</span>
+          <span>Total</span>
           <span>{moeda(total)}</span>
         </p>
         {tracos}

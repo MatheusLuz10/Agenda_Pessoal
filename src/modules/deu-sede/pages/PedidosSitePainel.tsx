@@ -21,7 +21,7 @@ import { avisarMotoboys } from "@/pages/entregador/avisos";
 // PDV; o pedido fica concluído quando a venda for concluída.
 
 const ETIQUETA: Record<StatusPedidoSite, { texto: string; tom: "amarelo" | "verde" | "marrom" | "perigo" | "neutro" }> = {
-  novo: { texto: "NOVO", tom: "perigo" },
+  novo: { texto: "Novo", tom: "perigo" },
   aceito: { texto: "Confirmado", tom: "amarelo" },
   saiu: { texto: "Saiu para entrega", tom: "marrom" },
   concluido: { texto: "Concluído", tom: "verde" },
@@ -75,7 +75,7 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
   const subtotal = Number(p.subtotal);
   const zapCliente = (msg: string) => linkWhatsapp(p.telefone, msg);
   const avisoAtual = AVISO_CLIENTE[p.status]?.(p);
-  // 0107: agendado, pago antes no Pix (só o administrador aceita ou recusa)
+  // 0112: agendado, pago antes no Pix (só o administrador aceita ou recusa)
   const agendado = !!p.agendado_para;
   const motoboyJaVe = liberadoParaMotoboy(p.agendado_para);
 

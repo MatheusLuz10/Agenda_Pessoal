@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -7,7 +7,12 @@ export interface ArteVitrine {
   rotulo: string;
   src: string;
   alt: string;
+  /** no lugar da foto: um cartão pronto (ex.: cerveja com o preço no site) */
+  conteudo?: ReactNode;
 }
+
+/** Com muitos slides, as bolinhas viram um contador ("3 de 30"). */
+const MAX_BOLINHAS = 10;
 
 /**
  * Vitrine das artes de promoção: a do meio grande (destaque) e as dos lados
@@ -87,14 +92,18 @@ export function Vitrine({
                 pointerEvents: visivel && !semControles ? "auto" : "none",
               }}
             >
-              <img
-                src={a.src}
-                alt={a.alt}
-                draggable={false}
-                loading={Math.abs(pos) <= 1 ? "eager" : "lazy"}
-                decoding="async"
-                className={cn("h-full w-auto max-w-none rounded-2xl", pos === 0 ? "shadow-[0_14px_40px_rgba(0,0,0,0.35)]" : "shadow-md")}
-              />
+              {a.conteudo ? (
+                <div className={cn("h-full rounded-2xl", pos === 0 ? "shadow-[0_14px_40px_rgba(0,0,0,0.35)]" : "shadow-md")}>{a.conteudo}</div>
+              ) : (
+                <img
+                  src={a.src}
+                  alt={a.alt}
+                  draggable={false}
+                  loading={Math.abs(pos) <= 1 ? "eager" : "lazy"}
+                  decoding="async"
+                  className={cn("h-full w-auto max-w-none rounded-2xl", pos === 0 ? "shadow-[0_14px_40px_rgba(0,0,0,0.35)]" : "shadow-md")}
+                />
+              )}
             </button>
           );
         })}
@@ -104,16 +113,22 @@ export function Vitrine({
           <button type="button" aria-label="Anterior" onClick={() => ir(atual - 1)} className="mr-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto">
             <ChevronLeft className="size-5" />
           </button>
-          {artes.map((a, i) => (
-            <button
-              key={a.id}
-              type="button"
-              aria-label={a.rotulo}
-              aria-current={i === atual}
-              onClick={() => ir(i)}
-              className={cn("h-2.5 rounded-full transition-all", i === atual ? "w-7 bg-amarelo" : "w-2.5 bg-linha hover:bg-texto-suave/70")}
-            />
-          ))}
+          {n > MAX_BOLINHAS ? (
+            <span aria-live="polite" className="min-w-14 text-center text-[13px] font-bold tabular-nums text-texto-suave">
+              {atual + 1} de {n}
+            </span>
+          ) : (
+            artes.map((a, i) => (
+              <button
+                key={a.id}
+                type="button"
+                aria-label={a.rotulo}
+                aria-current={i === atual}
+                onClick={() => ir(i)}
+                className={cn("h-2.5 rounded-full transition-all", i === atual ? "w-7 bg-amarelo" : "w-2.5 bg-linha hover:bg-texto-suave/70")}
+              />
+            ))
+          )}
           <button type="button" aria-label="Próxima" onClick={() => ir(atual + 1)} className="ml-1 flex size-8 items-center justify-center rounded-full text-texto-suave hover:bg-accent hover:text-texto">
             <ChevronRight className="size-5" />
           </button>

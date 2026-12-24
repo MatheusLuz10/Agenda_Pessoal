@@ -159,7 +159,7 @@ describe("relatório em PDF/Excel", () => {
       gastos: [{ categoria: "carvao", total: 20, quantidade: 1 }],
     };
     const r = exportarRelatorio(rel);
-    expect(r.empresa).toBe("BRASEIRO");
+    expect(r.empresa).toBe("Braseiro");
     expect(r.subtitulo).toBe("Espetinhos na brasa");
     expect(r.periodo).toBe("01/11/2026 a 16/11/2026");
     const titulos = r.tabelas.map((t) => t.titulo);

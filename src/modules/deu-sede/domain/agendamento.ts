@@ -1,4 +1,4 @@
-// AGENDAR PEDIDO PELO SITE (0107): o cliente escolhe o dia e o horário
+// AGENDAR PEDIDO PELO SITE (0112): o cliente escolhe o dia e o horário
 // (dentro do horário de entrega, de 30 em 30 minutos) e paga antes no Pix.
 // Tudo no horário de Uruará/Belém (UTC-3, sem horário de verão). O banco
 // confere de novo.

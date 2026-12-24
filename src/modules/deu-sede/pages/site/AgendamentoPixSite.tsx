@@ -8,7 +8,7 @@ import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { dataHoraBR } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 
-// AGENDAR PEDIDO COM PIX PAGO ANTES (0107): o ADM liga o agendamento no
+// AGENDAR PEDIDO COM PIX PAGO ANTES (0112): o ADM liga o agendamento no
 // site e cadastra a chave Pix de quem recebe (vai dentro do QR Code).
 
 type TipoChave = "cpf" | "cnpj" | "email" | "telefone" | "aleatoria";

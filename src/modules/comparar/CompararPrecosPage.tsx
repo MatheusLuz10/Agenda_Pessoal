@@ -259,7 +259,7 @@ function Comparar({ dados, irPara }: { dados: CpDados; irPara: (p: Parte) => voi
                 </span>
               )}
             </header>
-            <div className="hidden grid-cols-[minmax(0,1.3fr)_7rem_6.5rem_7rem_8.5rem_7rem_7.5rem_1.5rem] gap-2 px-4 pt-2 text-[11px] font-semibold tracking-wide text-texto-suave uppercase lg:grid">
+            <div className="hidden grid-cols-[minmax(0,1.3fr)_7rem_6.5rem_7rem_8.5rem_7rem_7.5rem_1.5rem] gap-2 px-4 pt-2 text-[11px] font-semibold tracking-wide text-texto-suave lg:grid">
               <span>Fornecedor</span>
               <span>Embalagem</span>
               <span className="text-right">Preço</span>
@@ -322,7 +322,7 @@ function Comparar({ dados, irPara }: { dados: CpDados; irPara: (p: Parte) => voi
                     </button>
                     {aberto && (
                       <div className="border-t border-linha bg-fundo px-4 py-2">
-                        <p className="mb-1 text-xs font-semibold text-texto-suave uppercase">Preços lançados ({historico.length})</p>
+                        <p className="mb-1 text-xs font-semibold text-texto-suave">Preços lançados ({historico.length})</p>
                         <ul className="text-sm">
                           {historico.map((h) => (
                             <li key={h.id} className="flex flex-wrap items-center gap-x-3 py-1">

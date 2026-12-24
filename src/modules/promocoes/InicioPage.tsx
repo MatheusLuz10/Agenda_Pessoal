@@ -65,7 +65,7 @@ function MarcaBanner({ marca }: { marca: Marca }) {
     return (
       <span className="flex items-center gap-2">
         <IconeChama className="h-7 w-6" />
-        <span className="text-lg font-black tracking-[0.25em] text-[#d7261e]">BRASEIRO</span>
+        <span className="text-lg font-black tracking-[0.25em] text-[#d7261e]">Braseiro</span>
       </span>
     );
   return <img src="/logo-deu-sede-horizontal.webp" alt="Distribuidora DEU SEDE!" className="h-9 w-auto" />;
@@ -111,7 +111,7 @@ export function InicioPage() {
           <Link to="/braseiro" className="flex items-center gap-3 rounded-2xl bg-[#0b0b0c] p-4 text-white transition-transform hover:-translate-y-0.5">
             <IconeChama className="h-10 w-8 shrink-0" />
             <span>
-              <span className="block font-black tracking-[0.2em] text-[#d7261e]">BRASEIRO</span>
+              <span className="block font-black tracking-[0.2em] text-[#d7261e]">Braseiro</span>
               <span className="text-sm text-[#b8b1a8]">Espetinhos na brasa</span>
             </span>
           </Link>

@@ -115,7 +115,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
             <Button
               variant="fantasma"
               onClick={async () => {
-                if (!(await confirmarComSenha(`Apagar TODOS os ${combos.length} combos (os produtos não mudam)`))) return;
+                if (!(await confirmarComSenha(`Apagar todos os ${combos.length} combos (os produtos não mudam)`))) return;
                 try {
                   const r = await executar<{ apagados: number }>("limpar_combos", {});
                   setAviso(`${r.apagados} ${r.apagados === 1 ? "combo apagado" : "combos apagados"}. Os produtos e as vendas já feitas não mudaram.`);
@@ -191,7 +191,7 @@ export function CombosPainel({ produtos, estoque, abrirNovo, aoFecharNovo }: { p
           aoFechar={() => setImportando(false)}
           aoTerminar={(n) => {
             setImportando(false);
-            setAviso(`${n} ${n === 1 ? "combo criado" : "combos criados"} na categoria COMBO.`);
+            setAviso(`${n} ${n === 1 ? "combo criado" : "combos criados"} na categoria Combo.`);
           }}
         />
       )}
@@ -833,7 +833,7 @@ function ColarCombosDialogo({
   async function criar() {
     if (aCriar.length === 0) return setErro("Nenhum combo pronto para criar. Confira os avisos de cada linha.");
     // apagar os combos atuais pede a senha, como o botão Limpar combos
-    if (limparAntes && temCombos && !(await confirmarComSenha("Apagar TODOS os combos atuais antes de criar os da lista (os produtos não mudam)"))) return;
+    if (limparAntes && temCombos && !(await confirmarComSenha("Apagar todos os combos atuais antes de criar os da lista (os produtos não mudam)"))) return;
     setCriando(true);
     setErro(null);
     let n = 0;

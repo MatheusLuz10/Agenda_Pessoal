@@ -75,7 +75,7 @@ export interface PedidoSite {
   motoboy?: string | null;
   motoboy_telefone?: string | null;
   entregue_em?: string | null;
-  /** 0107: pedido agendado, pago antes no Pix (comprovante = caminho no Storage privado) */
+  /** 0112: pedido agendado, pago antes no Pix (comprovante = caminho no Storage privado) */
   agendado_para?: string | null;
   pix_valor?: number | null;
   comprovante?: string | null;
@@ -204,7 +204,7 @@ export function faltaNoPedido(d: DadosCheckout, qtdItens: number, foraDaArea: bo
 /** Mensagem pronta do pedido para o WhatsApp. */
 export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheckout, numero?: number): string {
   const t = totaisPedido(carrinho, d.tipo === "entrega" ? d.taxa : 0);
-  const l: string[] = [numero ? `*PEDIDO Nº ${numero} PELO SITE*` : "*NOVO PEDIDO PELO SITE*", ""];
+  const l: string[] = [numero ? `*Pedido nº ${numero} pelo site*` : "*Novo pedido pelo site*", ""];
   l.push(`👤 Nome: ${d.nome.trim()}`);
   if (d.telefone.trim()) l.push(`📱 WhatsApp: ${telefoneBR(d.telefone)}`);
   l.push("", "*Itens:*");
@@ -217,12 +217,12 @@ export function mensagemPedidoWhatsapp(carrinho: ItemPedidoSite[], d: DadosCheck
   if (d.tipo === "entrega") {
     l.push(d.taxa !== null ? `Entrega${d.km !== null ? ` (${kmTexto(d.km)})` : ""}: ${d.taxa > 0 ? moeda(d.taxa) : "grátis"}` : "Entrega: taxa a combinar");
     if (!t.semPreco && d.taxa !== null) l.push(`*Total: ${moeda(t.total)}*`);
-    l.push("", "*🛵 ENTREGA*", `📍 Endereço: ${enderecoCompleto(d)}`);
+    l.push("", "*🛵 Entrega*", `📍 Endereço: ${enderecoCompleto(d)}`);
     if (d.referencia.trim()) l.push(`Referência: ${d.referencia.trim()}`);
     if (d.local) l.push(`Localização: ${linkLocalizacao(d.local.lat, d.local.lng)}`);
   } else {
     if (!t.semPreco) l.push(`*Total: ${moeda(t.subtotal)}*`);
-    l.push("", carrinho.some((i) => i.consumoNoLocal) ? "*🍺 NA LOJA: CERVEJA 600ML É CONSUMO NO LOCAL*" : "*🏪 VOU RETIRAR NA LOJA*");
+    l.push("", carrinho.some((i) => i.consumoNoLocal) ? "*🍺 Na loja: cerveja 600ml é consumo no local*" : "*🏪 Vou retirar na loja*");
   }
   l.push("", `💳 Pagamento: ${ROTULO_PAGAMENTO_SITE[d.forma]}${d.forma === "dinheiro" && d.troco.trim() ? ` (troco para R$ ${d.troco.trim()})` : ""}`);
   if (d.observacao.trim()) l.push(`📝 Obs.: ${d.observacao.trim()}`);

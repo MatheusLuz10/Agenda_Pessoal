@@ -139,7 +139,7 @@ export function Planilha<T>({
                   scope="col"
                   aria-sort={ativa ? (ordem!.sentido === 1 ? "ascending" : "descending") : undefined}
                   className={cn(
-                    "sticky top-0 z-10 border-b border-linha bg-superficie px-3 py-2 text-xs font-semibold tracking-wide whitespace-nowrap text-texto-suave uppercase",
+                    "sticky top-0 z-10 border-b border-linha bg-superficie px-3 py-2 text-xs font-semibold tracking-wide whitespace-nowrap text-texto-suave",
                     c.num ? "text-right" : "text-left",
                     c.fixa && cn(esquerdaFixa, "z-20 border-r"),
                     c.fixaDireita && "right-0 z-20 border-l",
@@ -149,7 +149,7 @@ export function Planilha<T>({
                     <button
                       type="button"
                       onClick={() => alternar(c)}
-                      className={cn("inline-flex min-h-8 items-center gap-1 uppercase hover:text-texto", c.num && "flex-row-reverse", ativa && "text-verde")}
+                      className={cn("inline-flex min-h-8 items-center gap-1 hover:text-texto", c.num && "flex-row-reverse", ativa && "text-verde")}
                     >
                       {c.rotulo}
                       <Icone className={cn("size-3.5 shrink-0", !ativa && "opacity-40")} aria-hidden />

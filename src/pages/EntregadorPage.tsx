@@ -29,7 +29,7 @@ interface Disponivel {
   distancia_km: number | null;
   taxa_entrega: number | null;
   qtd_itens: number;
-  /** 0107: pedido agendado (aparece 1 hora antes) */
+  /** 0112: pedido agendado (aparece 1 hora antes) */
   agendado_para?: string | null;
 }
 interface Minha {
@@ -49,7 +49,7 @@ interface Minha {
   observacao: string;
   itens: { nome: string; quantidade: number; embalagem: string | null; preco?: number | null }[];
   entregue_em: string | null;
-  /** 0107: agendado e já pago no Pix: não cobrar */
+  /** 0112: agendado e já pago no Pix: não cobrar */
   agendado_para?: string | null;
   pago_antes?: boolean;
 }
@@ -199,7 +199,7 @@ export function EntregadorPage() {
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.9rem)] pb-4" style={{ background: HEROI, color: C.creme }}>
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-10 w-auto" />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+            <p className="text-[11px] font-bold tracking-wider" style={{ color: C.ouro }}>
               Motoboy
             </p>
             <h1 className="truncate text-lg leading-tight font-black">{painel.nome}</h1>
@@ -287,13 +287,13 @@ export function EntregadorPage() {
                     </ul>
                     {p.pago_antes ? (
                     <div className="rounded-xl px-3 py-2.5" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
-                      <p className="text-[12px] font-bold tracking-wider uppercase">Já pago no Pix: não cobrar</p>
+                      <p className="text-[12px] font-bold tracking-wider">Já pago no Pix: não cobrar</p>
                       <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>
                       {p.agendado_para && <p className="text-[13px] font-semibold">Agendado para {textoAgendado(p.agendado_para)}</p>}
                     </div>
                     ) : (
                     <div className="rounded-xl px-3 py-2.5" style={{ background: C.escuro, color: C.creme }}>
-                      <p className="text-[12px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+                      <p className="text-[12px] font-bold tracking-wider" style={{ color: C.ouro }}>
                         Cobrar do cliente
                       </p>
                       <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>

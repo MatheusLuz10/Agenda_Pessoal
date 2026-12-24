@@ -418,11 +418,11 @@ function BuscasClientes() {
       ) : (
         <>
           <div className="grid gap-1.5">
-            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Últimas buscas</p>
+            <p className="text-xs font-semibold tracking-wide text-texto-suave">Últimas buscas</p>
             <ul className="grid gap-1.5">{recentes.map(linha)}</ul>
           </div>
           <div className="grid gap-1.5">
-            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">Mais buscados</p>
+            <p className="text-xs font-semibold tracking-wide text-texto-suave">Mais buscados</p>
             <ul className="grid gap-1.5">{maisBuscados.map(linha)}</ul>
           </div>
         </>
@@ -477,7 +477,7 @@ function EscondidosDoSite() {
         if (!itens.length) return null;
         return (
           <div key={tipo} className="grid gap-1.5">
-            <p className="text-xs font-semibold tracking-wide text-texto-suave uppercase">
+            <p className="text-xs font-semibold tracking-wide text-texto-suave">
               {titulo[tipo]} ({itens.length})
             </p>
             <ul className="grid gap-1.5">

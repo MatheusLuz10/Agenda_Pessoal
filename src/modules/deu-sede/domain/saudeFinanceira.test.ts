@@ -31,7 +31,7 @@ describe("saúde financeira", () => {
 
   it("relatório aponta o que pede atenção e os destaques", () => {
     const t = gerarRelatorio(base);
-    expect(t).toContain("SEM CUSTO");
+    expect(t).toContain("sem custo");
     expect(t).toContain("Saiu mais do que entrou");
     expect(t).toContain("parada há mais de 20 dias");
     expect(t).toContain("fev/27");

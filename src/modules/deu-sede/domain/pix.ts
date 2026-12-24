@@ -1,5 +1,5 @@
 // PIX "COPIA E COLA" (BR Code estático, padrão EMV do Banco Central) para o
-// pedido agendado do site (0107): leva a chave da loja, o valor exato e um
+// pedido agendado do site (0112): leva a chave da loja, o valor exato e um
 // identificador do pedido (DEUSEDE + número). O mesmo texto vira o QR Code.
 
 export interface DadosPix {

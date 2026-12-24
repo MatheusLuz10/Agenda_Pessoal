@@ -74,7 +74,7 @@ export function SeloConsumoNoLocal() {
     <p className="flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] leading-snug font-semibold ring-1" style={{ background: "rgba(240,180,60,0.14)", color: "#f0b43c", ["--tw-ring-color" as string]: "rgba(240,180,60,0.45)" }}>
       <Store className="mt-px size-3.5 shrink-0" aria-hidden />
       <span>
-        <span className="block font-extrabold uppercase tracking-wide">{TEXTO_CONSUMO_NO_LOCAL}</span>
+        <span className="block font-extrabold tracking-wide">{TEXTO_CONSUMO_NO_LOCAL}</span>
         <span style={{ color: "#e6d3a8" }}>{TEXTO_SEM_ENTREGA}</span>
       </span>
     </p>
@@ -167,7 +167,7 @@ export function BarraPedido({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbrir
 interface Situacao {
   status: StatusPedidoSite;
   motivo: string | null;
-  /** 0107 */
+  /** 0112 */
   agendado_para?: string | null;
   pix_valor?: number | null;
   tem_comprovante?: boolean;
@@ -219,7 +219,7 @@ export function AcompanharPedido({ info, agendamento }: { info: InfoSite; agenda
           {sit.status === "saiu" ? <Bike className="size-5" /> : sit.status === "concluido" ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>Seu pedido nº {ultimo.numero}</p>
+          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido nº {ultimo.numero}</p>
           <p className="text-[16px] leading-snug font-extrabold" style={{ color: C.tinta }}>{rotuloSituacao(sit)}</p>
           {sit.agendado_para && sit.status !== "aceito" && sit.status !== "cancelado" && (
             <p className="text-[13px] font-semibold" style={{ color: C.dourado }}>Agendado para {textoAgendado(sit.agendado_para)}</p>
@@ -282,7 +282,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState<{ numero?: number; mensagem: string } | null>(null);
-  // 0107: agendar (Pix pago antes). Fora do horário, só dá para agendar.
+  // 0112: agendar (Pix pago antes). Fora do horário, só dá para agendar.
   const foraDoHorario = !aceitaPedidoAgora();
   const podeAgendar = agendamento.ativo && entrega.pedido_app && !!supabase;
   const [quando, setQuando] = useState<"agora" | "agendar">(foraDoHorario || carrinho.agendar ? "agendar" : "agora");
@@ -356,7 +356,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
     guardar(CHAVE_CLIENTE, { nome: nome.trim(), telefone: telefone.trim(), endereco: endereco.trim(), bairro: bairro.trim(), referencia: referencia.trim() });
   }
 
-  // 0107: agendar = guardar o pedido com dia/horário e mostrar o Pix (sem WhatsApp)
+  // 0112: agendar = guardar o pedido com dia/horário e mostrar o Pix (sem WhatsApp)
   async function agendarPedido() {
     if (!supabase) return;
     if (!dia || !hora) return setErro("Escolha o dia e o horário do pedido.");
@@ -530,7 +530,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                     </div>
                   </Bloco>
 
-                  {/* 0107: agora ou agendar (Pix pago antes) */}
+                  {/* 0112: agora ou agendar (Pix pago antes) */}
                   {podeAgendar && (
                     <Bloco titulo="Quando?">
                       {!foraDoHorario && (
@@ -726,7 +726,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl p-3.5 shadow-[0_6px_20px_-14px_rgba(0,31,7,0.4)] ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
-      <h3 className="mb-2.5 text-[13px] font-extrabold tracking-wide uppercase" style={{ color: C.dourado }}>{titulo}</h3>
+      <h3 className="mb-2.5 text-[13px] font-extrabold tracking-wide" style={{ color: C.dourado }}>{titulo}</h3>
       {children}
     </section>
   );

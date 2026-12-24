@@ -4,7 +4,7 @@ import { crc16, pixCopiaECola, textoPix } from "@/modules/deu-sede/domain/pix";
 
 const cfg = lerConfigAgendamento({ ativo: true, chave: "+5593984133489", nome: "Loja", cidade: "Uruará", dias: 2, antecedencia_min: 60, inicio: 18, fim: 23 });
 
-describe("agendamento (0107)", () => {
+describe("agendamento (0112)", () => {
   it("desligado sem chave", () => {
     expect(lerConfigAgendamento({ ativo: true, chave: "" }).ativo).toBe(false);
     expect(lerConfigAgendamento(null).ativo).toBe(false);
@@ -46,7 +46,7 @@ describe("agendamento (0107)", () => {
   });
 });
 
-describe("Pix copia e cola (0107)", () => {
+describe("Pix copia e cola (0112)", () => {
   it("CRC16-CCITT", () => {
     expect(crc16("123456789")).toBe("29B1");
   });

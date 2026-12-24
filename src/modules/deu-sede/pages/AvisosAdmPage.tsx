@@ -170,7 +170,7 @@ function Mural({ eu }: { eu: Operador }) {
       {lista.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-linha bg-superficie">
           {/* cabeçalho da tabela (computador) */}
-          <div className="hidden grid-cols-[6.5rem_minmax(0,1fr)_7rem_9rem_5.5rem_8rem_2rem] gap-3 border-b border-linha bg-offwhite px-4 py-2 text-xs font-semibold tracking-wide text-texto-suave uppercase lg:grid">
+          <div className="hidden grid-cols-[6.5rem_minmax(0,1fr)_7rem_9rem_5.5rem_8rem_2rem] gap-3 border-b border-linha bg-offwhite px-4 py-2 text-xs font-semibold tracking-wide text-texto-suave lg:grid">
             <span>Prioridade</span>
             <span>Assunto</span>
             <span>Categoria</span>
@@ -428,7 +428,7 @@ function Quadro({ eu }: { eu: Operador }) {
       {lista.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-linha bg-superficie">
           <table className="w-full min-w-[40rem] text-sm">
-            <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave uppercase">
+            <thead className="bg-offwhite text-left text-xs font-semibold tracking-wide text-texto-suave">
               <tr>
                 <th className="px-4 py-2">Categoria</th>
                 <th className="px-4 py-2">Assunto</th>
