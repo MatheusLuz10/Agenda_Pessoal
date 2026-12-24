@@ -1,12 +1,30 @@
-// CAIXINHA DO LUCRO (0108): quanto separar das vendas de cada dia.
+// CAIXINHAS (0108): quanto separar das vendas de cada dia, por caixinha.
+
+export interface Caixinha {
+  id: string;
+  nome: string;
+  detalhe: string;
+  percentual: number;
+  pendente: number;
+  /** Só das semanas que já fecharam (até domingo). */
+  a_retirar: number;
+  retirado: number;
+}
+
+export interface ItemDia {
+  id: string;
+  nome: string;
+  percentual: number;
+  falta: number;
+  retirado: number;
+}
 
 export interface DiaCaixinha {
   dia: string;
   vendas: number;
-  percentual: number;
-  separar: number;
-  retirado: number;
   falta: number;
+  retirado: number;
+  itens: ItemDia[];
 }
 
 export interface RetiradaCaixinha {
@@ -14,48 +32,73 @@ export interface RetiradaCaixinha {
   created_at: string;
   valor: number;
   descricao: string;
+  nome: string;
   dias: number;
   desfeita: boolean;
 }
 
 export interface DadosCaixinha {
   hoje: string;
-  percentual: number;
   saldo_caixa: number;
   pendente: number;
-  guardado: number;
+  /** Segunda-feira da semana atual. */
+  segunda: string;
+  a_retirar: number;
+  caixinhas: Caixinha[];
   dias: DiaCaixinha[];
   retiradas: RetiradaCaixinha[];
 }
+
+const n = (v: unknown) => Number(v) || 0;
 
 /** O banco pode devolver números como texto: converte tudo. */
 export function lerCaixinha(d: DadosCaixinha): DadosCaixinha {
   return {
     hoje: d.hoje,
-    percentual: Number(d.percentual) || 0,
-    saldo_caixa: Number(d.saldo_caixa) || 0,
-    pendente: Number(d.pendente) || 0,
-    guardado: Number(d.guardado) || 0,
+    saldo_caixa: n(d.saldo_caixa),
+    pendente: n(d.pendente),
+    segunda: d.segunda,
+    a_retirar: n(d.a_retirar),
+    caixinhas: (d.caixinhas ?? []).map((c) => ({ ...c, percentual: n(c.percentual), pendente: n(c.pendente), a_retirar: n(c.a_retirar), retirado: n(c.retirado) })),
     dias: (d.dias ?? []).map((x) => ({
       dia: x.dia,
-      vendas: Number(x.vendas) || 0,
-      percentual: Number(x.percentual) || 0,
-      separar: Number(x.separar) || 0,
-      retirado: Number(x.retirado) || 0,
-      falta: Number(x.falta) || 0,
+      vendas: n(x.vendas),
+      falta: n(x.falta),
+      retirado: n(x.retirado),
+      itens: (x.itens ?? []).map((i) => ({ ...i, percentual: n(i.percentual), falta: n(i.falta), retirado: n(i.retirado) })),
     })),
-    retiradas: (d.retiradas ?? []).map((r) => ({ ...r, valor: Number(r.valor) || 0, dias: Number(r.dias) || 0 })),
+    retiradas: (d.retiradas ?? []).map((r) => ({ ...r, valor: n(r.valor), dias: n(r.dias) })),
   };
 }
 
-export type SituacaoDia = "pendente" | "retirado" | "sem_venda";
-
-export function situacaoDoDia(d: Pick<DiaCaixinha, "falta" | "retirado">): SituacaoDia {
-  if (d.falta > 0) return "pendente";
-  return d.retirado > 0 ? "retirado" : "sem_venda";
+/** Soma dias a uma data AAAA-MM-DD, sem depender do fuso do aparelho. */
+export function somarDias(dia: string, n: number): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
-/** Dias anteriores a hoje que ainda não foram retirados. */
-export function diasAcumulados(d: Pick<DadosCaixinha, "dias" | "hoje">): number {
-  return d.dias.filter((x) => x.falta > 0 && x.dia < d.hoje).length;
+/**
+ * O que retirar agora: se há semana fechada sem retirar, é o total dela (até domingo);
+ * senão, a semana atual ainda está juntando e a retirada é na próxima segunda.
+ */
+export function semanaDaRetirada(d: Pick<DadosCaixinha, "segunda" | "a_retirar" | "pendente">) {
+  const fechada = d.a_retirar > 0;
+  return {
+    fechada,
+    valor: fechada ? d.a_retirar : d.pendente,
+    juntando: fechada ? Math.round((d.pendente - d.a_retirar) * 100) / 100 : d.pendente,
+    ate: fechada ? somarDias(d.segunda, -1) : null,
+    proximaSegunda: somarDias(d.segunda, 7),
+  };
+}
+
+/** Soma dos percentuais digitados (vírgula ou ponto); null se algum for inválido. */
+export function somarPercentuais(valores: (number | null)[]): number | null {
+  let t = 0;
+  for (const v of valores) {
+    if (v === null || Number.isNaN(v) || v < 0 || v > 50) return null;
+    t += v;
+  }
+  return Math.round(t * 100) / 100;
 }

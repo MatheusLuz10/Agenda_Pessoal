@@ -7,21 +7,22 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { diasAcumulados, lerCaixinha, situacaoDoDia, type DadosCaixinha, type DiaCaixinha, type RetiradaCaixinha } from "@/modules/deu-sede/domain/caixinha";
+import { lerCaixinha, semanaDaRetirada, somarPercentuais, type Caixinha, type DadosCaixinha, type RetiradaCaixinha } from "@/modules/deu-sede/domain/caixinha";
 import { dataBR, dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
 
-// CAIXINHA DO LUCRO (0108): quanto tirar do caixa e guardar, dia por dia.
-// "Retirei" lança a saída no caixa. O que não foi retirado vai acumulando.
+// CAIXINHAS (0108): quanto tirar do caixa e guardar em cada caixinha.
+// Vai somando dia por dia; na segunda mostra o total da semana que fechou.
+// "Retirei" lança uma saída no caixa para cada caixinha.
 
 export function CaixinhaPage() {
   const { dados, erro } = useConsulta<DadosCaixinha>("caixinha_dados", {});
   const d = useMemo(() => (dados ? lerCaixinha(dados) : null), [dados]);
   return (
     <>
-      <PageHeader title="Caixinha do lucro" description="Quanto tirar do caixa e guardar. Vendeu, separa o lucro primeiro." />
+      <PageHeader title="Caixinhas" description="Soma todo dia. Na segunda, você retira o total da semana." />
       {d ? <Painel d={d} erroConsulta={erro} /> : erro ? <Aviso tom="erro">{erro}</Aviso> : <Carregando />}
     </>
   );
@@ -33,7 +34,8 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const atrasados = diasAcumulados(d);
+  const semana = semanaDaRetirada(d);
+  const deCada = (c: Caixinha) => (semana.fechada ? c.a_retirar : c.pendente);
 
   async function gravar(acao: () => Promise<unknown>, sucesso: string) {
     setErro(null);
@@ -49,19 +51,19 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
     }
   }
 
-  async function retirar(valor: number, dia?: DiaCaixinha) {
-    const rotulo = `Retirar ${moeda(valor)} do caixa (${ROTULO_FORMA_SAIDA[forma]}) para a caixinha`;
-    if (!(await confirmarComSenha(rotulo))) return;
+  async function retirar(valor: number, alvo: { caixinha?: Caixinha; dia?: string } = {}) {
+    const onde = alvo.caixinha ? `a caixinha ${alvo.caixinha.nome}` : alvo.dia ? `as caixinhas do dia ${dataBR(alvo.dia)}` : "todas as caixinhas";
+    if (!(await confirmarComSenha(`Retirar ${moeda(valor)} do caixa (${ROTULO_FORMA_SAIDA[forma]}) para ${onde}`))) return;
     const chave = crypto.randomUUID();
     await gravar(
-      () => executar("caixinha_retirar", { chave, forma, valor, dia: dia?.dia ?? null, quem: operador?.nome ?? "" }),
-      `Retirado: ${moeda(valor)} saíram do caixa em ${ROTULO_FORMA_SAIDA[forma]} e foram para a caixinha.`,
+      () => executar("caixinha_retirar", { chave, forma, valor, caixinha: alvo.caixinha?.id ?? null, dia: alvo.dia ?? null, ate: alvo.dia ? null : semana.ate, quem: operador?.nome ?? "" }),
+      `Retirado: ${moeda(valor)} saíram do caixa em ${ROTULO_FORMA_SAIDA[forma]} para ${onde}.`,
     );
   }
 
   async function desfazer(r: RetiradaCaixinha) {
     if (!(await pedirSenha("cancelar_venda"))) return;
-    if (!window.confirm(`Desfazer a retirada de ${moeda(r.valor)}? O valor volta para o caixa e o dia volta a ficar pendente.`)) return;
+    if (!window.confirm(`Desfazer a retirada de ${moeda(r.valor)} (${r.nome})? O valor volta para o caixa e fica pendente de novo.`)) return;
     await gravar(() => executar("estornar_saida_caixa", { id: r.id }), "Retirada desfeita: o valor voltou para o caixa.");
   }
 
@@ -71,24 +73,20 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
       <Card className="grid gap-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div>
-            <p className="text-sm text-texto-suave">Você pode tirar agora</p>
-            <p className="text-4xl font-bold text-verde tabular-nums sm:text-5xl">{moeda(d.pendente)}</p>
+            <p className="text-sm text-texto-suave">{semana.fechada ? "Para retirar agora" : "Juntando nesta semana"}</p>
+            <p className="text-4xl font-bold text-verde tabular-nums sm:text-5xl">{moeda(semana.valor)}</p>
             <p className="mt-1 text-sm text-texto-suave">
-              {d.pendente <= 0 ? "Nada pendente. Tudo guardado." : atrasados > 0 ? `Acumulou: ${atrasados} ${atrasados === 1 ? "dia anterior" : "dias anteriores"} sem retirar.` : "Só o de hoje."}
+              {semana.fechada
+                ? `Total até domingo, ${dataBR(semana.ate!)}.${semana.juntando > 0 ? ` A semana nova já juntou ${moeda(semana.juntando)}.` : ""}`
+                : `Retire na segunda, ${dataBR(semana.proximaSegunda)}.`}
             </p>
           </div>
-          <dl className="grid grid-cols-2 gap-x-8 text-sm">
-            <div>
-              <dt className="text-texto-suave">Já guardado</dt>
-              <dd className="text-lg font-semibold text-verde tabular-nums">{moeda(d.guardado)}</dd>
-            </div>
-            <div>
-              <dt className="text-texto-suave">Saldo do caixa</dt>
-              <dd className={cn("text-lg font-semibold tabular-nums", d.saldo_caixa < d.pendente ? "text-perigo" : "text-verde")}>{moeda(d.saldo_caixa)}</dd>
-            </div>
-          </dl>
+          <p className="text-sm text-texto-suave">
+            Saldo do caixa
+            <span className={cn("block text-lg font-semibold tabular-nums", d.saldo_caixa < semana.valor ? "text-perigo" : "text-verde")}>{moeda(d.saldo_caixa)}</span>
+          </p>
         </div>
-        {d.pendente > 0 && (
+        {semana.valor > 0 && (
           <div className="grid gap-2 sm:grid-cols-[minmax(0,18rem)_auto] sm:items-center sm:justify-start">
             <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Retirada em">
               {(["pix", "dinheiro"] as const).map((f) => (
@@ -104,15 +102,39 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
                 </button>
               ))}
             </div>
-            <Button className="min-h-11" disabled={ocupado} onClick={() => void retirar(d.pendente)}>
-              <Check className="size-4" /> Retirei {moeda(d.pendente)}
+            <Button variant={semana.fechada ? undefined : "contorno"} className="min-h-11" disabled={ocupado} onClick={() => void retirar(semana.valor)}>
+              <Check className="size-4" /> {semana.fechada ? "Retirei tudo" : "Retirar antes da segunda"}
             </Button>
           </div>
         )}
-        {d.saldo_caixa < d.pendente && <Aviso tom="atencao">O caixa tem menos do que a caixinha pede. Retire só alguns dias ou confira o saldo.</Aviso>}
+        {d.saldo_caixa < semana.valor && <Aviso tom="atencao">O caixa tem menos do que as caixinhas pedem. Retire uma por vez ou confira o saldo.</Aviso>}
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
       </Card>
+
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {d.caixinhas.map((c) => (
+          <li key={c.id}>
+            <Card className="flex h-full items-center gap-3 p-4">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-verde">
+                  {c.nome} <span className="text-sm font-normal text-texto-suave tabular-nums">{numero(c.percentual, 2)}%</span>
+                </span>
+                <span className="block text-xs text-texto-suave">{c.detalhe}</span>
+                <strong className="mt-1 block text-xl text-verde tabular-nums">{moeda(deCada(c))}</strong>
+                <span className="block text-xs text-texto-suave tabular-nums">já retirado {moeda(c.retirado)}</span>
+              </span>
+              {deCada(c) > 0 ? (
+                <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => void retirar(deCada(c), { caixinha: c })} aria-label={`Retirei ${moeda(deCada(c))} da caixinha ${c.nome}`}>
+                  Retirei
+                </Button>
+              ) : (
+                c.retirado > 0 && <Check className="size-5 shrink-0 text-sucesso" aria-label="Tudo retirado" />
+              )}
+            </Card>
+          </li>
+        ))}
+      </ul>
 
       <Card className="p-4 sm:p-5">
         <h2 className="mb-3 text-base font-semibold text-verde">Dia por dia</h2>
@@ -122,37 +144,40 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
           </Vazio>
         ) : (
           <ul className="grid gap-2">
-            {d.dias.map((x) => {
-              const s = situacaoDoDia(x);
-              return (
-                <li key={x.dia} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-linha px-3 py-2.5">
-                  <span className="min-w-40 flex-1">
-                    <span className="block font-semibold text-verde">
-                      {dataBR(x.dia)}
-                      {x.dia === d.hoje && <Badge className="ml-2 align-middle">hoje</Badge>}
-                    </span>
-                    <span className="block text-xs text-texto-suave tabular-nums">
-                      vendeu {moeda(x.vendas)} · {numero(x.percentual, 2)}%
-                      {x.falta > 0 && x.retirado > 0 ? ` · já tirou ${moeda(x.retirado)}` : ""}
-                    </span>
+            {d.dias.map((x) => (
+              <li key={x.dia} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-linha px-3 py-2.5">
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="block font-semibold text-verde">
+                    {dataBR(x.dia)}
+                    {x.dia === d.hoje && <Badge className="ml-2 align-middle">hoje</Badge>}
                   </span>
-                  <strong className="text-lg text-verde tabular-nums">{moeda(s === "pendente" ? x.falta : x.retirado)}</strong>
-                  {s === "pendente" ? (
-                    <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => void retirar(x.falta, x)} aria-label={`Retirei ${moeda(x.falta)} do dia ${dataBR(x.dia)}`}>
-                      Retirei
-                    </Button>
-                  ) : (
-                    <span className="flex min-h-11 items-center gap-1 text-sm font-medium text-sucesso">
-                      {s === "retirado" && (
-                        <>
-                          <Check className="size-4" /> Retirado
-                        </>
-                      )}
+                  <span className="block text-xs text-texto-suave tabular-nums">
+                    vendeu {moeda(x.vendas)}
+                    {x.falta > 0 && x.retirado > 0 ? ` · já tirou ${moeda(x.retirado)}` : ""}
+                  </span>
+                  {x.falta > 0 && (
+                    <span className="block text-xs text-texto-suave tabular-nums">
+                      {x.itens
+                        .filter((i) => i.falta > 0)
+                        .map((i) => `${i.nome} ${moeda(i.falta)}`)
+                        .join(" · ")}
                     </span>
                   )}
-                </li>
-              );
-            })}
+                </span>
+                <strong className="text-lg text-verde tabular-nums">{moeda(x.falta > 0 ? x.falta : x.retirado)}</strong>
+                {x.falta > 0 ? (
+                  <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => void retirar(x.falta, { dia: x.dia })} aria-label={`Retirei ${moeda(x.falta)} do dia ${dataBR(x.dia)}`}>
+                    Retirei
+                  </Button>
+                ) : (
+                  x.retirado > 0 && (
+                    <span className="flex min-h-11 items-center gap-1 text-sm font-medium text-sucesso">
+                      <Check className="size-4" /> Retirado
+                    </span>
+                  )
+                )}
+              </li>
+            ))}
           </ul>
         )}
       </Card>
@@ -166,7 +191,9 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
               return (
                 <li key={r.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", r.desfeita && "opacity-60")}>
                   <span className="min-w-0 flex-1">
-                    <span className={cn("font-medium text-verde tabular-nums", r.desfeita && "line-through")}>{moeda(r.valor)}</span>
+                    <span className={cn("font-medium text-verde tabular-nums", r.desfeita && "line-through")}>
+                      {r.nome} · {moeda(r.valor)}
+                    </span>
                     {f && <Badge className="ml-1.5 align-middle">{ROTULO_FORMA_SAIDA[f]}</Badge>}
                     <span className="block text-xs text-texto-suave">
                       {dataHoraBR(r.created_at)} · {r.dias} {r.dias === 1 ? "dia" : "dias"}
@@ -178,7 +205,7 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
                     <button
                       type="button"
                       disabled={ocupado}
-                      aria-label={`Desfazer a retirada de ${moeda(r.valor)}`}
+                      aria-label={`Desfazer a retirada de ${moeda(r.valor)} (${r.nome})`}
                       title="Desfazer"
                       onClick={() => void desfazer(r)}
                       className="flex size-11 items-center justify-center rounded-lg text-texto-suave hover:bg-offwhite"
@@ -193,25 +220,48 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
         </Card>
       )}
 
-      <Percentual atual={d.percentual} ocupado={ocupado} salvar={(v) => gravar(() => executar("caixinha_percentual_salvar", { percentual: v }), `Pronto: de hoje em diante separa ${numero(v, 2)}%.`)} />
+      <Percentuais
+        key={d.caixinhas.map((c) => `${c.id}:${c.percentual}`).join("|")}
+        caixinhas={d.caixinhas}
+        ocupado={ocupado}
+        salvar={(v) => gravar(() => executar("caixinha_percentuais_salvar", { percentuais: v }), "Percentuais salvos. Valem de hoje em diante.")}
+      />
     </div>
   );
 }
 
-function Percentual({ atual, ocupado, salvar }: { atual: number; ocupado: boolean; salvar: (v: number) => Promise<void> }) {
-  const [texto, setTexto] = useState(paraCampo(atual));
-  const v = lerDecimal(texto);
-  const valido = v !== null && !Number.isNaN(v) && v > 0 && v <= 50;
+function Percentuais({ caixinhas, ocupado, salvar }: { caixinhas: Caixinha[]; ocupado: boolean; salvar: (v: Record<string, number>) => Promise<void> }) {
+  const [textos, setTextos] = useState<Record<string, string>>(() => Object.fromEntries(caixinhas.map((c) => [c.id, paraCampo(c.percentual)])));
+  const valores = caixinhas.map((c) => lerDecimal(textos[c.id]));
+  const soma = somarPercentuais(valores);
+  const mudou = caixinhas.some((c, i) => valores[i] !== c.percentual);
   return (
-    <Card className="flex flex-wrap items-center gap-3 p-4 text-sm sm:p-5">
-      <label htmlFor="caixinha-pct" className="min-w-48 flex-1">
-        <span className="block font-semibold text-verde">Quanto separar das vendas (%)</span>
-        <span className="text-texto-suave">Mudou? Vale de hoje em diante. Os dias anteriores não mudam.</span>
-      </label>
-      <Input id="caixinha-pct" inputMode="decimal" className="w-24" value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <Button variant="contorno" className="min-h-11" disabled={ocupado || !valido || v === atual} onClick={() => valido && void salvar(v)}>
-        Salvar
-      </Button>
+    <Card className="grid gap-3 p-4 text-sm sm:p-5">
+      <div>
+        <h2 className="text-base font-semibold text-verde">Quanto vai para cada caixinha</h2>
+        <p className="text-texto-suave">Percentual das vendas do dia. Mudou? Vale de hoje em diante.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {caixinhas.map((c) => (
+          <label key={c.id} className="grid gap-1">
+            <span className="font-medium text-verde">{c.nome} (%)</span>
+            <Input inputMode="decimal" value={textos[c.id]} onChange={(e) => setTextos((t) => ({ ...t, [c.id]: e.target.value }))} />
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={cn("tabular-nums", soma === null || soma > 60 ? "text-perigo" : "text-texto-suave")}>
+          {soma === null ? "Use números de 0 a 50." : soma > 60 ? `Soma ${numero(soma, 2)}%: não sobra para repor a mercadoria (máximo 60%).` : `Soma ${numero(soma, 2)}%. Ficam ${numero(100 - soma, 2)}% no caixa para mercadoria.`}
+        </p>
+        <Button
+          variant="contorno"
+          className="min-h-11"
+          disabled={ocupado || !mudou || soma === null || soma > 60}
+          onClick={() => void salvar(Object.fromEntries(caixinhas.map((c, i) => [c.id, valores[i] ?? 0])))}
+        >
+          Salvar
+        </Button>
+      </div>
     </Card>
   );
 }

@@ -3286,49 +3286,55 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
-// 0108: CAIXINHA DO LUCRO
+// 0108: CAIXINHAS
 {
-  console.log("\n108) CAIXINHA DO LUCRO (0108)");
+  console.log("\n108) CAIXINHAS: SEPARAR O DINHEIRO POR DIA (0108)");
   await asSuper();
-  for (const f of ["0107_copao_baixa_garrafa.sql", "0108_caixinha_lucro.sql"]) {
+  for (const f of ["0107_copao_baixa_garrafa.sql", "0108_caixinhas.sql"]) {
     try { await db.exec(readFileSync(new URL(f, dir), "utf8")); pass(`${f} roda de novo sem erro`); } catch (e) { bad(f, e.message); }
   }
   await db.exec("set search_path = deusede, public");
-  // o teste não depende da data do computador: começa ontem, com 5%
-  await db.exec("delete from deusede.caixinha_retiradas; delete from deusede.caixinha_percentuais; insert into deusede.caixinha_percentuais (a_partir_de, percentual) values (deusede.data_brasil(now()) - 1, 5)");
+  // o teste não depende da data do computador: começa ontem, com o padrão
+  await db.exec("delete from deusede.caixinha_retiradas; delete from deusede.caixinha_percentuais; insert into deusede.caixinha_percentuais (caixinha_id, a_partir_de, percentual) select x.id, deusede.data_brasil(now()) - 1, x.p from (values ('lucro',5),('matheus',3),('eron',3),('impostos',1),('contas',10)) x(id,p)");
+  await db.exec("alter table deusede.vendas disable trigger user; insert into deusede.vendas (forma_pagamento, subtotal, total, created_at) values ('pix', 200, 200, now() - interval '1 day'), ('pix', 333.33, 333.33, now()); alter table deusede.vendas enable trigger user; insert into deusede.caixa_movimentos (origem, valor, descricao) values ('saida_pdv', 100000, 'saldo para o teste')");
   await as(ADMIN);
-  const N = Number;
-  let c = await rpcOk("lê a caixinha", "caixinha_dados", {});
-  const hoje = c.hoje;
-  const soma = await one("select coalesce(sum(total),0) t from deusede.vendas where status='concluida' and deusede.data_brasil(created_at) = $1", [hoje]);
-  const h = c.dias.find((x) => x.dia === hoje);
-  h && N(h.separar) === Math.round(N(soma.t) * 5) / 100 ? pass("separa 5% das vendas do dia") : bad("5% do dia", JSON.stringify([h, soma]));
-  await asSuper();
-  await db.exec("alter table deusede.vendas disable trigger user; insert into deusede.vendas (forma_pagamento, subtotal, total, created_at) values ('pix', 200, 200, now() - interval '1 day'); alter table deusede.vendas enable trigger user; insert into deusede.caixa_movimentos (origem, valor, descricao) values ('saida_pdv', 100000, 'saldo para o teste')");
-  await as(ADMIN);
-  c = await rpcOk("lê com o dia de ontem", "caixinha_dados", {});
-  const ontem = c.dias.find((x) => x.dia < hoje);
-  ontem && N(ontem.falta) >= 10 && Math.abs(N(c.pendente) - c.dias.reduce((t, x) => t + N(x.falta), 0)) < 0.001 ? pass("o dia não retirado acumula") : bad("acumula", JSON.stringify(c));
-  await rpcErr("forma obrigatória", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000108" }, /dinheiro ou PIX/);
-  await rpcErr("valor diferente do que a tela mostrou", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000108", forma: "pix", valor: 1 }, /O valor mudou/);
-  const s0 = N(c.saldo_caixa), p0 = N(c.pendente);
-  c = await rpcOk("retira só o dia de ontem", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000108", forma: "pix", dia: ontem.dia, valor: N(ontem.falta), quem: "Matheus" });
-  Math.abs(N(c.saldo_caixa) - (s0 - N(ontem.falta))) < 0.001 && Math.abs(N(c.pendente) - (p0 - N(ontem.falta))) < 0.001 && N(c.dias.find((x) => x.dia === ontem.dia).falta) === 0 ? pass("sai do caixa e o dia fica retirado") : bad("retirada", JSON.stringify(c));
-  /\(PIX\) Lucro guardado.*por Matheus/.test(c.retiradas[0].descricao) ? pass("a saída diz a forma e quem retirou") : bad("descrição", c.retiradas[0].descricao);
+  const N = Number, perto = (a, b) => Math.abs(N(a) - N(b)) < 0.001;
+  const K = (n) => `00000000-0000-0000-0000-000000000${n}`;
+  const cx = (c, id) => c.caixinhas.find((x) => x.id === id);
+  let c = await rpcOk("lê as caixinhas", "caixinha_dados", {});
+  c.caixinhas.map((x) => `${x.id}:${N(x.percentual)}`).join() === "lucro:5,matheus:3,eron:3,impostos:1,contas:10" ? pass("5 caixinhas com o padrão, na ordem") : bad("padrão", JSON.stringify(c.caixinhas));
+  const ontem = c.dias.find((x) => x.dia < c.hoje), hoje = c.dias.find((x) => x.dia === c.hoje);
+  const cent = (v, p) => Math.round(Math.round(N(v) * 100) * p / 100 + 1e-9) / 100;
+  ontem && hoje && [ontem, hoje].every((x) => x.itens.every((i) => perto(i.falta, cent(x.vendas, N(i.percentual))))) ? pass("cada caixinha separa o seu percentual das vendas do dia") : bad("percentual do dia", JSON.stringify(c.dias));
+  perto(c.pendente, N(ontem.falta) + N(hoje.falta)) && perto(c.pendente, c.caixinhas.reduce((t, x) => t + N(x.pendente), 0)) ? pass("o que não foi retirado acumula; total por dia = total por caixinha") : bad("acumula", JSON.stringify(c));
+  const deAntes = c.dias.filter((x) => x.dia < c.segunda).reduce((t, x) => t + N(x.falta), 0);
+  perto(c.a_retirar, deAntes) && perto(c.a_retirar, c.caixinhas.reduce((t, x) => t + N(x.a_retirar), 0)) ? pass("para retirar na segunda = só as semanas que já fecharam") : bad("semana", JSON.stringify(c));
+  await rpcErr("até uma data sem nada", "caixinha_retirar", { chave: K(113), forma: "pix", ate: "2020-01-01" }, /Não há nada/);
+  await rpcErr("até ontem não inclui hoje", "caixinha_retirar", { chave: K(113), forma: "pix", ate: ontem.dia, valor: N(c.pendente) }, /O valor mudou/);
+  await rpcErr("forma obrigatória", "caixinha_retirar", { chave: K(108) }, /dinheiro ou PIX/);
+  await rpcErr("valor diferente do que a tela mostrou", "caixinha_retirar", { chave: K(108), forma: "pix", valor: 1 }, /O valor mudou/);
+  const s0 = N(c.saldo_caixa), p0 = N(c.pendente), m0 = N(cx(c, "matheus").pendente), e0 = N(cx(c, "eron").pendente);
+  c = await rpcOk("retira só a do Matheus", "caixinha_retirar", { chave: K(108), forma: "pix", caixinha: "matheus", valor: m0, quem: "Matheus Luz" });
+  perto(c.saldo_caixa, s0 - m0) && N(cx(c, "matheus").pendente) === 0 && perto(cx(c, "eron").pendente, e0) ? pass("sai do caixa só a do Matheus; a do Eron continua pendente") : bad("só Matheus", JSON.stringify(c.caixinhas));
+  /\(PIX\) Caixinha Matheus - \d\d\/\d\d a \d\d\/\d\d · por Matheus Luz/.test(c.retiradas[0].descricao) ? pass("a saída diz a forma, a caixinha e os dias") : bad("descrição", c.retiradas[0].descricao);
   const s1 = N(c.saldo_caixa);
-  c = await rpcOk("toque duplo (mesma chave)", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000108", forma: "pix", dia: ontem.dia });
+  c = await rpcOk("toque duplo (mesma chave)", "caixinha_retirar", { chave: K(108), forma: "pix", caixinha: "matheus" });
   N(c.saldo_caixa) === s1 ? pass("toque duplo não tira de novo") : bad("toque duplo");
-  await rpcErr("dia já retirado", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000109", forma: "pix", dia: ontem.dia }, /Não há nada/);
+  await rpcErr("já retirada", "caixinha_retirar", { chave: K(109), forma: "pix", caixinha: "matheus" }, /Não há nada/);
   await rpcOk("desfaz a retirada", "estornar_saida_caixa", { id: c.retiradas[0].id });
   c = await rpcOk("lê depois de desfazer", "caixinha_dados", {});
-  Math.abs(N(c.saldo_caixa) - s0) < 0.001 && Math.abs(N(c.pendente) - p0) < 0.001 && c.retiradas[0].desfeita ? pass("desfeita: volta ao caixa e o dia volta a ficar pendente") : bad("desfazer", JSON.stringify(c));
-  c = await rpcOk("retira tudo em dinheiro", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000110", forma: "dinheiro", valor: p0 });
-  N(c.pendente) === 0 && Math.abs(N(c.guardado) - p0) < 0.001 ? pass("tudo guardado, nada pendente") : bad("tudo", JSON.stringify(c));
-  await rpcErr("percentual inválido", "caixinha_percentual_salvar", { percentual: 80 }, /entre 0,1 e 50/);
-  c = await rpcOk("muda para 10%", "caixinha_percentual_salvar", { percentual: 10 });
-  N(c.dias.find((x) => x.dia === ontem.dia).percentual) === 5 && N(c.percentual) === 10 ? pass("novo percentual só vale de hoje em diante") : bad("percentual", JSON.stringify(c.dias));
+  perto(c.saldo_caixa, s0) && perto(c.pendente, p0) && c.retiradas[0].desfeita ? pass("desfeita: volta ao caixa e fica pendente de novo") : bad("desfazer", JSON.stringify(c));
+  const n0 = c.retiradas.length;
+  c = await rpcOk("retira o dia de ontem inteiro", "caixinha_retirar", { chave: K(110), forma: "dinheiro", dia: ontem.dia, valor: N(ontem.falta) });
+  c.retiradas.length === n0 + 5 && perto(c.pendente, hoje.falta) ? pass("uma saída separada para cada caixinha") : bad("dia inteiro", JSON.stringify(c.retiradas));
+  c = await rpcOk("retira tudo", "caixinha_retirar", { chave: K(111), forma: "pix", valor: N(c.pendente) });
+  N(c.pendente) === 0 && perto(c.saldo_caixa, s0 - p0) ? pass("nada pendente; saiu do caixa exatamente o total") : bad("tudo", JSON.stringify(c));
+  await rpcErr("percentual inválido", "caixinha_percentuais_salvar", { percentuais: { lucro: 80, matheus: 3, eron: 3, impostos: 1, contas: 10 } }, /inválido/);
+  await rpcErr("soma alta demais", "caixinha_percentuais_salvar", { percentuais: { lucro: 40, matheus: 10, eron: 10, impostos: 1, contas: 10 } }, /somam 71%/);
+  c = await rpcOk("muda os percentuais", "caixinha_percentuais_salvar", { percentuais: { lucro: 10, matheus: 0, eron: 3, impostos: 1, contas: 10 } });
+  N(c.dias.find((x) => x.dia === ontem.dia).itens[0].percentual) === 5 && N(cx(c, "lucro").percentual) === 10 && N(cx(c, "matheus").percentual) === 0 ? pass("vale de hoje em diante; ontem não muda") : bad("percentuais", JSON.stringify(c));
   await as(LEITOR);
-  await rpcErr("quem só consulta não retira", "caixinha_retirar", { chave: "00000000-0000-0000-0000-000000000111", forma: "pix" }, /permissão/);
+  await rpcErr("quem só consulta não retira", "caixinha_retirar", { chave: K(112), forma: "pix" }, /permissão/);
   await expectErr("tabela fechada para leitura direta", "select * from deusede.caixinha_retiradas", /permission denied/);
   await asSuper();
 }

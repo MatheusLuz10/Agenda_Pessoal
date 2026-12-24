@@ -59,8 +59,8 @@ export const MODULES: ModuleInfo[] = [
   { key: "pedidos", to: rota("pedidos"), label: "Compras", shortLabel: "Compras", icon: ShoppingCart, noCelular: true, activePaths: [rota("recebimentos")], oculto: true },
   { key: "contas", to: rota("contas"), label: "Contas a pagar", shortLabel: "Contas", icon: Wallet, noCelular: false },
   { key: "saude", to: rota("saude-financeira"), label: "Saúde financeira", shortLabel: "Saúde", icon: HeartPulse, noCelular: false },
-  // quanto tirar do caixa e guardar, dia por dia (0108)
-  { key: "caixinha", to: rota("caixinha"), label: "Caixinha do lucro", shortLabel: "Caixinha", icon: PiggyBank, noCelular: false },
+  // quanto tirar do caixa e guardar: lucro, retiradas, impostos e contas (0108)
+  { key: "caixinha", to: rota("caixinha"), label: "Caixinhas", shortLabel: "Caixinhas", icon: PiggyBank, noCelular: false },
   { key: "fornecedores", to: rota("fornecedores"), label: "Fornecedores", shortLabel: "Fornec.", icon: Store, noCelular: false },
   { key: "vendas", to: rota("vendas"), label: "Gestão de vendas", shortLabel: "Vendas", icon: Receipt, noCelular: false },
   { key: "relatorios", to: rota("relatorios"), label: "Relatórios", shortLabel: "Relatórios", icon: ChartColumn, noCelular: false },

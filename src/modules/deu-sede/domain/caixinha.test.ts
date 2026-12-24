@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { diasAcumulados, lerCaixinha, situacaoDoDia, type DadosCaixinha } from "./caixinha";
+import { lerCaixinha, semanaDaRetirada, somarPercentuais, type DadosCaixinha } from "./caixinha";
 
-const dia = (d: string, falta: number, retirado = 0) => ({ dia: d, vendas: 100, percentual: 5, separar: 5, retirado, falta });
-
-describe("caixinha do lucro", () => {
-  it("situação do dia", () => {
-    expect(situacaoDoDia(dia("2026-12-24", 5))).toBe("pendente");
-    expect(situacaoDoDia(dia("2026-12-24", 0, 5))).toBe("retirado");
-    // vendeu mais depois de retirar: volta a ter o que tirar
-    expect(situacaoDoDia(dia("2026-12-24", 2, 5))).toBe("pendente");
-    expect(situacaoDoDia(dia("2026-12-24", 0))).toBe("sem_venda");
+describe("caixinhas", () => {
+  it("durante a semana só junta; a retirada é na próxima segunda", () => {
+    expect(semanaDaRetirada({ segunda: "2026-12-21", a_retirar: 0, pendente: 127.6 })).toEqual({ fechada: false, valor: 127.6, juntando: 127.6, ate: null, proximaSegunda: "2026-12-28" });
   });
-  it("conta só os dias que ficaram para trás", () => {
-    expect(diasAcumulados({ hoje: "2026-12-26", dias: [dia("2026-12-26", 5), dia("2026-12-25", 5), dia("2026-12-24", 0, 5)] })).toBe(1);
+  it("na segunda mostra o total da semana que fechou no domingo", () => {
+    expect(semanaDaRetirada({ segunda: "2026-12-28", a_retirar: 500.1, pendente: 520.3 })).toEqual({ fechada: true, valor: 500.1, juntando: 20.2, ate: "2026-12-27", proximaSegunda: "2027-01-04" });
+  });
+  it("soma os percentuais e recusa valor inválido", () => {
+    expect(somarPercentuais([5, 3, 3, 1, 10])).toBe(22);
+    expect(somarPercentuais([0.1, 0.2])).toBe(0.3);
+    expect(somarPercentuais([5, null])).toBeNull();
+    expect(somarPercentuais([5, NaN])).toBeNull();
+    expect(somarPercentuais([60])).toBeNull();
   });
   it("converte números que chegam como texto", () => {
-    const d = lerCaixinha({ hoje: "2026-12-24", percentual: "5.00", saldo_caixa: "10.5", pendente: "3", guardado: "0", dias: [], retiradas: [] } as unknown as DadosCaixinha);
-    expect([d.percentual, d.saldo_caixa, d.pendente]).toEqual([5, 10.5, 3]);
+    const d = lerCaixinha({ hoje: "2026-12-24", saldo_caixa: "10.5", pendente: "3", segunda: "2026-12-21", a_retirar: "0", caixinhas: [{ id: "lucro", nome: "Lucro", detalhe: "", percentual: "5.00", pendente: "3", retirado: "0" }], dias: [], retiradas: [] } as unknown as DadosCaixinha);
+    expect([d.saldo_caixa, d.pendente, d.caixinhas[0].percentual]).toEqual([10.5, 3, 5]);
   });
 });

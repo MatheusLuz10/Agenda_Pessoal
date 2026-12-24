@@ -126,7 +126,7 @@ export type FuncaoRPC =
   | "saude_financeira"
   | "caixinha_dados"
   | "caixinha_retirar"
-  | "caixinha_percentual_salvar"
+  | "caixinha_percentuais_salvar"
   | "motoboys_listar"
   | "motoboy_salvar"
   | "motoboy_novo_codigo"
@@ -233,9 +233,9 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   fidelidade_trocar: "0102_cliente_fiel_pontos.sql",
   fidelidade_venda_balcao: "0102_cliente_fiel_pontos.sql",
   saude_financeira: "0093_saude_financeira.sql",
-  caixinha_dados: "0108_caixinha_lucro.sql",
-  caixinha_retirar: "0108_caixinha_lucro.sql",
-  caixinha_percentual_salvar: "0108_caixinha_lucro.sql",
+  caixinha_dados: "0108_caixinhas.sql",
+  caixinha_retirar: "0108_caixinhas.sql",
+  caixinha_percentuais_salvar: "0108_caixinhas.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
   motoboy_novo_codigo: "0096_motoboy_codigo_senha_foto.sql",
