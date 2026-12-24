@@ -3286,5 +3286,24 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
+// 0109: CÓPIA DE SEGURANÇA
+{
+  console.log("\n109) CÓPIA DE SEGURANÇA (0109)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0109_copia_seguranca.sql", dir), "utf8")); pass("0109 roda de novo sem erro"); } catch (e) { bad("0109", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const conta = {};
+  for (const t of ["vendas", "venda_itens", "produtos", "caixa_movimentos", "estoque_movimentos", "notas_entrada", "comandas"]) conta[t] = (await one(`select count(*)::int n from deusede.${t}`)).n;
+  await as(ADMIN);
+  const c = await rpcOk("administrador faz a cópia", "copia_seguranca", {});
+  Object.entries(conta).every(([t, n]) => c.tabelas[t]?.length === n) && conta.vendas > 0 ? pass("todas as linhas das tabelas principais estão na cópia") : bad("linhas", JSON.stringify(conta));
+  Array.isArray(c.estoque) && c.estoque.length > 0 && c.saldo_caixa !== undefined ? pass("vem com o estoque e o saldo do momento") : bad("estoque/saldo");
+  const nomes = Object.keys(c.tabelas);
+  !nomes.some((t) => /^(seguranca|push_config|motoboy_push|senha_tentativas|cpe_)/.test(t)) && !/"(pin_hash|pin_sal|codigo_hash|senha_hash)"/.test(JSON.stringify(c)) ? pass("sem senhas, chaves e contas pessoais") : bad("segredo na cópia", nomes.join());
+  await as(LEITOR);
+  await rpcErr("quem só consulta não faz cópia", "copia_seguranca", {}, /só para administrador/);
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
