@@ -224,7 +224,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_pagar_valor: "0103_comanda_pagar_valor.sql",
   comanda_desfazer_pagamento: "0103_comanda_pagar_valor.sql",
   comanda_virar_fiado: "0104_comanda_fiado.sql",
-  comanda_mesas_ordem_salvar: "0107_mesas_arrastar.sql",
+  comanda_mesas_ordem_salvar: "0113_mesas_arrastar.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -240,8 +240,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   site_buscas_resumo: "0090_site_buscas.sql",
   site_entrega_config: "0091_site_entrega_pedidos.sql",
   site_entrega_salvar: "0091_site_entrega_pedidos.sql",
-  site_pix_config: "0112_site_agendar_pedido_pix.sql",
-  site_pix_salvar: "0112_site_agendar_pedido_pix.sql",
+  site_pix_config: "0114_site_agendar_pedido_pix.sql",
+  site_pix_salvar: "0114_site_agendar_pedido_pix.sql",
   site_pedidos_listar: "0091_site_entrega_pedidos.sql",
   site_pedido_status: "0091_site_entrega_pedidos.sql",
   fidelidade_dados: "0102_cliente_fiel_pontos.sql",
@@ -493,7 +493,7 @@ const ESCRITAS = new Set<string>([
   "comanda_desfazer_pagamento",
   // comanda vira fiado (0104): só com internet
   "comanda_virar_fiado",
-  // organizar as mesas (0107): só com internet
+  // organizar as mesas (0113): só com internet
   "comanda_mesas_ordem_salvar",
   "caixa_fechar",
   "churrasquinho_salvar",

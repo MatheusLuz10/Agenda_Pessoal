@@ -1,5 +1,7 @@
 -- =====================================================================
--- 0107: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO.
+-- 0113: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO.
+-- (Feita como 0107; renumerada para 0113 porque a 0107 do repositório é a
+-- do copão. Na nuvem: deusede_0113_mesas_arrastar.)
 --
 -- Pedido do dono (22/12): "quero poder organizar as mesas com arrasta e
 -- solta". Na tela de Comandas, "Organizar mesas" deixa arrastar cada mesa

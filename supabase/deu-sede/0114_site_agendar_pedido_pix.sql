@@ -1,5 +1,7 @@
 -- =====================================================================
--- 0112: AGENDAR PEDIDO PELO SITE, COM PIX PAGO ANTES.
+-- 0114: AGENDAR PEDIDO PELO SITE, COM PIX PAGO ANTES.
+-- (Feita como 0107 e depois 0112; renumerada para 0114 porque na nuvem a
+-- 0112 já é a contexto_ia. Na nuvem: deusede_0114_site_agendar_pedido_pix.)
 --
 -- Pedido do dono: o cliente pode AGENDAR o pedido (dia e horário), mas só
 -- pagando antes no Pix. O site mostra o QR Code e o "copia e cola" do Pix
@@ -279,7 +281,7 @@ begin
   if not found then raise exception 'Pedido não encontrado.'; end if;
   if v_novo not in ('novo', 'aceito', 'saiu', 'concluido', 'cancelado') then raise exception 'Situação inválida.'; end if;
   if v.status in ('concluido', 'cancelado') and v_novo <> v.status then raise exception 'Este pedido já foi %.', case when v.status = 'concluido' then 'concluído' else 'cancelado' end; end if;
-  -- 0112: pedido agendado (Pix pago antes): só o administrador aceita ou recusa
+  -- 0114: pedido agendado (Pix pago antes): só o administrador aceita ou recusa
   if v.agendado_para is not null and v.status = 'novo' and v_novo in ('aceito', 'cancelado') and not deusede.pode_editar() then
     raise exception 'Só o administrador aceita ou recusa pedido agendado.';
   end if;

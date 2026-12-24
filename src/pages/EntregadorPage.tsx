@@ -29,7 +29,7 @@ interface Disponivel {
   distancia_km: number | null;
   taxa_entrega: number | null;
   qtd_itens: number;
-  /** 0112: pedido agendado (aparece 1 hora antes) */
+  /** 0114: pedido agendado (aparece 1 hora antes) */
   agendado_para?: string | null;
 }
 interface Minha {
@@ -49,7 +49,7 @@ interface Minha {
   observacao: string;
   itens: { nome: string; quantidade: number; embalagem: string | null; preco?: number | null }[];
   entregue_em: string | null;
-  /** 0112: agendado e já pago no Pix: não cobrar */
+  /** 0114: agendado e já pago no Pix: não cobrar */
   agendado_para?: string | null;
   pago_antes?: boolean;
 }

@@ -10,7 +10,7 @@ import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
 import { C } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
 
-// PEDIDO AGENDADO (0112): QR Code e Pix copia e cola com o valor exato do
+// PEDIDO AGENDADO (0114): QR Code e Pix copia e cola com o valor exato do
 // pedido; o cliente paga no banco dele e manda o comprovante (foto ou PDF)
 // para uma pasta privada. A loja confere e confirma o pedido.
 

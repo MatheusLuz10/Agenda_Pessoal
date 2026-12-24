@@ -75,7 +75,7 @@ export interface PedidoSite {
   motoboy?: string | null;
   motoboy_telefone?: string | null;
   entregue_em?: string | null;
-  /** 0112: pedido agendado, pago antes no Pix (comprovante = caminho no Storage privado) */
+  /** 0114: pedido agendado, pago antes no Pix (comprovante = caminho no Storage privado) */
   agendado_para?: string | null;
   pix_valor?: number | null;
   comprovante?: string | null;

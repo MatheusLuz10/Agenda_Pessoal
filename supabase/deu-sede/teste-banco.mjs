@@ -3286,11 +3286,11 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
-// 0107: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO
+// 0113: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO
 {
-  console.log("\n107) MESAS: ORDEM GUARDADA (0107)");
+  console.log("\n113) MESAS: ORDEM GUARDADA (0113)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0107_mesas_arrastar.sql", dir), "utf8")); pass("0107 roda (de novo) sem erro"); } catch (e) { bad("0107", e.message); }
+  try { await db.exec(readFileSync(new URL("0113_mesas_arrastar.sql", dir), "utf8")); pass("0113 roda (de novo) sem erro"); } catch (e) { bad("0113", e.message); }
   await db.exec("set search_path = deusede, public");
   await as(ADMIN);
   const antes = await rpc("comandas_listar", {});
@@ -3311,14 +3311,14 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   (await rpc("comandas_listar", {})).ordem_mesas === null ? pass("ordem de sempre de novo (null)") : bad("voltar ordem");
   await asSuper();
   const tz = await one("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede' and p.proname in ('comanda_mesas_ordem_salvar', 'comandas_listar') and exists (select 1 from unnest(p.proconfig) c where c ilike 'timezone=%')");
-  tz.n === 2 ? pass("funções no horário de Brasília") : bad("timezone 0107", JSON.stringify(tz));
+  tz.n === 2 ? pass("funções no horário de Brasília") : bad("timezone 0113", JSON.stringify(tz));
 }
 
-// 0112: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
+// 0114: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
 {
-  console.log("\n104) AGENDAR PEDIDO COM PIX PAGO ANTES (0112)");
+  console.log("\n114) AGENDAR PEDIDO COM PIX PAGO ANTES (0114)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0112_site_agendar_pedido_pix.sql", dir), "utf8")); pass("0112 roda (de novo) sem erro"); } catch (e) { bad("0112", e.message); }
+  try { await db.exec(readFileSync(new URL("0114_site_agendar_pedido_pix.sql", dir), "utf8")); pass("0114 roda (de novo) sem erro"); } catch (e) { bad("0114", e.message); }
   await db.exec("set search_path = deusede, public");
   // a trava contra robô conta os pedidos da última hora: os dos testes de cima ficam para trás
   await db.exec("update deusede.site_pedidos set criado_em = criado_em - interval '2 hours' where criado_em > now() - interval '1 hour'");
