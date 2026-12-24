@@ -27,7 +27,7 @@ const AREAS: { valor: string; rotulo: string }[] = [
   { valor: "", rotulo: "Tudo" },
   { valor: "alteracoes", rotulo: "Alterações (ADM)" },
   { valor: "pdv", rotulo: "Vendas e cancelamentos" },
-  { valor: "braseiro", rotulo: "BRASEIRO" },
+  { valor: "braseiro", rotulo: "Braseiro" },
   { valor: "autorizacao", rotulo: "Autorizações de administrador" },
   { valor: "senhas", rotulo: "Trocas de senha" },
   { valor: "pedidos", rotulo: "Pedidos de compra" },

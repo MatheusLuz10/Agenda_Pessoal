@@ -14,7 +14,7 @@ describe("trava de venda sem lucro", () => {
   });
   it("avisa pelo preço da unidade", () => {
     const m = alertaPrecoSemLucro("Brahma lata", { ativo: true, custoUnidade: 3.5, precoUnidade: 3.5 });
-    expect(m).toMatch(/^ALERTA DE EMERGÊNCIA: preço sem lucro\. "Brahma lata" sai a R\$ 3,50 e custa R\$ 3,50\./);
+    expect(m).toMatch(/^Alerta de emergência: preço sem lucro\. "Brahma lata" sai a R\$ 3,50 e custa R\$ 3,50\./);
     expect(ehAlertaDeEmergencia(m)).toBe(true);
   });
   it("avisa pelo preço da embalagem (custo x unidades)", () => {

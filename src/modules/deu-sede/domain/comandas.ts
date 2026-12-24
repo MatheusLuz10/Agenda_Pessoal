@@ -20,7 +20,7 @@ export interface Comanda {
   numero: number;
   mesa: number | null;
   nome: string | null;
-  /** fiado (0104): o cliente levou e paga depois; sai da mesa e vai para a aba FIADO */
+  /** fiado (0104): o cliente levou e paga depois; sai da mesa e vai para a aba Fiado */
   status: "aberta" | "fiado" | "fechada" | "cancelada";
   aberta_por: string | null;
   aberta_em: string;
@@ -66,7 +66,7 @@ export interface ListaComandas {
   comandas: Comanda[];
 }
 
-/** FIADO (0104): os fiados, do mais antigo para o mais novo */
+/** Fiado (0104): os fiados, do mais antigo para o mais novo */
 export function listaFiados(comandas: Comanda[]): Comanda[] {
   return comandas
     .filter((c) => c.status === "fiado")

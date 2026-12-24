@@ -193,7 +193,7 @@ export function EntregadorPage() {
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.9rem)] pb-4" style={{ background: HEROI, color: C.creme }}>
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="h-10 w-auto" />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+            <p className="text-[11px] font-bold tracking-wider" style={{ color: C.ouro }}>
               Motoboy
             </p>
             <h1 className="truncate text-lg leading-tight font-black">{painel.nome}</h1>
@@ -280,7 +280,7 @@ export function EntregadorPage() {
                       ))}
                     </ul>
                     <div className="rounded-xl px-3 py-2.5" style={{ background: C.escuro, color: C.creme }}>
-                      <p className="text-[12px] font-bold tracking-wider uppercase" style={{ color: C.ouro }}>
+                      <p className="text-[12px] font-bold tracking-wider" style={{ color: C.ouro }}>
                         Cobrar do cliente
                       </p>
                       <p className="text-2xl font-black tabular-nums">{moeda(total)}</p>

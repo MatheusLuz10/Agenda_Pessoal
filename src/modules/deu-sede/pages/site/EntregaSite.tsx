@@ -142,7 +142,7 @@ function Editor({ inicial }: { inicial: ConfigEntrega }) {
         <p className="text-xs text-texto-suave">O cliente tem um botão só: “Fazer pedido no WhatsApp”. A mensagem sai padronizada, com nome, WhatsApp, endereço, bairro e referência.</p>
       </div>
 
-      <Campo rotulo="Ponto de saída (a loja)" ajuda="Aperte o botão estando NA LOJA, ou cole a localização do Google Maps. A distância é medida em linha reta daqui até o cliente.">
+      <Campo rotulo="Ponto de saída (a loja)" ajuda="Aperte o botão estando na loja, ou cole a localização do Google Maps. A distância é medida em linha reta daqui até o cliente.">
         {(id) => (
           <div className="flex flex-wrap gap-2">
             <Input id={id} className="min-w-0 flex-1" value={f.ponto} maxLength={60} placeholder="-3.6812, -53.7301" onChange={(e) => mudar({ ponto: e.target.value })} />

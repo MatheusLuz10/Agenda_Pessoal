@@ -10,7 +10,7 @@ import { FotoProduto } from "@/pages/contato/FotoProduto";
 // cartão na mesma vitrine das artes do Instagram: foto, nome e o preço que
 // está no app (unidade e, se tiver, o da caixa). Nada é gravado no banco.
 
-// Os slides são montados em slidesCervejas.ts (site e aba PLAY do app).
+// Os slides são montados em slidesCervejas.ts (site e aba Play do app).
 
 // mesmas cores do site (página só no modo escuro)
 const COR = {
@@ -24,7 +24,7 @@ const COR = {
 
 /** Cartão de uma cerveja no slide do site: foto, nome e preço do app. */
 export function CartaoCerveja({ p, grande = false }: { p: ProdutoSite; grande?: boolean }) {
-  // grande: na TV (aba PLAY do app), o cartão ocupa quase a tela toda
+  // grande: na TV (aba Play do app), o cartão ocupa quase a tela toda
   const t = grande
     ? { selo: "px-[1.6dvh] py-[0.6dvh] text-[2.2dvh] top-[1.6dvh] left-[1.6dvh]", corpo: "px-[2.4dvh] pt-[1.6dvh] pb-[2dvh]", nome: "text-[3.4dvh]", preco: "text-[8dvh]", emb: "text-[2.4dvh]", caixa: "text-[3dvh]" }
     : { selo: "px-2 py-0.5 text-[10.5px] top-2 left-2", corpo: "px-3 pt-2 pb-2.5", nome: "text-[13px]", preco: "text-[22px]", emb: "text-[11px]", caixa: "text-[11.5px]" };
@@ -42,7 +42,7 @@ export function CartaoCerveja({ p, grande = false }: { p: ProdutoSite; grande?: 
         {foto && <FotoProduto key={foto} src={foto} alt={p.nome} />}
         {soConsumoNoLocal(p) && (
           <span
-            className={`absolute flex items-center gap-1 rounded-full font-extrabold ${t.selo} tracking-wide uppercase shadow`}
+            className={`absolute flex items-center gap-1 rounded-full font-extrabold ${t.selo} tracking-wide shadow`}
             style={{ background: COR.ouro, color: "#1b1300" }}
           >
             <Store className={grande ? "size-[2.4dvh]" : "size-3"} aria-hidden /> {TEXTO_CONSUMO_NO_LOCAL}

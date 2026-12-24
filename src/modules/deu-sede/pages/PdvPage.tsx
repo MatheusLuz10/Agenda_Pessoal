@@ -123,7 +123,7 @@ export function PdvPage() {
             </Link>
           )}
           <div className="min-w-0">
-            <p className="hidden text-xs font-semibold tracking-widest text-texto-suave uppercase sm:block">DEU SEDE!</p>
+            <p className="hidden text-xs font-semibold tracking-widest text-texto-suave sm:block">DEU SEDE!</p>
             <h1 className="truncate text-lg font-bold leading-tight text-verde sm:text-xl">Ponto de venda</h1>
           </div>
         </div>
@@ -134,14 +134,14 @@ export function PdvPage() {
           {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}
           <DescansoPromocoes mostrarConfig={!semAdmin(operador, autorizador)} />
           {/* atalhos (só ícones): ADM da DEU SEDE! (não para a atendente, que fica só na
-              venda) e BRASEIRO (só para quem vê o Braseiro: administradores ou autorizado) */}
+              venda) e Braseiro (só para quem vê o Braseiro: administradores ou autorizado) */}
           {!atendente && (
             <Link to={DEU_SEDE_BASE} aria-label="ADM da DEU SEDE!" title="ADM da DEU SEDE!" className="flex size-10 items-center justify-center rounded-xl border border-linha bg-superficie text-verde hover:bg-offwhite">
               <LayoutDashboard className="size-5" />
             </Link>
           )}
           {veBraseiro(operador, autorizador) && (
-            <Link to="/braseiro" aria-label="BRASEIRO" title="BRASEIRO" className="flex size-10 items-center justify-center rounded-xl bg-[#0b0b0b] text-[#f97316] hover:opacity-90">
+            <Link to="/braseiro" aria-label="Braseiro" title="Braseiro" className="flex size-10 items-center justify-center rounded-xl bg-[#0b0b0b] text-[#f97316] hover:opacity-90">
               <Flame className="size-5" />
             </Link>
           )}
@@ -822,7 +822,7 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
                   </label>
                 ) : forma === "pix" ? (
                   <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-linha px-3 baixa:min-h-9 text-sm">
-                    <span className="text-verde">PIX: o cliente lê o QR code</span>
+                    <span className="text-verde">Pix: o cliente lê o QR code</span>
                     <button type="button" className="font-semibold text-marrom underline" onClick={() => setPixGrande(true)}>
                       Mostrar QR code
                     </button>
@@ -1159,10 +1159,10 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
       )}
 
       {pixGrande && (
-        <Dialogo aberto titulo="Pague com PIX" aoFechar={() => setPixGrande(false)}>
+        <Dialogo aberto titulo="Pague com Pix" aoFechar={() => setPixGrande(false)}>
           <div className="flex flex-col items-center gap-3 text-center">
             <span className="rounded-2xl bg-white p-3">
-              <img src="/pix-qrcode-deusede.png" alt="QR code do PIX da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
+              <img src="/pix-qrcode-deusede.png" alt="QR code do Pix da Distribuidora DEU SEDE!" width={400} height={400} className="size-[min(72vw,20rem)]" />
             </span>
             <p className="text-base text-texto">Leia o QR code no app do banco e pague:</p>
             <p className="text-3xl font-bold text-verde tabular-nums">{moeda(aCobrar)}</p>
@@ -1521,12 +1521,12 @@ function textoComprovante(v: Venda): string {
   if (Number(v.taxa_entrega) > 0) {
     l.push(`Total dos produtos: ${moeda(v.total)}`);
     l.push(`Entrega (frete): ${moeda(v.taxa_entrega)}`);
-    l.push(`TOTAL A PAGAR: ${moeda(Number(v.total) + Number(v.taxa_entrega))}`);
-  } else l.push(`TOTAL: ${moeda(v.total)}`);
+    l.push(`Total a pagar: ${moeda(Number(v.total) + Number(v.taxa_entrega))}`);
+  } else l.push(`Total: ${moeda(v.total)}`);
   l.push(`Pagamento: ${ROTULO_FORMA[v.forma_pagamento] ?? v.forma_pagamento}`);
   for (const x of v.pagamentos ?? []) l.push(`  ${ROTULO_FORMA[x.forma]}: ${moeda(x.valor)}`);
   if (v.valor_recebido !== null) l.push(`Recebido: ${moeda(v.valor_recebido)} · Troco: ${moeda(v.troco)}`);
-  if (v.status === "cancelada") l.push(`VENDA CANCELADA: ${v.motivo_cancelamento}`);
+  if (v.status === "cancelada") l.push(`Venda cancelada: ${v.motivo_cancelamento}`);
   l.push("Não é documento fiscal.");
   return l.join("\n");
 }
@@ -1860,7 +1860,7 @@ function Vendas() {
 function Tile({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
     <div className={destaque ? "rounded-xl bg-verde px-4 py-3" : "rounded-xl border border-linha bg-superficie px-4 py-3"}>
-      <p className={destaque ? "text-xs font-medium tracking-wide text-ouro uppercase" : "text-xs font-medium tracking-wide text-texto-suave uppercase"}>{rotulo}</p>
+      <p className={destaque ? "text-xs font-medium tracking-wide text-ouro" : "text-xs font-medium tracking-wide text-texto-suave"}>{rotulo}</p>
       <p className={destaque ? "mt-1 text-2xl font-bold text-creme tabular-nums" : "mt-1 text-xl font-bold text-verde tabular-nums"}>{valor}</p>
     </div>
   );

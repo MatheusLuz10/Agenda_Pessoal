@@ -72,7 +72,7 @@ export function SeloConsumoNoLocal() {
     <p className="flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] leading-snug font-semibold ring-1" style={{ background: "rgba(240,180,60,0.14)", color: "#f0b43c", ["--tw-ring-color" as string]: "rgba(240,180,60,0.45)" }}>
       <Store className="mt-px size-3.5 shrink-0" aria-hidden />
       <span>
-        <span className="block font-extrabold uppercase tracking-wide">{TEXTO_CONSUMO_NO_LOCAL}</span>
+        <span className="block font-extrabold tracking-wide">{TEXTO_CONSUMO_NO_LOCAL}</span>
         <span style={{ color: "#e6d3a8" }}>{TEXTO_SEM_ENTREGA}</span>
       </span>
     </p>
@@ -193,7 +193,7 @@ export function AcompanharPedido({ info }: { info: InfoSite }) {
           {sit.status === "saiu" ? <Bike className="size-5" /> : sit.status === "concluido" ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>Seu pedido nº {ultimo.numero}</p>
+          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido nº {ultimo.numero}</p>
           <p className="text-[16px] leading-snug font-extrabold" style={{ color: C.tinta }}>{ROTULO_STATUS_SITE[sit.status]}</p>
           {sit.motivo && sit.status === "cancelado" && <p className="text-[13px]" style={{ color: C.suave }}>{sit.motivo}</p>}
           {!fim && <p className="mt-0.5 text-[12px]" style={{ color: C.suave }}>Atualiza sozinho.</p>}
@@ -545,7 +545,7 @@ export function TelaPedido({ info, entrega, carrinho, aoFechar }: { info: InfoSi
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl p-3.5 shadow-[0_6px_20px_-14px_rgba(0,31,7,0.4)] ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
-      <h3 className="mb-2.5 text-[13px] font-extrabold tracking-wide uppercase" style={{ color: C.dourado }}>{titulo}</h3>
+      <h3 className="mb-2.5 text-[13px] font-extrabold tracking-wide" style={{ color: C.dourado }}>{titulo}</h3>
       {children}
     </section>
   );

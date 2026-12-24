@@ -35,4 +35,4 @@ export const TEXTO_SEM_ENTREGA = "Só para beber aqui na loja. Não vai na entre
 export const AVISO_CARRINHO_CONSUMO_NO_LOCAL =
   "Cerveja 600ml é só para consumo no local, então este pedido fica na loja (sem entrega). Quer receber os outros itens em casa? Tire a 600ml do carrinho.";
 /** vai na observação do pedido que cai no PDV */
-export const OBS_CONSUMO_NO_LOCAL = "CONSUMO NO LOCAL (cerveja 600ml)";
+export const OBS_CONSUMO_NO_LOCAL = "Consumo no local (cerveja 600ml)";

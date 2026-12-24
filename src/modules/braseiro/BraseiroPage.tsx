@@ -16,7 +16,7 @@ import "@/modules/braseiro/braseiro.css";
 function BraseiroFechado({ pedirSenha }: { pedirSenha: () => void }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-fundo p-6 text-center">
-      <p className="text-lg font-semibold text-verde">O BRASEIRO é só dos administradores.</p>
+      <p className="text-lg font-semibold text-verde">O Braseiro é só dos administradores.</p>
       {/* administrador 20 min sem usar: o app volta para a atendente; a senha de um administrador abre de novo */}
       <p className="max-w-sm text-sm text-texto-suave">Se você é administrador (ou ficou um tempo sem usar o app), digite a sua senha.</p>
       <div className="flex flex-wrap justify-center gap-2">
@@ -48,8 +48,8 @@ export function BraseiroPage() {
           </Link>
           <IconeChama className="h-9 w-8 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-2xl leading-none font-black tracking-[0.2em] text-[var(--brs-vermelho)] sm:text-3xl">BRASEIRO</p>
-            <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)] uppercase">Vendas Braseiro</p>
+            <p className="text-2xl leading-none font-black tracking-[0.2em] text-[var(--brs-vermelho)] sm:text-3xl">Braseiro</p>
+            <p className="mt-1 text-xs tracking-wide text-[var(--brs-suave)]">Vendas Braseiro</p>
           </div>
           <PessoaAtual tom="escuro" />
         </div>

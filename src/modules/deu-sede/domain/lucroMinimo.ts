@@ -1,11 +1,11 @@
 // Trava de venda sem lucro: o banco (0098) barra a venda e o cadastro com
-// preço <= custo e devolve uma mensagem que começa com ALERTA DE EMERGÊNCIA.
+// preço <= custo e devolve uma mensagem que começa com Alerta de emergência.
 // Aqui ficam as contas da tela, para avisar antes de salvar.
 
-export const PREFIXO_EMERGENCIA = "ALERTA DE EMERGÊNCIA";
+export const PREFIXO_EMERGENCIA = "Alerta de emergência";
 
 export function ehAlertaDeEmergencia(texto: unknown): texto is string {
-  return typeof texto === "string" && texto.startsWith(PREFIXO_EMERGENCIA);
+  return typeof texto === "string" && texto.toLocaleLowerCase("pt-BR").startsWith(PREFIXO_EMERGENCIA.toLocaleLowerCase("pt-BR")); // o banco escreve em maiúsculas
 }
 
 const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
@@ -31,7 +31,7 @@ export function alertaPrecoSemLucro(nome: string, c: ConferenciaPreco): string |
   if (!c.ativo || c.consumoInterno) return null;
   const custo = c.custoUnidade ?? null;
   const msg = (rotulo: string, preco: number, custoItem: number) =>
-    `${PREFIXO_EMERGENCIA}: preço sem lucro. "${rotulo}" sai a ${reais(preco)} e custa ${reais(custoItem)}. NÃO foi salvo: coloque um preço maior que o custo (ou corrija o custo, se estiver errado).`;
+    `${PREFIXO_EMERGENCIA}: preço sem lucro. "${rotulo}" sai a ${reais(preco)} e custa ${reais(custoItem)}. Não foi salvo: coloque um preço maior que o custo (ou corrija o custo, se estiver errado).`;
   if (custo != null && semLucro(c.precoUnidade, custo)) return msg(nome, c.precoUnidade as number, custo);
   const un = Math.max(1, c.unidadesPorEmbalagem ?? 1);
   if (custo != null && un > 1 && semLucro(c.precoEmbalagem, custo * un)) {

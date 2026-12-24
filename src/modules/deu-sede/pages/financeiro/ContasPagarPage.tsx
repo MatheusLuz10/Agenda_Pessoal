@@ -214,7 +214,7 @@ function ContasEmpresa() {
 function Numero({ rotulo, valor, detalhe, destaque, perigo, negativo }: { rotulo: string; valor: string; detalhe?: string; destaque?: boolean; perigo?: boolean; negativo?: boolean }) {
   return (
     <div className={cn("rounded-xl px-4 py-3", destaque ? "bg-verde" : "border bg-superficie", perigo ? "border-perigo/50" : "border-linha")}>
-      <p className={cn("text-xs font-medium tracking-wide uppercase", destaque ? "text-ouro" : perigo ? "text-perigo" : "text-texto-suave")}>{rotulo}</p>
+      <p className={cn("text-xs font-medium tracking-wide", destaque ? "text-ouro" : perigo ? "text-perigo" : "text-texto-suave")}>{rotulo}</p>
       <p
         className={cn(
           "mt-1 font-bold tabular-nums",

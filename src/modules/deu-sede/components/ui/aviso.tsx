@@ -32,7 +32,7 @@ export function AlertaEmergencia({ children, className, titulo = "Alerta de emer
     <div role="alert" aria-live="assertive" className={cn("flex gap-3 rounded-xl border-2 border-perigo bg-perigo px-4 py-3.5 text-sm text-white shadow-lg", className)}>
       <OctagonAlert className="mt-0.5 size-6 shrink-0 animate-pulse" />
       <div className="min-w-0">
-        <p className="text-base font-bold uppercase tracking-wide">{titulo}</p>
+        <p className="text-base font-bold tracking-wide">{titulo}</p>
         <div className="mt-0.5 font-medium">{children}</div>
       </div>
     </div>

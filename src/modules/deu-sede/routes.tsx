@@ -28,6 +28,7 @@ const CompararPrecosPage = telaSobDemanda(() => import("@/modules/comparar/Compa
 const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/DocumentosPage"), "DocumentosPage");
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
+const RotinasPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RotinasPage"), "RotinasPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
 const TvPlayPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/TvPlayPage"), "TvPlayPage");
 const SitePage = telaSobDemanda(() => import("@/modules/deu-sede/pages/site/SitePage"), "SitePage");
@@ -66,6 +67,7 @@ export const deuSedeRoutes = (
     <Route path="risco" element={<Navigate to={rota()} replace />} />
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="saude-financeira" element={<SaudeFinanceiraPage />} />
+    <Route path="rotinas" element={<RotinasPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="vendas" element={<GestaoVendasPage />} />
     <Route path="comparar-precos" element={<CompararPrecosPage />} />
@@ -77,7 +79,7 @@ export const deuSedeRoutes = (
     {/* "Avisos ADM" em standby: liga/desliga em config/modules.ts (AVISOS_ADM_ATIVO) */}
     <Route path="avisos" element={AVISOS_ADM_ATIVO ? <AvisosAdmPage /> : <Navigate to={rota()} replace />} />
     <Route path="site" element={<SitePage />} />
-    {/* aba PLAY: cervejas com preço em tela cheia para a TV da loja */}
+    {/* aba Play: cervejas com preço em tela cheia para a TV da loja */}
     <Route path="tv" element={<TvPlayPage />} />
     <Route path="motoboys" element={<MotoboysPage />} />
     {/* Registros agora ficam dentro de Configurações */}

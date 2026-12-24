@@ -3286,5 +3286,60 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
+// 0109: CÓPIA DE SEGURANÇA
+{
+  console.log("\n109) CÓPIA DE SEGURANÇA (0109)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0109_copia_seguranca.sql", dir), "utf8")); pass("0109 roda de novo sem erro"); } catch (e) { bad("0109", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const conta = {};
+  for (const t of ["vendas", "venda_itens", "produtos", "caixa_movimentos", "estoque_movimentos", "notas_entrada", "comandas"]) conta[t] = (await one(`select count(*)::int n from deusede.${t}`)).n;
+  await as(ADMIN);
+  const c = await rpcOk("administrador faz a cópia", "copia_seguranca", {});
+  Object.entries(conta).every(([t, n]) => c.tabelas[t]?.length === n) && conta.vendas > 0 ? pass("todas as linhas das tabelas principais estão na cópia") : bad("linhas", JSON.stringify(conta));
+  Array.isArray(c.estoque) && c.estoque.length > 0 && c.saldo_caixa !== undefined ? pass("vem com o estoque e o saldo do momento") : bad("estoque/saldo");
+  const nomes = Object.keys(c.tabelas);
+  !nomes.some((t) => /^(seguranca|push_config|motoboy_push|senha_tentativas|cpe_)/.test(t)) && !/"(pin_hash|pin_sal|codigo_hash|senha_hash)"/.test(JSON.stringify(c)) ? pass("sem senhas, chaves e contas pessoais") : bad("segredo na cópia", nomes.join());
+  await as(LEITOR);
+  await rpcErr("quem só consulta não faz cópia", "copia_seguranca", {}, /só para administrador/);
+  await asSuper();
+}
+
+// 0111: ROTINAS
+{
+  console.log("\n111) ROTINAS (0111)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0111_rotinas.sql", dir), "utf8")); pass("0111 roda de novo sem erro"); } catch (e) { bad("0111", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const v = await one("select deusede.rotina_dia('2026-12-25 02:00-03')::text a, deusede.rotina_dia('2026-12-25 06:00-03')::text b, (select count(*)::int from deusede.rotina_itens) n");
+  v.a === "2026-12-24" && v.b === "2026-12-25" ? pass("às 2h ainda é o dia anterior; às 6h vira") : bad("virada", JSON.stringify(v));
+  v.n === 20 ? pass("rodar de novo não repete a lista") : bad("lista inicial", v.n);
+  await as(ADMIN);
+  let d = await rpcOk("lê as rotinas", "rotinas_dados", {});
+  new Set(d.itens.map((i) => i.periodo)).size === 5 && d.itens.every((i) => !i.feito_em) ? pass("5 partes do dia, nada marcado") : bad("lista", JSON.stringify(d));
+  const id = d.itens.find((i) => i.dia_semana === null).id, ver = (x) => x.itens.find((i) => i.id === id);
+  await rpcOk("marca", "rotina_marcar", { id, feito: true, quem: "Matheus Luz" });
+  d = await rpcOk("marca de novo", "rotina_marcar", { id, feito: true, quem: "Outro" });
+  ver(d).quem === "Matheus Luz" ? pass("fica o primeiro que marcou") : bad("quem", JSON.stringify(ver(d)));
+  d = await rpcOk("desmarca", "rotina_marcar", { id, feito: false });
+  !ver(d).feito_em ? pass("desmarcado") : bad("desmarcar");
+  await rpcOk("marca outra vez", "rotina_marcar", { id });
+  await asSuper(); await db.exec("update deusede.rotina_feitos set dia = dia - 1"); await as(ADMIN);
+  d = await rpcOk("dia seguinte", "rotinas_dados", {});
+  !ver(d).feito_em ? pass("no dia seguinte começa limpo") : bad("dia seguinte");
+  d = await rpcOk("acrescenta", "rotina_item_salvar", { periodo: "noite", texto: "  Limpar o balcão ", dia_semana: (new Date(d.dia + "T12:00Z").getUTCDay() + 1) % 7 });
+  const novo = d.itens.find((i) => i.texto === "Limpar o balcão");
+  novo && novo.hoje === false ? pass("item de outro dia da semana não conta hoje") : bad("dia da semana", JSON.stringify(novo));
+  d = await rpcOk("muda para todo dia", "rotina_item_salvar", { id: novo.id, periodo: "final", texto: "Limpar o balcão", dia_semana: null });
+  d.itens.find((i) => i.id === novo.id).hoje ? pass("agora vale hoje") : bad("mudar");
+  await rpcErr("texto vazio", "rotina_item_salvar", { periodo: "noite", texto: " " }, /Escreva/);
+  d = await rpcOk("tira", "rotina_item_tirar", { id });
+  !ver(d) ? pass("saiu da lista") : bad("tirar");
+  await rpcErr("marcar o que saiu", "rotina_marcar", { id }, /saiu da rotina/);
+  await as(LEITOR);
+  await rpcErr("quem só consulta não muda a lista", "rotina_item_salvar", { periodo: "noite", texto: "abc" }, /permissão/);
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

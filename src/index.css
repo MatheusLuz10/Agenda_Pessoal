@@ -280,7 +280,6 @@
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--color-texto-suave, currentColor);
   }
   .tabela-app td:first-child::before,

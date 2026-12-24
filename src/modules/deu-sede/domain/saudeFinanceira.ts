@@ -80,7 +80,7 @@ export function gerarRelatorio(d: DadosSaude): string {
   const r = resumo(d);
   const l: string[] = [];
   const comp = (v: number | null) => (v === null ? "" : ` (${v >= 0 ? "+" : ""}${pct(v)} que o mês passado no mesmo período)`);
-  l.push(`*RELATÓRIO FINANCEIRO — DEU SEDE!*`, `Até ${d.hoje.split("-").reverse().join("/")}`, "");
+  l.push(`*Relatório financeiro — DEU SEDE!*`, `Até ${d.hoje.split("-").reverse().join("/")}`, "");
   l.push("*Este mês*");
   l.push(`• Vendas: ${moeda(r.faturamento)}${comp(r.varFaturamento)}`);
   l.push(`• Lucro bruto: ${moeda(r.lucro)}${comp(r.varLucro)}`);
@@ -88,7 +88,7 @@ export function gerarRelatorio(d: DadosSaude): string {
 
   const atencao: string[] = [];
   if (d.faturamento_sem_custo > 0)
-    atencao.push(`${moeda(d.faturamento_sem_custo)} em vendas SEM CUSTO cadastrado nos últimos ${d.dias} dias: o lucro real é menor que o mostrado.`);
+    atencao.push(`${moeda(d.faturamento_sem_custo)} em vendas sem custo cadastrado nos últimos ${d.dias} dias: o lucro real é menor que o mostrado.`);
   if (d.contas_vencidas > 0) atencao.push(`Contas vencidas: ${moeda(d.contas_vencidas)}.`);
   const caixa = d.caixa_mes.at(-1);
   if (caixa && caixa.saidas > caixa.entradas) atencao.push(`Saiu mais do que entrou no caixa este mês (${moeda(caixa.entradas)} entrou, ${moeda(caixa.saidas)} saiu).`);

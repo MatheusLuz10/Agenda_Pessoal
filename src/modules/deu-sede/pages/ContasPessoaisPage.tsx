@@ -428,12 +428,12 @@ function Contas({ pin, aoNegado }: { pin: string; aoNegado: () => void }) {
           <>
             {vencidas.length > 0 && (
               <section>
-                <h3 className="mb-2 text-sm font-bold text-perigo uppercase">Vencidas</h3>
+                <h3 className="mb-2 text-sm font-bold text-perigo">Vencidas</h3>
                 <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-perigo/40 bg-superficie">{vencidas.map((l) => linha(l))}</ul>
               </section>
             )}
             <section>
-              <h3 className="mb-2 text-sm font-bold text-verde uppercase">Próximas (60 dias)</h3>
+              <h3 className="mb-2 text-sm font-bold text-verde">Próximas (60 dias)</h3>
               <ul className="divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-superficie">{dados.pendentes.filter((l) => l.vencimento >= hoje).map((l) => linha(l))}</ul>
             </section>
           </>
@@ -516,7 +516,7 @@ function Contas({ pin, aoNegado }: { pin: string; aoNegado: () => void }) {
 function Tile({ rotulo, valor, tom, extra }: { rotulo: string; valor: string; tom: "sucesso" | "perigo" | "atencao"; extra?: string }) {
   return (
     <div className="rounded-2xl border border-linha bg-superficie p-3">
-      <p className="text-xs text-texto-suave uppercase">{rotulo}</p>
+      <p className="text-xs text-texto-suave">{rotulo}</p>
       <p className={cn("text-xl font-black tabular-nums", tom === "sucesso" ? "text-sucesso" : tom === "perigo" ? "text-perigo" : "text-marrom")}>{valor}</p>
       {extra && <p className="text-xs text-texto-suave">{extra}</p>}
     </div>
