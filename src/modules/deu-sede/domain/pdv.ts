@@ -6,7 +6,7 @@ import { arredondar } from "@/modules/deu-sede/domain/formatos";
 
 export const FORMAS_PAGAMENTO: { valor: Exclude<FormaPagamento, "misto">; rotulo: string }[] = [
   { valor: "dinheiro", rotulo: "Dinheiro" },
-  { valor: "pix", rotulo: "PIX" },
+  { valor: "pix", rotulo: "Pix" },
   { valor: "debito", rotulo: "Débito" },
   { valor: "credito", rotulo: "Crédito" },
   { valor: "outro", rotulo: "Outro" },

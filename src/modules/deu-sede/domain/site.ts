@@ -249,3 +249,19 @@ export function escondidosSemEstoque(
 }
 
 const moedaBR = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** true quando o produto é cerveja (pela categoria ou pelo nome). */
+export function eCerveja(p: Pick<ProdutoSite, "nome" | "categoria">): boolean {
+  const t = `${p.categoria ?? ""} ${p.nome ?? ""}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return /\bcervej/.test(t);
+}
+
+/**
+ * Cervejas que passam no slide do site (pedido do dono em 24/12: "o slide
+ * fica passando as cervejas do site, com valor"). Só as que aparecem na
+ * lista do site (com estoque, fora das categorias escondidas) e que têm
+ * preço; na ordem em que vêm do banco.
+ */
+export function cervejasDoSlide(produtos: ProdutoSite[]): ProdutoSite[] {
+  return produtos.filter((p) => p.disponivel && !foraDoSite(p) && eCerveja(p) && (p.preco !== null || p.preco_embalagem !== null));
+}

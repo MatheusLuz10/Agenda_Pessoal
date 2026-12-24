@@ -211,7 +211,7 @@ function Saldo() {
       ) : (
         // lista enxuta (sem rolagem para o lado): tocar no produto mostra o resto
         <div className="overflow-hidden rounded-xl border border-linha bg-superficie">
-          <div className="flex items-center gap-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave uppercase">
+          <div className="flex items-center gap-3 border-b border-linha bg-fundo px-3 py-2 text-xs font-semibold tracking-wide text-texto-suave">
             <span className="flex-1">Produto</span>
             <span className="text-right">Saldo</span>
             <span className="w-5" />
@@ -491,7 +491,7 @@ function Entradas() {
 function Tile({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
   return (
     <div className={alerta ? "min-w-0 rounded-xl border border-amarelo bg-amarelo/15 px-3 py-3 sm:px-4" : "min-w-0 rounded-xl border border-linha bg-superficie px-3 py-3 sm:px-4"}>
-      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
+      <p className="text-xs font-medium tracking-wide text-texto-suave">{rotulo}</p>
       {/* valor grande quebra depois do "R$" em vez de passar da borda no celular pequeno */}
       <p className="mt-1 text-lg font-bold break-words text-verde tabular-nums sm:text-xl">{valor}</p>
     </div>

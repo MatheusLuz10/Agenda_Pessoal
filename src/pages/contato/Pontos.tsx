@@ -104,7 +104,7 @@ export function MeusPontos() {
           <Gift className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>
+          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>
             Cliente fiel
           </p>
           {fone && p.saldo !== undefined ? (

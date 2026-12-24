@@ -61,7 +61,7 @@ export const FILTROS_INICIAIS: FiltrosGestao = { status: "concluida", forma: "",
 
 export const FORMAS: { valor: FormaParte; rotulo: string }[] = [
   { valor: "dinheiro", rotulo: "Dinheiro" },
-  { valor: "pix", rotulo: "PIX" },
+  { valor: "pix", rotulo: "Pix" },
   { valor: "debito", rotulo: "Débito" },
   { valor: "credito", rotulo: "Crédito" },
   { valor: "outro", rotulo: "Outro" },

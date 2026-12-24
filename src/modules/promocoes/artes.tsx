@@ -102,7 +102,7 @@ export function ArteKitChurrasco({ className }: { className?: string }) {
       <path d="M70 70 Q66 60 80 58 H190 Q204 60 200 70 L212 290 H58 Z" fill={`url(#${id}-saco)`} />
       <path d="M80 58 H190 L196 76 H74 Z" fill="#4a4a50" />
       <rect x="84" y="120" width="104" height="70" rx="8" fill="#f0b43c" />
-      <text x="136" y="152" textAnchor="middle" fontSize="22" fontWeight="900" fill="#001f07">CARVÃO</text>
+      <text x="136" y="152" textAnchor="middle" fontSize="22" fontWeight="900" fill="#001f07">Carvão</text>
       <text x="136" y="178" textAnchor="middle" fontSize="18" fontWeight="800" fill="#001f07">5 kg</text>
       <g fill="#151517">
         <circle cx="100" cy="250" r="9" />
@@ -116,11 +116,11 @@ export function ArteKitChurrasco({ className }: { className?: string }) {
         <Lata id={id} x={354} y={214} cor="#e2a31a" faixa="#c8102e" escala={0.8} />
         <rect x="236" y="170" width="144" height="86" rx="10" fill="#ffffff" opacity="0.12" stroke="#ffffff" strokeOpacity="0.35" />
         <rect x="236" y="196" width="144" height="18" fill="#c8102e" opacity="0.85" />
-        <text x="308" y="210" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fff">PACK 12 LATAS</text>
+        <text x="308" y="210" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fff">Pack 12 latas</text>
       </g>
       {/* gelo */}
       <path d="M236 270 Q240 258 256 258 H372 Q388 258 390 270 L384 302 H242 Z" fill="#d9f1ff" opacity="0.8" />
-      <text x="313" y="290" textAnchor="middle" fontSize="15" fontWeight="900" fill="#1d6fb8">GELO</text>
+      <text x="313" y="290" textAnchor="middle" fontSize="15" fontWeight="900" fill="#1d6fb8">Gelo</text>
     </svg>
   );
 }

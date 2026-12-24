@@ -55,7 +55,7 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
   async function salvar() {
     const v = lerDecimal(valor);
     if (v === null || Number.isNaN(v) || v <= 0) return setErro("Informe o valor da saída.");
-    if (!forma) return setErro("Escolha se a retirada foi em dinheiro ou PIX.");
+    if (!forma) return setErro("Escolha se a retirada foi em dinheiro ou Pix.");
     if (motivo === "outro" && descricao.trim().length < 3) return setErro("Escreva o motivo da saída.");
     setErro(null);
     if (!(await confirmarComSenha(`Saída de ${moeda(v)} do caixa (${ROTULO_FORMA_SAIDA[forma]})`))) return;
@@ -177,7 +177,7 @@ export function SaidaCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
           {totalHoje > 0 && (
             <p className="-mt-1 flex justify-between text-xs text-texto-suave">
               <span>Dinheiro {moeda(totalForma("dinheiro"))}</span>
-              <span>PIX {moeda(totalForma("pix"))}</span>
+              <span>Pix {moeda(totalForma("pix"))}</span>
             </p>
           )}
           {saidas.length === 0 ? (

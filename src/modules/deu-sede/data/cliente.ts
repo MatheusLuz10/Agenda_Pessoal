@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { bancoLocal } from "@/modules/deu-sede/data/bancoLocal";
+import { apagarCopias, guardarCopia, precisaCopiar } from "@/modules/deu-sede/data/copiaSeguranca";
+import type { ResumoCopia } from "@/modules/deu-sede/domain/copiaSeguranca";
 import {
   aplicarPendencias,
   ehErroDeRede,
@@ -171,7 +173,12 @@ export type FuncaoRPC =
   | "cpe_marcar_pago"
   | "cpe_excluir_lancamento"
   | "cpe_salvar_categoria"
-  | "cpe_excluir_categoria";
+  | "cpe_excluir_categoria"
+  | "copia_seguranca"
+  | "rotinas_dados"
+  | "rotina_marcar"
+  | "rotina_item_salvar"
+  | "rotina_item_tirar";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -232,6 +239,11 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   fidelidade_trocar: "0102_cliente_fiel_pontos.sql",
   fidelidade_venda_balcao: "0102_cliente_fiel_pontos.sql",
   saude_financeira: "0093_saude_financeira.sql",
+  copia_seguranca: "0109_copia_seguranca.sql",
+  rotinas_dados: "0111_rotinas.sql",
+  rotina_marcar: "0111_rotinas.sql",
+  rotina_item_salvar: "0111_rotinas.sql",
+  rotina_item_tirar: "0111_rotinas.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
   motoboy_novo_codigo: "0096_motoboy_codigo_senha_foto.sql",
@@ -302,7 +314,8 @@ function mensagemDeErro(e: unknown, fn?: FuncaoRPC): string {
     return "O banco do DEU SEDE! ainda não foi instalado no Supabase: rode os arquivos de supabase/deu-sede no SQL Editor.";
   }
   if (/Failed to fetch|NetworkError/i.test(msg)) return "Sem conexão com o servidor. Verifique a internet e tente de novo.";
-  return msg;
+  // o banco (0098) escreve este aviso em maiúsculas; na tela segue o padrão do app
+  return msg.replace("ALERTA DE EMERGÊNCIA", "Alerta de emergência").replace(/\bNÃO\b/g, "não").replace(/([.!?] )não\b/g, "$1Não");
 }
 
 export async function chamar<T>(fn: FuncaoRPC, payload: object = {}): Promise<T> {
@@ -339,6 +352,7 @@ export async function limparDadosDoAparelho() {
     /* sem armazenamento */
   }
   await armazenamento.limparLeituras().catch(() => undefined);
+  await apagarCopias().catch(() => undefined);
 }
 const usuarioId = () => usuarioAtual ?? sessaoGuardada()?.user.id ?? null;
 const chaveLeitura = (fn: string, payload: object) => `${usuarioId() ?? "-"}|${fn}|${JSON.stringify(payload)}`;
@@ -410,6 +424,12 @@ function lerOperadoresOffline(): Record<string, unknown> {
 
 // Gravações nunca usam resposta guardada (as da fila passam por executar).
 const ESCRITAS = new Set<string>([
+  // cópia de segurança (0109): só com internet; tem o seu próprio lugar no aparelho
+  "copia_seguranca",
+  // rotinas (0111): marca só com internet
+  "rotina_marcar",
+  "rotina_item_salvar",
+  "rotina_item_tirar",
   // site para os clientes (0086): grava só com internet
   "site_salvar",
   "site_produto_salvar",
@@ -589,7 +609,31 @@ export function prepararOffline() {
   preparado = true;
   void (async () => {
     for (const [fn, payload] of LEITURAS_INICIAIS) await chamar(fn as FuncaoRPC, payload).catch(() => undefined);
+    await copiarSePrecisar();
   })();
+}
+
+/** De quem são as cópias deste aparelho. */
+export const usuarioDaCopia = () => usuarioId() ?? "local";
+
+let copiando: Promise<ResumoCopia> | null = null;
+/** Baixa todas as tabelas e guarda no aparelho (0109). */
+export function fazerCopiaSeguranca(): Promise<ResumoCopia> {
+  return (copiando ??= (async () => {
+    const usuario = usuarioDaCopia();
+    return guardarCopia(usuario, await chamar("copia_seguranca"));
+  })().finally(() => {
+    copiando = null;
+  }));
+}
+
+/** Automática: a cada 12 horas, com internet. Falha não atrapalha a tela (tenta de novo depois). */
+async function copiarSePrecisar() {
+  try {
+    if (navigator.onLine && usuarioId() && (await precisaCopiar(usuarioDaCopia()))) await fazerCopiaSeguranca();
+  } catch {
+    /* sem permissão, sem internet ou sem espaço: a cópia anterior continua */
+  }
 }
 
 if (supabase && typeof window !== "undefined") {
@@ -600,6 +644,8 @@ if (supabase && typeof window !== "undefined") {
   setInterval(() => {
     if (filaOffline!.ler().pendentes.length && navigator.onLine) void filaOffline!.sincronizar();
   }, 20000);
+  // o PDV fica aberto o dia todo: confere a cópia de segurança a cada hora
+  setInterval(() => void copiarSePrecisar(), 3600_000);
 }
 
 // ---------------------------------------------------------------------

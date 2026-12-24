@@ -19,7 +19,7 @@ import { avisarMotoboys } from "@/pages/entregador/avisos";
 // PDV; o pedido fica concluído quando a venda for concluída.
 
 const ETIQUETA: Record<StatusPedidoSite, { texto: string; tom: "amarelo" | "verde" | "marrom" | "perigo" | "neutro" }> = {
-  novo: { texto: "NOVO", tom: "perigo" },
+  novo: { texto: "Novo", tom: "perigo" },
   aceito: { texto: "Confirmado", tom: "amarelo" },
   saiu: { texto: "Saiu para entrega", tom: "marrom" },
   concluido: { texto: "Concluído", tom: "verde" },

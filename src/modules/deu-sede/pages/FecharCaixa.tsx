@@ -157,7 +157,7 @@ export function FecharCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
                   </p>
                   <p className="text-xs text-texto-suave">
                     Vendido {moeda(f.vendas_total)} ({f.vendas_qtd} vendas) ·
-                    dinheiro {moeda(f.vendas_dinheiro)} · PIX{" "}
+                    dinheiro {moeda(f.vendas_dinheiro)} · Pix{" "}
                     {moeda(f.vendas_pix)} · cartão{" "}
                     {moeda(Number(f.vendas_debito) + Number(f.vendas_credito))}
                   </p>
@@ -203,7 +203,7 @@ export function FecharCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
                 forte
               />
               <Linha rotulo="Dinheiro" valor={moeda(p.vendas_dinheiro)} />
-              <Linha rotulo="PIX" valor={moeda(p.vendas_pix)} />
+              <Linha rotulo="Pix" valor={moeda(p.vendas_pix)} />
               <Linha rotulo="Débito" valor={moeda(p.vendas_debito)} />
               <Linha rotulo="Crédito" valor={moeda(p.vendas_credito)} />
               {Number(p.vendas_outro) > 0 && (
@@ -217,14 +217,14 @@ export function FecharCaixaDialogo({ aoFechar }: { aoFechar: () => void }) {
               {Number(p.saidas_total) > 0 && (
                 <p className="mt-1 text-xs text-texto-suave">
                   Saídas de caixa no dia: {moeda(p.saidas_total)} (dinheiro{" "}
-                  {moeda(p.saidas_dinheiro)} · PIX {moeda(p.saidas_pix)}). Elas
+                  {moeda(p.saidas_dinheiro)} · Pix {moeda(p.saidas_pix)}). Elas
                   saem do saldo total do caixa e não entram nesta conta.
                 </p>
               )}
               {Number(p.entradas_total) > 0 && (
                 <p className="mt-1 text-xs text-texto-suave">
                   Entradas extras no dia: {moeda(Number(p.entradas_total))} (dinheiro{" "}
-                  {moeda(Number(p.entradas_dinheiro))} · PIX {moeda(Number(p.entradas_pix))}). Elas
+                  {moeda(Number(p.entradas_dinheiro))} · Pix {moeda(Number(p.entradas_pix))}). Elas
                   entram no saldo total do caixa e não entram nesta conta.
                 </p>
               )}

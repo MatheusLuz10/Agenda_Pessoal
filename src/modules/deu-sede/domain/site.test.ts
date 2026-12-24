@@ -3,6 +3,8 @@ import {
   agruparCombosSite,
   agruparProdutosSite,
   bateBusca,
+  cervejasDoSlide,
+  eCerveja,
   combosDaBusca,
   economiaPromocao,
   escondidosSemEstoque,
@@ -139,5 +141,26 @@ describe("rotuloCategoria", () => {
     const itens = [{ nome: "Eternity 900ml", quantidade: 1 }, { nome: "Monster 473ml", quantidade: "2" as unknown as number }];
     expect(itensComQuantidade(itens)).toEqual([{ qtd: "1", nome: "Eternity 900ml" }, { qtd: "2", nome: "Monster 473ml" }]);
     expect(textoItensCombo(itens)).toBe("1 Eternity 900ml + 2 Monster 473ml");
+  });
+});
+
+describe("cervejasDoSlide (slide do site, 24/12)", () => {
+  const base = { preco_embalagem: null, tipo_embalagem: "caixa", unidades_por_embalagem: 12, disponivel: true };
+  const ps = [
+    { ...base, id: "1", nome: "Cerveja Skol Lata 269ml", categoria: "Cervejas", preco: 4 },
+    { ...base, id: "2", nome: "Skol Beats GT Lata 269ml", categoria: "Cervejas", preco: 7 },
+    { ...base, id: "3", nome: "Cerveja Império Pilsen 600ml", categoria: "Cerveja Garrafão 600ml", preco: 12 },
+    { ...base, id: "4", nome: "Coca-Cola 2L", categoria: "Refrigerantes", preco: 12 },
+    { ...base, id: "5", nome: "Cerveja Heineken 250ml", categoria: "Cervejas", preco: 8, disponivel: false },
+    { ...base, id: "6", nome: "Cerveja Spaten", categoria: "Cervejas", preco: null },
+    { ...base, id: "7", nome: "Cerveja Original", categoria: "Cervejas", preco: null, preco_embalagem: 58 },
+  ] as ProdutoSite[];
+  it("só cervejas com estoque e com preço, na ordem do banco", () => {
+    expect(cervejasDoSlide(ps).map((p) => p.id)).toEqual(["1", "2", "3", "7"]);
+  });
+  it("reconhece cerveja pela categoria ou pelo nome", () => {
+    expect(eCerveja({ nome: "Skol Beats", categoria: "Cervejas" })).toBe(true);
+    expect(eCerveja({ nome: "Cerveja Brahma 600ml", categoria: "Outros" })).toBe(true);
+    expect(eCerveja({ nome: "Coca-Cola", categoria: "Refrigerantes" })).toBe(false);
   });
 });

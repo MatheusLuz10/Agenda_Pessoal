@@ -93,7 +93,7 @@ export function ChurrasquinhoDialogo({ aoFechar, aoAdicionar }: { aoFechar: () =
               </button>
             </div>
           </section>
-          <p className="text-xs text-texto-suave">Churrasquinho não tem estoque: a venda conta na aba BRASEIRO (Vendas Braseiro).</p>
+          <p className="text-xs text-texto-suave">Churrasquinho não tem estoque: a venda conta na aba Braseiro (Vendas Braseiro).</p>
         </div>
       )}
     </Dialogo>

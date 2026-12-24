@@ -55,6 +55,16 @@ export function situacaoVencimento(vencimento: string, hoje = hojeISO()): { text
   return { texto: `Vence ${dia}/${m}/${y}`, tom: "normal" };
 }
 
+/** Parcelas em aberto vencidas ou vencendo hoje, a mais antiga primeiro (alerta no topo do app). */
+export function parcelasNoVencimento(
+  contas: { descricao: string; parcelas?: { id: string; vencimento: string; valor: number; status: string }[] }[],
+  hoje = hojeISO(),
+): { id: string; descricao: string; vencimento: string; valor: number }[] {
+  return contas
+    .flatMap((c) => (c.parcelas ?? []).filter((p) => p.status === "aberta" && p.vencimento.slice(0, 10) <= hoje).map((p) => ({ id: p.id, descricao: c.descricao, vencimento: p.vencimento, valor: Number(p.valor) })))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+}
+
 // Troco inicial: o dinheiro que já havia quando o caixa começou. Entra uma
 // vez só, como entrada avulsa "Troco inicial" no 1º dia do caixa. Um
 // "saldo inicial" lançado antes em "Movimentar caixa" vale como o mesmo.

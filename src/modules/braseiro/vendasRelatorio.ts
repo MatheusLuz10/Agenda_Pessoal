@@ -293,7 +293,7 @@ export function colunasPorHora(porHora: RelatorioBr["por_hora"]) {
 
 // ---------- PDF / Excel
 
-const BASE = { empresa: "BRASEIRO", subtitulo: "Espetinhos na brasa", filtros: [] as string[] };
+const BASE = { empresa: "Braseiro", subtitulo: "Espetinhos na brasa", filtros: [] as string[] };
 
 export function exportarListaVendas(vendas: VendaBr[], periodo: { de: string; ate: string }, filtros: string[] = []): Relatorio {
   const r = resumirVendas(vendas);

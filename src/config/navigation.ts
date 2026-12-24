@@ -10,5 +10,5 @@ export const NAV_ITEMS: ItemMenu[] = [
   { key: "deu-sede", to: "/deu-sede", label: "ADM - DEU SEDE!", shortLabel: "ADM", icon: ShoppingCart, noCelular: true },
   { key: "pdv", to: "/pdv", label: "PDV", shortLabel: "PDV", icon: ScanBarcode, noCelular: true },
   // Espetinhos: aba própria, preto e vermelho (ver modules/braseiro).
-  { key: "braseiro", to: "/braseiro", label: "BRASEIRO", shortLabel: "Braseiro", icon: Flame, noCelular: true },
+  { key: "braseiro", to: "/braseiro", label: "Braseiro", shortLabel: "Braseiro", icon: Flame, noCelular: true },
 ];

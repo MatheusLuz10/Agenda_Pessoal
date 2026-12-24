@@ -4,7 +4,7 @@
 
 export type FormaSaida = "dinheiro" | "pix";
 
-export const ROTULO_FORMA_SAIDA: Record<FormaSaida, string> = { dinheiro: "Dinheiro", pix: "PIX" };
+export const ROTULO_FORMA_SAIDA: Record<FormaSaida, string> = { dinheiro: "Dinheiro", pix: "Pix" };
 
 /** Descrição que vai para o banco, com a forma na frente. */
 export function descricaoComForma(forma: FormaSaida, descricao: string): string {

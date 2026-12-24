@@ -156,9 +156,9 @@ export function RelatoriosPage() {
           ["Descontos", moeda(resumo.descontos)],
           ["Canceladas", String(resumo.canceladas)],
           ["Entrou em dinheiro", moeda(Number(resumo.por_forma?.dinheiro ?? 0))],
-          ["Entrou em PIX", moeda(Number(resumo.por_forma?.pix ?? 0))],
+          ["Entrou em Pix", moeda(Number(resumo.por_forma?.pix ?? 0))],
           ["Saídas de caixa em dinheiro (saem do saldo total)", moeda(rs.dinheiro)],
-          ["Saídas de caixa em PIX (saem do saldo total)", moeda(rs.pix)],
+          ["Saídas de caixa em Pix (saem do saldo total)", moeda(rs.pix)],
           ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
         ],
         tabelas: [{
@@ -384,7 +384,7 @@ export function RelatoriosPage() {
 function Tile({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="rounded-xl border border-linha bg-superficie px-4 py-3">
-      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
+      <p className="text-xs font-medium tracking-wide text-texto-suave">{rotulo}</p>
       <p className="mt-1 text-xl font-bold text-verde tabular-nums">{valor}</p>
     </div>
   );
@@ -405,9 +405,9 @@ function VerVendas({ vendas, resumo, retiradas }: { vendas: VendaResumo[]; resum
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Tile rotulo="Saídas em dinheiro" valor={moeda(retiradas.dinheiro)} />
-        <Tile rotulo="Saídas em PIX" valor={moeda(retiradas.pix)} />
+        <Tile rotulo="Saídas em Pix" valor={moeda(retiradas.pix)} />
         <Tile rotulo="Entrou em dinheiro" valor={moeda(din)} />
-        <Tile rotulo="Entrou em PIX" valor={moeda(pix)} />
+        <Tile rotulo="Entrou em Pix" valor={moeda(pix)} />
         <Tile rotulo="Saídas de caixa (do saldo total)" valor={moeda(retiradas.total)} />
       </div>
       <Secao titulo="Vendas do PDV no período" semPadding>

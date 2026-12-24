@@ -378,7 +378,7 @@ export function FornecedorDetalhePage() {
 function Indicador({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="rounded-xl border border-linha bg-superficie px-4 py-3">
-      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
+      <p className="text-xs font-medium tracking-wide text-texto-suave">{rotulo}</p>
       <p className="mt-1 text-lg font-bold text-verde tabular-nums">{valor}</p>
     </div>
   );

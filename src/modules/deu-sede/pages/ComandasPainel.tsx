@@ -55,7 +55,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   const [nomeNovo, setNomeNovo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [mesas, setMesas] = useState(false);
-  // FIADO (0104): a comanda que virou fiado sai da mesa e fica nesta aba
+  // Fiado (0104): a comanda que virou fiado sai da mesa e fica nesta aba
   const [aba, setAba] = useState<"comandas" | "fiado">("comandas");
   const comandas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
   const fiados = useMemo(() => listaFiados(lista.dados?.comandas ?? []), [lista.dados]);
@@ -115,12 +115,12 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
       {erro && <Aviso tom="erro">{erro}</Aviso>}
-      {/* Comandas (mesas e com nome) | FIADO */}
+      {/* Comandas (mesas e com nome) | Fiado */}
       <div role="tablist" aria-label="Comandas ou fiado" className="grid grid-cols-2 gap-2 sm:max-w-md">
         {(
           [
             ["comandas", `Comandas (${comandas.length})`],
-            ["fiado", `FIADO (${fiados.length})${fiados.length ? ` · ${moeda(totalFiado)}` : ""}`],
+            ["fiado", `Fiado (${fiados.length})${fiados.length ? ` · ${moeda(totalFiado)}` : ""}`],
           ] as const
         ).map(([a, rotulo]) => (
           <button
@@ -261,7 +261,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   );
 }
 
-// FIADO (0104): quem levou e paga depois, com o total que falta de cada um.
+// Fiado (0104): quem levou e paga depois, com o total que falta de cada um.
 function ListaFiado({ fiados, total, calcular, aoAbrir }: { fiados: Comanda[]; total: number; calcular: Calcular; aoAbrir: (id: string) => void }) {
   if (fiados.length === 0)
     return <p className="text-sm text-texto-suave">Nenhum fiado. Para passar uma comanda para o fiado, abra a comanda e toque em “Passar para fiado”.</p>;
@@ -366,7 +366,7 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
 
 function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { comanda: Comanda; aoVoltar: () => void; aoReceber: (parte?: Parte) => void; aoVirarFiado: () => void }) {
   const promo = usePromocoes();
-  // FIADO (0104): não lança nem tira item; recebe tudo no PDV ou um valor por conta
+  // Fiado (0104): não lança nem tira item; recebe tudo no PDV ou um valor por conta
   const fiado = c.status === "fiado";
   const [virandoFiado, setVirandoFiado] = useState(false);
   const produtos = { dados: promo.produtos };
@@ -444,7 +444,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
         <Button variant="fantasma" onClick={aoVoltar}>
           <ArrowLeft className="size-4" /> {fiado ? "Fiado" : "Mesas"}
         </Button>
-        {fiado && <span className="rounded-lg bg-marrom px-2 py-1 text-sm font-black text-creme">FIADO</span>}
+        {fiado && <span className="rounded-lg bg-marrom px-2 py-1 text-sm font-black text-creme">Fiado</span>}
         <NomeComanda comanda={c} />
         <span className="text-sm text-texto-suave">
           Comanda nº {c.numero} · aberta {dataHoraBR(c.aberta_em)}
@@ -579,7 +579,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
             <Receipt className="size-5" /> Fechar e receber · {moeda(contas.falta)}
           </Button>
           <p className="text-xs text-texto-suave">
-            Leva os itens para o PDV: recebe como numa venda normal (dinheiro, PIX, cartão, dividir). A comanda fecha quando a venda for concluída.
+            Leva os itens para o PDV: recebe como numa venda normal (dinheiro, Pix, cartão, dividir). A comanda fecha quando a venda for concluída.
             {contas.pago > 0 ? ` O que já foi pago por valor (${moeda(contas.pago)}) vai junto e não é cobrado de novo.` : ""}
           </p>
           {/* mesa que divide: cada um paga o seu e vai embora */}
@@ -587,7 +587,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
             <HandCoins className="size-5" /> Receber parte
           </Button>
           <p className="text-xs text-texto-suave">Escolha os produtos que vão ser pagos agora ou digite um valor. O resto continua na mesa.</p>
-          {/* FIADO (0104): o cliente leva e paga depois; a mesa fica livre */}
+          {/* Fiado (0104): o cliente leva e paga depois; a mesa fica livre */}
           <Button size="lg" variant="contorno" disabled={c.itens.length === 0 || contas.falta <= 0} onClick={() => setVirandoFiado(true)}>
             <Wallet className="size-5" /> Passar para fiado
           </Button>
@@ -898,7 +898,7 @@ function restoDaComanda(c: Comanda, parte: Parte, calcular: Calcular): number {
   return calcular({ ...c, itens, total, pago: 0, pagamentos: [] }).total;
 }
 
-// FIADO (0104): nome de quem vai pagar (obrigatório) e uma observação. Pede a senha de um administrador.
+// Fiado (0104): nome de quem vai pagar (obrigatório) e uma observação. Pede a senha de um administrador.
 function VirarFiado({ comanda: c, falta, quem, aoFechar, aoVirar }: { comanda: Comanda; falta: number; quem?: string; aoFechar: () => void; aoVirar: () => void }) {
   const [nome, setNome] = useState(c.nome ?? "");
   const [obs, setObs] = useState("");
@@ -935,7 +935,7 @@ function VirarFiado({ comanda: c, falta, quem, aoFechar, aoVirar }: { comanda: C
     >
       <div className="grid gap-3">
         <p className="text-sm text-verde">
-          Vai ficar devendo <strong>{moeda(falta)}</strong>. A comanda sai da mesa e vai para a aba FIADO. Estoque e caixa só mudam quando o fiado for recebido no PDV.
+          Vai ficar devendo <strong>{moeda(falta)}</strong>. A comanda sai da mesa e vai para a aba Fiado. Estoque e caixa só mudam quando o fiado for recebido no PDV.
         </p>
         <Campo rotulo="Nome de quem vai pagar">
           {(id) => <Input id={id} autoFocus maxLength={60} placeholder="Ex.: João da oficina" value={nome} onChange={(e) => setNome(e.target.value)} />}

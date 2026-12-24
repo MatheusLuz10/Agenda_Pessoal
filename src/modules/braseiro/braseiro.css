@@ -124,14 +124,14 @@
 .brs-folha-topo { display: flex; align-items: center; justify-content: center; gap: 6mm; text-align: center; }
 .brs-folha-chama { width: 11mm; height: 13mm; }
 .brs-folha-marca { margin: 0; font-size: 34pt; font-weight: 900; letter-spacing: 0.22em; color: var(--f-vermelho); line-height: 1; }
-.brs-folha-slogan { margin: 1.5mm 0 0; font-size: 9pt; letter-spacing: 0.3em; text-transform: uppercase; color: var(--f-suave); }
+.brs-folha-slogan { margin: 1.5mm 0 0; font-size: 9pt; letter-spacing: 0.3em; color: var(--f-suave); }
 .brs-folha-info { margin: 0; text-align: center; font-size: 8.5pt; color: var(--f-texto); border-top: 0.3mm solid var(--f-linha); border-bottom: 0.3mm solid var(--f-linha); padding: 1.6mm 0; }
 .brs-folha-titulo {
-  margin: 0 0 1.6mm; font-size: 12pt; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: var(--f-chama);
+  margin: 0 0 1.6mm; font-size: 12pt; font-weight: 900; letter-spacing: 0.2em; color: var(--f-chama);
   border-bottom: 0.5mm solid var(--f-vermelho); padding-bottom: 0.8mm;
 }
 .brs-folha-tabela { width: 100%; border-collapse: collapse; }
-.brs-folha-tabela th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--f-suave); text-align: right; padding: 0 0 1mm; font-weight: 700; }
+.brs-folha-tabela th { font-size: 7.5pt; letter-spacing: 0.08em; color: var(--f-suave); text-align: right; padding: 0 0 1mm; font-weight: 700; }
 .brs-folha-tabela td { padding: 1.1mm 0; border-bottom: 0.2mm dashed var(--f-linha); text-align: right; font-weight: 800; color: var(--f-chama); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .brs-folha-tabela td.brs-folha-nome { text-align: left; white-space: normal; padding-right: 3mm; }
 .brs-folha-nome { font-weight: 700; color: #fff; }
@@ -144,7 +144,7 @@
 .brs-folha-lista b, .brs-folha-bebida b { color: var(--f-chama); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .brs-folha-bebidas { column-count: 3; column-gap: 6mm; }
 .brs-folha-grupo { break-inside: avoid; margin-bottom: 1.6mm; }
-.brs-folha-grupo-nome { margin: 0 0 0.6mm; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--f-suave); }
+.brs-folha-grupo-nome { margin: 0 0 0.6mm; font-weight: 800; letter-spacing: 0.12em; color: var(--f-suave); }
 .brs-folha-bebida { margin: 0; display: flex; justify-content: space-between; gap: 2mm; padding: 0.35mm 0; }
 .brs-folha-esgotado { opacity: 0.45; text-decoration: line-through; }
 .brs-folha-rodape {

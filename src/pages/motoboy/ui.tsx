@@ -206,7 +206,7 @@ export function CaixaCodigo({ codigo }: { codigo: string }) {
   }
   return (
     <div className="flex w-full flex-col items-center gap-3 rounded-2xl p-4 ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: C.ouro }}>
-      <span className="text-[13px] font-bold tracking-wider uppercase" style={{ color: C.suave }}>
+      <span className="text-[13px] font-bold tracking-wider" style={{ color: C.suave }}>
         Seu código
       </span>
       <span id="codigo-motoboy" className="font-mono text-3xl font-black tracking-[0.2em] select-all">

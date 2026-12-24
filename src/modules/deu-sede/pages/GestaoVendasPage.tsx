@@ -121,7 +121,7 @@ function GestaoVendas() {
         ...FORMAS.filter((x) => r.porForma[x.valor] > 0 || x.valor !== "outro").map((x) => [`Entrou em ${x.rotulo}`, moeda(r.porForma[x.valor])] as [string, string]),
         ["Cartão (débito + crédito)", moeda(r.cartao)],
         ["Saídas de caixa em dinheiro (saem do saldo total)", moeda(rs.dinheiro)],
-        ["Saídas de caixa em PIX (saem do saldo total)", moeda(rs.pix)],
+        ["Saídas de caixa em Pix (saem do saldo total)", moeda(rs.pix)],
         ...(rs.semForma > 0 ? [["Retiradas sem forma (antigas)", moeda(rs.semForma)] as [string, string]] : []),
         ["Saldo total em caixa (agora)", saldoTotal === null ? "—" : moeda(saldoTotal)],
         ["Fretes de entrega (fora do caixa)", `${moeda(r.fretes)} (${r.qtdEntregas} entregas)`],
@@ -195,7 +195,7 @@ function GestaoVendas() {
     <>
       <PageHeader
         title="Gestão de vendas"
-        description="Vendas do PDV: quanto vendeu, quanto ganhou e quanto entrou em dinheiro, PIX e cartão. Filtre e gere o relatório."
+        description="Vendas do PDV: quanto vendeu, quanto ganhou e quanto entrou em dinheiro, Pix e cartão. Filtre e gere o relatório."
         actions={
           // w-full: com vários botões o grupo quebra de linha em vez de passar da tela (o cabeçalho não deixa o grupo encolher)
           <div className="flex w-full flex-wrap gap-2">
@@ -283,7 +283,7 @@ function GestaoVendas() {
               <p className="mb-3 text-xs text-texto-suave">Quanto das vendas foi pago em cada forma. A barra e o % mostram a parte de cada forma no total vendido.</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <Forma icone={<Banknote className="size-4" />} rotulo="Dinheiro" valor={r.porForma.dinheiro} total={r.faturamento} explica="Pago em dinheiro (entra na gaveta)." />
-                <Forma icone={<QrCode className="size-4" />} rotulo="PIX" valor={r.porForma.pix} total={r.faturamento} explica="Pago por PIX (cai na conta)." />
+                <Forma icone={<QrCode className="size-4" />} rotulo="Pix" valor={r.porForma.pix} total={r.faturamento} explica="Pago por Pix (cai na conta)." />
                 <Forma icone={<CreditCard className="size-4" />} rotulo="Débito" valor={r.porForma.debito} total={r.faturamento} explica="Pago no cartão de débito (valor cobrado do cliente)." />
                 <Forma icone={<CreditCard className="size-4" />} rotulo="Crédito" valor={r.porForma.credito} total={r.faturamento} explica="Pago no cartão de crédito (valor cobrado do cliente)." />
                 <Forma icone={<CreditCard className="size-4" />} rotulo="Cartão (déb. + créd.)" valor={r.cartao} total={r.faturamento} explica="Débito e crédito somados." />
@@ -308,12 +308,12 @@ function GestaoVendas() {
                     <p className="text-xs text-texto-suave">Saídas de caixa no período</p>
                     <p className="text-xl font-bold text-perigo tabular-nums">{moeda(rs.total)}</p>
                     <p className="text-xs text-texto-suave tabular-nums">
-                      dinheiro {moeda(rs.dinheiro)} · PIX {moeda(rs.pix)}
+                      dinheiro {moeda(rs.dinheiro)} · Pix {moeda(rs.pix)}
                     </p>
                     <p className="mt-1 text-xs leading-snug text-texto-suave/90">Saem do saldo total em caixa, não das vendas do dia: os valores de venda acima não mudam. Cada saída fica com data, hora e quem lançou.</p>
                   </div>
                 </div>
-                {rs.semForma > 0 && <p className="text-xs text-texto-suave">{moeda(rs.semForma)} em retiradas antigas, sem dinheiro/PIX informado: entram só no total.</p>}
+                {rs.semForma > 0 && <p className="text-xs text-texto-suave">{moeda(rs.semForma)} em retiradas antigas, sem dinheiro/Pix informado: entram só no total.</p>}
                 {saidasQ.erro && <p className="text-xs text-perigo">Não deu para ler as retiradas: {saidasQ.erro}</p>}
               </div>
               <p className="mt-3 text-xs text-texto-suave">
@@ -519,7 +519,7 @@ function GestaoVendas() {
 function Bloco({ rotulo, valor, detalhe, destaque, tom, explica }: { rotulo: string; valor: string; detalhe?: string; destaque?: boolean; tom?: "sucesso" | "perigo"; explica?: string }) {
   return (
     <Card className={cn("p-4", destaque && "border-amarelo bg-amarelo/10")}>
-      <p className="text-xs font-medium tracking-wide text-texto-suave uppercase">{rotulo}</p>
+      <p className="text-xs font-medium tracking-wide text-texto-suave">{rotulo}</p>
       <p className={cn("mt-1 text-xl font-bold text-verde tabular-nums sm:text-2xl", tom === "sucesso" && "text-sucesso", tom === "perigo" && "text-perigo")}>{valor}</p>
       {detalhe && <p className="mt-0.5 text-xs text-texto-suave">{detalhe}</p>}
       {explica && <p className="mt-2 border-t border-linha pt-2 text-xs leading-snug text-texto-suave/90">{explica}</p>}
@@ -672,17 +672,17 @@ function RetiradasDialogo({ saidas, periodo, aoFechar }: { saidas: SaidaCaixaLin
           valor={aba}
           aoMudar={setAba}
           opcoes={[
-            { valor: "pix", rotulo: "Retirada PIX" },
+            { valor: "pix", rotulo: "Retirada Pix" },
             { valor: "dinheiro", rotulo: "Retirada dinheiro" },
             { valor: "ambos", rotulo: "Ambos" },
           ]}
         />
         <p className="flex justify-between text-sm font-semibold text-verde">
-          <span>Total {aba === "ambos" ? "das retiradas" : aba === "pix" ? "em PIX" : "em dinheiro"}</span>
+          <span>Total {aba === "ambos" ? "das retiradas" : aba === "pix" ? "em Pix" : "em dinheiro"}</span>
           <span className="tabular-nums">{moeda(total)}</span>
         </p>
         {lista.length === 0 ? (
-          <p className="text-sm text-texto-suave">Nenhuma retirada {aba === "ambos" ? "" : aba === "pix" ? "em PIX " : "em dinheiro "}no período.</p>
+          <p className="text-sm text-texto-suave">Nenhuma retirada {aba === "ambos" ? "" : aba === "pix" ? "em Pix " : "em dinheiro "}no período.</p>
         ) : (
           <ul className="grid gap-1.5">
             {lista.map((x) => {
