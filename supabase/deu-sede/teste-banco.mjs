@@ -3286,6 +3286,34 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
+// 0107: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO
+{
+  console.log("\n107) MESAS: ORDEM GUARDADA (0107)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0107_mesas_arrastar.sql", dir), "utf8")); pass("0107 roda (de novo) sem erro"); } catch (e) { bad("0107", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const antes = await rpc("comandas_listar", {});
+  antes.ordem_mesas === null ? pass("sem ordem guardada: lista traz ordem_mesas = null") : bad("ordem inicial", JSON.stringify(antes.ordem_mesas));
+  const comandasAntes = JSON.stringify(antes.comandas);
+  await rpcOk("guarda a ordem 3, 1, 2", "comanda_mesas_ordem_salvar", { ordem: [3, 1, 2] });
+  JSON.stringify((await rpc("comandas_listar", {})).ordem_mesas) === "[3,1,2]" ? pass("lista traz a ordem guardada") : bad("ordem guardada");
+  JSON.stringify((await rpc("comandas_listar", {})).comandas) === comandasAntes ? pass("organizar não mexe nas comandas") : bad("comandas mudaram");
+  await rpcErr("mesa repetida", "comanda_mesas_ordem_salvar", { ordem: [1, 1] }, /duas vezes/);
+  await rpcErr("mesa 0", "comanda_mesas_ordem_salvar", { ordem: [0, 1] }, /inválida/);
+  await rpcErr("mesa 201", "comanda_mesas_ordem_salvar", { ordem: [201] }, /inválida/);
+  await rpcErr("texto no lugar da mesa", "comanda_mesas_ordem_salvar", { ordem: ["abc"] }, /inválida/);
+  await rpcErr("ordem que não é lista", "comanda_mesas_ordem_salvar", { ordem: 3 }, /inválida/);
+  await as(LEITOR);
+  await rpcErr("leitor não organiza as mesas", "comanda_mesas_ordem_salvar", { ordem: [2, 1] }, /permissão/);
+  await as(ADMIN);
+  await rpcOk("volta para 1, 2, 3", "comanda_mesas_ordem_salvar", { ordem: null });
+  (await rpc("comandas_listar", {})).ordem_mesas === null ? pass("ordem de sempre de novo (null)") : bad("voltar ordem");
+  await asSuper();
+  const tz = await one("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede' and p.proname in ('comanda_mesas_ordem_salvar', 'comandas_listar') and exists (select 1 from unnest(p.proconfig) c where c ilike 'timezone=%')");
+  tz.n === 2 ? pass("funções no horário de Brasília") : bad("timezone 0107", JSON.stringify(tz));
+}
+
 // 0109: CÓPIA DE SEGURANÇA
 {
   console.log("\n109) CÓPIA DE SEGURANÇA (0109)");
