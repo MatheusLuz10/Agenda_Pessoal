@@ -7,6 +7,7 @@ import { useSessaoDeuSede } from "@/modules/deu-sede/sessao";
 import { useConsulta, useRecarregarAoVoltar } from "@/modules/deu-sede/data/cliente";
 import { AreaProtegida, PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
+import { AlertaContas } from "@/modules/deu-sede/components/AlertaContas";
 import { AlertaSemLucro } from "@/modules/deu-sede/components/AlertaSemLucro";
 import { INICIO_PEDIDOS, useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { textoAviso, useAvisos } from "@/modules/deu-sede/data/avisos";
@@ -46,6 +47,7 @@ function ConteudoProtegido() {
   }
   return (
     <AreaProtegida area="deu-sede">
+      <AlertaContas />
       <AlertaSemLucro />
       <Outlet />
     </AreaProtegida>
