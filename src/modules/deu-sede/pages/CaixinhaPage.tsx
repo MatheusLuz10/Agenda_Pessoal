@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, PiggyBank, Undo2 } from "lucide-react";
+import { Check, PiggyBank, SlidersHorizontal, Undo2 } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -248,15 +248,23 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
         />
       )}
 
-      {plano && <Subida key={JSON.stringify(plano.plano)} d={plano} ocupado={ocupado} gravar={gravar} />}
       {usando && plano && <UsarDialogo caixinha={usando} guardado={plano.guardado[usando.id] ?? 0} ocupado={ocupado} aoFechar={() => setUsando(null)} gravar={gravar} quem={quem} />}
 
-      <Percentuais
-        key={d.caixinhas.map((c) => `${c.id}:${c.percentual}`).join("|")}
-        caixinhas={d.caixinhas}
-        ocupado={ocupado}
-        salvar={(v) => gravar(() => executar("caixinha_percentuais_salvar", { percentuais: v }), "Percentuais salvos. Valem de hoje em diante.")}
-      />
+      {/* mexe pouco: fica fechado para a tela do dia a dia ser só retirar */}
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-linha bg-superficie px-4 text-sm font-medium text-verde">
+          <SlidersHorizontal className="size-4" /> Ajustar percentuais
+        </summary>
+        <div className="mt-4 grid gap-4">
+          <Percentuais
+            key={d.caixinhas.map((c) => `${c.id}:${c.percentual}`).join("|")}
+            caixinhas={d.caixinhas}
+            ocupado={ocupado}
+            salvar={(v) => gravar(() => executar("caixinha_percentuais_salvar", { percentuais: v }), "Percentuais salvos. Valem de hoje em diante.")}
+          />
+          {plano && <Subida key={JSON.stringify(plano.plano)} d={plano} ocupado={ocupado} gravar={gravar} />}
+        </div>
+      </details>
     </div>
   );
 }
