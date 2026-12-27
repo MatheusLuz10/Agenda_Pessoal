@@ -3286,11 +3286,11 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
-// 0112: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
+// 0113: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
 {
-  console.log("\n104) AGENDAR PEDIDO COM PIX PAGO ANTES (0112)");
+  console.log("\n104) AGENDAR PEDIDO COM PIX PAGO ANTES (0113)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0112_site_agendar_pedido_pix.sql", dir), "utf8")); pass("0112 roda (de novo) sem erro"); } catch (e) { bad("0112", e.message); }
+  try { await db.exec(readFileSync(new URL("0113_site_agendar_pedido_pix.sql", dir), "utf8")); pass("0113 roda (de novo) sem erro"); } catch (e) { bad("0113", e.message); }
   await db.exec("set search_path = deusede, public");
   // a trava contra robô conta os pedidos da última hora: os dos testes de cima ficam para trás
   await db.exec("update deusede.site_pedidos set criado_em = criado_em - interval '2 hours' where criado_em > now() - interval '1 hour'");
@@ -3302,7 +3302,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   const amanha = new Date(Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 1)).toISOString().slice(0, 10);
   const longe = new Date(Date.UTC(belem.getUTCFullYear(), belem.getUTCMonth(), belem.getUTCDate() + 9)).toISOString().slice(0, 10);
   const quando = `${amanha}T19:30:00-03:00`;
-  const base = { nome: "Cliente Agenda", telefone: "93944440112", tipo: "retirada", forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 2 }], agendado_para: quando };
+  const base = { nome: "Cliente Agenda", telefone: "93944440113", tipo: "retirada", forma_pagamento: "dinheiro", itens: [{ produto_id: prod.id, quantidade: 2 }], agendado_para: quando };
 
   await as(ADMIN);
   await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, mostrar_produtos: true, categorias_ocultas: [] });
@@ -3375,7 +3375,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   const a3 = await agendar({ ...base, telefone: "93944440109", tipo: "entrega", endereco: "Rua C, 3", lat: -3.69, lng: -53.73 });
   await asSuper();
   await db.query("update deusede.site_pedidos set comprovante = 'x', status = 'aceito' where id = $1", [a3.id]);
-  const moto = await one("insert into deusede.motoboys (nome, telefone, status, origem) values ('Moto 0112', '93933330112', 'ativo', 'adm') returning acesso");
+  const moto = await one("insert into deusede.motoboys (nome, telefone, status, origem) values ('Moto 0113', '93933330113', 'ativo', 'adm') returning acesso");
   let pm = await pub("select public.deusede_motoboy_painel($1) r", [moto.acesso]);
   !pm?.disponiveis?.some((x) => x.id === a3.id) ? pass("agendado para amanhã: motoboy ainda não vê") : bad("motoboy viu cedo", JSON.stringify(pm));
   r = await pub("select public.deusede_motoboy_pegar($1, $2) r", [moto.acesso, a3.id]);
@@ -3453,6 +3453,67 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await as(LEITOR);
   await rpcErr("quem só consulta não muda a lista", "rotina_item_salvar", { periodo: "noite", texto: "abc" }, /permissão/);
   await asSuper();
+}
+
+// 0112: HORA DE ABERTURA DA VENDA NO RECIBO
+{
+  console.log("\n112) HORA DE ABERTURA DA VENDA NO RECIBO (0112)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0112_venda_aberta_em.sql", dir), "utf8")); pass("0112 roda de novo sem erro"); } catch (e) { bad("0112", e.message); }
+  const antes = await one("select count(*)::int n, sum(total)::float8 t, count(aberta_em)::int a, max(numero) m from deusede.vendas");
+  antes.a === 0 ? pass("vendas antigas ficam sem hora de abertura (nada alterado)") : bad("antigas", JSON.stringify(antes));
+  await as(ADMIN);
+  const pc = await rpcOk("produto 112 a R$ 10", "salvar_produto", { nome: "Cerveja 112", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 20", "registrar_movimento_estoque", { produto_id: pc.id, tipo: "entrada", quantidade: 20, custo: 5 });
+  const item = (n) => ({ produto_id: pc.id, quantidade: n, preco_unitario: 10 });
+  const env = (chave, payload, feito_em = new Date().toISOString()) => ({ chave, funcao: "registrar_venda", feito_em, payload });
+  // balcão: o PDV manda a hora em que o primeiro item entrou no carrinho
+  const aberta = new Date(Date.now() - 25 * 60000).toISOString();
+  const v1 = await rpcOk("venda de balcão aberta há 25 min", "executar_offline", env("11200000-0000-4000-8000-000000000001", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a1", forma_pagamento: "pix", aberta_em: aberta, itens: [item(1)] }));
+  v1 && Math.abs(new Date(v1.aberta_em) - new Date(aberta)) < 1000 && new Date(v1.created_at) > new Date(v1.aberta_em) ? pass("recibo traz a abertura e o fechamento") : bad("balcão", JSON.stringify(v1 && { a: v1.aberta_em, c: v1.created_at }));
+  const v1b = await rpcOk("obter_venda depois (reimpressão)", "obter_venda", { id: v1.id });
+  v1b?.aberta_em && +new Date(v1b.aberta_em) === +new Date(v1.aberta_em) ? pass("reimpressão mostra a mesma abertura") : bad("reimpressão", JSON.stringify(v1b?.aberta_em));
+  // hora estranha: no futuro ou de muito tempo atrás não vale
+  const v2 = await rpcOk("abertura no futuro", "executar_offline", env("11200000-0000-4000-8000-000000000002", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a2", forma_pagamento: "pix", aberta_em: new Date(Date.now() + 3 * 3600000).toISOString(), itens: [item(1)] }));
+  v2 && v2.aberta_em == null ? pass("abertura no futuro é ignorada") : bad("futuro", JSON.stringify(v2?.aberta_em));
+  const v3 = await rpcOk("abertura com texto inválido", "executar_offline", env("11200000-0000-4000-8000-000000000003", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a3", forma_pagamento: "pix", aberta_em: "ontem", itens: [item(1)] }));
+  v3 && v3.aberta_em == null && num(v3.total) === 10 ? pass("texto inválido: venda passa, sem abertura") : bad("inválido", JSON.stringify(v3));
+  // a hora de abertura não vaza para outra ação da mesma conexão
+  const v4 = await rpcOk("venda direta sem abertura", "registrar_venda", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a4", forma_pagamento: "pix", itens: [item(1)] });
+  v4 && v4.aberta_em == null ? pass("venda sem a hora de abertura fica vazia") : bad("vazou", JSON.stringify(v4?.aberta_em));
+  // venda feita sem internet: fechamento = hora real, abertura antes dela
+  const ontem = new Date(Date.now() - 24 * 3600000);
+  const v5 = await rpcOk("venda offline de ontem", "executar_offline", env("11200000-0000-4000-8000-000000000005", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a5", forma_pagamento: "pix", aberta_em: new Date(ontem - 10 * 60000).toISOString(), itens: [item(1)] }, ontem.toISOString()));
+  v5 && new Date(v5.aberta_em) < new Date(v5.created_at) && Math.abs(new Date(v5.created_at) - ontem) < 1000 ? pass("offline: abriu 10 min antes de fechar, ontem") : bad("offline", JSON.stringify(v5 && { a: v5.aberta_em, c: v5.created_at }));
+  // comanda aberta "ontem" e fechada hoje: o recibo traz a abertura da comanda
+  const c = await rpcOk("comanda", "comanda_abrir", { nome: "Comanda 112", quem: "Ana" });
+  await rpcOk("lança 2", "comanda_adicionar_itens", { comanda_id: c.id, itens: [item(2)] });
+  await asSuper();
+  await db.query("update deusede.comandas set aberta_em = now() - interval '20 hours' where id = $1", [c.id]);
+  const abertaComanda = (await one("select aberta_em from deusede.comandas where id = $1", [c.id])).aberta_em;
+  await as(ADMIN);
+  const VC = "11200000-0000-4000-8000-0000000000c1";
+  await rpcOk("venda da comanda (PDV manda a hora de agora)", "executar_offline", env("11200000-0000-4000-8000-0000000000c2", { chave_idempotencia: VC, forma_pagamento: "pix", aberta_em: new Date().toISOString(), itens: [item(2)] }));
+  await rpcOk("fecha a comanda", "comanda_fechar", { id: c.id, venda_chave: VC });
+  await asSuper();
+  const idC = (await one("select id from deusede.vendas where chave_idempotencia = $1", [VC])).id;
+  await as(ADMIN);
+  const vc = await rpcOk("reimpressão da venda da comanda", "obter_venda", { id: idC });
+  vc && Math.abs(new Date(vc.aberta_em) - new Date(abertaComanda)) < 1000 ? pass("recibo mostra a hora em que a comanda foi aberta (ontem)") : bad("comanda", JSON.stringify(vc?.aberta_em));
+  // receber parte: a venda da parte também mostra a abertura da comanda
+  const c2 = await rpcOk("comanda 2", "comanda_abrir", { nome: "Parte 112", quem: "Ana" });
+  await rpcOk("lança 3", "comanda_adicionar_itens", { comanda_id: c2.id, itens: [item(3)] });
+  const l2 = (await rpc("comandas_listar", {})).comandas.find((x) => x.id === c2.id);
+  const VP = "11200000-0000-4000-8000-0000000000d1";
+  const vp = await rpcOk("venda de parte", "registrar_venda", { chave_idempotencia: VP, forma_pagamento: "pix", itens: [item(1)] });
+  await rpcOk("baixa 1 da comanda", "comanda_baixar_itens", { id: c2.id, venda_chave: VP, itens: [{ item_id: l2.itens[0].id, quantidade: 1 }] });
+  const vp2 = await rpcOk("reimpressão da parte", "obter_venda", { id: vp.id });
+  vp2?.aberta_em && Math.abs(new Date(vp2.aberta_em) - new Date(l2.aberta_em)) < 1000 ? pass("parte da comanda: abertura da comanda") : bad("parte", JSON.stringify(vp2?.aberta_em));
+  await asSuper();
+  const velhas = await one("select count(*)::int n, sum(total)::float8 t, count(aberta_em)::int a from deusede.vendas where numero <= $1", [antes.m]);
+  velhas.n === antes.n && velhas.t === antes.t && velhas.a === 0 ? pass("vendas antigas intactas (mesmos totais)") : bad("antigas mudaram", JSON.stringify(velhas));
+  const conf = await one("select count(*)::int n from deusede.vendas where aberta_em is not null");
+  conf.n === 3 ? pass("só as 3 vendas novas com abertura válida guardaram a hora") : bad("contagem", JSON.stringify(conf));
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

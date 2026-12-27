@@ -167,7 +167,7 @@ export function BarraPedido({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbrir
 interface Situacao {
   status: StatusPedidoSite;
   motivo: string | null;
-  /** 0112 */
+  /** 0113 */
   agendado_para?: string | null;
   pix_valor?: number | null;
   tem_comprovante?: boolean;
@@ -282,7 +282,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState<{ numero?: number; mensagem: string } | null>(null);
-  // 0112: agendar (Pix pago antes). Fora do horário, só dá para agendar.
+  // 0113: agendar (Pix pago antes). Fora do horário, só dá para agendar.
   const foraDoHorario = !aceitaPedidoAgora();
   const podeAgendar = agendamento.ativo && entrega.pedido_app && !!supabase;
   const [quando, setQuando] = useState<"agora" | "agendar">(foraDoHorario || carrinho.agendar ? "agendar" : "agora");
@@ -356,7 +356,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
     guardar(CHAVE_CLIENTE, { nome: nome.trim(), telefone: telefone.trim(), endereco: endereco.trim(), bairro: bairro.trim(), referencia: referencia.trim() });
   }
 
-  // 0112: agendar = guardar o pedido com dia/horário e mostrar o Pix (sem WhatsApp)
+  // 0113: agendar = guardar o pedido com dia/horário e mostrar o Pix (sem WhatsApp)
   async function agendarPedido() {
     if (!supabase) return;
     if (!dia || !hora) return setErro("Escolha o dia e o horário do pedido.");
@@ -530,7 +530,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                     </div>
                   </Bloco>
 
-                  {/* 0112: agora ou agendar (Pix pago antes) */}
+                  {/* 0113: agora ou agendar (Pix pago antes) */}
                   {podeAgendar && (
                     <Bloco titulo="Quando?">
                       {!foraDoHorario && (

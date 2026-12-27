@@ -75,7 +75,7 @@ function CartaoPedido({ p, aoReceber }: { p: PedidoSite; aoReceber: (p: PedidoSi
   const subtotal = Number(p.subtotal);
   const zapCliente = (msg: string) => linkWhatsapp(p.telefone, msg);
   const avisoAtual = AVISO_CLIENTE[p.status]?.(p);
-  // 0112: agendado, pago antes no Pix (só o administrador aceita ou recusa)
+  // 0113: agendado, pago antes no Pix (só o administrador aceita ou recusa)
   const agendado = !!p.agendado_para;
   const motoboyJaVe = liberadoParaMotoboy(p.agendado_para);
 
