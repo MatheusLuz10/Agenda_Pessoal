@@ -4,6 +4,7 @@ import {
   Bike,
   Check,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   Clock,
   GlassWater,
@@ -630,7 +631,14 @@ function Site({
                     </p>
                   )}
                 </div>
-                {/* pedido do dono (20/12): categorias num filtro de 3 pontinhos ao lado da busca */}
+              </div>
+              {/* pedido do dono (20/12): categorias num filtro de 3 pontinhos ao lado da busca.
+                  Pedido do dono (27/12): a busca fica presa no alto da tela e desce
+                  junto enquanto o cliente rola os produtos. */}
+              <div
+                className="sticky top-[calc(env(safe-area-inset-top)+0.5rem)] z-10 -mt-1 rounded-full p-1.5 shadow-[0_12px_26px_-12px_rgba(0,0,0,0.85)]"
+                style={{ background: HEROI }}
+              >
                 <div className="flex items-center gap-2">
                   <label className="relative min-w-0 flex-1">
                     <span className="sr-only">Procurar produto</span>
@@ -849,6 +857,7 @@ function Site({
           </div>
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} />
+        {!pedidoAberto && <VoltarAoTopo />}
         {zap && carrinho.itens.length === 0 && (
           <div
             className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]"
@@ -872,6 +881,36 @@ function Site({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Pedido do dono (27/12): lá embaixo nos produtos aparece uma setinha para
+ * cima; um toque volta ao início do site. Fica acima da barra do pedido ou
+ * do botão do WhatsApp.
+ */
+function VoltarAoTopo() {
+  const [aparece, setAparece] = useState(false);
+  useEffect(() => {
+    const ver = () => setAparece(window.scrollY > 700);
+    ver();
+    window.addEventListener("scroll", ver, { passive: true });
+    return () => window.removeEventListener("scroll", ver);
+  }, []);
+  if (!aparece) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-30 mx-auto flex w-full max-w-md justify-end px-4">
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        className="pointer-events-auto flex size-12 items-center justify-center rounded-full shadow-[0_10px_24px_-6px_rgba(0,0,0,0.7)] ring-2 transition-transform active:scale-90"
+        style={{ background: C.escuro, color: C.amarelo, ["--tw-ring-color" as string]: C.amarelo }}
+        aria-label="Voltar ao início"
+        title="Voltar ao início"
+      >
+        <ChevronUp className="size-7" strokeWidth={3} />
+      </button>
     </div>
   );
 }

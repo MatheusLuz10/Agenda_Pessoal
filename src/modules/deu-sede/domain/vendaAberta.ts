@@ -30,6 +30,8 @@ export interface VendaAberta {
   comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[]; pago?: { forma: PartePagamento["forma"]; valor: number }[] } | null;
   /** pedido do site (0091) sendo recebido: fica "concluído" quando a venda for concluída */
   pedidoSite?: { id: string; numero: number } | null;
+  /** hora em que a venda foi aberta (0112): primeiro item no carrinho, ou a abertura da comanda */
+  aberta_em?: string | null;
 }
 
 export function lerVendaAberta(): Partial<VendaAberta> | null {
