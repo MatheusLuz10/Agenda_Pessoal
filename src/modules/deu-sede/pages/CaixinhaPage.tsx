@@ -23,6 +23,19 @@ import { cn } from "@/lib/utils";
 const DE_PESSOA = ["matheus", "eron"];
 
 export function CaixinhaPage() {
+  const { operador } = useSenha();
+  // particular: só no login do Matheus Luz (quem abre pelo link não busca os dados)
+  if (operador?.nome !== "Matheus Luz")
+    return (
+      <>
+        <PageHeader title="Caixinhas" />
+        <Aviso tom="atencao">Esta aba é só do Matheus Luz. Entre com o login dele.</Aviso>
+      </>
+    );
+  return <Conteudo />;
+}
+
+function Conteudo() {
   const { dados, erro } = useConsulta<DadosCaixinha>("caixinha_dados", {});
   const d = useMemo(() => (dados ? lerCaixinha(dados) : null), [dados]);
   return (
