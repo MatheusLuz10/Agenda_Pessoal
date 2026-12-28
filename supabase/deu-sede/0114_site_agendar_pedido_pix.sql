@@ -1,7 +1,8 @@
 -- =====================================================================
 -- 0114: AGENDAR PEDIDO PELO SITE, COM PIX PAGO ANTES.
 -- (Feita como 0107 e depois 0112; renumerada para 0114 porque na nuvem a
--- 0112 já é a contexto_ia. Na nuvem: deusede_0114_site_agendar_pedido_pix.)
+-- 0112 já é a contexto_ia. Na nuvem foi gravada como
+-- deusede_0113_site_agendar_pedido_pix, aplicada em 28/12.)
 --
 -- Pedido do dono: o cliente pode AGENDAR o pedido (dia e horário), mas só
 -- pagando antes no Pix. O site mostra o QR Code e o "copia e cola" do Pix
