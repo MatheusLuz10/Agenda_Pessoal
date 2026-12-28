@@ -468,7 +468,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
     }
   }
 
-  // a mesma pesquisa do PDV: Esc limpa, Outro (Enter não lança item)
+  // a mesma pesquisa do PDV: setas e Enter escolhem, Esc limpa, Outro
   const busca = (
     <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
       <BuscaProdutoPdv

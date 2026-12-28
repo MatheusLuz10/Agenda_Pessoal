@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 
-// PDV e comanda: Enter NUNCA lança item.
+// PDV e comanda: Enter NUNCA aciona botão. (Na pesquisa, Enter lança só o
+// produto escolhido com as setas: ver BuscaProdutoPdv.)
 // A tela entra em descanso e o Enter é a tecla usada para acordá-la; se o foco
 // tinha ficado num botão (ex.: "+ 1 un", "+" do carrinho), o navegador
 // "clicava" nele e o item entrava sozinho. Aqui o Enter em botão é ignorado.
