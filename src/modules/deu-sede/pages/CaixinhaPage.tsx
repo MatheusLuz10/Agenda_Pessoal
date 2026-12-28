@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, PiggyBank, SlidersHorizontal, Undo2 } from "lucide-react";
+import { Check, FileText, PiggyBank, SlidersHorizontal, Undo2 } from "lucide-react";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando, Vazio } from "@/modules/deu-sede/components/ui/aviso";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
@@ -10,6 +10,7 @@ import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { lerCaixinha, semanaDaRetirada, somarPercentuais, type Caixinha, type DadosCaixinha, type RetiradaCaixinha } from "@/modules/deu-sede/domain/caixinha";
 import { lerPlano, type PlanoCaixinha } from "@/modules/deu-sede/domain/caixinhaPlano";
 import { Subida, UsarDialogo, Usos } from "@/modules/deu-sede/pages/CaixinhaPlano";
+import { RelatorioDiaDialogo } from "@/modules/deu-sede/pages/CaixinhaRelatorio";
 import { dataBR, dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { lerFormaSaida, ROTULO_FORMA_SAIDA, type FormaSaida } from "@/modules/deu-sede/domain/formaSaida";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -51,6 +52,7 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
   const consultaPlano = useConsulta<PlanoCaixinha>("caixinha_plano_dados", {});
   const plano = useMemo(() => (consultaPlano.dados ? lerPlano(consultaPlano.dados) : null), [consultaPlano.dados]);
   const [usando, setUsando] = useState<Caixinha | null>(null);
+  const [relatorio, setRelatorio] = useState<string | null>(null);
   const quem = operador?.nome ?? "";
   const [forma, setForma] = useState<FormaSaida>("pix");
   const [ocupado, setOcupado] = useState(false);
@@ -196,6 +198,9 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
                   )}
                 </span>
                 <strong className="text-lg text-verde tabular-nums">{moeda(x.falta > 0 ? x.falta : x.retirado)}</strong>
+                <Button variant="contorno" className="min-h-11" onClick={() => setRelatorio(x.dia)} aria-label={`Ver o relatório de ${dataBR(x.dia)}`}>
+                  <FileText className="size-4" /> Relatório
+                </Button>
                 {x.falta > 0 ? (
                   <Button variant="contorno" className="min-h-11" disabled={ocupado} onClick={() => void retirar(x.falta, { dia: x.dia })} aria-label={`Retirei ${moeda(x.falta)} do dia ${dataBR(x.dia)}`}>
                     Retirei
@@ -260,6 +265,8 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
           }}
         />
       )}
+
+      {relatorio && <RelatorioDiaDialogo dia={relatorio} aoFechar={() => setRelatorio(null)} />}
 
       {usando && plano && <UsarDialogo caixinha={usando} guardado={plano.guardado[usando.id] ?? 0} ocupado={ocupado} aoFechar={() => setUsando(null)} gravar={gravar} quem={quem} />}
 

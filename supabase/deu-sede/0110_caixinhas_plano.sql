@@ -80,8 +80,8 @@ revoke all on function deusede.caixinha_subida_refazer() from public, anon, auth
 
 do $$ begin
   if not exists (select 1 from deusede.caixinha_plano) then
-    insert into deusede.caixinha_plano (comeca_em) values (deusede.caixinha_proximo_trimestre(deusede.data_brasil(now())));
-    perform deusede.caixinha_subida_refazer();
+    -- começa DESLIGADA (pedido do dono, 28/12): não acrescenta nenhum percentual até ele ligar na tela
+    insert into deusede.caixinha_plano (comeca_em, ativa) values (deusede.caixinha_proximo_trimestre(deusede.data_brasil(now())), false);
   end if;
 end $$;
 

@@ -3686,5 +3686,22 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário", JSON.stringify(seg));
 }
 
+// 0116: RELATÓRIO DO DIA NAS CAIXINHAS (só lê)
+{
+  console.log("\n116) CAIXINHAS: RELATÓRIO DO DIA (0116)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0116_caixinha_relatorio_dia.sql", dir), "utf8")); pass("0116 roda (de novo) sem erro"); } catch (e) { bad("0116", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const conta = "select (select count(*) from deusede.vendas) + (select count(*) from deusede.caixa_movimentos) + (select count(*) from deusede.caixinha_percentuais) + (select count(*) from deusede.caixinha_retiradas) n, deusede.saldo_caixa() s";
+  const antes = await one(conta);
+  await as(ADMIN);
+  const r = await rpcOk("relatório de hoje", "caixinha_relatorio_dia", {});
+  r && ["vendas", "total", "custo", "formas", "produtos", "caixinhas", "sem_custo"].every((k) => k in r) ? pass("traz vendas, custo, formas, produtos e caixinhas") : bad("campos 0116", JSON.stringify(r));
+  const v = await rpcOk("relatório de um dia sem venda", "caixinha_relatorio_dia", { dia: "2001-01-01" });
+  v && Number(v.vendas) === 0 && Number(v.total) === 0 && v.produtos.length === 0 ? pass("dia sem venda vem zerado") : bad("dia vazio", JSON.stringify(v));
+  await asSuper();
+  JSON.stringify(await one(conta)) === JSON.stringify(antes) ? pass("relatório não mexe em nada") : bad("0116 mexeu no banco");
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
