@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { moverMesa } from "@/modules/deu-sede/domain/comandas";
 
-// ORGANIZAR MESAS (0113): arrastar e soltar com o dedo (celular/tablet) ou
+// ORGANIZAR MESAS (0115): arrastar e soltar com o dedo (celular/tablet) ou
 // com o mouse. Usa os eventos de "pointer", que valem para os dois.
 // Enquanto arrasta, as outras mesas abrem espaço na hora; ao soltar, chama
 // aoSoltar com a ordem nova (quem chama guarda no banco).

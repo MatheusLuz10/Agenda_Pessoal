@@ -82,7 +82,7 @@ describe("fiado", () => {
   });
 });
 
-describe("organizar mesas (0113)", () => {
+describe("organizar mesas (0115)", () => {
   it("sem ordem guardada: 1, 2, 3...", () => {
     expect(ordenarMesas(4, null)).toEqual([1, 2, 3, 4]);
     expect(ordenarMesas(0, [2, 1])).toEqual([]);

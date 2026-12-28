@@ -63,7 +63,7 @@ export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
 
 export interface ListaComandas {
   qtd_mesas: number;
-  /** ordem das mesas na tela (0113); null = 1, 2, 3... */
+  /** ordem das mesas na tela (0115); null = 1, 2, 3... */
   ordem_mesas?: number[] | null;
   comandas: Comanda[];
 }
@@ -197,7 +197,7 @@ export function separarParte(c: Comanda, escolhidos: Map<string, number>): { par
 }
 
 /**
- * ORGANIZAR MESAS (0113): a ordem em que as mesas aparecem na tela.
+ * ORGANIZAR MESAS (0115): a ordem em que as mesas aparecem na tela.
  * Usa a ordem guardada; mesa que não está nela (ex.: mesas novas) vem no fim,
  * pelo número; mesa acima da quantidade sai.
  */

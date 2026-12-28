@@ -63,7 +63,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
   const aberta = comandas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
   const totalFiado = Math.round(fiados.reduce((s, c) => s + promo.calcular(c).falta, 0) * 100) / 100;
-  // ORGANIZAR MESAS (0113): arrastar e soltar; a ordem fica no banco para todos os aparelhos
+  // ORGANIZAR MESAS (0115): arrastar e soltar; a ordem fica no banco para todos os aparelhos
   const [organizando, setOrganizando] = useState(false);
   const [ordemLocal, setOrdemLocal] = useState<number[] | null>(null);
   const [salvandoOrdem, setSalvandoOrdem] = useState(0);

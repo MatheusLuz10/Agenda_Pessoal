@@ -3286,11 +3286,11 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   tz.n === 3 ? pass("funções novas no horário de Brasília") : bad("timezone", JSON.stringify(tz));
 }
 
-// 0113: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO
+// 0115: ORGANIZAR AS MESAS ARRASTANDO E SOLTANDO
 {
-  console.log("\n113) MESAS: ORDEM GUARDADA (0113)");
+  console.log("\n115) MESAS: ORDEM GUARDADA (0115)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0113_mesas_arrastar.sql", dir), "utf8")); pass("0113 roda (de novo) sem erro"); } catch (e) { bad("0113", e.message); }
+  try { await db.exec(readFileSync(new URL("0115_mesas_arrastar.sql", dir), "utf8")); pass("0115 roda (de novo) sem erro"); } catch (e) { bad("0115", e.message); }
   await db.exec("set search_path = deusede, public");
   await as(ADMIN);
   const antes = await rpc("comandas_listar", {});
@@ -3311,7 +3311,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   (await rpc("comandas_listar", {})).ordem_mesas === null ? pass("ordem de sempre de novo (null)") : bad("voltar ordem");
   await asSuper();
   const tz = await one("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'deusede' and p.proname in ('comanda_mesas_ordem_salvar', 'comandas_listar') and exists (select 1 from unnest(p.proconfig) c where c ilike 'timezone=%')");
-  tz.n === 2 ? pass("funções no horário de Brasília") : bad("timezone 0113", JSON.stringify(tz));
+  tz.n === 2 ? pass("funções no horário de Brasília") : bad("timezone 0115", JSON.stringify(tz));
 }
 
 // 0114: AGENDAR PEDIDO PELO SITE COM PIX PAGO ANTES
