@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Minus, Move, Pencil, Plus, Receipt, Settings2, Trash2, Users, Wallet, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Minus, Move, Pencil, Plus, Receipt, Settings2, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
@@ -105,6 +105,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
         comanda={aberta}
         aoVoltar={() => setAbertaId(null)}
         aoReceber={(parte) => aoReceber(aberta, parte)}
+        aoVoltarDoFiado={() => setAba("comandas")}
         aoVirarFiado={() => {
           setAbertaId(null);
           setAba("fiado");
@@ -372,14 +373,18 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
   );
 }
 
-function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { comanda: Comanda; aoVoltar: () => void; aoReceber: (parte?: Parte) => void; aoVirarFiado: () => void }) {
+function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltarDoFiado }: { comanda: Comanda; aoVoltar: () => void; aoReceber: (parte?: Parte) => void; aoVirarFiado: () => void; aoVoltarDoFiado: () => void }) {
   const promo = usePromocoes();
-  // Fiado (0104): não lança nem tira item; recebe tudo no PDV ou um valor por conta
+  // Fiado (0104): recebe tudo no PDV ou um valor por conta. Também lança mais
+  // produtos ou volta para as comandas (0113); para tirar item, volta para a comanda.
   const fiado = c.status === "fiado";
   const [virandoFiado, setVirandoFiado] = useState(false);
   const produtos = { dados: promo.produtos };
   const contas = promo.calcular(c);
-  const { operador, confirmarComSenha } = useSenha();
+  const { operador, confirmarComSenha, desbloqueado } = useSenha();
+  // aumentar o fiado pede a senha de um administrador, uma vez enquanto a tela está aberta
+  const [fiadoLiberado, setFiadoLiberado] = useState(false);
+  const [voltando, setVoltando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [outro, setOutro] = useState(false);
@@ -387,6 +392,10 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
 
   async function lancar(itens: object[]) {
     setErro(null);
+    if (fiado && !desbloqueado && !fiadoLiberado) {
+      if (!(await confirmarComSenha(`Adicionar produtos no fiado de ${c.nome ?? rotuloComanda(c)}`))) return false;
+      setFiadoLiberado(true);
+    }
     try {
       await executar("comanda_adicionar_itens", { comanda_id: c.id, quem: operador?.nome, itens: itens.map((i) => ({ chave: crypto.randomUUID(), ...i })) });
       return true;
@@ -421,6 +430,19 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
     if (preco === null) return setErro(`"${p.nome}" está sem preço de venda.`);
     void lancar([{ produto_id: p.produto_id, unidade_venda: "unidade", quantidade, preco_unitario: preco }]);
   }
+  // o fiado volta a ser comanda aberta (0113), com os mesmos itens e pagamentos
+  async function voltarParaComanda() {
+    setErro(null);
+    setVoltando(true);
+    try {
+      await executar("comanda_voltar_do_fiado", { id: c.id });
+      aoVoltarDoFiado();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setVoltando(false);
+    }
+  }
   async function desfazerPagamento(g: PagamentoComanda) {
     setErro(null);
     if (!(await confirmarComSenha(`Desfazer o pagamento de ${moeda(g.valor)} (${ROTULO_FORMA[g.forma]}) da comanda`))) return;
@@ -445,6 +467,20 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
       setErro((e as Error).message);
     }
   }
+
+  // a mesma pesquisa do PDV: Esc limpa, Outro (Enter não lança item)
+  const busca = (
+    <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
+      <BuscaProdutoPdv
+        produtos={produtos.dados}
+        aoAdicionar={adicionar}
+        aoOutro={() => setOutro(true)}
+        placeholder="Pesquisar produto ou código"
+        promocoes={promo.promocoes}
+        aoAdicionarPromocao={adicionarPromocao}
+      />
+    </div>
+  );
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4" onKeyDownCapture={semEnterNosBotoes}>
@@ -490,11 +526,11 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
                     <button type="button" aria-label={Number(ultima.quantidade) === 1 ? `Tirar um ${i.descricao}` : `Tirar ${numero(ultima.quantidade)} × ${i.descricao}`} title={g.linhas.length > 1 ? "Tirar o último lançado" : "Tirar"} onClick={() => void remover(ultima.id, Number(ultima.quantidade) === 1 ? i.descricao : `${numero(ultima.quantidade)} × ${i.descricao}`)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-texto-suave hover:bg-offwhite">
                       {g.linhas.length > 1 ? <Minus className="size-4" /> : <Trash2 className="size-4" />}
                     </button>
+                    </>
+                    )}
                     <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
                       <Plus className="size-4" />
                     </button>
-                    </>
-                    )}
                   </li>
                 );
               })}
@@ -548,7 +584,12 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
         </section>
 
         {fiado ? (
-          <section className="grid content-start gap-3" aria-label="Receber o fiado">
+          <section className="grid content-start gap-3" aria-label="Adicionar produtos e receber o fiado">
+            {busca}
+            <Button size="lg" variant="contorno" disabled={voltando} onClick={() => void voltarParaComanda()}>
+              <Undo2 className="size-5" /> {voltando ? "Voltando…" : "Voltar para a comanda"}
+            </Button>
+            <p className="text-xs text-texto-suave">Sai do fiado e volta para as comandas abertas, com os mesmos itens. Depois dá para passar para o fiado de novo.</p>
             <Button size="lg" disabled={c.itens.length === 0} onClick={() => aoReceber()}>
               <Receipt className="size-5" /> Receber tudo · {moeda(contas.falta)}
             </Button>
@@ -572,17 +613,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
           </section>
         ) : (
         <section className="grid content-start gap-3" aria-label="Lançar na comanda">
-          {/* a mesma pesquisa do PDV: Esc limpa, Outro (Enter não lança item) */}
-          <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
-            <BuscaProdutoPdv
-              produtos={produtos.dados}
-              aoAdicionar={adicionar}
-              aoOutro={() => setOutro(true)}
-              placeholder="Pesquisar produto ou código"
-              promocoes={promo.promocoes}
-              aoAdicionarPromocao={adicionarPromocao}
-            />
-          </div>
+          {busca}
           <Button size="lg" disabled={c.itens.length === 0} onClick={() => aoReceber()}>
             <Receipt className="size-5" /> Fechar e receber · {moeda(contas.falta)}
           </Button>
@@ -651,7 +682,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado }: { coma
           }}
         />
       )}
-      {outro && <ItemOutroDialogo comCusto={false} textoBotao="Lançar na comanda" aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
+      {outro && <ItemOutroDialogo comCusto={false} textoBotao={fiado ? "Lançar no fiado" : "Lançar na comanda"} aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
     </div>
   );
 }

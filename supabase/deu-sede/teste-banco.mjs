@@ -3578,5 +3578,113 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0112: HORA DE ABERTURA DA VENDA NO RECIBO
+{
+  console.log("\n112) HORA DE ABERTURA DA VENDA NO RECIBO (0112)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0112_venda_aberta_em.sql", dir), "utf8")); pass("0112 roda de novo sem erro"); } catch (e) { bad("0112", e.message); }
+  const antes = await one("select count(*)::int n, sum(total)::float8 t, count(aberta_em)::int a, max(numero) m from deusede.vendas");
+  antes.a === 0 ? pass("vendas antigas ficam sem hora de abertura (nada alterado)") : bad("antigas", JSON.stringify(antes));
+  await as(ADMIN);
+  const pc = await rpcOk("produto 112 a R$ 10", "salvar_produto", { nome: "Cerveja 112", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 20", "registrar_movimento_estoque", { produto_id: pc.id, tipo: "entrada", quantidade: 20, custo: 5 });
+  const item = (n) => ({ produto_id: pc.id, quantidade: n, preco_unitario: 10 });
+  const env = (chave, payload, feito_em = new Date().toISOString()) => ({ chave, funcao: "registrar_venda", feito_em, payload });
+  // balcão: o PDV manda a hora em que o primeiro item entrou no carrinho
+  const aberta = new Date(Date.now() - 25 * 60000).toISOString();
+  const v1 = await rpcOk("venda de balcão aberta há 25 min", "executar_offline", env("11200000-0000-4000-8000-000000000001", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a1", forma_pagamento: "pix", aberta_em: aberta, itens: [item(1)] }));
+  v1 && Math.abs(new Date(v1.aberta_em) - new Date(aberta)) < 1000 && new Date(v1.created_at) > new Date(v1.aberta_em) ? pass("recibo traz a abertura e o fechamento") : bad("balcão", JSON.stringify(v1 && { a: v1.aberta_em, c: v1.created_at }));
+  const v1b = await rpcOk("obter_venda depois (reimpressão)", "obter_venda", { id: v1.id });
+  v1b?.aberta_em && +new Date(v1b.aberta_em) === +new Date(v1.aberta_em) ? pass("reimpressão mostra a mesma abertura") : bad("reimpressão", JSON.stringify(v1b?.aberta_em));
+  // hora estranha: no futuro ou de muito tempo atrás não vale
+  const v2 = await rpcOk("abertura no futuro", "executar_offline", env("11200000-0000-4000-8000-000000000002", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a2", forma_pagamento: "pix", aberta_em: new Date(Date.now() + 3 * 3600000).toISOString(), itens: [item(1)] }));
+  v2 && v2.aberta_em == null ? pass("abertura no futuro é ignorada") : bad("futuro", JSON.stringify(v2?.aberta_em));
+  const v3 = await rpcOk("abertura com texto inválido", "executar_offline", env("11200000-0000-4000-8000-000000000003", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a3", forma_pagamento: "pix", aberta_em: "ontem", itens: [item(1)] }));
+  v3 && v3.aberta_em == null && num(v3.total) === 10 ? pass("texto inválido: venda passa, sem abertura") : bad("inválido", JSON.stringify(v3));
+  // a hora de abertura não vaza para outra ação da mesma conexão
+  const v4 = await rpcOk("venda direta sem abertura", "registrar_venda", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a4", forma_pagamento: "pix", itens: [item(1)] });
+  v4 && v4.aberta_em == null ? pass("venda sem a hora de abertura fica vazia") : bad("vazou", JSON.stringify(v4?.aberta_em));
+  // venda feita sem internet: fechamento = hora real, abertura antes dela
+  const ontem = new Date(Date.now() - 24 * 3600000);
+  const v5 = await rpcOk("venda offline de ontem", "executar_offline", env("11200000-0000-4000-8000-000000000005", { chave_idempotencia: "11200000-0000-4000-8000-0000000000a5", forma_pagamento: "pix", aberta_em: new Date(ontem - 10 * 60000).toISOString(), itens: [item(1)] }, ontem.toISOString()));
+  v5 && new Date(v5.aberta_em) < new Date(v5.created_at) && Math.abs(new Date(v5.created_at) - ontem) < 1000 ? pass("offline: abriu 10 min antes de fechar, ontem") : bad("offline", JSON.stringify(v5 && { a: v5.aberta_em, c: v5.created_at }));
+  // comanda aberta "ontem" e fechada hoje: o recibo traz a abertura da comanda
+  const c = await rpcOk("comanda", "comanda_abrir", { nome: "Comanda 112", quem: "Ana" });
+  await rpcOk("lança 2", "comanda_adicionar_itens", { comanda_id: c.id, itens: [item(2)] });
+  await asSuper();
+  await db.query("update deusede.comandas set aberta_em = now() - interval '20 hours' where id = $1", [c.id]);
+  const abertaComanda = (await one("select aberta_em from deusede.comandas where id = $1", [c.id])).aberta_em;
+  await as(ADMIN);
+  const VC = "11200000-0000-4000-8000-0000000000c1";
+  await rpcOk("venda da comanda (PDV manda a hora de agora)", "executar_offline", env("11200000-0000-4000-8000-0000000000c2", { chave_idempotencia: VC, forma_pagamento: "pix", aberta_em: new Date().toISOString(), itens: [item(2)] }));
+  await rpcOk("fecha a comanda", "comanda_fechar", { id: c.id, venda_chave: VC });
+  await asSuper();
+  const idC = (await one("select id from deusede.vendas where chave_idempotencia = $1", [VC])).id;
+  await as(ADMIN);
+  const vc = await rpcOk("reimpressão da venda da comanda", "obter_venda", { id: idC });
+  vc && Math.abs(new Date(vc.aberta_em) - new Date(abertaComanda)) < 1000 ? pass("recibo mostra a hora em que a comanda foi aberta (ontem)") : bad("comanda", JSON.stringify(vc?.aberta_em));
+  // receber parte: a venda da parte também mostra a abertura da comanda
+  const c2 = await rpcOk("comanda 2", "comanda_abrir", { nome: "Parte 112", quem: "Ana" });
+  await rpcOk("lança 3", "comanda_adicionar_itens", { comanda_id: c2.id, itens: [item(3)] });
+  const l2 = (await rpc("comandas_listar", {})).comandas.find((x) => x.id === c2.id);
+  const VP = "11200000-0000-4000-8000-0000000000d1";
+  const vp = await rpcOk("venda de parte", "registrar_venda", { chave_idempotencia: VP, forma_pagamento: "pix", itens: [item(1)] });
+  await rpcOk("baixa 1 da comanda", "comanda_baixar_itens", { id: c2.id, venda_chave: VP, itens: [{ item_id: l2.itens[0].id, quantidade: 1 }] });
+  const vp2 = await rpcOk("reimpressão da parte", "obter_venda", { id: vp.id });
+  vp2?.aberta_em && Math.abs(new Date(vp2.aberta_em) - new Date(l2.aberta_em)) < 1000 ? pass("parte da comanda: abertura da comanda") : bad("parte", JSON.stringify(vp2?.aberta_em));
+  await asSuper();
+  const velhas = await one("select count(*)::int n, sum(total)::float8 t, count(aberta_em)::int a from deusede.vendas where numero <= $1", [antes.m]);
+  velhas.n === antes.n && velhas.t === antes.t && velhas.a === 0 ? pass("vendas antigas intactas (mesmos totais)") : bad("antigas mudaram", JSON.stringify(velhas));
+  const conf = await one("select count(*)::int n from deusede.vendas where aberta_em is not null");
+  conf.n === 3 ? pass("só as 3 vendas novas com abertura válida guardaram a hora") : bad("contagem", JSON.stringify(conf));
+}
+
+// 0113: FIADO ACEITA MAIS PRODUTOS E VOLTA PARA A COMANDA
+{
+  console.log("\n113) FIADO: ADICIONAR PRODUTOS E VOLTAR PARA A COMANDA (0113)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0113_fiado_adicionar_e_voltar.sql", dir), "utf8")); pass("0113 roda de novo sem erro"); } catch (e) { bad("0113", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const pr = await rpcOk("produto 113 a R$ 10", "salvar_produto", { nome: "Cerveja 113", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 20", "registrar_movimento_estoque", { produto_id: pr.id, tipo: "entrada", quantidade: 20, custo: 5 });
+  const est = async () => { await asSuper(); const r = num((await one(`select coalesce(sum(quantidade_unidades),0) s from deusede.estoque_movimentos where produto_id='${pr.id}'`)).s); await as(ADMIN); return r; };
+  const caixa = async () => num((await rpc("contas_pagar", {})).saldo_caixa);
+  const lista = async (id) => (await rpc("comandas_listar", {})).comandas.find((c) => c.id === id);
+  const item = (n) => ({ produto_id: pr.id, quantidade: n, preco_unitario: 10 });
+  await asSuper();
+  const m = (await one("select min(m)::int m from generate_series(1, (select qtd_mesas from deusede.comanda_config where id = 1)) m where not exists (select 1 from deusede.comandas c where c.mesa = m and c.status = 'aberta')")).m;
+  await as(ADMIN);
+  const f = await rpcOk(`abre a mesa ${m}`, "comanda_abrir", { mesa: m });
+  await rpcOk("lança 1", "comanda_adicionar_itens", { comanda_id: f.id, itens: [item(1)] });
+  await rpcOk("vira fiado", "comanda_virar_fiado", { id: f.id, nome: "Cliente 113" });
+  const e0 = await est(); const cx0 = await caixa();
+  await rpcOk("lança mais 2 no fiado", "comanda_adicionar_itens", { comanda_id: f.id, itens: [item(2)] });
+  let l = await lista(f.id);
+  l?.status === "fiado" && num(l.total) === 30 ? pass("fiado sobe para R$ 30 e continua no fiado") : bad("fiado com mais itens", JSON.stringify(l));
+  (await est()) === e0 && (await caixa()) === cx0 ? pass("adicionar no fiado não mexe no estoque nem no caixa") : bad("estoque/caixa no fiado");
+  await rpcOk("paga R$ 5", "comanda_pagar_valor", { comanda_id: f.id, forma: "pix", valor: 5 });
+  await as(LEITOR);
+  await rpcErr("perfil consulta não tira do fiado", "comanda_voltar_do_fiado", { id: f.id }, /permissão/);
+  await as(ADMIN);
+  let r = await rpcOk("volta para a comanda", "comanda_voltar_do_fiado", { id: f.id });
+  l = await lista(f.id);
+  r?.status === "aberta" && r.mesa === m && l?.status === "aberta" && num(l.total) === 30 && num(l.pago) === 5 ? pass("voltou para a mesa com itens e pagamento") : bad("voltar", JSON.stringify(l));
+  r = await rpcOk("voltar de novo (reenvio)", "comanda_voltar_do_fiado", { id: f.id });
+  r?.status === "aberta" ? pass("reenvio não dá erro") : bad("reenvio voltar", JSON.stringify(r));
+  await rpcOk("depois de voltar, tira item", "comanda_remover_item", { item_id: l.itens[0].id });
+  // mesa ocupada: volta só com o nome
+  await rpcOk("passa para o fiado de novo", "comanda_virar_fiado", { id: f.id, nome: "Cliente 113" });
+  const o = await rpcOk("outra comanda ocupa a mesa", "comanda_abrir", { mesa: m });
+  r = await rpcOk("volta com a mesa ocupada", "comanda_voltar_do_fiado", { id: f.id });
+  r?.status === "aberta" && r.mesa === null && r.nome === "Cliente 113" ? pass("mesa ocupada: volta sem mesa, com o nome") : bad("mesa ocupada", JSON.stringify(r));
+  await rpcOk("cancela a outra", "comanda_cancelar", { id: o.id, motivo: "só testando a mesa" });
+  await rpcErr("comanda cancelada não volta", "comanda_voltar_do_fiado", { id: o.id }, /não está no fiado/);
+  await rpcErr("comanda cancelada não recebe item", "comanda_adicionar_itens", { comanda_id: o.id, itens: [item(1)] }, /cancelada/);
+  await asSuper();
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_voltar_do_fiado(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_voltar_do_fiado(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário", JSON.stringify(seg));
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

@@ -444,6 +444,8 @@ export interface Venda {
   observacoes: string | null;
   motivo_cancelamento: string | null;
   created_at: string;
+  /** hora em que a venda (ou a comanda) foi aberta (0112); vazia nas vendas antigas de balcão */
+  aberta_em?: string | null;
   data: string;
   itens: VendaItem[];
   empresa: Empresa | null;
