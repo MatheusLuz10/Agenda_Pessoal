@@ -3402,5 +3402,52 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   conf.n === 3 ? pass("só as 3 vendas novas com abertura válida guardaram a hora") : bad("contagem", JSON.stringify(conf));
 }
 
+// 0113: FIADO ACEITA MAIS PRODUTOS E VOLTA PARA A COMANDA
+{
+  console.log("\n113) FIADO: ADICIONAR PRODUTOS E VOLTAR PARA A COMANDA (0113)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0113_fiado_adicionar_e_voltar.sql", dir), "utf8")); pass("0113 roda de novo sem erro"); } catch (e) { bad("0113", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const pr = await rpcOk("produto 113 a R$ 10", "salvar_produto", { nome: "Cerveja 113", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 20", "registrar_movimento_estoque", { produto_id: pr.id, tipo: "entrada", quantidade: 20, custo: 5 });
+  const est = async () => { await asSuper(); const r = num((await one(`select coalesce(sum(quantidade_unidades),0) s from deusede.estoque_movimentos where produto_id='${pr.id}'`)).s); await as(ADMIN); return r; };
+  const caixa = async () => num((await rpc("contas_pagar", {})).saldo_caixa);
+  const lista = async (id) => (await rpc("comandas_listar", {})).comandas.find((c) => c.id === id);
+  const item = (n) => ({ produto_id: pr.id, quantidade: n, preco_unitario: 10 });
+  await asSuper();
+  const m = (await one("select min(m)::int m from generate_series(1, (select qtd_mesas from deusede.comanda_config where id = 1)) m where not exists (select 1 from deusede.comandas c where c.mesa = m and c.status = 'aberta')")).m;
+  await as(ADMIN);
+  const f = await rpcOk(`abre a mesa ${m}`, "comanda_abrir", { mesa: m });
+  await rpcOk("lança 1", "comanda_adicionar_itens", { comanda_id: f.id, itens: [item(1)] });
+  await rpcOk("vira fiado", "comanda_virar_fiado", { id: f.id, nome: "Cliente 113" });
+  const e0 = await est(); const cx0 = await caixa();
+  await rpcOk("lança mais 2 no fiado", "comanda_adicionar_itens", { comanda_id: f.id, itens: [item(2)] });
+  let l = await lista(f.id);
+  l?.status === "fiado" && num(l.total) === 30 ? pass("fiado sobe para R$ 30 e continua no fiado") : bad("fiado com mais itens", JSON.stringify(l));
+  (await est()) === e0 && (await caixa()) === cx0 ? pass("adicionar no fiado não mexe no estoque nem no caixa") : bad("estoque/caixa no fiado");
+  await rpcOk("paga R$ 5", "comanda_pagar_valor", { comanda_id: f.id, forma: "pix", valor: 5 });
+  await as(LEITOR);
+  await rpcErr("perfil consulta não tira do fiado", "comanda_voltar_do_fiado", { id: f.id }, /permissão/);
+  await as(ADMIN);
+  let r = await rpcOk("volta para a comanda", "comanda_voltar_do_fiado", { id: f.id });
+  l = await lista(f.id);
+  r?.status === "aberta" && r.mesa === m && l?.status === "aberta" && num(l.total) === 30 && num(l.pago) === 5 ? pass("voltou para a mesa com itens e pagamento") : bad("voltar", JSON.stringify(l));
+  r = await rpcOk("voltar de novo (reenvio)", "comanda_voltar_do_fiado", { id: f.id });
+  r?.status === "aberta" ? pass("reenvio não dá erro") : bad("reenvio voltar", JSON.stringify(r));
+  await rpcOk("depois de voltar, tira item", "comanda_remover_item", { item_id: l.itens[0].id });
+  // mesa ocupada: volta só com o nome
+  await rpcOk("passa para o fiado de novo", "comanda_virar_fiado", { id: f.id, nome: "Cliente 113" });
+  const o = await rpcOk("outra comanda ocupa a mesa", "comanda_abrir", { mesa: m });
+  r = await rpcOk("volta com a mesa ocupada", "comanda_voltar_do_fiado", { id: f.id });
+  r?.status === "aberta" && r.mesa === null && r.nome === "Cliente 113" ? pass("mesa ocupada: volta sem mesa, com o nome") : bad("mesa ocupada", JSON.stringify(r));
+  await rpcOk("cancela a outra", "comanda_cancelar", { id: o.id, motivo: "só testando a mesa" });
+  await rpcErr("comanda cancelada não volta", "comanda_voltar_do_fiado", { id: o.id }, /não está no fiado/);
+  await rpcErr("comanda cancelada não recebe item", "comanda_adicionar_itens", { comanda_id: o.id, itens: [item(1)] }, /cancelada/);
+  await asSuper();
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_voltar_do_fiado(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_voltar_do_fiado(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário", JSON.stringify(seg));
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
