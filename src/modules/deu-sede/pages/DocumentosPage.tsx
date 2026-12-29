@@ -18,8 +18,11 @@ import { useSenha } from "@/modules/deu-sede/senha";
 // - "Documentos": anexar arquivo e dar um nome; a lista abre, baixa e apaga.
 // - "Guardar nota" (0095): as notas de compra, em PDF com o texto da nota
 //   (antes era o item "Fotos das notas" do menu).
+// - "Contratos" (0117): contratos (comodato, aluguel, fornecedor…), igual à
+//   aba Documentos, mas numa lista só deles.
 
-type Aba = "documentos" | "notas";
+type Aba = "documentos" | "notas" | "contratos";
+type Categoria = "documento" | "contrato";
 
 interface EntradaResumo {
   id: string;
@@ -48,7 +51,8 @@ export function DocumentosPage() {
   const { operador, autorizador, pedirSenha } = useSenha();
   const admin = autorizador ?? (operador?.papel === "admin" ? operador : null);
   const [busca, setBusca] = useSearchParams();
-  const aba: Aba = busca.get("aba") === "notas" ? "notas" : "documentos";
+  const pedida = busca.get("aba");
+  const aba: Aba = pedida === "notas" || pedida === "contratos" ? pedida : "documentos";
   return (
     <>
       <PageHeader title="Documentos" description="Guarde contratos, alvarás, boletos e as notas de compra. Só os administradores veem." />
@@ -58,14 +62,17 @@ export function DocumentosPage() {
             <Segmentado<Aba>
               rotulo="Aba"
               valor={aba}
-              aoMudar={(v) => setBusca(v === "notas" ? { aba: "notas" } : {}, { replace: true })}
+              aoMudar={(v) => setBusca(v === "documentos" ? {} : { aba: v }, { replace: true })}
               opcoes={[
                 { valor: "documentos", rotulo: "Documentos" },
                 { valor: "notas", rotulo: "Guardar nota" },
+                { valor: "contratos", rotulo: "Contratos" },
               ]}
             />
           </div>
-          {aba === "documentos" ? <Documentos quem={admin.nome} /> : <GuardarNota />}
+          {aba === "documentos" && <Documentos key="documento" quem={admin.nome} categoria="documento" />}
+          {aba === "contratos" && <Documentos key="contrato" quem={admin.nome} categoria="contrato" />}
+          {aba === "notas" && <GuardarNota />}
         </>
       ) : (
         <Card className="mx-auto flex max-w-md flex-col items-center gap-3 p-8 text-center">
@@ -78,8 +85,30 @@ export function DocumentosPage() {
   );
 }
 
-function Documentos({ quem }: { quem: string }) {
-  const { dados, erro: erroLista } = useConsulta<Documento[]>("documentos_listar", { categoria: "documento" });
+const TEXTOS: Record<Categoria, { titulo: string; botao: string; exemplo: string; um: string; varios: string; vazio: string; dica: string }> = {
+  documento: {
+    titulo: "Enviar documento",
+    botao: "Guardar documento",
+    exemplo: "Ex.: Alvará 2026",
+    um: "documento",
+    varios: "documentos",
+    vazio: "Nenhum documento guardado",
+    dica: "Anexe um arquivo acima e dê um nome para ele.",
+  },
+  contrato: {
+    titulo: "Enviar contrato",
+    botao: "Guardar contrato",
+    exemplo: "Ex.: Comodato expositores JR 29-12-2026",
+    um: "contrato",
+    varios: "contratos",
+    vazio: "Nenhum contrato guardado",
+    dica: "Anexe o PDF ou a foto do contrato e dê um nome para ele.",
+  },
+};
+
+function Documentos({ quem, categoria }: { quem: string; categoria: Categoria }) {
+  const t = TEXTOS[categoria];
+  const { dados, erro: erroLista } = useConsulta<Documento[]>("documentos_listar", { categoria });
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -109,7 +138,7 @@ function Documentos({ quem }: { quem: string }) {
     let caminho: string | null = null;
     try {
       caminho = await enviarArquivo(arquivo);
-      await executar("documento_registrar", { nome: nome.trim(), arquivo_nome: arquivo.name, caminho, tipo: arquivo.type || null, tamanho: arquivo.size, enviado_por: quem });
+      await executar("documento_registrar", { nome: nome.trim(), arquivo_nome: arquivo.name, caminho, tipo: arquivo.type || null, tamanho: arquivo.size, enviado_por: quem, categoria });
       setAviso(`“${nome.trim()}” guardado.`);
       setNome("");
       setArquivo(null);
@@ -157,7 +186,7 @@ function Documentos({ quem }: { quem: string }) {
       <Card className="max-w-3xl">
         <form onSubmit={enviar} className="flex flex-col gap-4 p-4 sm:p-5" noValidate>
           <h2 className="flex items-center gap-2 font-semibold text-verde">
-            <Upload className="size-4" /> Enviar documento
+            <Upload className="size-4" /> {t.titulo}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Anexar arquivo" obrigatorio ajuda="PDF, foto, planilha, Word… até 20 MB.">
@@ -172,7 +201,7 @@ function Documentos({ quem }: { quem: string }) {
                 </label>
               )}
             </Campo>
-            <Campo rotulo="Nome do arquivo" obrigatorio ajuda="Como vai aparecer na lista. Ex.: Alvará 2026">
+            <Campo rotulo="Nome do arquivo" obrigatorio ajuda={`Como vai aparecer na lista. ${t.exemplo}`}>
               {(id) => <Input id={id} maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato do ponto" />}
             </Campo>
           </div>
@@ -180,7 +209,7 @@ function Documentos({ quem }: { quem: string }) {
           {aviso && <Aviso tom="sucesso">{aviso}</Aviso>}
           <div className="flex justify-end">
             <Button type="submit" disabled={enviando}>
-              <Upload className="size-4" /> {enviando ? "Enviando…" : "Guardar documento"}
+              <Upload className="size-4" /> {enviando ? "Enviando…" : t.botao}
             </Button>
           </div>
         </form>
@@ -189,14 +218,14 @@ function Documentos({ quem }: { quem: string }) {
       {erroLista && <Aviso tom="erro">{erroLista}</Aviso>}
       {!dados && !erroLista && <Carregando />}
       {dados && dados.length === 0 && (
-        <Vazio icone={FolderOpen} titulo="Nenhum documento guardado">
-          Anexe um arquivo acima e dê um nome para ele.
+        <Vazio icone={FolderOpen} titulo={t.vazio}>
+          {t.dica}
         </Vazio>
       )}
       {dados && dados.length > 0 && (
         <Card>
           <p className="border-b border-linha px-4 py-2 text-sm text-texto-suave">
-            {dados.length} {dados.length === 1 ? "documento" : "documentos"}
+            {dados.length} {dados.length === 1 ? t.um : t.varios}
           </p>
           <ul className="divide-y divide-linha">
             {dados.map((d) => (
