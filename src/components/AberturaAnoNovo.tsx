@@ -4,11 +4,11 @@ import { ANO_NOVO_LIGADO } from "@/components/anoNovoLigado";
 import { FelizAnoNovo, FogosAnoNovo } from "@/components/AnoNovo";
 
 // Pedido do dono (30/12): quando o cliente entra, aparece uma tela de fogos de
-// 2027. Tocou, some; se não tocar, some sozinha em 4 segundos. Uma vez por
+// 2027. Tocou, some; se não tocar, some sozinha em 3 segundos. Uma vez por
 // abertura do app (também para quem chega direto pelo link ou QR code).
 const ENTRADAS = ["/contato", "/contato/entrar"];
-const DURACAO = 4000;
-const SAIDA = 350;
+const DURACAO = 3000;
+const SAIDA = 200;
 
 export function AberturaAnoNovo() {
   const { pathname } = useLocation();

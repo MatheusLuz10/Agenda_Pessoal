@@ -22,13 +22,13 @@ const FOGOS: Fogo[] = [
 // abertura: a tela inteira, em volta da logo e da frase
 const FOGOS_TELA: Fogo[] = [
   { x: 84, y: 120, r: 66, cor: "#ffd23f", raios: 20, atraso: 0 },
-  { x: 306, y: 92, r: 58, cor: "#ffffff", raios: 18, atraso: 0.35 },
-  { x: 200, y: 212, r: 40, cor: "#e8433a", raios: 14, atraso: 0.8 },
-  { x: 346, y: 268, r: 38, cor: "#ffd23f", raios: 14, atraso: 1.2 },
-  { x: 38, y: 300, r: 36, cor: "#ffffff", raios: 14, atraso: 1.5 },
-  { x: 70, y: 648, r: 52, cor: "#e8433a", raios: 16, atraso: 0.55 },
-  { x: 316, y: 640, r: 64, cor: "#ffd23f", raios: 20, atraso: 1 },
-  { x: 196, y: 708, r: 40, cor: "#ffffff", raios: 14, atraso: 1.75 },
+  { x: 306, y: 92, r: 58, cor: "#ffffff", raios: 18, atraso: 0.24 },
+  { x: 200, y: 212, r: 40, cor: "#e8433a", raios: 14, atraso: 0.56 },
+  { x: 346, y: 268, r: 38, cor: "#ffd23f", raios: 14, atraso: 0.84 },
+  { x: 38, y: 300, r: 36, cor: "#ffffff", raios: 14, atraso: 1.05 },
+  { x: 70, y: 648, r: 52, cor: "#e8433a", raios: 16, atraso: 0.39 },
+  { x: 316, y: 640, r: 64, cor: "#ffd23f", raios: 20, atraso: 0.7 },
+  { x: 196, y: 708, r: 40, cor: "#ffffff", raios: 14, atraso: 1.22 },
 ];
 
 /** Fogos de artifício no fundo (enfeite: não recebe toque nem é lido em voz alta). */
@@ -37,7 +37,7 @@ export function FogosAnoNovo({ tela = false }: { tela?: boolean }) {
   return (
     <svg aria-hidden viewBox={tela ? "0 0 390 844" : "0 0 390 320"} preserveAspectRatio={tela ? "xMidYMid slice" : "xMidYMin slice"} className={`pointer-events-none absolute inset-x-0 top-0 w-full ${tela ? "h-full" : "h-80"}`}>
       <style>{`
-        .an-fogo{transform-box:fill-box;transform-origin:center;animation:an-abre ${tela ? "2.4s" : "4.2s"} cubic-bezier(.16,.8,.3,1) infinite both}
+        .an-fogo{transform-box:fill-box;transform-origin:center;animation:an-abre ${tela ? "1.9s" : "4.2s"} cubic-bezier(.16,.8,.3,1) infinite both}
         @keyframes an-abre{0%{transform:scale(.08);opacity:0}12%{opacity:1}45%{transform:scale(1);opacity:1}100%{transform:scale(1.08) translateY(5px);opacity:.12}}
         @media (prefers-reduced-motion:reduce){.an-fogo{animation:none;opacity:.75}}
       `}</style>
