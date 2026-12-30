@@ -25,6 +25,7 @@ export function MotoboyCadastroPage() {
     bairro: "",
     tem_moto: true,
     tem_cnh: true,
+    cnh_numero: "",
     moto: "",
     disponibilidade: "",
     observacao: "",
@@ -41,12 +42,13 @@ export function MotoboyCadastroPage() {
     const d = f.telefone.replace(/\D/g, "");
     if (d.length < 10 || d.length > 13) return setErro("Escreva seu WhatsApp com DDD.");
     if (f.bairro.trim().length < 3) return setErro("Escreva o bairro onde você mora.");
+    if (f.tem_cnh && f.cnh_numero.replace(/\D/g, "").length !== 11) return setErro("Escreva o número da sua CNH (11 números).");
     if (!foto) return setErro("Coloque uma foto sua (rosto bem visível).");
     if (!/^image\//.test(foto.type)) return setErro("A foto precisa ser uma imagem.");
     if (!supabase) return setErro("Sem conexão agora. Tente mais tarde.");
     setEnviando(true);
     try {
-      const { data, error } = await supabase.rpc("deusede_site_cadastrar_motoboy", { p: f });
+      const { data, error } = await supabase.rpc("deusede_site_cadastrar_motoboy", { p: { ...f, cnh_numero: f.tem_cnh ? f.cnh_numero.replace(/\D/g, "") : "" } });
       if (error) throw new Error(error.message);
       const r = data as {
         ja_cadastrado?: boolean;
@@ -136,6 +138,8 @@ export function MotoboyCadastroPage() {
           <Campo rotulo="Bairro onde mora *" valor={f.bairro} mudar={(v) => mudar({ bairro: v })} max={60} />
           <SimNao rotulo="Tem moto própria?" valor={f.tem_moto} mudar={(v) => mudar({ tem_moto: v })} />
           <SimNao rotulo="Tem CNH (carteira de moto)?" valor={f.tem_cnh} mudar={(v) => mudar({ tem_cnh: v })} />
+          {/* 0121: quem tem CNH escreve o número (só o ADM vê) */}
+          {f.tem_cnh && <Campo rotulo="Número da CNH (11 números) *" valor={f.cnh_numero} mudar={(v) => mudar({ cnh_numero: v })} autoComplete="off" inputMode="numeric" max={14} />}
           <Campo rotulo="Qual a moto? (opcional)" valor={f.moto} mudar={(v) => mudar({ moto: v })} max={60} />
           <Campo rotulo="Dias e horários que pode (opcional)" valor={f.disponibilidade} mudar={(v) => mudar({ disponibilidade: v })} max={120} />
           <Campo rotulo="Observação (opcional)" valor={f.observacao} mudar={(v) => mudar({ observacao: v })} max={300} />
