@@ -9,7 +9,7 @@ import { FiltroPeriodo } from "@/modules/deu-sede/components/FiltroPeriodo";
 import { useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ListaRegistros, Registro } from "@/modules/deu-sede/data/tipos";
 import { periodoDoAtalho, type Periodo } from "@/modules/deu-sede/domain/periodo";
-import { contemBusca, dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, dataBR, FUSO_LOJA, hojeISO, moeda } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { cn } from "@/lib/utils";
@@ -176,12 +176,11 @@ export function RegistrosPage() {
 }
 
 function diaLocal(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return hojeISO(new Date(iso));
 }
 
 function horaLocal(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: FUSO_LOJA });
 }
 
 const ROTULO_CAMPO: Record<string, string> = {

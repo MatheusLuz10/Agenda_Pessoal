@@ -8,7 +8,7 @@ import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input, Select } from "@/modules/deu-sede/components/ui/input";
 import { chamar, executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { lerDecimal } from "@/modules/deu-sede/domain/formatos";
+import { hojeISO, lerDecimal } from "@/modules/deu-sede/domain/formatos";
 import { exportarExcel, exportarPdf } from "@/modules/deu-sede/exportar";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -177,7 +177,7 @@ function Destrancar({ aoAbrir }: { aoAbrir: (pin: string) => void }) {
 type Parte = "resumo" | "lancamentos" | "apagar" | "categorias";
 
 function Contas({ pin, aoNegado }: { pin: string; aoNegado: () => void }) {
-  const hojeD = new Date();
+  const hojeD = new Date(`${hojeISO()}T12:00:00`);
   const [ano, setAno] = useState(hojeD.getFullYear());
   const [mes, setMes] = useState(hojeD.getMonth());
   const [parte, setParte] = useState<Parte>("resumo");

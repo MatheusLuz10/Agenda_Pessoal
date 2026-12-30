@@ -11,7 +11,7 @@ import { Confirmar } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { apagarArquivo, enviarArquivo, LIMITE_BYTES, linkDoArquivo } from "@/modules/deu-sede/data/documentosArquivos";
-import { dataBR } from "@/modules/deu-sede/domain/formatos";
+import { dataBR, FUSO_LOJA } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 
 // DOCUMENTOS (migração 0048): só administrador. Duas abas:
@@ -44,7 +44,7 @@ interface Documento {
 }
 
 const tamanho = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: FUSO_LOJA });
 const semExtensao = (n: string) => n.replace(/\.[^.]{1,6}$/, "").replace(/[_-]+/g, " ").trim();
 
 export function DocumentosPage() {
