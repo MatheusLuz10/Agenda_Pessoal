@@ -106,6 +106,7 @@ export type FuncaoRPC =
   | "comanda_mesas_ordem_salvar"
   | "comanda_voltar_do_fiado"
   | "comanda_observacao"
+  | "comanda_juntar"
   | "caixa_fechamento_previa"
   | "caixa_fechar"
   | "caixa_fechamentos"
@@ -230,6 +231,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_mesas_ordem_salvar: "0115_mesas_arrastar.sql",
   comanda_voltar_do_fiado: "0113_fiado_adicionar_e_voltar.sql",
   comanda_observacao: "0118_comanda_observacao.sql",
+  comanda_juntar: "0122_comanda_juntar_contas.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -504,6 +506,8 @@ const ESCRITAS = new Set<string>([
   "comanda_voltar_do_fiado",
   // observação da comanda (0118): só com internet
   "comanda_observacao",
+  // juntar contas (0122): só com internet
+  "comanda_juntar",
   "caixa_fechar",
   "churrasquinho_salvar",
   // notas de gastos do BRASEIRO (0081): só com internet

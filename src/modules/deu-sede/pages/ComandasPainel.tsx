@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Minus, Move, Pencil, Plus, Receipt, Settings2, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Merge, Minus, Move, Pencil, Plus, Receipt, Settings2, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -103,6 +103,7 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
     return (
       <ComandaAberta
         comanda={aberta}
+        outras={contasParaJuntar(lista.dados.comandas, aberta.id)}
         aoVoltar={() => setAbertaId(null)}
         aoReceber={(parte) => aoReceber(aberta, parte)}
         aoVoltarDoFiado={() => setAba("comandas")}
@@ -373,7 +374,7 @@ function QuantasMesas({ atual, aoFechar }: { atual: number; aoFechar: () => void
   );
 }
 
-function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltarDoFiado }: { comanda: Comanda; aoVoltar: () => void; aoReceber: (parte?: Parte) => void; aoVirarFiado: () => void; aoVoltarDoFiado: () => void }) {
+function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, aoVoltarDoFiado }: { comanda: Comanda; outras: Comanda[]; aoVoltar: () => void; aoReceber: (parte?: Parte) => void; aoVirarFiado: () => void; aoVoltarDoFiado: () => void }) {
   const promo = usePromocoes();
   // Fiado (0104): recebe tudo no PDV ou um valor por conta. Também lança mais
   // produtos ou volta para as comandas (0113); para tirar item, volta para a comanda.
@@ -389,6 +390,8 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
   const [cancelando, setCancelando] = useState(false);
   const [outro, setOutro] = useState(false);
   const [parte, setParte] = useState(false);
+  // JUNTAR CONTAS (0122): trazer outra mesa, comanda ou fiado para esta
+  const [juntando, setJuntando] = useState(false);
 
   async function lancar(itens: object[]) {
     setErro(null);
@@ -497,6 +500,15 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
         </span>
       </div>
       {fiado && c.fiado_obs && <p className="text-sm text-marrom">Obs.: {c.fiado_obs}</p>}
+      {/* JUNTAR CONTAS (0122): de onde vieram os itens */}
+      {(c.juntadas?.length ?? 0) > 0 && (
+        <p className="text-sm text-texto-suave">
+          Juntou aqui:{" "}
+          {c.juntadas!
+            .map((j) => `${j.status === "fiado" ? `Fiado · ${j.nome ?? ""}` : rotuloComanda(j)} (nº ${j.numero}, ${moeda(j.total)})`)
+            .join(", ")}
+        </p>
+      )}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -605,6 +617,10 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
               <HandCoins className="size-5" /> Pagar um valor
             </Button>
             <p className="text-xs text-texto-suave">O cliente paga uma parte (ex.: R$ 50 por conta). Fica anotado aqui e o resto continua no fiado.</p>
+            <Button size="lg" variant="contorno" disabled={outras.length === 0} onClick={() => setJuntando(true)}>
+              <Merge className="size-5" /> Juntar outra conta aqui
+            </Button>
+            <p className="text-xs text-texto-suave">{outras.length === 0 ? "Não há outra mesa, comanda ou fiado aberto para juntar." : "Traz os produtos de outra mesa, comanda ou fiado para esta conta. A outra sai da lista."}</p>
             <Button
               variant="fantasma"
               onClick={async () => {
@@ -630,6 +646,10 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
             <HandCoins className="size-5" /> Receber parte
           </Button>
           <p className="text-xs text-texto-suave">Escolha os produtos que vão ser pagos agora ou digite um valor. O resto continua na mesa.</p>
+          <Button size="lg" variant="contorno" disabled={outras.length === 0} onClick={() => setJuntando(true)}>
+            <Merge className="size-5" /> Juntar outra conta aqui
+          </Button>
+          <p className="text-xs text-texto-suave">{outras.length === 0 ? "Não há outra mesa, comanda ou fiado aberto para juntar." : "Traz os produtos de outra mesa, comanda ou fiado para esta conta. A outra sai da lista."}</p>
           {/* Fiado (0104): o cliente leva e paga depois; a mesa fica livre */}
           <Button size="lg" variant="contorno" disabled={c.itens.length === 0 || contas.falta <= 0} onClick={() => setVirandoFiado(true)}>
             <Wallet className="size-5" /> Passar para fiado
@@ -674,6 +694,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
           }}
         />
       )}
+      {juntando && <JuntarContas destino={c} outras={outras} calcular={promo.calcular} quem={operador?.nome} aoFechar={() => setJuntando(false)} />}
       {virandoFiado && (
         <VirarFiado
           comanda={c}
@@ -1048,6 +1069,96 @@ function VirarFiado({ comanda: c, falta, quem, aoFechar, aoVirar }: { comanda: C
         </Campo>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
       </div>
+    </Dialogo>
+  );
+}
+
+// JUNTAR CONTAS (0122): escolhe as outras contas abertas (mesa, comanda com
+// nome ou fiado) e os produtos delas vêm para esta. Nada é cobrado nem sai do
+// estoque agora; a outra conta fica guardada como "juntada".
+function JuntarContas({ destino: d, outras, calcular, quem, aoFechar }: { destino: Comanda; outras: Comanda[]; calcular: Calcular; quem?: string; aoFechar: () => void }) {
+  const { confirmarComSenha, desbloqueado } = useSenha();
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [chave] = useState(() => crypto.randomUUID());
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const escolhidas = outras.filter((o) => marcadas.has(o.id));
+  const somaTotal = Math.round(escolhidas.reduce((s, o) => s + calcular(o).falta, 0) * 100) / 100;
+  const temFiado = d.status === "fiado" || escolhidas.some((o) => o.status === "fiado");
+  const alternar = (id: string) =>
+    setMarcadas((m) => {
+      const n = new Set(m);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  async function juntar() {
+    setErro(null);
+    // fiado envolvido: muda quem deve, então pede a senha de um administrador
+    if (temFiado && !desbloqueado && !(await confirmarComSenha(`Juntar ${escolhidas.map(rotuloConta).join(", ")} em ${rotuloConta(d)}`))) return;
+    setSalvando(true);
+    try {
+      await executar("comanda_juntar", { destino_id: d.id, origens: escolhidas.map((o) => o.id), quem, chave_idempotencia: chave });
+      aoFechar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+  return (
+    <Dialogo
+      aberto
+      titulo={`Juntar em ${rotuloConta(d)}`}
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <Button variant="fantasma" onClick={aoFechar}>
+            Voltar
+          </Button>
+          <Button disabled={escolhidas.length === 0 || salvando} onClick={() => void juntar()}>
+            <Merge className="size-4" /> {salvando ? "Juntando…" : `Juntar ${escolhidas.length || ""} · ${moeda(somaTotal)}`}
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-texto-suave">
+        Marque as contas que vão vir para {d.status === "fiado" ? "este fiado" : "esta conta"}. Os produtos e o que já foi pago por valor passam para cá, do jeito que foram lançados. A outra conta sai da lista (a mesa fica livre) e fica guardada como juntada.
+        {d.status === "fiado" ? " Continua no fiado de " + (d.nome ?? "") + "." : ""}
+      </p>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      <ul className="grid gap-2">
+        {outras.map((o) => {
+          const contas = calcular(o);
+          const sim = marcadas.has(o.id);
+          return (
+            <li key={o.id}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={sim}
+                onClick={() => alternar(o.id)}
+                className={cn("flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left", sim ? "border-verde bg-verde/10" : "border-linha bg-superficie hover:border-verde")}
+              >
+                <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border", sim ? "border-verde bg-verde text-creme" : "border-linha")}>{sim && <Check className="size-4" />}</span>
+                {o.status === "fiado" && <Wallet className="size-4 shrink-0 text-marrom" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold text-verde">{rotuloConta(o)}</span>
+                  <span className="block truncate text-xs text-texto-suave">
+                    {agruparItensComanda(o.itens)
+                      .map((g) => `${numero(g.quantidade)} × ${g.item.descricao}`)
+                      .join(" · ") || "sem produtos"}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block font-bold text-verde tabular-nums">{moeda(contas.falta)}</span>
+                  {contas.pago > 0 && <span className="block text-xs text-sucesso">já pagou {moeda(contas.pago)}</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </Dialogo>
   );
 }
