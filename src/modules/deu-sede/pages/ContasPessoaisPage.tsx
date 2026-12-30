@@ -108,14 +108,15 @@ export function ContasPessoaisPage() {
   );
 }
 
-function Destrancar({ aoAbrir }: { aoAbrir: (pin: string) => void }) {
+/** Teclado da senha do Matheus Luz. `funcao`: a consulta que confere a senha no banco. */
+export function Destrancar({ aoAbrir, funcao = "cpe_dados" }: { aoAbrir: (pin: string) => void; funcao?: "cpe_dados" | "acessos_painel" }) {
   const [pin, setPin] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [conferindo, setConferindo] = useState(false);
   async function conferir(v: string) {
     setConferindo(true);
     try {
-      const r = await chamar<Dados>("cpe_dados", { pin: v });
+      const r = await chamar<{ ok: boolean; erro?: string }>(funcao, { pin: v });
       if (r.ok) aoAbrir(v);
       else setErro(r.erro ?? "Senha incorreta.");
     } catch (e) {

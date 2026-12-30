@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bike,
   ChartColumn,
   CreditCard,
@@ -72,6 +73,8 @@ export const MODULES: ModuleInfo[] = [
   // aba Play (24/12): cervejas com preço em tela cheia, para a TV da loja
   { key: "tv", to: rota("tv"), label: "Play na TV", shortLabel: "Play", icon: MonitorPlay, noCelular: false },
   { key: "site", to: rota("site"), label: "Site para clientes", shortLabel: "Site", icon: Globe, noCelular: false },
+  // quem acessa o site, clientes, horários e a pesquisa de satisfação (0123). Só no login do Matheus Luz
+  { key: "acessos", to: rota("acessos"), label: "Acessos e clientes", shortLabel: "Acessos", icon: Activity, noCelular: false },
   { key: "motoboys", to: rota("motoboys"), label: "Motoboys", shortLabel: "Motoboys", icon: Bike, noCelular: false },
   // particular do Matheus Luz (o menu só mostra para ele)
   { key: "documentos", to: rota("documentos"), label: "Documentos", shortLabel: "Docs", icon: FolderOpen, noCelular: false },

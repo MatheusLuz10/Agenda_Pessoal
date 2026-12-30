@@ -187,6 +187,7 @@ export type FuncaoRPC =
   | "cpe_excluir_lancamento"
   | "cpe_salvar_categoria"
   | "cpe_excluir_categoria"
+  | "acessos_painel"
   | "copia_seguranca"
   | "rotinas_dados"
   | "rotina_marcar"
@@ -201,6 +202,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_excluir_lancamento: "0044_contas_pessoais.sql",
   cpe_salvar_categoria: "0044_contas_pessoais.sql",
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
+  acessos_painel: "0123_site_acessos_pesquisa.sql",
   excluir_produtos_de_vez: "0049_excluir_produto_de_vez.sql",
   juntar_produtos: "0057_juntar_produtos.sql",
   excluir_entrada_nota: "0058_excluir_entrada_nota.sql",
@@ -470,6 +472,8 @@ const ESCRITAS = new Set<string>([
   "cpe_excluir_lancamento",
   "cpe_salvar_categoria",
   "cpe_excluir_categoria",
+  // aba Acessos (0123): telefones de clientes nunca ficam guardados no aparelho
+  "acessos_painel",
   // editar produtos de pedido (0040): mexe em Contas a pagar, só com internet
   "editar_itens_pedido",
   "renomear_pedido",

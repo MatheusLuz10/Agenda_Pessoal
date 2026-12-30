@@ -65,6 +65,8 @@ import { OndeEstamos } from "@/pages/contato/OndeEstamos";
 import { montarEstoque } from "@/modules/deu-sede/domain/estoqueSite";
 import { TEXTO_HORARIO_ENTREGA } from "@/modules/deu-sede/domain/horarioPedidos";
 import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
+import { registrarVisita } from "@/pages/contato/acessos";
+import { PesquisaAoSair } from "@/pages/contato/Pesquisa";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
 // Os dados vêm de public.deusede_site_cliente(); o ADM edita em
@@ -341,6 +343,8 @@ function Site({
   const entrega = useEntrega();
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
+  // 0123: conta a visita (só um código aleatório do aparelho e a hora)
+  useEffect(() => registrarVisita(), []);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
   const grupos = useMemo(
@@ -825,6 +829,8 @@ function Site({
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {!pedidoAberto && <VoltarAoTopo />}
+        {/* 0123: pesquisa de satisfação ao sair (computador), uma vez só */}
+        <PesquisaAoSair desligada={pedidoAberto} />
         {zap && carrinho.itens.length === 0 && (
           <div
             className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.85rem)]"
