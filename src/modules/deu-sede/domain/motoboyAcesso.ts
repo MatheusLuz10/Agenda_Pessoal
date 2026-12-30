@@ -85,3 +85,10 @@ export function linkAjudaAdm(nome?: string | null): string {
   const texto = `Olá!${quem} Algo no app da DEU SEDE! não funcionou:`;
   return `https://wa.me/55${WHATSAPP_ADM_PADRAO}?text=${encodeURIComponent(texto)}`;
 }
+
+/** 0120: aprovado que perdeu o código pede um novo à loja (para criar a senha). */
+export function linkPedirCodigo(nome?: string | null): string {
+  const quem = nome?.trim() ? `Sou ${nome.trim().split(/\s+/)[0]}, motoboy` : "Sou motoboy";
+  const texto = `Olá! ${quem} aprovado na DEU SEDE!. Perdi o código do cadastro e preciso de um código novo para criar minha senha.`;
+  return `https://wa.me/55${WHATSAPP_ADM_PADRAO}?text=${encodeURIComponent(texto)}`;
+}

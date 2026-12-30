@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { BadgeCheck, Clock, KeyRound, LoaderCircle, RefreshCw, Search, XCircle } from "lucide-react";
+import { BadgeCheck, Clock, KeyRound, LoaderCircle, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
-import { codigoCompleto, erroSenhaNova, formatarCodigo, TEXTO_SITUACAO, type ConsultaMotoboy } from "@/modules/deu-sede/domain/motoboyAcesso";
+import { codigoCompleto, erroSenhaNova, formatarCodigo, linkPedirCodigo, TEXTO_SITUACAO, type ConsultaMotoboy } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
 import { enviarFotoMotoboy, guardarAcesso, guardarCodigo, lerCodigoGuardado, mensagemErro } from "@/pages/motoboy/sessao";
 import { Aviso, AvisoAppNovo, BotaoPrincipal, Campo, CampoFoto, CampoSenha, Erro, LinkEscuro, Moldura } from "@/pages/motoboy/ui";
@@ -59,6 +59,8 @@ export function MotoboyStatusPage() {
         </BotaoPrincipal>
 
         {consulta && <Resultado consulta={consulta} codigo={codigo} aoMudar={() => void consultar()} aoEntrar={() => navegar("/entregador")} />}
+
+        <EsqueciCodigo />
 
         <Link to="/entregador" className="mt-2 text-center text-[14px] font-semibold underline" style={{ color: C.suave }}>
           Já tenho senha: entrar nas entregas
@@ -164,6 +166,99 @@ function CriarSenha({ codigo, aoEntrar }: { codigo: string; aoEntrar: () => void
         {gravando ? <LoaderCircle className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
         {gravando ? "Criando…" : "Criar senha e entrar"}
       </BotaoPrincipal>
+    </div>
+  );
+}
+
+// 0120: "ESQUECI MEU CÓDIGO": nome completo + WhatsApp do cadastro mostram a
+// situação. Não mostra o código nem cria senha (o código fica guardado
+// embaralhado); aprovado sem senha pede um código novo à loja.
+function EsqueciCodigo() {
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [consulta, setConsulta] = useState<ConsultaMotoboy | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  async function ver() {
+    setErro(null);
+    setConsulta(null);
+    if (nome.trim().length < 3) return setErro("Escreva seu nome completo, igual ao do cadastro.");
+    if (telefone.replace(/\D/g, "").length < 10) return setErro("Escreva seu WhatsApp com DDD.");
+    if (!supabase) return setErro("Sem conexão agora. Tente mais tarde.");
+    setOcupado(true);
+    try {
+      const { data, error } = await supabase.rpc("deusede_motoboy_situacao_por_dados", { p_nome: nome, p_telefone: telefone });
+      if (error) throw new Error(error.message);
+      setConsulta(data as ConsultaMotoboy);
+    } catch (e) {
+      setErro(mensagemErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  if (!aberto)
+    return (
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className="rounded-xl px-3.5 py-3 text-center text-[14px] font-bold ring-1"
+        style={{ background: "#fff", color: C.dourado, ["--tw-ring-color" as string]: C.linha }}
+      >
+        Esqueci meu código
+      </button>
+    );
+  const s = consulta?.situacao;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl p-4 ring-1" style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}>
+      <p className="text-lg font-black">Esqueci meu código</p>
+      <p className="text-[13px]" style={{ color: C.suave }}>
+        Coloque o nome completo e o WhatsApp que você usou no cadastro.
+      </p>
+      <Campo rotulo="Nome completo" valor={nome} mudar={setNome} autoComplete="name" max={80} />
+      <Campo rotulo="WhatsApp com DDD" valor={telefone} mudar={setTelefone} autoComplete="tel" inputMode="tel" max={20} tipo="tel" />
+      {erro && <Erro>{erro}</Erro>}
+      <BotaoPrincipal onClick={() => void ver()} disabled={ocupado}>
+        {ocupado ? <LoaderCircle className="size-5 animate-spin" /> : <Search className="size-5" />}
+        {ocupado ? "Consultando…" : "Ver minha situação"}
+      </BotaoPrincipal>
+      {consulta && s && (
+        <section className="flex flex-col gap-3" aria-live="polite">
+          <div className="flex items-start gap-3 rounded-2xl p-4" style={{ background: COR[s].fundo, color: COR[s].cor }}>
+            {(() => {
+              const Icone = COR[s].icone;
+              return <Icone className="mt-0.5 size-7 shrink-0" />;
+            })()}
+            <div>
+              <p className="text-xl font-black">
+                {consulta.nome ? `${consulta.nome}, ` : ""}
+                {TEXTO_SITUACAO[s].titulo.toLowerCase()}
+              </p>
+              <p className="text-[14px] font-semibold">
+                {s === "aprovado"
+                  ? consulta.tem_senha
+                    ? "Você já criou sua senha. Entre com seu WhatsApp e a senha."
+                    : "Para criar sua senha, peça um código novo à loja."
+                  : s === "esperando"
+                    ? "A loja ainda vai olhar o seu cadastro. Volte aqui mais tarde."
+                    : TEXTO_SITUACAO[s].texto}
+              </p>
+            </div>
+          </div>
+          {s === "aprovado" && consulta.tem_senha && <LinkEscuro para="/entregador">Entrar nas entregas</LinkEscuro>}
+          {s === "aprovado" && !consulta.tem_senha && (
+            <a
+              href={linkPedirCodigo(consulta.nome)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-extrabold"
+              style={{ background: "#1f9d55", color: "#fff" }}
+            >
+              <MessageCircle className="size-5" /> Pedir código novo à loja
+            </a>
+          )}
+        </section>
+      )}
     </div>
   );
 }

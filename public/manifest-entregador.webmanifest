@@ -3,7 +3,7 @@
   "short_name": "Entregas",
   "id": "/entregador",
   "start_url": "/entregador",
-  "scope": "/",
+  "scope": "/entregador",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#001f07",
