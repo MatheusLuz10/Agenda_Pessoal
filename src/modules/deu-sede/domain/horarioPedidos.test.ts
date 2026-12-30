@@ -1,26 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { aceitaPedidoAgora, horaNaLoja, TEXTO_HORARIO_PEDIDOS } from "./horarioPedidos";
+import { entregaAberta, expediente, lojaAberta } from "./horarioPedidos";
 
-// horário de Belém = UTC-3: 18h em Belém = 21h UTC
-const belem = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 20, h + 3, m));
+const em = (iso: string) => new Date(`${iso}:00-03:00`);
 
-describe("horário de pedidos do site", () => {
-  it("converte para o horário de Belém", () => {
-    expect(horaNaLoja(new Date(Date.UTC(2026, 11, 20, 2, 30)))).toBe(23.5);
-    expect(horaNaLoja(belem(18))).toBe(18);
+// 29/12/2026 é terça; 01/01/2027 é sexta; 04/01/2027 é segunda
+describe("horário do site", () => {
+  it("a madrugada conta no dia anterior", () => {
+    expect(expediente(em("2026-12-30T00:30"))).toEqual({ dia: 2, hora: 24.5 });
   });
-  it("aceita das 18h até antes das 23h", () => {
-    expect(aceitaPedidoAgora(belem(18))).toBe(true);
-    expect(aceitaPedidoAgora(belem(20, 30))).toBe(true);
-    expect(aceitaPedidoAgora(belem(22, 59))).toBe(true);
-  });
-  it("bloqueia fora do horário", () => {
-    expect(aceitaPedidoAgora(belem(17, 59))).toBe(false);
-    expect(aceitaPedidoAgora(belem(23))).toBe(false);
-    expect(aceitaPedidoAgora(belem(0, 30))).toBe(false);
-    expect(aceitaPedidoAgora(belem(10))).toBe(false);
-  });
-  it("texto do aviso", () => {
-    expect(TEXTO_HORARIO_PEDIDOS).toBe("das 18h às 23h");
-  });
+  it.each([
+    ["2026-12-29T13:59", false],
+    ["2026-12-29T14:00", true],
+    ["2026-12-30T00:59", true],
+    ["2026-12-30T01:00", false],
+    ["2027-01-02T03:59", true],
+    ["2027-01-02T04:00", false],
+    ["2027-01-03T03:30", true],
+    ["2027-01-04T00:30", true],
+    ["2027-01-04T20:00", false],
+  ])("loja em %s: %s", (t, esperado) => expect(lojaAberta(em(t))).toBe(esperado));
+  it.each([
+    ["2026-12-29T17:59", false],
+    ["2026-12-29T18:00", true],
+    ["2026-12-29T23:59", true],
+    ["2026-12-30T00:00", false],
+    ["2027-01-04T20:00", false],
+  ])("entrega em %s: %s", (t, esperado) => expect(entregaAberta(em(t))).toBe(esperado));
 });

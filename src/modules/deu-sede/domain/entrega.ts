@@ -154,6 +154,12 @@ export function totaisPedido(carrinho: ItemPedidoSite[], taxa: number | null) {
 /** Link do mapa com a localização do cliente. */
 export const linkLocalizacao = (lat: number, lng: number) => `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
 
+/** Rota até o cliente, saindo de onde o motoboy está. */
+export const linkRota = (destino: string) => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destino)}`;
+
+/** Código do pedido como o cliente vê: 14 → "0014". */
+export const codigoPedido = (numero: number | string) => String(numero).padStart(4, "0");
+
 export interface DadosCheckout {
   nome: string;
   telefone: string;
