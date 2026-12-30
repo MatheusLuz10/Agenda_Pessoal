@@ -3,6 +3,7 @@ import { ArrowLeft, Camera, Check, Copy, Eye, EyeOff, MessageCircle, Sparkles } 
 import { linkAjudaAdm, TEXTO_APP_NOVO } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { Link } from "react-router-dom";
 import { C, HEROI } from "@/pages/contato/cores";
+import { abreEntregas } from "@/pages/motoboy/sessao";
 
 // Peças das telas públicas do motoboy (cadastro, consulta e entrar).
 
@@ -15,6 +16,7 @@ export function Moldura({ titulo, subtitulo, icone, voltar = "/contato", childre
           {voltar && (
             <Link
               to={voltar}
+              reloadDocument={abreEntregas(voltar)}
               aria-label="Voltar"
               className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 flex size-10 items-center justify-center rounded-full"
               style={{ background: "rgba(255,255,255,0.1)" }}
@@ -183,7 +185,7 @@ export function BotaoPrincipal({ children, onClick, disabled }: { children: Reac
 
 export function LinkEscuro({ para, children }: { para: string; children: React.ReactNode }) {
   return (
-    <Link to={para} className="flex h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
+    <Link to={para} reloadDocument={abreEntregas(para)} className="flex h-12 w-full items-center justify-center rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
       {children}
     </Link>
   );

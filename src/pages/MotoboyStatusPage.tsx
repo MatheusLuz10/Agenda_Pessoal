@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BadgeCheck, Clock, KeyRound, LoaderCircle, MessageCircle, RefreshCw, Search, XCircle } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { codigoCompleto, erroSenhaNova, formatarCodigo, linkPedirCodigo, TEXTO_SITUACAO, type ConsultaMotoboy } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
@@ -21,7 +21,6 @@ const COR = {
 
 export function MotoboyStatusPage() {
   useTelaClara("Ver aprovação · Motoboy · DEU SEDE!");
-  const navegar = useNavigate();
   const [codigo, setCodigo] = useState(() => formatarCodigo(lerCodigoGuardado() ?? ""));
   const [consulta, setConsulta] = useState<ConsultaMotoboy | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -58,11 +57,11 @@ export function MotoboyStatusPage() {
           {ocupado ? "Consultando…" : consulta ? "Atualizar" : "Consultar"}
         </BotaoPrincipal>
 
-        {consulta && <Resultado consulta={consulta} codigo={codigo} aoMudar={() => void consultar()} aoEntrar={() => navegar("/entregador")} />}
+        {consulta && <Resultado consulta={consulta} codigo={codigo} aoMudar={() => void consultar()} aoEntrar={() => window.location.assign("/entregador")} />}
 
         <EsqueciCodigo />
 
-        <Link to="/entregador" className="mt-2 text-center text-[14px] font-semibold underline" style={{ color: C.suave }}>
+        <Link to="/entregador" reloadDocument className="mt-2 text-center text-[14px] font-semibold underline" style={{ color: C.suave }}>
           Já tenho senha: entrar nas entregas
         </Link>
       </div>
