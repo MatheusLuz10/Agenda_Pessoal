@@ -33,6 +33,8 @@ interface Motoboy {
   bairro: string;
   tem_moto: boolean;
   tem_cnh: boolean;
+  /** 0121: só vem para administrador */
+  cnh_numero?: string | null;
   moto: string;
   disponibilidade: string;
   observacao: string;
@@ -200,7 +202,7 @@ function CartaoMotoboy({ m }: { m: Motoboy }) {
               {m.moto && ` · ${m.moto}`}
             </p>
             <p className="text-xs text-texto-suave">
-              {m.tem_moto ? "Tem moto" : "Sem moto"} · {m.tem_cnh ? "Tem CNH" : "Sem CNH"}
+              {m.tem_moto ? "Tem moto" : "Sem moto"} · {m.tem_cnh ? (m.cnh_numero ? `CNH ${m.cnh_numero}` : "Tem CNH") : "Sem CNH"}
               {m.disponibilidade && ` · ${m.disponibilidade}`} · cadastrado {m.origem === "site" ? "pelo site" : "no ADM"} em {dataHoraBR(m.criado_em)}
             </p>
             {m.observacao && <p className="text-sm text-verde">Obs.: {m.observacao}</p>}

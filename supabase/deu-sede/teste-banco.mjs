@@ -3868,5 +3868,40 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   JSON.stringify((await db.query("select * from deusede.motoboys order by id")).rows) === antes ? pass("consulta não mexe em nenhum cadastro") : bad("0120 mexeu no banco");
 }
 
+// 0121: MOTOBOY — NÚMERO DA CNH NO CADASTRO
+{
+  console.log("\n121) MOTOBOY: NÚMERO DA CNH (0121)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0121_motoboy_cnh_numero.sql", dir), "utf8")); pass("0121 roda sem erro"); } catch (e) { bad("0121", e.message); }
+  try { await db.exec(readFileSync(new URL("0121_motoboy_cnh_numero.sql", dir), "utf8")); pass("0121 roda de novo sem erro"); } catch (e) { bad("0121 de novo", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const antes = JSON.stringify((await db.query("select id, nome, telefone, status, tem_cnh from deusede.motoboys order by id")).rows);
+  (await one("select count(*) n from deusede.motoboys where cnh_numero is not null")).n == 0 ? pass("cadastros antigos ficam sem número") : bad("antigos com número");
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(93) 98413-3489", mostrar_precos: true, categorias_ocultas: [] });
+  const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_motoboy($1::jsonb) r", [JSON.stringify({ bairro: "Centro", tem_moto: true, ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
+  /11 números/.test((await cad({ nome: "Cnh Faltando", telefone: "93977771210", tem_cnh: true })).erro ?? "") ? pass("tem CNH sem número: pede o número") : bad("sem número");
+  /11 números/.test((await cad({ nome: "Cnh Curta", telefone: "93977771211", tem_cnh: true, cnh_numero: "1234" })).erro ?? "") ? pass("número curto: barrado") : bad("curto");
+  const ok1 = await cad({ nome: "Cnh Certa", telefone: "93977771212", tem_cnh: true, cnh_numero: "123.456.789-01" });
+  ok1?.codigo && !("cnh_numero" in ok1) ? pass("tem CNH com 11 números: cadastra (e não devolve o número)") : bad("cadastro cnh", JSON.stringify(ok1));
+  const ok2 = await cad({ nome: "Sem Carteira", telefone: "93977771213", tem_cnh: false, cnh_numero: "99999999999" });
+  ok2?.codigo ? pass("sem CNH: cadastra sem número") : bad("sem cnh", JSON.stringify(ok2));
+  await asSuper();
+  (await one("select cnh_numero from deusede.motoboys where telefone = '93977771212'")).cnh_numero === "12345678901" ? pass("número guardado só com os números") : bad("número guardado");
+  (await one("select cnh_numero from deusede.motoboys where telefone = '93977771213'")).cnh_numero === null ? pass("sem CNH: número fica vazio") : bad("sem cnh guardou");
+  await as(ADMIN);
+  let l = await rpcOk("ADM lista motoboys", "motoboys_listar", {});
+  l?.motoboys?.find((m) => m.telefone === "93977771212")?.cnh_numero === "12345678901" ? pass("ADM vê o número da CNH") : bad("ADM não vê");
+  await as(SEM_PERFIL);
+  l = await rpcOk("vendedor lista motoboys", "motoboys_listar", {});
+  !l?.motoboys?.some((m) => "cnh_numero" in m || "acesso" in m) ? pass("vendedor não vê número da CNH nem link") : bad("vendedor vê cnh");
+  await asSuper();
+  const depois = JSON.stringify((await db.query("select id, nome, telefone, status, tem_cnh from deusede.motoboys where telefone not like '9397777121%' order by id")).rows);
+  depois === antes ? pass("cadastros que já existiam não mudaram") : bad("0121 mexeu em cadastro antigo");
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
