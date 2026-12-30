@@ -3827,5 +3827,25 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0118", JSON.stringify(seg));
 }
 
+// 0119: ABA CONTRATOS EM DOCUMENTOS (só acrescenta o tipo 'contrato')
+{
+  console.log("\n119) DOCUMENTOS: ABA CONTRATOS (0119)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0119_documentos_contratos.sql", dir), "utf8")); pass("0119 roda (de novo) sem erro"); } catch (e) { bad("0119", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const antes = await one("select count(*) filter (where categoria = 'documento') d, count(*) filter (where categoria = 'nota_compra') n from deusede.documentos");
+  await as(ADMIN);
+  const c = await rpcOk("guarda um contrato", "documento_registrar", { nome: "Comodato expositores", arquivo_nome: "comodato.pdf", caminho: "bbbbbbbb-1111-2222-3333-444444444444/comodato.pdf", tipo: "application/pdf", tamanho: 2000, categoria: "contrato" });
+  c && c.categoria === "contrato" ? pass("contrato fica com o tipo 'contrato'") : bad("categoria contrato", JSON.stringify(c));
+  const lista = await rpcOk("lista os contratos", "documentos_listar", { categoria: "contrato" });
+  lista && lista.length === 1 && lista[0].nome === "Comodato expositores" ? pass("aba Contratos mostra só o contrato") : bad("lista contratos", JSON.stringify(lista));
+  const docs = await rpcOk("lista os documentos", "documentos_listar", { categoria: "documento" });
+  docs && !docs.some((d) => d.categoria === "contrato") ? pass("contrato não aparece na aba Documentos") : bad("contrato vazou", JSON.stringify(docs));
+  await rpcErr("tipo desconhecido não", "documento_registrar", { nome: "X", arquivo_nome: "x.pdf", caminho: "bbbbbbbb-1111-2222-3333-444444444445/x.pdf", categoria: "outro" }, /inválido/);
+  await asSuper();
+  const depois = await one("select count(*) filter (where categoria = 'documento') d, count(*) filter (where categoria = 'nota_compra') n from deusede.documentos");
+  JSON.stringify(depois) === JSON.stringify(antes) ? pass("documentos e notas já guardados ficam como estavam") : bad("0119 mexeu nos guardados", JSON.stringify([antes, depois]));
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
