@@ -96,7 +96,7 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             </p>
             <Link
               to="/contato"
-              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-white text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
+              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-[#ffffff] text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
             >
               <ShoppingBag className="size-6" /> Sou cliente
             </Link>
