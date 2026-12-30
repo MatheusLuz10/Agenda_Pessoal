@@ -61,6 +61,7 @@ import {
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { guardar, ler, useAgendamento, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
+import { clienteEntrou, sairDoSite } from "@/pages/contato/sessaoCliente";
 import { PerguntaIdade } from "@/pages/contato/Idade";
 import { lerMaiorDeIdade } from "@/pages/contato/idade18";
 import { OndeEstamos } from "@/pages/contato/OndeEstamos";
@@ -345,7 +346,8 @@ function Site({
   const entrega = useEntrega();
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
-  // 0124: conta a visita (só um código aleatório do aparelho e a hora)
+  const [entrou] = useState(clienteEntrou);
+  // 0125: conta a visita (só um código aleatório do aparelho e a hora)
   useEffect(() => registrarVisita(), []);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
@@ -423,6 +425,15 @@ function Site({
         className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col shadow-2xl"
         style={{ background: C.papel, color: C.tinta }}
       >
+        {/* pedido do dono (30/12): quem não entrou vê o site, com o convite fixo no alto */}
+        {!entrou && (
+          <div className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.375rem)] pb-1.5" style={{ background: C.amarelo, color: "#121314" }}>
+            <span className="text-[15px] font-extrabold">Seja nosso cliente</span>
+            <Link to="/contato/cadastro" className="flex h-11 items-center rounded-full px-5 text-[14px] font-extrabold active:scale-95" style={{ background: "#121314", color: C.amarelo }}>
+              Cadastrar
+            </Link>
+          </div>
+        )}
         {/* ---------- topo ---------- */}
         <header
           className="relative overflow-hidden rounded-b-[2.25rem] px-6 pt-[calc(env(safe-area-inset-top)+2rem)] pb-16 text-center"
@@ -437,6 +448,7 @@ function Site({
           {/* pedido do dono (30/12): sair volta para a tela inicial única (motoboy, cliente, ADM) */}
           <Link
             to="/inicio"
+            onClick={sairDoSite}
             className="absolute top-[calc(env(safe-area-inset-top)+0.9rem)] left-4 z-10 flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold active:scale-95"
             style={{ background: "rgba(255,255,255,0.1)", color: C.creme }}
           >
@@ -616,7 +628,7 @@ function Site({
                   Pedido do dono (27/12): a busca fica presa no alto da tela e desce
                   junto enquanto o cliente rola os produtos. */}
               <div
-                className="sticky top-[calc(env(safe-area-inset-top)+0.5rem)] z-10 -mt-1 rounded-full p-1.5 shadow-[0_12px_26px_-12px_rgba(0,0,0,0.85)]"
+                className={cn("sticky z-10 -mt-1 rounded-full p-1.5 shadow-[0_12px_26px_-12px_rgba(0,0,0,0.85)]", entrou ? "top-[calc(env(safe-area-inset-top)+0.5rem)]" : "top-[calc(env(safe-area-inset-top)+4rem)]")}
                 style={{ background: HEROI }}
               >
                 <div className="flex items-center gap-2">
@@ -839,7 +851,7 @@ function Site({
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {!pedidoAberto && <VoltarAoTopo />}
-        {/* 0124: pesquisa de satisfação ao sair (computador), uma vez só */}
+        {/* 0125: pesquisa de satisfação ao sair (computador), uma vez só */}
         <PesquisaAoSair desligada={pedidoAberto} />
         {zap && carrinho.itens.length === 0 && (
           <div

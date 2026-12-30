@@ -168,10 +168,10 @@ export function Aviso({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function BotaoPrincipal({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+export function BotaoPrincipal({ children, onClick, disabled, tipo = "button" }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; tipo?: "button" | "submit" }) {
   return (
     <button
-      type="button"
+      type={tipo}
       onClick={onClick}
       disabled={disabled}
       className="mt-1 flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-extrabold disabled:opacity-70"

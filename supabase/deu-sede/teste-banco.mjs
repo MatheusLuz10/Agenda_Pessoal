@@ -4017,25 +4017,40 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 {
   console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); pass("0123 roda de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
+  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); await db.exec(readFileSync(new URL("0124_site_cliente_senha.sql", dir), "utf8")); pass("0123 e 0124 rodam de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
   await db.exec("set search_path = deusede, public");
-  const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_cliente($1::jsonb) r", [JSON.stringify({ nome: "Ana Teste", telefone: "(93) 97777-0123", bairro: "Centro", idade: 30, ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
+  const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_cliente($1::jsonb) r", [JSON.stringify({ nome: "Ana Teste", telefone: "(93) 97777-0123", bairro: "Centro", idade: 30, senha: "teste123", ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
   await as(ADMIN);
   await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
   /fechado/.test((await cad({})).erro ?? "") ? pass("site desligado: não cadastra") : bad("site desligado");
   await as(ADMIN);
   await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(93) 98413-3489", mostrar_precos: true, categorias_ocultas: [] });
-  for (const [x, re, t] of [[{ nome: "A" }, /nome/, "sem nome"], [{ telefone: "123" }, /WhatsApp/, "WhatsApp curto"], [{ bairro: "" }, /bairro/, "sem bairro"], [{ idade: "" }, /idade/, "sem idade"], [{ idade: "abc" }, /idade/, "idade com letra"], [{ idade: 17 }, /maiores de 18/, "menor de 18"], [{ idade: 200 }, /idade/, "idade impossível"]])
+  for (const [x, re, t] of [[{ nome: "A" }, /nome/, "sem nome"], [{ telefone: "123" }, /WhatsApp/, "WhatsApp curto"], [{ bairro: "" }, /bairro/, "sem bairro"], [{ idade: "" }, /idade/, "sem idade"], [{ idade: "abc" }, /idade/, "idade com letra"], [{ idade: 17 }, /maiores de 18/, "menor de 18"], [{ idade: 200 }, /idade/, "idade impossível"], [{ senha: "123" }, /senha/, "senha curta"]])
     re.test((await cad(x)).erro ?? "") ? pass(`${t}: barrado`) : bad(t);
   const a = await cad({});
-  const b = await cad({ nome: "Outra Pessoa", telefone: "+55 93 97777-0123", bairro: "Outro", idade: 40 });
-  JSON.stringify(a) === '{"ok":true}' && JSON.stringify(b) === '{"ok":true}' ? pass("não conta se o WhatsApp já existia") : bad("resposta", JSON.stringify([a, b]));
+  const b = await cad({ nome: "Outra Pessoa", telefone: "+55 93 97777-0123", bairro: "Outro", idade: 40, senha: "outra123" });
+  a?.ok === true && b?.ok === false && b.ja_cadastrado ? pass("WhatsApp repetido: avisa para entrar") : bad("resposta", JSON.stringify([a, b]));
   await asSuper();
   const l = (await db.query("select nome, telefone, bairro, idade from deusede.site_clientes")).rows;
   l.length === 1 && l[0].nome === "Ana Teste" && l[0].telefone === "93977770123" && l[0].idade === 30 ? pass("um por WhatsApp; repetir não troca os dados; menor não fica guardado") : bad("guardado", JSON.stringify(l));
   await as(ADMIN);
   const r = await rpcOk("ADM lista os clientes", "site_clientes_listar", {});
   r?.total === 1 && r.clientes[0].bairro === "Centro" ? pass("lista certa") : bad("lista", JSON.stringify(r));
+  // 0124: entrar com WhatsApp e senha
+  const entrar = async (t, s) => { await as(null); return (await db.query("select public.deusede_site_cliente_entrar($1, $2) r", [t, s])).rows[0].r; };
+  let e = await entrar("(93) 97777-0123", "teste123");
+  e.ok && e.nome === "Ana Teste" && !("senha_hash" in e) && !("idade" in e) ? pass("entra com WhatsApp e senha") : bad("entrar", JSON.stringify(e));
+  (await entrar("93977770123", "outra123")).ok === false && (await entrar("93900000000", "x")).erro === (await entrar("93977770123", "x")).erro ? pass("senha errada e número sem cadastro: mesma resposta") : bad("senha errada");
+  for (let i = 0; i < 3; i++) await entrar("93977770123", "errada");
+  /15 minutos/.test((await entrar("93977770123", "teste123")).erro ?? "") ? pass("5 erros: trava 15 minutos") : bad("trava");
+  await asSuper();
+  /^\$2/.test((await one("select senha_hash h from deusede.site_clientes")).h) ? pass("senha guardada só embaralhada") : bad("hash");
+  await as(SEM_PERFIL);
+  await rpcErr("vendedor não libera senha", "site_cliente_nova_senha", { id: r.clientes[0].id }, /administrador/);
+  await as(ADMIN);
+  await rpcOk("ADM libera senha nova", "site_cliente_nova_senha", { id: r.clientes[0].id });
+  (await entrar("93977770123", "teste123")).ok === false ? pass("a senha antiga para de valer") : bad("senha antiga");
+  (await cad({ senha: "nova1234" })).ok && (await entrar("93977770123", "nova1234")).ok ? pass("cria outra senha e entra") : bad("senha nova");
   await as(SEM_PERFIL);
   await rpcErr("vendedor não vê os clientes", "site_clientes_listar", {}, /administrador/);
   await expectErr("ninguém lê a tabela direto", "select * from deusede.site_clientes", /permission denied/);
@@ -4046,7 +4061,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-console.log("\n124) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0124)");
+console.log("\n125) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0125)");
 {
   await asSuper();
   const pub0 = (await one("select publicado from deusede.site_info where id = 1"))?.publicado;

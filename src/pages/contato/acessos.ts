@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabaseClient";
 
-// Acessos do site e pesquisa de satisfação (0124).
+// Acessos do site e pesquisa de satisfação (0125).
 // Cada aparelho ganha um código aleatório guardado nele mesmo: sem nome,
 // telefone, IP ou modelo. O banco guarda só esse código e a hora da visita.
 // O nome só aparece na aba do Matheus quando o aparelho faz um pedido.

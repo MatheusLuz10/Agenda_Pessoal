@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
+import { administracaoEntrou, deveAbrirEntregas } from "@/pages/motoboy/iconeFixado";
 
 // Guarda de rota: usada como elemento de uma rota "pai" no App.tsx, então
 // tudo que está dentro dela só renderiza se passar pela condição abaixo
@@ -13,10 +15,19 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 //     com sessão -> libera o conteúdo.
 export function RequireAuth() {
   const { session, loading } = useAuth();
+  // motoboy que já entrou e abriu pelo ícone fixado: direto nas entregas
+  const motoboy = isSupabaseConfigured && !loading && !session && deveAbrirEntregas();
+
+  useEffect(() => {
+    if (session) administracaoEntrou();
+  }, [session]);
+  useEffect(() => {
+    if (motoboy) window.location.replace("/entregador");
+  }, [motoboy]);
 
   if (!isSupabaseConfigured) return <Outlet />;
 
-  if (loading) {
+  if (loading || motoboy) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
         Carregando...

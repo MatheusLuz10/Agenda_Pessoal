@@ -17,6 +17,7 @@ const PdvPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/PdvPage"),
 const BraseiroPage = telaSobDemanda(() => import("@/modules/braseiro/BraseiroPage"), "BraseiroPage");
 // site para os clientes (0086): público, sem login
 const ContatoPage = telaSobDemanda(() => import("@/pages/ContatoPage"), "ContatoPage");
+const ClienteEntrarPage = telaSobDemanda(() => import("@/pages/ClienteEntrarPage"), "ClienteEntrarPage");
 const ClienteCadastroPage = telaSobDemanda(() => import("@/pages/ClienteCadastroPage"), "ClienteCadastroPage");
 const MotoboyCadastroPage = telaSobDemanda(() => import("@/pages/MotoboyCadastroPage"), "MotoboyCadastroPage");
 const MotoboyStatusPage = telaSobDemanda(() => import("@/pages/MotoboyStatusPage"), "MotoboyStatusPage");
@@ -55,7 +56,8 @@ function App() {
             <Route path="/inicio" element={<LoginPage inicio />} />
             {/* site para os clientes (página de contato): aberto, sem login */}
             <Route path="/contato" element={<ContatoPage />} />
-            {/* 0123: "Ainda não sou cliente" (nome, WhatsApp, bairro e idade) */}
+            {/* 0124: "Sou cliente" (WhatsApp e senha); 0123: cadastro do cliente */}
+            <Route path="/contato/entrar" element={<ClienteEntrarPage />} />
             <Route path="/contato/cadastro" element={<ClienteCadastroPage />} />
             {/* 0092: "Seja nosso motoboy" e a tela do motoboy (link pessoal): abertos, sem login */}
             <Route path="/contato/motoboy" element={<MotoboyCadastroPage />} />

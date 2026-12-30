@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0124: ACESSOS DO SITE + PESQUISA DE SATISFAÇÃO (aba "Acessos", só do Matheus Luz).
+-- 0125: ACESSOS DO SITE + PESQUISA DE SATISFAÇÃO (aba "Acessos", só do Matheus Luz).
 --
 -- O que o site (/contato) passa a guardar, com o mínimo de dado:
 --   * cada visita: um código aleatório do aparelho (gerado no navegador,
@@ -16,7 +16,7 @@
 --   deusede.acessos_painel                 (a aba: só no login do dono e com a senha do Matheus Luz)
 -- NÃO MUDA: produtos, preços, estoque, vendas, caixa, pedidos do site
 --   nem nenhuma função que já existe. Não apaga nada.
--- Rodar depois da 0123 (cadastro do cliente). Pode rodar de novo (idempotente).
+-- Rodar depois da 0124 (cliente com senha). Pode rodar de novo (idempotente).
 -- =====================================================================
 
 create table if not exists deusede.site_acessos (
