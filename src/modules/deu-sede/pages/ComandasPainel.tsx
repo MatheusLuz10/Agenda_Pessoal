@@ -3,7 +3,7 @@ import { ArrowLeft, Ban, Check, GripVertical, HandCoins, Minus, Move, Pencil, Pl
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
-import { Campo, Input } from "@/modules/deu-sede/components/ui/input";
+import { Campo, Input, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { agruparItensComanda, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
@@ -500,7 +500,8 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section className="self-start rounded-2xl border border-linha bg-superficie" aria-label="Itens da comanda">
+        <div className="grid content-start gap-4">
+        <section className="rounded-2xl border border-linha bg-superficie" aria-label="Itens da comanda">
           {c.itens.length === 0 ? (
             <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto para lançar (como no PDV).</p>
           ) : (
@@ -582,6 +583,9 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
             </div>
           )}
         </section>
+        {/* observação da comanda (0117): fica guardada e vai junto para a venda */}
+        <ObservacaoComanda key={c.id} comanda={c} />
+        </div>
 
         {fiado ? (
           <section className="grid content-start gap-3" aria-label="Adicionar produtos e receber o fiado">
@@ -684,6 +688,66 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
       )}
       {outro && <ItemOutroDialogo comCusto={false} textoBotao={fiado ? "Lançar no fiado" : "Lançar na comanda"} aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
     </div>
+  );
+}
+
+// Observação da comanda (0117): embaixo da comanda. Fica guardada (todos os
+// aparelhos veem) e, quando a comanda toda é recebida no PDV, vai para a venda.
+function ObservacaoComanda({ comanda: c }: { comanda: Comanda }) {
+  const salva = c.observacao ?? "";
+  const [texto, setTexto] = useState(salva);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [salvou, setSalvou] = useState(false);
+  // a última observação guardada; se vier uma nova de outro aparelho e aqui
+  // não tem nada sendo escrito, a caixa mostra a nova
+  const [base, setBase] = useState(salva);
+  const [doBanco, setDoBanco] = useState(salva);
+  if (doBanco !== salva) {
+    setDoBanco(salva);
+    if (texto.trim() === base.trim()) setTexto(salva);
+    setBase(salva);
+  }
+  const mudou = texto.trim() !== base.trim();
+  async function salvar() {
+    setErro(null);
+    setSalvando(true);
+    try {
+      await executar("comanda_observacao", { id: c.id, observacao: texto.trim() });
+      setBase(texto.trim());
+      setSalvou(true);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+  return (
+    <section className="grid gap-2 rounded-2xl border border-linha bg-superficie p-3" aria-label="Observação da comanda">
+      <label htmlFor={`obs-${c.id}`} className="text-sm font-semibold text-verde">
+        Observação
+      </label>
+      <Textarea
+        id={`obs-${c.id}`}
+        rows={2}
+        maxLength={300}
+        placeholder="Ex.: sem gelo, paga no Pix, volta mais tarde"
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          setSalvou(false);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {mudou && (
+          <Button size="sm" disabled={salvando} onClick={() => void salvar()}>
+            <Check className="size-4" /> {salvando ? "Salvando…" : "Salvar observação"}
+          </Button>
+        )}
+        {!mudou && salvou && <span className="text-xs text-sucesso">Observação salva.</span>}
+        {erro && <span className="text-sm text-perigo">{erro}</span>}
+      </div>
+    </section>
   );
 }
 

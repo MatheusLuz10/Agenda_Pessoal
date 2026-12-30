@@ -80,6 +80,8 @@ export function PdvPage() {
         ...(parte ? { parte: parte.parte } : {}),
         // pago por valor (0103): vai junto no pagamento da venda que fecha a comanda
         ...(!parte && pagoComanda(c) > 0 ? { pago: (c.pagamentos ?? []).map((g) => ({ forma: g.forma, valor: Number(g.valor) })) } : {}),
+        // observação da comanda (0117): vai junto para a venda que fecha a comanda
+        ...(!parte && c.observacao?.trim() ? { observacao: c.observacao.trim() } : {}),
       },
     });
     setAba("vender");
@@ -431,6 +433,8 @@ function Vender({ aoIrParaComandas }: { aoIrParaComandas: () => void }) {
         cliente,
         // hora em que a venda foi aberta (0112): vai para o recibo
         aberta_em: abertaEm ?? undefined,
+        // observação da comanda (0117): fica nas observações da venda
+        observacoes: !comanda?.parte && comanda?.observacao ? `Obs. da comanda: ${comanda.observacao}` : undefined,
         // só para a lista de pendências do modo offline (o banco ignora)
         total_previsto: t.total,
         itens: carrinho.map((i) =>

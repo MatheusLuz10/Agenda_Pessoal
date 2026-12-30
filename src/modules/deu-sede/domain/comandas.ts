@@ -27,6 +27,8 @@ export interface Comanda {
   fiado_em?: string | null;
   fiado_por?: string | null;
   fiado_obs?: string | null;
+  /** observação da comanda (0117): fica embaixo da comanda e vai junto para a venda */
+  observacao?: string | null;
   total: number;
   itens: ItemComanda[];
   /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
