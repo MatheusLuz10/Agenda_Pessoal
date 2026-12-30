@@ -3802,5 +3802,26 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0118: MOTOBOY — VER A SITUAÇÃO PELO NOME E WHATSAPP (ESQUECI O CÓDIGO)
+{
+  console.log("\n118) MOTOBOY: SITUAÇÃO SEM O CÓDIGO (0118)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0118_motoboy_situacao_sem_codigo.sql", dir), "utf8")); pass("0118 roda sem erro"); } catch (e) { bad("0118", e.message); }
+  try { await db.exec(readFileSync(new URL("0118_motoboy_situacao_sem_codigo.sql", dir), "utf8")); pass("0118 roda de novo sem erro"); } catch (e) { bad("0118 de novo", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await db.query("insert into deusede.motoboys (nome, telefone, origem, status) values ('Márcio Esquecido Souza', '93977771180', 'site', 'candidato'), ('Paula Aprovada', '93977771181', 'site', 'ativo')");
+  const antes = JSON.stringify((await db.query("select * from deusede.motoboys order by id")).rows);
+  const sit = async (nome, tel) => { await as(null); try { return (await db.query("select public.deusede_motoboy_situacao_por_dados($1, $2) r", [nome, tel])).rows[0].r; } catch (e) { return { erro: e.message }; } };
+  const r1 = await sit("marcio esquecido  SOUZA", "(93) 97777-1180");
+  r1?.situacao === "esperando" && r1.nome === "Márcio" && !("codigo" in r1) ? pass("nome sem acento/maiúscula + WhatsApp: mostra esperando, sem código") : bad("esperando", JSON.stringify(r1));
+  const r2 = await sit("Paula Aprovada", "5593977771181");
+  r2?.situacao === "aprovado" && r2.tem_senha === false ? pass("com 55 na frente: aprovado, sem senha") : bad("aprovado", JSON.stringify(r2));
+  /Não achamos/.test((await sit("Paula Aprovada", "93977771180")).erro ?? "") ? pass("nome de um e WhatsApp de outro: não acha") : bad("cruzado");
+  /Não achamos/.test((await sit("Outra Pessoa", "93977771181")).erro ?? "") ? pass("só o WhatsApp certo: não acha") : bad("só tel");
+  /nome completo/.test((await sit("ab", "93977771181")).erro ?? "") ? pass("nome curto: pede o nome completo") : bad("nome curto");
+  await asSuper();
+  JSON.stringify((await db.query("select * from deusede.motoboys order by id")).rows) === antes ? pass("consulta não mexe em nenhum cadastro") : bad("0118 mexeu no banco");
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);

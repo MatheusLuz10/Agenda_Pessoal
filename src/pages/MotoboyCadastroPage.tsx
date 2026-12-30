@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bike, Check, LoaderCircle, MessageCircle } from "lucide-react";
+import { Bike, Check, LoaderCircle, LogIn, MessageCircle, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { linkFalarAdm, type MotivoRepetido } from "@/modules/deu-sede/domain/motoboyAcesso";
@@ -112,6 +112,9 @@ export function MotoboyCadastroPage() {
             <MessageCircle className="size-5" /> Falar com o administrador
           </a>
           <LinkEscuro para="/contato/motoboy/status">Ver se fui aprovado</LinkEscuro>
+          <Link to="/entregador" className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
+            Sou cadastrado: entrar com WhatsApp e senha
+          </Link>
           <Link to="/contato" className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
             Voltar para o site
           </Link>
@@ -119,17 +122,14 @@ export function MotoboyCadastroPage() {
       ) : (
         <div className="flex flex-col gap-3 p-4 pb-10">
           <AvisoAppNovo />
-          <Link
-            to="/contato/motoboy/status"
-            className="rounded-xl px-3.5 py-3 text-center text-[14px] font-bold ring-1"
-            style={{
-              background: "#fff",
-              color: C.dourado,
-              ["--tw-ring-color" as string]: C.linha,
-            }}
-          >
-            Já se cadastrou? Ver se fui aprovado
-          </Link>
+          {/* quem já tem cadastro: entrar (WhatsApp e senha, sem e-mail) ou ver a aprovação */}
+          <div className="grid grid-cols-2 gap-2">
+            <BotaoCadastrado para="/entregador" icone={<LogIn className="size-5" />} titulo="Sou cadastrado" texto="Entrar com WhatsApp e senha" />
+            <BotaoCadastrado para="/contato/motoboy/status" icone={<Search className="size-5" />} titulo="Ver se fui aprovado" texto="Com o código do cadastro" />
+          </div>
+          <p className="pt-1 text-center text-[13px] font-semibold" style={{ color: C.suave }}>
+            Ainda não é cadastrado? Preencha abaixo.
+          </p>
           <CampoFoto arquivo={foto} mudar={setFoto} />
           <Campo rotulo="Nome completo *" valor={f.nome} mudar={(v) => mudar({ nome: v })} autoComplete="name" max={80} />
           <Campo rotulo="WhatsApp com DDD *" valor={f.telefone} mudar={(v) => mudar({ telefone: v })} autoComplete="tel" inputMode="tel" max={20} />
@@ -147,5 +147,25 @@ export function MotoboyCadastroPage() {
         </div>
       )}
     </Moldura>
+  );
+}
+
+function BotaoCadastrado({ para, icone, titulo, texto }: { para: string; icone: React.ReactNode; titulo: string; texto: string }) {
+  return (
+    <Link
+      to={para}
+      className="flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-center ring-1 active:scale-[0.99]"
+      style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}
+    >
+      <span className="flex size-10 items-center justify-center rounded-xl" style={{ background: C.escuro, color: C.amarelo }}>
+        {icone}
+      </span>
+      <span className="text-[14px] font-extrabold" style={{ color: C.tinta }}>
+        {titulo}
+      </span>
+      <span className="text-[12px] leading-tight" style={{ color: C.suave }}>
+        {texto}
+      </span>
+    </Link>
   );
 }
