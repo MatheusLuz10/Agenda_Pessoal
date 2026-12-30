@@ -6,19 +6,22 @@ import { C, HEROI } from "@/pages/contato/cores";
 
 // Peças das telas públicas do motoboy (cadastro, consulta e entrar).
 
-export function Moldura({ titulo, subtitulo, icone, voltar = "/contato", children }: { titulo: string; subtitulo?: string; icone?: React.ReactNode; voltar?: string; children: React.ReactNode }) {
+// voltar = null: sem a seta (a tela de entrar do motoboy não leva ao site do cliente)
+export function Moldura({ titulo, subtitulo, icone, voltar = "/contato", children }: { titulo: string; subtitulo?: string; icone?: React.ReactNode; voltar?: string | null; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh" style={{ background: "#0b120d" }}>
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col" style={{ background: C.papel, color: C.tinta }}>
         <header className="relative px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-8 text-center" style={{ background: HEROI, color: C.creme }}>
-          <Link
-            to={voltar}
-            aria-label="Voltar"
-            className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 flex size-10 items-center justify-center rounded-full"
-            style={{ background: "rgba(255,255,255,0.1)" }}
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
+          {voltar && (
+            <Link
+              to={voltar}
+              aria-label="Voltar"
+              className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 flex size-10 items-center justify-center rounded-full"
+              style={{ background: "rgba(255,255,255,0.1)" }}
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+          )}
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="mx-auto h-16 w-auto" />
           <h1 className="mt-3 flex items-center justify-center gap-2 text-2xl font-black">
             {icone}

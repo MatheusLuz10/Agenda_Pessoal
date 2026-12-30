@@ -48,7 +48,7 @@ export function MotoboyStatusPage() {
   }
 
   return (
-    <Moldura titulo="Ver se fui aprovado" icone={<Search className="size-7" style={{ color: C.ouro }} />} subtitulo="Coloque o código que apareceu no fim do seu cadastro." voltar="/contato/motoboy">
+    <Moldura titulo="Ver se fui aprovado" icone={<Search className="size-7" style={{ color: C.ouro }} />} subtitulo="Coloque o código que apareceu no fim do seu cadastro." voltar="/entregador">
       <div className="flex flex-col gap-3 p-4 pb-10">
         <AvisoAppNovo />
         <Campo rotulo="Código do cadastro" valor={codigo} mudar={(v) => setCodigo(formatarCodigo(v))} max={9} autoComplete="off" maiusculas />
