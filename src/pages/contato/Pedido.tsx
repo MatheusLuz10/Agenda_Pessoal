@@ -5,6 +5,7 @@ import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
 import {
   chaveItem,
+  codigoPedido,
   descreverFaixas,
   enderecoCompleto,
   faltaNoPedido,
@@ -22,7 +23,7 @@ import {
   type ItemPedidoSite,
   type StatusPedidoSite,
 } from "@/modules/deu-sede/domain/entrega";
-import { aceitaPedidoAgora, MENSAGEM_ATENDENTE, TEXTO_HORARIO_PEDIDOS } from "@/modules/deu-sede/domain/horarioPedidos";
+import { entregaAberta, lojaAberta, MENSAGEM_ATENDENTE, TEXTO_HORARIO_ENTREGA, TEXTO_HORARIO_LOJA } from "@/modules/deu-sede/domain/horarioPedidos";
 import { AVISO_CARRINHO_CONSUMO_NO_LOCAL, OBS_CONSUMO_NO_LOCAL, temConsumoNoLocal, TEXTO_CONSUMO_NO_LOCAL, TEXTO_SEM_ENTREGA } from "@/modules/deu-sede/domain/consumoNoLocal";
 import { diasParaAgendar, horariosDoDia, paraIso, textoAgendado, type ConfigAgendamento } from "@/modules/deu-sede/domain/agendamento";
 import { C } from "@/pages/contato/cores";
@@ -35,23 +36,25 @@ import { CHAVE_CLIENTE, CHAVE_ULTIMO, guardar, ler, type Carrinho, type UltimoPe
 // ---------- botões do cartão do produto
 export function BotaoAdicionar({ carrinho, item, rotulo }: { carrinho: Carrinho; item: ItemPedidoSite; rotulo: string }) {
   const qtd = carrinho.qtdDe(item);
+  const cabe = carrinho.cabeMais(item);
   if (qtd === 0) {
     return (
       <button
         type="button"
+        disabled={!cabe}
         onClick={() => carrinho.somar(item, 1)}
         aria-label={`Adicionar ${rotulo}`}
-        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95"
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95 disabled:opacity-50"
         style={{ background: C.escuro, color: C.amarelo }}
       >
-        <Plus className="size-4" strokeWidth={3} /> {item.embalagem ? (item.rotuloEmbalagem ?? "Caixa") : "Adicionar"}
+        {cabe && <Plus className="size-4" strokeWidth={3} />} {!cabe ? "Sem mais no estoque" : item.embalagem ? (item.rotuloEmbalagem ?? "Caixa") : "Adicionar"}
       </button>
     );
   }
-  return <Contador qtd={qtd} rotulo={rotulo} menos={() => carrinho.somar(item, -1)} mais={() => carrinho.somar(item, 1)} legenda={item.embalagem ? item.rotuloEmbalagem : undefined} />;
+  return <Contador qtd={qtd} rotulo={rotulo} menos={() => carrinho.somar(item, -1)} mais={() => carrinho.somar(item, 1)} noLimite={!cabe} legenda={!cabe ? "é o que temos" : item.embalagem ? item.rotuloEmbalagem : undefined} />;
 }
 
-function Contador({ qtd, rotulo, menos, mais, legenda }: { qtd: number; rotulo: string; menos: () => void; mais: () => void; legenda?: string }) {
+function Contador({ qtd, rotulo, menos, mais, legenda, noLimite }: { qtd: number; rotulo: string; menos: () => void; mais: () => void; legenda?: string; noLimite?: boolean }) {
   return (
     <div className="flex h-10 w-full items-center justify-between rounded-full px-1" style={{ background: C.amarelo, color: C.escuro }}>
       <button type="button" onClick={menos} aria-label={`Tirar um ${rotulo}`} className="flex size-8 items-center justify-center rounded-full active:scale-90" style={{ background: "#fff" }}>
@@ -61,7 +64,7 @@ function Contador({ qtd, rotulo, menos, mais, legenda }: { qtd: number; rotulo: 
         {qtd}
         {legenda && <span className="block text-[10px] font-bold">{legenda}</span>}
       </span>
-      <button type="button" onClick={mais} aria-label={`Mais um ${rotulo}`} className="flex size-8 items-center justify-center rounded-full active:scale-90" style={{ background: C.escuro, color: C.amarelo }}>
+      <button type="button" onClick={mais} disabled={noLimite} aria-label={noLimite ? `Não tem mais ${rotulo} no estoque` : `Mais um ${rotulo}`} className="flex size-8 items-center justify-center rounded-full active:scale-90 disabled:opacity-35" style={{ background: C.escuro, color: C.amarelo }}>
         <Plus className="size-4" strokeWidth={3} />
       </button>
     </div>
@@ -102,7 +105,7 @@ export function BotaoCarrinho({ carrinho, aoAbrir }: { carrinho: Carrinho; aoAbr
   );
 }
 
-// ---------- aviso de fora do horário de pedidos (18h às 23h)
+// ---------- aviso de loja fechada
 export function AvisoForaDoHorario({ info, carrinho, agendamento }: { info: InfoSite; carrinho: Carrinho; agendamento: ConfigAgendamento }) {
   if (!carrinho.avisoHorario) return null;
   return (
@@ -129,9 +132,12 @@ function AvisoHorarioTexto({ info }: { info: InfoSite }) {
       <span className="mx-auto flex size-16 items-center justify-center rounded-full" style={{ background: C.escuro, color: C.amarelo }}>
         <Clock className="size-8" strokeWidth={2.5} />
       </span>
-      <h2 id="titulo-fora-horario" className="mt-3 text-xl font-black">Fora do horário de entrega</h2>
+      <h2 id="titulo-fora-horario" className="mt-3 text-xl font-black">A loja está fechada agora</h2>
       <p className="mt-2 text-[15px]" style={{ color: C.suave }}>
-        Você pode ver as bebidas à vontade, mas os pedidos e as entregas são só <strong style={{ color: C.tinta }}>{TEXTO_HORARIO_PEDIDOS}</strong>.
+        Veja os produtos à vontade. Para pedir, volte no horário de atendimento:
+        {TEXTO_HORARIO_LOJA.map((t) => (
+          <strong key={t} className="mt-1 block" style={{ color: C.tinta }}>{t}</strong>
+        ))}
       </p>
       {atendente && (
         <a href={atendente} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#1faa59", color: "#fff" }}>
@@ -171,9 +177,12 @@ interface Situacao {
   agendado_para?: string | null;
   pix_valor?: number | null;
   tem_comprovante?: boolean;
+  /** 0117: o motoboy marcou entregue (a loja ainda vai receber no caixa) */
+  entregue_em?: string | null;
 }
 
 function rotuloSituacao(sit: Situacao): string {
+  if (sit.entregue_em && sit.status !== "cancelado") return "Entregue. Bom proveito!";
   if (!sit.agendado_para) return ROTULO_STATUS_SITE[sit.status];
   if (sit.status === "novo") return sit.tem_comprovante ? "Comprovante enviado: a loja vai conferir o Pix" : "Agendado: falta pagar o Pix e mandar o comprovante";
   if (sit.status === "aceito") return `Confirmado para ${textoAgendado(sit.agendado_para)}`;
@@ -210,16 +219,17 @@ export function AcompanharPedido({ info, agendamento }: { info: InfoSite; agenda
     };
   }, [ultimo]);
   if (!ultimo || !sit) return null;
-  const fim = sit.status === "concluido" || sit.status === "cancelado";
-  const zap = linkWhatsapp(info.whatsapp, `Olá! Quero saber do meu pedido nº ${ultimo.numero} feito pelo site.`);
+  const entregue = sit.status === "concluido" || !!sit.entregue_em;
+  const fim = entregue || sit.status === "cancelado";
+  const zap = linkWhatsapp(info.whatsapp, `Olá! Quero saber do meu pedido nº ${codigoPedido(ultimo.numero)} feito pelo site.`);
   return (
     <section aria-label="Seu pedido" className="rounded-2xl p-3.5 ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: sit.status === "cancelado" ? C.erro : C.ouro }}>
       <div className="flex items-start gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full" style={{ background: sit.status === "cancelado" ? "#fde7e5" : "#fff4d6", color: sit.status === "cancelado" ? C.erro : C.dourado }}>
-          {sit.status === "saiu" ? <Bike className="size-5" /> : sit.status === "concluido" ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}
+          {sit.status === "cancelado" ? <X className="size-5" /> : entregue ? <Check className="size-5" /> : sit.status === "saiu" ? <Bike className="size-5" /> : <ShoppingBag className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido nº {ultimo.numero}</p>
+          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido · código {codigoPedido(ultimo.numero)}</p>
           <p className="text-[16px] leading-snug font-extrabold" style={{ color: C.tinta }}>{rotuloSituacao(sit)}</p>
           {sit.agendado_para && sit.status !== "aceito" && sit.status !== "cancelado" && (
             <p className="text-[13px] font-semibold" style={{ color: C.dourado }}>Agendado para {textoAgendado(sit.agendado_para)}</p>
@@ -281,9 +291,12 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
   const [local, setLocal] = useState<Local>({ estado: "nada" });
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [feito, setFeito] = useState<{ numero?: number; mensagem: string } | null>(null);
-  // 0114: agendar (Pix pago antes). Fora do horário, só dá para agendar.
-  const foraDoHorario = !aceitaPedidoAgora();
+  const [feito, setFeito] = useState<{ numero?: number; mensagem: string; entrega: boolean } | null>(null);
+  /** sem internet para o app: o pedido pode ir pelo WhatsApp */
+  const [reserva, setReserva] = useState<string | null>(null);
+  // 0114: agendar (Pix pago antes). Com a loja fechada, só dá para agendar.
+  const foraDoHorario = !lojaAberta();
+  const horaDeEntrega = entregaAberta();
   const podeAgendar = agendamento.ativo && entrega.pedido_app && !!supabase;
   const [quando, setQuando] = useState<"agora" | "agendar">(foraDoHorario || carrinho.agendar ? "agendar" : "agora");
   const ehAgendado = podeAgendar && (foraDoHorario || quando === "agendar");
@@ -306,7 +319,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
 
   // cerveja 600ml é só consumo no local: com ela no carrinho, o pedido fica na loja
   const soNaLoja = temConsumoNoLocal(carrinho.itens);
-  const podeEntregar = entrega.ativo && !soNaLoja;
+  const podeEntregar = entrega.ativo && !soNaLoja && (horaDeEntrega || ehAgendado);
   const ehEntrega = tipo === "entrega" && podeEntregar;
   const localOk = local.estado === "ok" ? local : null;
   const taxa = ehEntrega && localOk ? localOk.taxa : null;
@@ -397,61 +410,63 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
     }
   }
 
-  // UM botão só: guarda o pedido no app (com número, cai na aba "Site" do
-  // PDV) e abre o WhatsApp da loja com a mensagem padronizada.
+  // "Finalizar pedido" (29/12): o pedido vai direto para a loja (cai na aba
+  // "Site" do PDV, com som) e o cliente recebe o código. O WhatsApp só entra se
+  // a loja desligar o pedido pelo app ou se faltar internet.
+  const peloApp = entrega.pedido_app && !!supabase;
   async function fazerPedido() {
-    if (!aceitaPedidoAgora()) return setErro(`Os pedidos são aceitos só ${TEXTO_HORARIO_PEDIDOS}.`);
+    if (!lojaAberta()) return setErro("A loja acabou de fechar. Volte no horário de atendimento.");
+    if (ehEntrega && !entregaAberta()) return setErro(`As entregas são ${TEXTO_HORARIO_ENTREGA}. Escolha retirar na loja.`);
     const problema = conferir();
     if (problema) return setErro(problema);
     setErro(null);
-    const temZap = !!linkWhatsapp(info.whatsapp, "x");
-    // a aba do WhatsApp abre já no toque: depois de esperar o banco o celular bloqueia
-    const janela = temZap ? window.open("", "_blank") : null;
-    if (janela) janela.opener = null;
-    let numero: number | undefined;
-    let taxaFinal = taxa;
-    if (entrega.pedido_app && supabase) {
-      setEnviando(true);
-      try {
-        const { data, error } = await supabase.rpc("deusede_site_enviar_pedido", {
-          p: {
-            nome: nome.trim(),
-            telefone,
-            tipo: dados.tipo,
-            endereco: enderecoCompleto(dados),
-            referencia: referencia.trim(),
-            lat: dados.local?.lat ?? null,
-            lng: dados.local?.lng ?? null,
-            forma_pagamento: forma,
-            troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
-            observacao: (soNaLoja ? [OBS_CONSUMO_NO_LOCAL, observacao.trim()].filter(Boolean).join(" · ") : observacao.trim()).slice(0, 300),
-            itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, tipo: i.tipo ?? "produto", quantidade: i.quantidade, embalagem: i.embalagem })),
-          },
-        });
-        if (error) throw new Error(error.message);
-        const r = data as { id: string; numero: number; taxa_entrega: number | null };
-        numero = r.numero;
-        if (r.taxa_entrega !== null) taxaFinal = Number(r.taxa_entrega);
-        guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
-        window.dispatchEvent(new Event("deusede-site-pedido"));
-      } catch (e) {
-        const m = (e as Error).message;
-        // sem internet para o banco: o pedido segue só pelo WhatsApp (sem número)
-        if (!/fetch|network|load failed/i.test(m) || !temZap) {
-          janela?.close();
-          setEnviando(false);
-          return setErro(/fetch|network|load failed/i.test(m) ? "Sem internet agora. Tente de novo." : m);
-        }
-      }
+    setReserva(null);
+    const link = linkWhatsapp(info.whatsapp, mensagemPedidoWhatsapp(carrinho.itens, dados));
+    if (!peloApp || !supabase) {
+      if (link) window.open(link, "_blank", "noopener");
+      lembrarCliente();
+      setFeito({ mensagem: link, entrega: ehEntrega });
+      carrinho.limpar();
+      return;
+    }
+    setEnviando(true);
+    try {
+      const { data, error } = await supabase.rpc("deusede_site_enviar_pedido", {
+        p: {
+          nome: nome.trim(),
+          telefone,
+          tipo: dados.tipo,
+          endereco: enderecoCompleto(dados),
+          referencia: referencia.trim(),
+          lat: dados.local?.lat ?? null,
+          lng: dados.local?.lng ?? null,
+          forma_pagamento: forma,
+          troco_para: forma === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) || null : null,
+          observacao: (soNaLoja ? [OBS_CONSUMO_NO_LOCAL, observacao.trim()].filter(Boolean).join(" · ") : observacao.trim()).slice(0, 300),
+          itens: carrinho.itens.map((i) => ({ produto_id: i.produto_id, tipo: i.tipo ?? "produto", quantidade: i.quantidade, embalagem: i.embalagem })),
+        },
+      });
+      if (error) throw new Error(error.message);
+      const r = data as { id: string; numero: number; taxa_entrega: number | null };
+      guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
+      lembrarCliente();
+      window.dispatchEvent(new Event("deusede-site-pedido"));
+      const taxaFinal = r.taxa_entrega !== null ? Number(r.taxa_entrega) : taxa;
+      setFeito({ numero: r.numero, mensagem: linkWhatsapp(info.whatsapp, mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: taxaFinal }, r.numero)), entrega: ehEntrega });
+      carrinho.limpar();
+    } catch (e) {
+      const m = (e as Error).message;
+      const semInternet = /fetch|network|load failed/i.test(m);
+      setErro(semInternet ? "Não deu para confirmar o envio: a internet falhou. Tente de novo ou mande pelo WhatsApp." : m);
+      if (semInternet && link) setReserva(link);
+    } finally {
       setEnviando(false);
     }
-    const mensagem = mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: taxaFinal }, numero);
-    const link = linkWhatsapp(info.whatsapp, mensagem);
-    lembrarCliente();
-    if (janela) janela.location.href = link;
-    else if (link) window.location.href = link;
-    setFeito({ numero, mensagem });
-    carrinho.limpar();
+  }
+
+  function acompanhar() {
+    aoFechar();
+    window.setTimeout(() => window.scrollTo(0, 0), 50);
   }
 
   return (
@@ -459,7 +474,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
       <div className="flex h-full w-full max-w-md flex-col" style={{ background: C.papel, color: C.tinta }}>
         <header className="flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3" style={{ background: C.escuro, color: C.creme }}>
           <ShoppingCart className="size-6" style={{ color: C.ouro }} />
-          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{pix ? "Pague no Pix" : feito ? "Quase lá!" : "Meu carrinho"}</h2>
+          <h2 id="titulo-pedido" className="flex-1 text-xl font-black">{pix ? "Pague no Pix" : feito ? (feito.numero ? "Pedido enviado" : "Quase lá!") : "Meu carrinho"}</h2>
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex size-10 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,0.1)" }}>
             <X className="size-5" />
           </button>
@@ -474,18 +489,43 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
             <span className="flex size-20 items-center justify-center rounded-full" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
               <Check className="size-10" strokeWidth={3} />
             </span>
-            <p className="text-2xl font-black">{feito.numero ? `Pedido nº ${feito.numero}` : "Pedido pronto"}</p>
-            <p className="text-[15px]" style={{ color: C.suave }}>
-              Agora é só <strong>tocar em enviar no WhatsApp</strong> que abriu. A loja confirma o pedido por lá.
-            </p>
-            {linkWhatsapp(info.whatsapp, "x") && (
-              <a href={linkWhatsapp(info.whatsapp, feito.mensagem)} target="_blank" rel="noopener noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#1faa59", color: "#fff" }}>
-                <IconeWhatsapp className="size-5" /> O WhatsApp não abriu? Toque aqui
-              </a>
+            {feito.numero ? (
+              <>
+                <p className="text-2xl leading-tight font-black">Seu pedido já foi enviado para a distribuidora!</p>
+                <p className="rounded-2xl px-6 py-3 text-[15px] font-semibold ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: C.ouro }}>
+                  Seu código é
+                  <strong className="block text-4xl font-black tabular-nums">{codigoPedido(feito.numero)}</strong>
+                </p>
+                <p className="text-[15px]" style={{ color: C.suave }}>
+                  {feito.entrega
+                    ? "Acompanhe sua entrega! Você paga só quando receber."
+                    : "Acompanhe seu pedido! Você paga só na retirada. Leve um documento com foto."}
+                </p>
+                <button type="button" onClick={acompanhar} className="flex h-14 w-full items-center justify-center gap-2 rounded-full text-[16px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
+                  {feito.entrega ? <Bike className="size-5" /> : <ShoppingBag className="size-5" />} {feito.entrega ? "Acompanhar minha entrega" : "Acompanhar meu pedido"}
+                </button>
+                {feito.mensagem && (
+                  <a href={feito.mensagem} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 text-[14px] font-bold underline" style={{ color: "#0f6b34" }}>
+                    <IconeWhatsapp className="size-4" /> Mandar uma cópia no WhatsApp (opcional)
+                  </a>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-2xl font-black">Pedido pronto</p>
+                <p className="text-[15px]" style={{ color: C.suave }}>
+                  Agora é só <strong>tocar em enviar no WhatsApp</strong> que abriu. A loja confirma o pedido por lá.
+                </p>
+                {feito.mensagem && (
+                  <a href={feito.mensagem} target="_blank" rel="noopener noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold" style={{ background: "#1faa59", color: "#fff" }}>
+                    <IconeWhatsapp className="size-5" /> O WhatsApp não abriu? Toque aqui
+                  </a>
+                )}
+                <button type="button" onClick={aoFechar} className="h-12 w-full rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
+                  Voltar para o site
+                </button>
+              </>
             )}
-            <button type="button" onClick={aoFechar} className="h-12 w-full rounded-full text-[15px] font-extrabold" style={{ background: C.escuro, color: C.amarelo }}>
-              Voltar para o site
-            </button>
           </div>
         ) : (
           <>
@@ -510,7 +550,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                             </span>
                           </span>
                           <span className="w-28 shrink-0">
-                            <Contador qtd={i.quantidade} rotulo={i.nome} menos={() => carrinho.somar(i, -1)} mais={() => carrinho.somar(i, 1)} />
+                            <Contador qtd={i.quantidade} rotulo={i.nome} menos={() => carrinho.somar(i, -1)} mais={() => carrinho.somar(i, 1)} noLimite={!carrinho.cabeMais(i)} legenda={!carrinho.cabeMais(i) ? "é o que temos" : undefined} />
                           </span>
                         </li>
                       ))}
@@ -541,7 +581,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                       )}
                       {ehAgendado && (
                         <div className="flex flex-col gap-3">
-                          {foraDoHorario && <p className="text-[13px]" style={{ color: C.suave }}>Agora a loja está fora do horário de entrega ({TEXTO_HORARIO_PEDIDOS}), mas você pode agendar.</p>}
+                          {foraDoHorario && <p className="text-[13px]" style={{ color: C.suave }}>Agora a loja está fechada, mas você pode agendar.</p>}
                           {dias.length === 0 ? (
                             <p className="text-[13px] font-semibold" style={{ color: C.erro }}>Não há horário livre para agendar agora. Chame no WhatsApp.</p>
                           ) : (
@@ -595,6 +635,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                         {AVISO_CARRINHO_CONSUMO_NO_LOCAL}
                       </p>
                     )}
+                    {entrega.ativo && !soNaLoja && !podeEntregar && <p className="mt-2 text-[13px] font-semibold" style={{ color: C.dourado }}>As entregas são {TEXTO_HORARIO_ENTREGA}. Agora dá para retirar na loja.</p>}
                     {!entrega.ativo && <p className="mt-2 text-[13px]" style={{ color: C.suave }}>No momento a gente não está entregando: só retirada na loja.</p>}
                     {ehEntrega && (
                       <div className="mt-3 flex flex-col gap-3">
@@ -632,6 +673,11 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
 
                   {/* pagamento */}
                   <Bloco titulo="Pagamento">
+                    {!ehAgendado && (
+                      <p className="mb-3 rounded-xl px-3 py-2.5 text-[13.5px] leading-snug font-semibold" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
+                        Você não paga nada agora. O pagamento é só {ehEntrega ? "na entrega" : "na retirada"}: escolha como prefere pagar.
+                      </p>
+                    )}
                     {ehAgendado ? (
                       <p className="flex items-center gap-2 text-[14px] font-semibold">
                         <QrCode className="size-5" style={{ color: C.verde }} /> Pix, pago antes (QR Code na próxima tela)
@@ -687,6 +733,11 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                     {erro}
                   </p>
                 )}
+                {reserva && (
+                  <a href={reserva} target="_blank" rel="noopener noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold ring-2" style={{ color: "#0f6b34", ["--tw-ring-color" as string]: "#1faa59" }}>
+                    <IconeWhatsapp className="size-5" /> Mandar pelo WhatsApp
+                  </a>
+                )}
                 {ehAgendado ? (
                   <button
                     type="button"
@@ -698,7 +749,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                     {enviando ? <LoaderCircle className="size-5 animate-spin" /> : <CalendarClock className="size-6" />}
                     {enviando ? "Agendando…" : "Agendar e pagar no Pix"}
                   </button>
-                ) : !aceitaPedidoAgora() ? (
+                ) : foraDoHorario ? (
                   <div className="text-center">
                     <AvisoHorarioTexto info={info} />
                   </div>
@@ -710,8 +761,8 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                   className="flex h-14 items-center justify-center gap-2 rounded-full text-[16px] font-extrabold disabled:opacity-70"
                   style={{ background: "#1faa59", color: "#fff" }}
                 >
-                  {enviando ? <LoaderCircle className="size-5 animate-spin" /> : <IconeWhatsapp className="size-6" />}
-                  {enviando ? "Registrando o pedido…" : "Fazer pedido no WhatsApp"}
+                  {enviando ? <LoaderCircle className="size-5 animate-spin" /> : peloApp ? <Check className="size-6" strokeWidth={3} /> : <IconeWhatsapp className="size-6" />}
+                  {enviando ? "Enviando o pedido…" : peloApp ? "Finalizar pedido" : "Fazer pedido no WhatsApp"}
                 </button>
                 )}
               </footer>

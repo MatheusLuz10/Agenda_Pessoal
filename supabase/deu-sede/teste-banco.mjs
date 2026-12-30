@@ -3703,11 +3703,110 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   JSON.stringify(await one(conta)) === JSON.stringify(antes) ? pass("relatório não mexe em nada") : bad("0116 mexeu no banco");
 }
 
-// 0117: ABA CONTRATOS EM DOCUMENTOS (só acrescenta o tipo 'contrato')
+// 0117: LANÇAMENTO DO SITE (estoque, horário, cigarro) E O CAMINHO INTEIRO DO PEDIDO
 {
-  console.log("\n117) DOCUMENTOS: ABA CONTRATOS (0117)");
+  console.log("\n117) SITE: ESTOQUE, HORÁRIO, CIGARRO E PEDIDO DE PONTA A PONTA (0117)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0117_documentos_contratos.sql", dir), "utf8")); pass("0117 roda (de novo) sem erro"); } catch (e) { bad("0117", e.message); }
+  for (const f of ["0114_site_agendar_pedido_pix.sql", "0117_site_lancamento.sql"]) await db.exec(readFileSync(new URL(f, dir), "utf8"));
+  try { await db.exec(readFileSync(new URL("0117_site_lancamento.sql", dir), "utf8")); pass("0117 roda (de novo) sem erro"); } catch (e) { bad("0117", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const aberto = async (tipo, quando) => (await one("select deusede.site_aberto($1, $2::timestamptz) a", [tipo, quando])).a;
+  // 2026-12-29 é terça
+  for (const [tipo, q, esperado, msg] of [
+    ["retirada", "2026-12-29T13:59:00-03:00", false, "terça 13:59 fechada"],
+    ["retirada", "2026-12-29T14:00:00-03:00", true, "terça 14:00 aberta"],
+    ["retirada", "2026-12-30T00:59:00-03:00", true, "madrugada de quarta 00:59 ainda é o expediente de terça"],
+    ["retirada", "2026-12-30T01:00:00-03:00", false, "quarta 01:00 fechada"],
+    ["retirada", "2027-01-02T03:59:00-03:00", true, "sexta até 03:59"],
+    ["retirada", "2027-01-02T04:00:00-03:00", false, "sexta fecha às 4h"],
+    ["retirada", "2027-01-03T03:30:00-03:00", true, "sábado até as 4h"],
+    ["retirada", "2027-01-04T00:30:00-03:00", true, "domingo até 1h"],
+    ["retirada", "2027-01-04T20:00:00-03:00", false, "segunda fechada"],
+    ["entrega", "2026-12-29T17:59:00-03:00", false, "entrega 17:59 não"],
+    ["entrega", "2026-12-29T23:59:00-03:00", true, "entrega 23:59 sim"],
+    ["entrega", "2026-12-30T00:00:00-03:00", false, "entrega meia-noite não"],
+    ["entrega", "2027-01-04T20:00:00-03:00", false, "entrega segunda não"],
+  ]) (await aberto(tipo, q)) === esperado ? pass(msg) : bad(msg);
+
+  const pub = async (sql, params) => { await as(null); return (await db.query(sql, params)).rows[0].r; };
+  const enviar = (x) => pub("select public.deusede_site_enviar_pedido($1::jsonb) r", [JSON.stringify({ nome: "Cliente Virada", telefone: "93911110117", tipo: "retirada", forma_pagamento: "dinheiro", ...x })]);
+  const erro = async (msg, x, re) => { const e = await enviar(x).then(() => null, (z) => z.message); re.test(e ?? "") ? pass(`${msg}  [${e}]`) : bad(msg, e); };
+  const estoque = async (id, alvo) => { await asSuper(); const s = Number((await one("select coalesce(sum(quantidade_unidades),0)::float8 s from deusede.estoque_movimentos where produto_id=$1", [id])).s); if (alvo !== s) await db.query("insert into deusede.estoque_movimentos (produto_id, tipo, origem, quantidade_unidades, motivo) values ($1, 'ajuste', 'ajuste_contagem', $2, 'teste 0117')", [id, alvo - s]); };
+  const relogio = async (sim) => { await asSuper(); await db.exec(`create or replace function deusede.site_aberto(p_tipo text, p_quando timestamptz default now()) returns boolean language sql stable set search_path = deusede as $$ select ${sim} $$;`); };
+
+  await as(ADMIN);
+  await rpcOk("site no ar", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "93999990000", mostrar_precos: true, categorias_ocultas: [] });
+  await rpcOk("entrega ligada", "site_entrega_salvar", { ativo: true, pedido_app: true, loja_lat: -3.68, loja_lng: -53.73, faixas: [{ ate_km: 2, taxa: 5 }, { ate_km: 3, taxa: 7 }] });
+  await asSuper();
+  const cat = await one("select id from deusede.categorias limit 1");
+  const novo = async (nome) => one("insert into deusede.produtos (nome, categoria_id, tipo_embalagem, unidades_por_embalagem, preco_venda, preco_venda_embalagem) values ($1, $2, 'caixa', 6, 5, 27) returning id", [nome, cat.id]);
+  const lata = await novo("Lata teste 0117");
+  const cig = await novo("Cigarro teste 0117");
+  const seda = await novo("Seda teste 0117");
+  for (const x of [lata, cig, seda]) await estoque(x.id, 10);
+  const promo = await one("insert into deusede.promocoes_produto (produto_id, quantidade, preco) values ($1, 3, 14) returning id", [lata.id]);
+  const combo = await one("insert into deusede.combos (nome, preco) values ('Combo teste 0117', 11) returning id");
+  await db.query("insert into deusede.combo_itens (combo_id, produto_id, quantidade, ordem) values ($1, $2, 2, 1)", [combo.id, lata.id]);
+
+  const site = await pub("select public.deusede_site_cliente() r");
+  site.produtos.some((x) => x.id === cig.id) ? bad("cigarro apareceu no site") : pass("cigarro não aparece no site");
+  const s1 = site.produtos.find((x) => x.id === lata.id);
+  site.produtos.some((x) => x.id === seda.id) && Number(s1?.saldo) === 10 ? pass("acessório aparece; site recebe a quantidade (10)") : bad("saldo no site", JSON.stringify(s1));
+  Number(site.combos.find((x) => x.id === combo.id)?.itens[0].saldo) === 10 && Number(site.promocoes.find((x) => x.id === promo.id)?.saldo) === 10 ? pass("combo e promoção também recebem a quantidade") : bad("saldo combo/promoção");
+
+  await relogio(true);
+  const un = (q, id = lata.id) => ({ produto_id: id, quantidade: q });
+  await erro("cigarro barrado no banco", { itens: [un(1, cig.id)] }, /só no balcão/);
+  await erro("11 unidades com 10 no estoque: barrado", { itens: [un(11)] }, /Só temos 10/);
+  await erro("2 caixas de 6 com 10 no estoque: barrado", { itens: [{ ...un(2), embalagem: true }] }, /Só temos 10/);
+  await erro("caixa + promoção + combo somam (6+3+2=11): barrado", { itens: [{ ...un(1), embalagem: true }, { tipo: "promocao", produto_id: promo.id, quantidade: 1 }, { tipo: "combo", produto_id: combo.id, quantidade: 1 }] }, /Só temos 10/);
+  const cheio = await enviar({ itens: [{ ...un(1), embalagem: true }, un(2), { tipo: "combo", produto_id: combo.id, quantidade: 1 }] }).catch((e) => ({ erro: e.message }));
+  cheio.numero ? pass("exatamente 10 (6+2+2): aceito") : bad("limite exato", cheio.erro);
+  await estoque(lata.id, 0);
+  await erro("zerou: avisa que acabou", { itens: [un(1)] }, /acabou no estoque/);
+  await estoque(lata.id, 10);
+  await relogio("p_tipo = 'retirada'");
+  await erro("fora do horário de entrega: barrado", { tipo: "entrega", endereco: "Rua A, 1", itens: [un(1)] }, /18h à meia-noite/);
+  await relogio(false);
+  await erro("loja fechada: barrado", { itens: [un(1)] }, /fechada agora/);
+  await relogio(true);
+
+  // PONTA A PONTA: cliente → PDV → motoboy → cliente vê entregue → caixa
+  await as(ADMIN);
+  const ana = await rpcOk("motoboy Ana ativa", "motoboy_salvar", { nome: "Ana Teste 0117", telefone: "93988880117", status: "ativo" });
+  const beto = await rpcOk("motoboy Beto ativo", "motoboy_salvar", { nome: "Beto Teste 0117", telefone: "93988881117", status: "ativo" });
+  const ped = await enviar({ telefone: "93911110118", tipo: "entrega", endereco: "Rua B, 20 — Centro", referencia: "casa azul", lat: -3.69, lng: -53.73, troco_para: 50, itens: [un(4)] });
+  Number(ped.taxa_entrega) === 5 && Number(ped.subtotal) === 20 ? pass(`pedido ${ped.numero}: R$ 20 + entrega R$ 5`) : bad("pedido", JSON.stringify(ped));
+  const sit = () => pub("select public.deusede_site_pedido_situacao($1) r", [ped.id]);
+  const painel = (m) => pub("select public.deusede_motoboy_painel($1) r", [m.acesso]);
+  (await sit()).status === "novo" && !(await painel(ana)).disponiveis.some((x) => x.id === ped.id) ? pass("novo: cliente acompanha; motoboy ainda não vê") : bad("novo");
+  await as(ADMIN);
+  await rpcOk("loja confirma", "site_pedido_status", { id: ped.id, status: "aceito" });
+  (await sit()).status === "aceito" && (await painel(ana)).disponiveis.some((x) => x.id === ped.id) ? pass("confirmado: cliente vê e motoboy vê") : bad("aceito");
+  await pub("select public.deusede_motoboy_pegar($1, $2) r", [ana.acesso, ped.id]);
+  const s2 = await sit();
+  s2.status === "saiu" && s2.motoboy_pegou === true && !s2.entregue_em ? pass("Ana pegou: cliente vê que saiu") : bad("saiu", JSON.stringify(s2));
+  (await pub("select public.deusede_motoboy_pegar($1, $2) r", [beto.acesso, ped.id]).then(() => "pegou", (e) => e.message)).includes("já pegou") ? pass("Beto não pega a mesma entrega") : bad("dois pegaram");
+  const minha = (await painel(ana)).minhas.find((x) => x.id === ped.id);
+  minha?.lat === -3.69 && Number(minha.troco_para) === 50 ? pass("Ana tem o ponto no mapa e o troco") : bad("dados da entrega", JSON.stringify(minha));
+  await pub("select public.deusede_motoboy_marcar($1, $2, 'devolver') r", [ana.acesso, ped.id]);
+  (await sit()).status === "aceito" && (await painel(beto)).disponiveis.some((x) => x.id === ped.id) ? pass("Ana devolveu: volta para o Beto") : bad("devolver");
+  await pub("select public.deusede_motoboy_pegar($1, $2) r", [beto.acesso, ped.id]);
+  await pub("select public.deusede_motoboy_marcar($1, $2, 'entregue') r", [beto.acesso, ped.id]);
+  (await sit()).entregue_em ? pass("Beto entregou: cliente vê entregue na hora") : bad("entregue");
+  await as(ADMIN);
+  await rpcOk("loja recebe no caixa: concluído", "site_pedido_status", { id: ped.id, status: "concluido", venda_chave: "00000000-0000-0000-0000-000000000117" });
+  (await sit()).status === "concluido" ? pass("cliente vê concluído") : bad("concluído");
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
+// 0118: ABA CONTRATOS EM DOCUMENTOS (só acrescenta o tipo 'contrato')
+{
+  console.log("\n118) DOCUMENTOS: ABA CONTRATOS (0118)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0118_documentos_contratos.sql", dir), "utf8")); pass("0118 roda (de novo) sem erro"); } catch (e) { bad("0118", e.message); }
   await db.exec("set search_path = deusede, public");
   const antes = await one("select count(*) filter (where categoria = 'documento') d, count(*) filter (where categoria = 'nota_compra') n from deusede.documentos");
   await as(ADMIN);
@@ -3720,7 +3819,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await rpcErr("tipo desconhecido não", "documento_registrar", { nome: "X", arquivo_nome: "x.pdf", caminho: "bbbbbbbb-1111-2222-3333-444444444445/x.pdf", categoria: "outro" }, /inválido/);
   await asSuper();
   const depois = await one("select count(*) filter (where categoria = 'documento') d, count(*) filter (where categoria = 'nota_compra') n from deusede.documentos");
-  JSON.stringify(depois) === JSON.stringify(antes) ? pass("documentos e notas já guardados ficam como estavam") : bad("0117 mexeu nos guardados", JSON.stringify([antes, depois]));
+  JSON.stringify(depois) === JSON.stringify(antes) ? pass("documentos e notas já guardados ficam como estavam") : bad("0118 mexeu nos guardados", JSON.stringify([antes, depois]));
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

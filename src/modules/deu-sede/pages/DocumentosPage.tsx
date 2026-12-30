@@ -18,7 +18,7 @@ import { useSenha } from "@/modules/deu-sede/senha";
 // - "Documentos": anexar arquivo e dar um nome; a lista abre, baixa e apaga.
 // - "Guardar nota" (0095): as notas de compra, em PDF com o texto da nota
 //   (antes era o item "Fotos das notas" do menu).
-// - "Contratos" (0117): contratos (comodato, aluguel, fornecedor…), igual à
+// - "Contratos" (0118): contratos (comodato, aluguel, fornecedor…), igual à
 //   aba Documentos, mas numa lista só deles.
 
 type Aba = "documentos" | "notas" | "contratos";

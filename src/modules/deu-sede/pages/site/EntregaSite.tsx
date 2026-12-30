@@ -182,7 +182,7 @@ function Editor({ inicial }: { inicial: ConfigEntrega }) {
       </div>
 
       <Campo rotulo="Aviso da entrega (opcional)" ajuda="Aparece para o cliente na hora de escolher a entrega.">
-        {(id) => <Input id={id} value={f.aviso} maxLength={300} placeholder="Ex.: Entregas das 17h às 23h" onChange={(e) => mudar({ aviso: e.target.value })} />}
+        {(id) => <Input id={id} value={f.aviso} maxLength={300} placeholder="Ex.: Entregas das 18h à meia-noite" onChange={(e) => mudar({ aviso: e.target.value })} />}
       </Campo>
 
       {erro && <Aviso tom="erro">{erro}</Aviso>}

@@ -3,7 +3,8 @@
 // Tudo no horário de Uruará/Belém (UTC-3, sem horário de verão). O banco
 // confere de novo.
 
-import { HORARIO_PEDIDOS } from "@/modules/deu-sede/domain/horarioPedidos";
+// agendamento em espera (29/12): segue com o horário antigo, igual ao banco (0114)
+const HORARIO_PEDIDOS = { inicio: 18, fim: 23 } as const;
 
 export interface ConfigAgendamento {
   ativo: boolean;

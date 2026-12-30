@@ -278,7 +278,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   itens_sem_lucro: "0098_trava_venda_sem_lucro.sql",
   relatorio_consumo_pessoal: "0047_consumo_pessoal_antigos.sql",
   documentos_listar: "0095_fotos_notas.sql",
-  documento_registrar: "0117_documentos_contratos.sql",
+  documento_registrar: "0118_documentos_contratos.sql",
   documento_excluir: "0048_documentos.sql",
   devolver_pedido_correcao: "0052_devolver_pedido.sql",
   definir_consumo_interno: "0046_consumo_interno.sql",

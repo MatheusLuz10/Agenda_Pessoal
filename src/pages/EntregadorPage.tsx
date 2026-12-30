@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { textoAgendado } from "@/modules/deu-sede/domain/agendamento";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
-import { kmTexto, linkLocalizacao, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSite } from "@/modules/deu-sede/domain/entrega";
+import { kmTexto, linkRota, ROTULO_PAGAMENTO_SITE, type FormaPagamentoSite } from "@/modules/deu-sede/domain/entrega";
 import { linkWhatsapp } from "@/modules/deu-sede/domain/site";
 import { C, HEROI } from "@/pages/contato/cores";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
@@ -323,9 +323,9 @@ export function EntregadorPage() {
                     </button>
                     <div className="grid grid-cols-3 gap-2">
                       {p.lat !== null && p.lng !== null ? (
-                        <Botao href={linkLocalizacao(num(p.lat), num(p.lng))} icone={<MapPin className="size-5" />} texto="Mapa" />
+                        <Botao href={linkRota(`${num(p.lat)},${num(p.lng)}`)} icone={<MapPin className="size-5" />} texto="Rota" />
                       ) : (
-                        <Botao href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.endereco}, Uruará - PA`)}`} icone={<MapPin className="size-5" />} texto="Mapa" />
+                        <Botao href={linkRota(`${p.endereco}, Uruará - PA`)} icone={<MapPin className="size-5" />} texto="Rota" />
                       )}
                       <Botao href={`tel:${p.telefone}`} icone={<Phone className="size-5" />} texto="Ligar" />
                       {zap && <Botao href={zap} icone={<IconeWhatsapp className="size-5" />} texto="WhatsApp" />}

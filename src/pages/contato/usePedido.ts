@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { aceitaPedidoAgora } from "@/modules/deu-sede/domain/horarioPedidos";
+import { aindaCabem, type EstoqueSite } from "@/modules/deu-sede/domain/estoqueSite";
+import { lojaAberta } from "@/modules/deu-sede/domain/horarioPedidos";
 import { AGENDAMENTO_DESLIGADO, lerConfigAgendamento, type ConfigAgendamento } from "@/modules/deu-sede/domain/agendamento";
 import { chaveItem, ENTREGA_PADRAO, lerConfigEntrega, somarItem, type ConfigEntregaSite, type ItemPedidoSite } from "@/modules/deu-sede/domain/entrega";
 
@@ -28,26 +29,27 @@ export function guardar(chave: string, v: unknown) {
   }
 }
 
-export function useCarrinho() {
+export function useCarrinho(estoque: EstoqueSite) {
   const [itens, setItens] = useState<ItemPedidoSite[]>(() => {
     const v = ler<ItemPedidoSite[]>(CHAVE_CARRINHO, []);
     return Array.isArray(v) ? v.filter((i) => i && i.produto_id && i.quantidade > 0) : [];
   });
   useEffect(() => guardar(CHAVE_CARRINHO, itens.length ? itens : null), [itens]);
-  // fora do horário de pedidos (18h às 23h) não entra nada novo: abre o aviso
+  // com a loja fechada não entra nada novo: abre o aviso
   // (0114: se a loja liga o agendamento, o cliente escolhe "Agendar" e segue)
   const [avisoHorario, setAvisoHorario] = useState(false);
   const [agendar, setAgendar] = useState(false);
   const pendente = useRef<ItemPedidoSite | null>(null);
   const somar = useCallback(
     (item: ItemPedidoSite, delta: number) => {
-      if (delta > 0 && !aceitaPedidoAgora() && !agendar) {
+      if (delta > 0 && !lojaAberta() && !agendar) {
         pendente.current = item;
         return setAvisoHorario(true);
       }
-      setItens((c) => somarItem(c, item, delta));
+      // 0117: só entra o que tem no estoque
+      setItens((c) => (delta > 0 && aindaCabem(estoque, c, item) < delta ? c : somarItem(c, item, delta)));
     },
-    [agendar],
+    [agendar, estoque],
   );
   const fecharAvisoHorario = useCallback(() => {
     pendente.current = null;
@@ -62,8 +64,9 @@ export function useCarrinho() {
     if (item) setItens((c) => somarItem(c, item, 1));
   }, []);
   const limpar = useCallback(() => setItens([]), []);
-  const qtdDe = useCallback((item: Pick<ItemPedidoSite, "produto_id" | "embalagem">) => itens.find((x) => chaveItem(x) === chaveItem(item))?.quantidade ?? 0, [itens]);
-  return { itens, somar, limpar, qtdDe, avisoHorario, fecharAvisoHorario, agendar, liberarAgendamento };
+  const qtdDe = useCallback((item: Pick<ItemPedidoSite, "produto_id" | "embalagem" | "tipo">) => itens.find((x) => chaveItem(x) === chaveItem(item))?.quantidade ?? 0, [itens]);
+  const cabeMais = useCallback((item: Pick<ItemPedidoSite, "produto_id" | "embalagem" | "tipo">) => aindaCabem(estoque, itens, item) > 0, [estoque, itens]);
+  return { itens, somar, limpar, qtdDe, cabeMais, avisoHorario, fecharAvisoHorario, agendar, liberarAgendamento };
 }
 export type Carrinho = ReturnType<typeof useCarrinho>;
 

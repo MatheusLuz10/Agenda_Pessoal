@@ -25,6 +25,8 @@ export interface ProdutoSite {
   tipo_embalagem: string;
   unidades_por_embalagem: number;
   disponivel: boolean;
+  /** 0117: unidades no estoque (limite do carrinho) */
+  saldo?: number | null;
   /** 0087: foto (caminho na pasta pública), texto curto, marca e volume */
   foto?: string | null;
   info?: string | null;
@@ -59,6 +61,8 @@ export interface PromocaoSite {
   /** quanto sairia sem a promoção (quantidade × preço normal) */
   preco_normal: number | null;
   disponivel: boolean;
+  /** 0117: unidades do produto no estoque */
+  saldo?: number | null;
   foto?: string | null;
 }
 
@@ -69,7 +73,7 @@ export interface ComboSite {
   grupo: string | null;
   linha: string | null;
   preco: number | null;
-  itens: { nome: string; quantidade: number }[];
+  itens: { nome: string; quantidade: number; produto_id?: string; saldo?: number | null }[];
   disponivel: boolean;
 }
 
@@ -92,6 +96,8 @@ export function economiaPromocao(p: Pick<PromocaoSite, "preco" | "preco_normal">
 /** Nome da categoria como o cliente vê: primeira letra maiúscula ("gelo" → "Gelo"). */
 export function rotuloCategoria(nome: string): string {
   const n = nome.trim();
+  // cigarro não vai para o site: nessa categoria sobram seda, piteira, isqueiro...
+  if (/^cigarros?$/i.test(n)) return "Tabacaria";
   return n.charAt(0).toLocaleUpperCase("pt-BR") + n.slice(1);
 }
 
@@ -146,8 +152,12 @@ export function linkMapa(info: Pick<InfoSite, "mapa_link" | "endereco">): string
  */
 const CATEGORIAS_FORA_DO_SITE = ["dose", "doses"];
 
-/** true quando o produto é de uma categoria que não aparece no site do cliente. */
-export function foraDoSite(p: Pick<ProdutoSite, "categoria">): boolean {
+/** Cigarro não se vende pela internet (Anvisa, RDC 840/2023): fica só no PDV. O banco também barra (0117). */
+const eCigarro = (nome: string | null | undefined) => /\bcigarros?\b/i.test(nome ?? "");
+
+/** true quando o produto não aparece no site do cliente (categoria escondida ou cigarro). */
+export function foraDoSite(p: Pick<ProdutoSite, "categoria"> & { nome?: string }): boolean {
+  if (eCigarro(p.nome)) return true;
   const c = (p.categoria ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
   return CATEGORIAS_FORA_DO_SITE.includes(c);
 }
@@ -173,7 +183,7 @@ export function agruparProdutosSite(produtos: ProdutoSite[], busca = ""): { cate
   const grupos = new Map<string, ProdutoSite[]>();
   for (const p of produtos) {
     if (!p.disponivel || foraDoSite(p)) continue;
-    if (!bateBusca(`${p.nome} ${p.categoria}`, busca)) continue;
+    if (!bateBusca(`${p.nome} ${rotuloCategoria(p.categoria)}`, busca)) continue;
     grupos.set(p.categoria, [...(grupos.get(p.categoria) ?? []), p]);
   }
   return [...grupos].map(([categoria, ps]) => ({ categoria, produtos: ps }));
