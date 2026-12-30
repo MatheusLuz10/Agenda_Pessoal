@@ -12,6 +12,7 @@ import {
   List,
   LogOut,
   MoreVertical,
+  PackageSearch,
   Phone,
   RefreshCw,
   Search,
@@ -555,6 +556,12 @@ function Site({
             <Check className="size-5 shrink-0" strokeWidth={3} aria-hidden /> Peça sem pagar agora: você só paga {entrega.ativo ? "na entrega ou na retirada" : "na retirada"}.
           </p>
           <AcompanharPedido info={info} agendamento={agendamento} />
+          {/* 0126: quem entrou vê os pedidos anteriores; sem cadastro, acompanha pelo código */}
+          <Link to={entrou ? "/contato/pedidos" : "/contato/pedido"} className="flex min-h-12 items-center gap-2.5 rounded-2xl px-3.5 text-[14px] font-bold ring-1" style={{ background: C.cartao, color: C.tinta, ["--tw-ring-color" as string]: C.linha }}>
+            <PackageSearch className="size-5 shrink-0" style={{ color: C.ouro }} aria-hidden />
+            <span className="flex-1">{entrou ? "Meus pedidos" : "Acompanhar pedido com o código"}</span>
+            <ChevronRight className="size-5 shrink-0" style={{ color: C.suave }} aria-hidden />
+          </Link>
           <OndeEstamos info={info} />
           {/* 0102: cliente fiel (pontos pelo WhatsApp) */}
           <MeusPontos />
