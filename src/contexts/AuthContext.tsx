@@ -2,6 +2,7 @@ import * as React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
+import { aoSair, aparelhoDoNavegador, deveSairAoAbrir } from "@/lib/permanecerConectado";
 
 const LEGACY_LOCAL_AUTH_KEYS = ["agenda-admin-password", "agenda-admin-session"];
 
@@ -42,15 +43,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     LEGACY_LOCAL_AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
     if (!isSupabaseConfigured) return;
 
-    // Recupera a sessão atual (se o usuário já tinha logado antes e o
-    // token ainda é válido, ficou salvo no localStorage pelo supabase-js).
-    supabase!.auth.getSession().then(({ data }) => {
+    const iniciar = async () => {
+      // Entrou SEM "permanecer conectado" e o navegador foi fechado e aberto
+      // de novo: sai sozinho (só neste aparelho; funciona sem internet).
+      if (deveSairAoAbrir(aparelhoDoNavegador)) {
+        aoSair(aparelhoDoNavegador);
+        await import("@/modules/deu-sede/data/cliente").then((m) => m.limparDadosDoAparelho()).catch(() => undefined);
+        await supabase!.auth.signOut({ scope: "local" }).catch(() => undefined);
+      }
+      // Recupera a sessão atual (se o usuário já tinha logado antes e o
+      // token ainda é válido, ficou salvo no localStorage pelo supabase-js).
+      const { data } = await supabase!.auth.getSession();
       // Sem internet, o login antigo pode não conseguir se renovar: vale a
       // sessão guardada no aparelho até a internet voltar (aí o Supabase
       // renova sozinho). Os dados vêm do modo offline do DEU SEDE!.
       setSession(data.session ?? (navigator.onLine ? null : sessaoOffline()));
       setLoading(false);
-    });
+    };
+    void iniciar();
 
     // Reage a login/logout/expiração de token em tempo real, em qualquer
     // aba aberta — assim a UI nunca fica com um estado de sessão velho.
@@ -76,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // segurança: ao sair, os dados guardados no aparelho são apagados
     // (os envios que ainda esperam internet continuam guardados)
     await import("@/modules/deu-sede/data/cliente").then((m) => m.limparDadosDoAparelho()).catch(() => undefined);
+    aoSair(aparelhoDoNavegador);
     if (supabase) await supabase.auth.signOut();
   };
 

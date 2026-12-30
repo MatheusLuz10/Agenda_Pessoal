@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
+import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecerConectado";
 
 // Tela "/login" — porta de entrada quando o Supabase está configurado.
 // Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou motoboy" (entrar do
@@ -31,7 +32,10 @@ export function LoginPage() {
   const [adm, setAdm] = useState(() =>
     new URLSearchParams(window.location.search).has("adm"),
   );
-  const [email, setEmail] = useState("");
+  // "Permanecer conectado" (30/12): marcado, o usuário fica lembrado aqui
+  const [lembrado] = useState(() => usuarioLembrado(aparelhoDoNavegador));
+  const [email, setEmail] = useState(lembrado);
+  const [permanecer, setPermanecer] = useState(true);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +53,7 @@ export function LoginPage() {
       usuario.includes("@") ? usuario : `${usuario.toLowerCase()}@deusede.app`,
       password,
     );
+    if (!error) aoEntrar(aparelhoDoNavegador, usuario, permanecer);
     setSubmitting(false);
     if (error) setError(error);
   }
@@ -134,7 +139,7 @@ export function LoginPage() {
                 autoCapitalize="none"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                autoFocus
+                autoFocus={!lembrado}
                 required
               />
             </div>
@@ -144,6 +149,8 @@ export function LoginPage() {
                 <Input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoFocus={Boolean(lembrado)}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -163,6 +170,22 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
+            {/* marcado: continua conectado mesmo fechando o navegador (como sempre foi) */}
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={permanecer}
+                onChange={(e) => setPermanecer(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+              />
+              <span>
+                <span className="font-medium">Permanecer conectado</span>
+                <span className="block text-xs text-muted-foreground">
+                  Desmarque em aparelho de outra pessoa: ao fechar o navegador,
+                  sai sozinho.
+                </span>
+              </span>
+            </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button
               type="submit"
