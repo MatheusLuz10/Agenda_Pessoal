@@ -151,7 +151,7 @@ const GRAVA_SEM_SENHA = new Set<string>([
   "comanda_abrir",
   "comanda_adicionar_itens",
   "comanda_renomear",
-  // observação da comanda (0117)
+  // observação da comanda (0118)
   "comanda_observacao",
   // pagar parte da comanda por valor (0103): é receber, como a venda (desfazer pede senha na tela)
   "comanda_pagar_valor",

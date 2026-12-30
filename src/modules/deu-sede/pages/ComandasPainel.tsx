@@ -583,7 +583,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
             </div>
           )}
         </section>
-        {/* observação da comanda (0117): fica guardada e vai junto para a venda */}
+        {/* observação da comanda (0118): fica guardada e vai junto para a venda */}
         <ObservacaoComanda key={c.id} comanda={c} />
         </div>
 
@@ -691,7 +691,7 @@ function ComandaAberta({ comanda: c, aoVoltar, aoReceber, aoVirarFiado, aoVoltar
   );
 }
 
-// Observação da comanda (0117): embaixo da comanda. Fica guardada (todos os
+// Observação da comanda (0118): embaixo da comanda. Fica guardada (todos os
 // aparelhos veem) e, quando a comanda toda é recebida no PDV, vai para a venda.
 function ObservacaoComanda({ comanda: c }: { comanda: Comanda }) {
   const salva = c.observacao ?? "";

@@ -10,7 +10,6 @@ import {
   GlassWater,
   LayoutGrid,
   List,
-  MapPin,
   MoreVertical,
   Phone,
   RefreshCw,
@@ -29,7 +28,6 @@ import {
   foraDoSite,
   infoProduto,
   itensComQuantidade,
-  linkMapa,
   linkWhatsapp,
   mensagemPromocao,
   mensagemValor,
@@ -61,6 +59,11 @@ import {
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { guardar, ler, useAgendamento, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
+import { PerguntaIdade } from "@/pages/contato/Idade";
+import { lerMaiorDeIdade } from "@/pages/contato/idade18";
+import { OndeEstamos } from "@/pages/contato/OndeEstamos";
+import { montarEstoque } from "@/modules/deu-sede/domain/estoqueSite";
+import { TEXTO_HORARIO_ENTREGA } from "@/modules/deu-sede/domain/horarioPedidos";
 import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
@@ -69,6 +72,11 @@ import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
 // "Solicitar valor" (abre o WhatsApp com a mensagem pronta).
 
 export function ContatoPage() {
+  const [maior, setMaior] = useState(lerMaiorDeIdade);
+  return maior ? <PaginaSite /> : <PerguntaIdade aoConfirmar={() => setMaior(true)} />;
+}
+
+function PaginaSite() {
   const [dados, setDados] = useState<RespostaSite | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -327,7 +335,9 @@ function Site({
     guardar(CHAVE_MODO, novo);
   };
   // 0091: pedido pelo site (carrinho) e entrega por distância
-  const carrinho = useCarrinho();
+  // 0117: o carrinho só aceita o que tem no estoque
+  const estoque = useMemo(() => montarEstoque(produtos, promocoes, combos), [produtos, promocoes, combos]);
+  const carrinho = useCarrinho(estoque);
   const entrega = useEntrega();
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
@@ -367,7 +377,6 @@ function Site({
   const tel = info.telefone
     ? `tel:${info.telefone.replace(/[^\d+]/g, "")}`
     : "";
-  const mapa = linkMapa(info);
   const insta = info.instagram ? `https://instagram.com/${info.instagram}` : "";
   const atalhos = [
     zap && {
@@ -383,13 +392,6 @@ function Site({
       icone: <Phone className="size-6" strokeWidth={2.25} />,
       cor: C.verde,
       fora: false,
-    },
-    mapa && {
-      href: mapa,
-      rotulo: "Mapa",
-      icone: <MapPin className="size-6" strokeWidth={2.25} />,
-      cor: "#d7261e",
-      fora: true,
     },
     insta && {
       href: insta,
@@ -503,47 +505,6 @@ function Site({
         )}
 
         <main className="flex flex-1 flex-col gap-7 px-4 pt-5 pb-28">
-          {info.endereco && (
-            <a
-              href={mapa || undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-2xl p-3.5 shadow-[0_6px_20px_-12px_rgba(0,31,7,0.4)] ring-1 active:scale-[0.99]"
-              style={{
-                background: C.cartao,
-                ["--tw-ring-color" as string]: C.linha,
-              }}
-            >
-              <span
-                className="flex size-12 shrink-0 items-center justify-center rounded-xl"
-                style={{
-                  background: "rgba(240,180,60,0.16)",
-                  color: C.dourado,
-                }}
-              >
-                <MapPin className="size-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span
-                  className="block text-[11px] font-bold tracking-wider"
-                  style={{ color: C.suave }}
-                >
-                  Onde estamos
-                </span>
-                <span
-                  className="block text-[15px] leading-snug font-semibold"
-                  style={{ color: C.tinta }}
-                >
-                  {info.endereco}
-                </span>
-              </span>
-              <ChevronRight
-                className="size-5 shrink-0"
-                style={{ color: C.suave }}
-              />
-            </a>
-          )}
-
           {/* 0091: entrega e o último pedido feito pelo site */}
           {entrega.ativo && (
             <p
@@ -556,17 +517,21 @@ function Site({
             >
               <Bike className="size-5 shrink-0" aria-hidden />
               <span>
-                Fazemos entrega das 18h às 23h!
+                Fazemos entrega {TEXTO_HORARIO_ENTREGA}!
                 <span
                   className="block text-[12px] font-medium"
                   style={{ color: C.suave }}
                 >
-                  Monte seu pedido aqui embaixo: a taxa sai pela distância.
+                  Monte seu pedido aqui embaixo: a taxa sai pela distância e você paga só na entrega.
                 </span>
               </span>
             </p>
           )}
+          <p className="flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-[13.5px] leading-snug font-semibold ring-1" style={{ background: "rgba(47,158,87,0.14)", color: "#8fdcaa", ["--tw-ring-color" as string]: "rgba(47,158,87,0.4)" }}>
+            <Check className="size-5 shrink-0" strokeWidth={3} aria-hidden /> Peça sem pagar agora: você só paga {entrega.ativo ? "na entrega ou na retirada" : "na retirada"}.
+          </p>
           <AcompanharPedido info={info} agendamento={agendamento} />
+          <OndeEstamos info={info} />
           {/* 0102: cliente fiel (pontos pelo WhatsApp) */}
           <MeusPontos />
 

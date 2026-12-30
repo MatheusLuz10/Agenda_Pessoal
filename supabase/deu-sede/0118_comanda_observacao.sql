@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0117: OBSERVAÇÃO NA COMANDA.
+-- 0118: OBSERVAÇÃO NA COMANDA.
 --
 -- Pedido do dono (29/12): "quero uma telinha de observação embaixo" da
 -- comanda do PDV. A observação fica guardada na comanda (todos os aparelhos
@@ -17,7 +17,7 @@
 -- fiados, vendas, estoque, caixa, preços.
 --
 -- Como aplicar: SQL Editor -> colar este arquivo inteiro -> Run.
--- Rodar depois da 0115. Pode rodar de novo sem problema (idempotente).
+-- Rodar depois da 0117. Pode rodar de novo sem problema (idempotente).
 -- =====================================================================
 
 alter table deusede.comandas add column if not exists observacao text;
