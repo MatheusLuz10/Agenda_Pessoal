@@ -50,6 +50,8 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            {/* tela inicial única, sem pular para o painel se já houver login */}
+            <Route path="/inicio" element={<LoginPage inicio />} />
             {/* site para os clientes (página de contato): aberto, sem login */}
             <Route path="/contato" element={<ContatoPage />} />
             {/* 0092: "Seja nosso motoboy" e a tela do motoboy (link pessoal): abertos, sem login */}

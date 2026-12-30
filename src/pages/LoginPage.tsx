@@ -27,7 +27,9 @@ import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecer
 // Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou motoboy" (entrar do
 // motoboy, WhatsApp e senha) e "Sou cliente" (site da loja). O login da
 // administração (e-mail ou usuário e senha) fica no ícone "ADM" no topo.
-export function LoginPage() {
+// "/inicio": a mesma tela, mas aparece mesmo com a administração conectada
+// neste aparelho (é para onde o "Sair" do site do cliente volta).
+export function LoginPage({ inicio = false }: { inicio?: boolean }) {
   const { session, signIn } = useAuth();
   const [adm, setAdm] = useState(() =>
     new URLSearchParams(window.location.search).has("adm"),
@@ -41,7 +43,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  if (session && (adm || !inicio)) return <Navigate to="/" replace />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
