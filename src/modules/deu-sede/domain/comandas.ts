@@ -21,7 +21,8 @@ export interface Comanda {
   mesa: number | null;
   nome: string | null;
   /** fiado (0104): o cliente levou e paga depois; sai da mesa e vai para a aba Fiado */
-  status: "aberta" | "fiado" | "fechada" | "cancelada";
+  /** juntada (0121): os itens foram para outra conta; fica guardada, fora da lista */
+  status: "aberta" | "fiado" | "fechada" | "cancelada" | "juntada";
   aberta_por: string | null;
   aberta_em: string;
   fiado_em?: string | null;
@@ -34,6 +35,20 @@ export interface Comanda {
   /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
   pago?: number;
   pagamentos?: PagamentoComanda[];
+  /** JUNTAR CONTAS (0121): de quais contas vieram itens para esta */
+  juntadas?: JuntadaComanda[];
+}
+
+/** uma conta que foi juntada nesta (0121) */
+export interface JuntadaComanda {
+  numero: number;
+  mesa: number | null;
+  nome: string | null;
+  /** como estava: aberta (mesa/comanda) ou fiado */
+  status: "aberta" | "fiado";
+  total: number;
+  feita_por: string | null;
+  feita_em: string;
 }
 
 /** PAGAR POR VALOR (0103): "toma R$ 50 por conta" */
@@ -75,6 +90,22 @@ export function listaFiados(comandas: Comanda[]): Comanda[] {
   return comandas
     .filter((c) => c.status === "fiado")
     .sort((a, b) => (a.fiado_em ?? a.aberta_em).localeCompare(b.fiado_em ?? b.aberta_em));
+}
+
+/**
+ * JUNTAR CONTAS (0121): as outras contas abertas que podem vir para esta.
+ * Mesas primeiro (pelo número), depois comandas com nome e, por último, os fiados.
+ */
+export function contasParaJuntar(comandas: Comanda[], destinoId: string): Comanda[] {
+  const grupo = (c: Comanda) => (c.status === "fiado" ? 2 : c.mesa ? 0 : 1);
+  return comandas
+    .filter((c) => c.id !== destinoId && (c.status === "aberta" || c.status === "fiado"))
+    .sort((a, b) => grupo(a) - grupo(b) || (a.mesa ?? 0) - (b.mesa ?? 0) || (a.nome ?? "").localeCompare(b.nome ?? "", "pt-BR"));
+}
+
+/** "Mesa 3 · Carlos", "Fiado · Seu Zé" ou "João": como a conta aparece na lista de juntar */
+export function rotuloConta(c: Pick<Comanda, "mesa" | "nome" | "status">): string {
+  return c.status === "fiado" ? `Fiado · ${c.nome ?? "sem nome"}` : rotuloComanda(c);
 }
 
 export function rotuloComanda(c: Pick<Comanda, "mesa" | "nome">): string {

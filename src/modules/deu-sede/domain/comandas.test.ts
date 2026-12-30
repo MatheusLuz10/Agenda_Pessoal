@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, contasParaJuntar, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -103,5 +103,24 @@ describe("organizar mesas (0115)", () => {
   it("sabe se está na ordem de sempre", () => {
     expect(ordemPadrao([1, 2, 3])).toBe(true);
     expect(ordemPadrao([2, 1, 3])).toBe(false);
+  });
+});
+
+describe("juntar contas (0121)", () => {
+  const base: Comanda = { id: "", numero: 1, mesa: null, nome: null, status: "aberta", aberta_por: null, aberta_em: "", total: 0, itens: [] };
+  const lista: Comanda[] = [
+    { ...base, id: "f", nome: "Zé", status: "fiado" },
+    { ...base, id: "n", nome: "Bia" },
+    { ...base, id: "m3", mesa: 3 },
+    { ...base, id: "m1", mesa: 1 },
+    { ...base, id: "x", mesa: 2, status: "fechada" },
+    { ...base, id: "j", mesa: 4, status: "juntada" },
+  ];
+  it("lista as outras contas abertas: mesas, comandas com nome, fiados", () => {
+    expect(contasParaJuntar(lista, "m1").map((c) => c.id)).toEqual(["m3", "n", "f"]);
+  });
+  it("rótulo mostra quando é fiado", () => {
+    expect(rotuloConta({ mesa: null, nome: "Zé", status: "fiado" })).toBe("Fiado · Zé");
+    expect(rotuloConta({ mesa: 3, nome: "Bia", status: "aberta" })).toBe("Mesa 3 · Bia");
   });
 });

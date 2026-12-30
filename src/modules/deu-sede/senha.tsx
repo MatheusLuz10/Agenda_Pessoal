@@ -153,6 +153,8 @@ const GRAVA_SEM_SENHA = new Set<string>([
   "comanda_renomear",
   // observação da comanda (0118)
   "comanda_observacao",
+  // juntar contas (0121): mesa com mesa não pede senha; com fiado, a tela pede (confirmarComSenha)
+  "comanda_juntar",
   // pagar parte da comanda por valor (0103): é receber, como a venda (desfazer pede senha na tela)
   "comanda_pagar_valor",
   "comanda_fechar",

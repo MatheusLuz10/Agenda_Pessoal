@@ -3868,5 +3868,104 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   JSON.stringify((await db.query("select * from deusede.motoboys order by id")).rows) === antes ? pass("consulta não mexe em nenhum cadastro") : bad("0120 mexeu no banco");
 }
 
+// 0121: JUNTAR CONTAS (MESA, COMANDA COM NOME, FIADO) NUMA SÓ
+{
+  console.log("\n121) COMANDA: JUNTAR CONTAS NUMA SÓ (0121)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0121_comanda_juntar_contas.sql", dir), "utf8")); pass("0121 roda (de novo) sem erro"); } catch (e) { bad("0121", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const contaTudo = async () => one("select (select count(*) from deusede.comanda_itens)::int itens, (select coalesce(sum(quantidade * preco_unitario), 0)::float8 from deusede.comanda_itens) valor, (select count(*) from deusede.comanda_pagamentos)::int pags, (select coalesce(sum(valor), 0)::float8 from deusede.comanda_pagamentos) pago, (select count(*) from deusede.vendas)::int vendas, (select coalesce(sum(quantidade_unidades), 0)::float8 from deusede.estoque_movimentos) est");
+  await as(ADMIN);
+  const pr = await rpcOk("produto 121 a R$ 10", "salvar_produto", { nome: "Cerveja 121", categoria_id: catBebida, tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: 10 });
+  await rpcOk("entrada de 30", "registrar_movimento_estoque", { produto_id: pr.id, tipo: "entrada", quantidade: 30, custo: 5 });
+  const item = (n, preco = 10) => ({ produto_id: pr.id, quantidade: n, preco_unitario: preco });
+  const lista = async () => (await rpc("comandas_listar", {})).comandas;
+  const acha = async (id) => (await lista()).find((c) => c.id === id);
+  await asSuper();
+  const livres = (await db.query("select m::int from generate_series(1, (select qtd_mesas from deusede.comanda_config where id = 1)) m where not exists (select 1 from deusede.comandas c where c.mesa = m and c.status = 'aberta') order by m limit 2")).rows.map((r) => r.m);
+  await as(ADMIN);
+  const [m1, m2] = livres;
+  // mesa A (2 cervejas, R$ 20) + mesa B (3 cervejas, R$ 30, R$ 8 pago no PIX, obs) + fiado (1 avulso R$ 7, obs do fiado)
+  const a = await rpcOk(`abre a mesa ${m1}`, "comanda_abrir", { mesa: m1 });
+  await rpcOk("lança 2 na mesa A", "comanda_adicionar_itens", { comanda_id: a.id, quem: "Ana", itens: [item(2)] });
+  const b = await rpcOk(`abre a mesa ${m2} com nome`, "comanda_abrir", { mesa: m2, nome: "Carlos" });
+  await rpcOk("lança 3 na mesa B", "comanda_adicionar_itens", { comanda_id: b.id, quem: "Bia", itens: [item(3)] });
+  await rpcOk("mesa B paga R$ 8 no PIX", "comanda_pagar_valor", { comanda_id: b.id, forma: "pix", valor: 8 });
+  await rpcOk("observação na mesa B", "comanda_observacao", { id: b.id, observacao: "sem gelo" });
+  const f = await rpcOk("comanda com nome para o fiado", "comanda_abrir", { nome: "Seu Zé 121" });
+  await rpcOk("lança 1 avulso de R$ 7", "comanda_adicionar_itens", { comanda_id: f.id, itens: [{ descricao: "Gelo avulso", quantidade: 1, preco_unitario: 7 }] });
+  await rpcOk("vira fiado", "comanda_virar_fiado", { id: f.id, nome: "Seu Zé 121", obs: "paga sexta" });
+  await asSuper();
+  const itensB = (await db.query("select id, quantidade::float8 q, preco_unitario::float8 p, lancado_por, lancado_em from deusede.comanda_itens where comanda_id = $1", [b.id])).rows;
+  const antes = await contaTudo();
+  const cx0 = num((await (async () => { await as(ADMIN); return rpc("contas_pagar", {}); })()).saldo_caixa);
+
+  // erros
+  await rpcErr("sem contas para juntar", "comanda_juntar", { destino_id: a.id, origens: [] }, /Escolha as contas/);
+  await rpcErr("não junta com ela mesma", "comanda_juntar", { destino_id: a.id, origens: [a.id] }, /ela mesma/);
+  await as(LEITOR);
+  await rpcErr("perfil consulta não junta", "comanda_juntar", { destino_id: a.id, origens: [b.id] }, /permissão/);
+  await as(ADMIN);
+
+  const K = "00000000-0000-0000-0000-0000000a0121";
+  let r = await rpcOk("junta a mesa B e o fiado na mesa A", "comanda_juntar", { destino_id: a.id, origens: [b.id, f.id, b.id], quem: "Matheus", chave_idempotencia: K });
+  r?.juntadas === 2 && num(r.total) === 57 && num(r.pago) === 8 ? pass("juntou 2 contas: total R$ 57, já pago R$ 8") : bad("juntar", JSON.stringify(r));
+  r = await rpcOk("reenvio da mesma junção", "comanda_juntar", { destino_id: a.id, origens: [b.id, f.id], chave_idempotencia: K });
+  r?.juntadas === 2 ? pass("reenvio não junta de novo") : bad("reenvio", JSON.stringify(r));
+
+  const la = await acha(a.id);
+  la && num(la.total) === 57 && la.itens.length === 3 && num(la.pago) === 8 && la.pagamentos.length === 1 && la.status === "aberta" && la.mesa === m1
+    ? pass("mesa A fica com os 3 lançamentos, R$ 57 e o pago de R$ 8")
+    : bad("destino", JSON.stringify(la));
+  la?.nome === "Carlos" ? pass("mesa A sem nome fica com o nome da primeira conta juntada") : bad("nome do destino", la?.nome);
+  la?.observacao === `Mesa ${m2} · Carlos: sem gelo | Seu Zé 121 (fiado): paga sexta` ? pass("observações da mesa B e do fiado vão para a mesa A") : bad("observação", la?.observacao);
+  la?.juntadas?.length === 2 && la.juntadas.some((j) => j.mesa === m2 && num(j.total) === 30) && la.juntadas.some((j) => j.status === "fiado" && j.nome === "Seu Zé 121") ? pass("lista mostra de quais contas veio") : bad("juntadas na lista", JSON.stringify(la?.juntadas));
+  (await acha(b.id)) === undefined && (await acha(f.id)) === undefined ? pass("mesa B e o fiado saem da lista") : bad("origens ainda na lista");
+
+  await asSuper();
+  const depois = await contaTudo();
+  JSON.stringify(depois) === JSON.stringify(antes) ? pass("nenhum item ou pagamento copiado nem perdido; vendas e estoque iguais") : bad("contagem mudou", JSON.stringify([antes, depois]));
+  const itensB2 = (await db.query("select id, quantidade::float8 q, preco_unitario::float8 p, lancado_por, lancado_em from deusede.comanda_itens where id = any($1::uuid[])", [itensB.map((i) => i.id)])).rows;
+  JSON.stringify(itensB2) === JSON.stringify(itensB) ? pass("itens da mesa B passam com a mesma quantidade, preço, quem e hora") : bad("itens mudaram", JSON.stringify([itensB, itensB2]));
+  const ob = await one("select status, juntada_por, juntada_destino_id, juntada_em is not null je, observacao, mesa from deusede.comandas where id = $1", [b.id]);
+  ob.status === "juntada" && ob.juntada_por === "Matheus" && ob.juntada_destino_id === a.id && ob.je && ob.observacao === "sem gelo" && ob.mesa === m2
+    ? pass("mesa B fica guardada como juntada (não apagada), com quem, quando e para onde")
+    : bad("origem guardada", JSON.stringify(ob));
+  const log = await one("select count(*)::int n, sum(total)::float8 t, sum(pago)::float8 pg, bool_and(jsonb_array_length(itens) >= 1) tem from deusede.comanda_juntadas where chave_idempotencia = $1", [K]);
+  log.n === 2 && log.t === 37 && log.pg === 8 && log.tem ? pass("registro da junção guarda a cópia dos itens e do pago") : bad("registro", JSON.stringify(log));
+  await as(ADMIN);
+  num((await rpc("contas_pagar", {})).saldo_caixa) === cx0 ? pass("juntar não mexe no caixa") : bad("caixa mudou");
+
+  // origem já juntada não junta de novo; mesa B fica livre
+  await rpcErr("conta já juntada não junta de novo", "comanda_juntar", { destino_id: a.id, origens: [b.id] }, /não está aberta/);
+  await rpcErr("conta juntada não vira destino", "comanda_juntar", { destino_id: b.id, origens: [a.id] }, /não está aberta/);
+  await rpcErr("conta juntada não recebe item", "comanda_adicionar_itens", { comanda_id: b.id, itens: [item(1)] }, /já foi/);
+  const nb = await rpcOk(`mesa ${m2} fica livre para outra comanda`, "comanda_abrir", { mesa: m2 });
+
+  // fiado como destino: continua fiado; recebe a mesa nova
+  const f2 = await rpcOk("outro fiado", "comanda_abrir", { nome: "Dona Maria 121" });
+  await rpcOk("lança 1", "comanda_adicionar_itens", { comanda_id: f2.id, itens: [item(1)] });
+  await rpcOk("vira fiado", "comanda_virar_fiado", { id: f2.id, nome: "Dona Maria 121" });
+  await rpcOk("lança 2 na mesa nova", "comanda_adicionar_itens", { comanda_id: nb.id, itens: [item(2)] });
+  r = await rpcOk("junta a mesa nova no fiado", "comanda_juntar", { destino_id: f2.id, origens: [nb.id] });
+  const lf = await acha(f2.id);
+  lf?.status === "fiado" && lf.nome === "Dona Maria 121" && num(lf.total) === 30 ? pass("fiado continua fiado, com o mesmo nome, e soma R$ 30") : bad("fiado destino", JSON.stringify(lf));
+
+  // fechar a mesa A no PDV: a venda leva tudo e o pago vira "usado"
+  const V = "00000000-0000-0000-0000-0000000b0121";
+  const e0 = depois.est;
+  await rpcOk("venda do PDV da mesa A: 8 PIX (já pago) + 49 dinheiro", "registrar_venda", { chave_idempotencia: V, forma_pagamento: "misto", pagamentos: [{ forma: "pix", valor: 8 }, { forma: "dinheiro", valor: 49 }], itens: [item(5), { descricao: "Gelo avulso", quantidade: 1, preco_unitario: 7 }] });
+  await rpcOk("fecha a mesa A", "comanda_fechar", { id: a.id, venda_chave: V });
+  await asSuper();
+  const us = await one("select count(*) filter (where status = 'usado' and venda_chave = $2)::int u from deusede.comanda_pagamentos where comanda_id = $1", [a.id, V]);
+  const e1 = num((await one("select coalesce(sum(quantidade_unidades), 0) s from deusede.estoque_movimentos")).s);
+  us.u === 1 && e1 === e0 - 5 ? pass("recebida a mesa A: o pago da mesa B vira 'usado' e o estoque sai 5 só na venda") : bad("fechar juntada", JSON.stringify({ us, e0, e1 }));
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_juntar(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_juntar(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0121", JSON.stringify(seg));
+  await as(ADMIN);
+  await rpcOk("cancela o fiado de teste", "comanda_cancelar", { id: f2.id, motivo: "só testando juntar" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
