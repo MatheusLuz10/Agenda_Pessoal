@@ -1,5 +1,6 @@
 import {
   Activity,
+  Banknote,
   Bike,
   ChartColumn,
   CreditCard,
@@ -61,6 +62,8 @@ export const MODULES: ModuleInfo[] = [
   { key: "pedidos", to: rota("pedidos"), label: "Compras", shortLabel: "Compras", icon: ShoppingCart, noCelular: true, activePaths: [rota("recebimentos")], oculto: true },
   // checklist do dia (0111)
   { key: "rotinas", to: rota("rotinas"), label: "Rotinas", shortLabel: "Rotinas", icon: ListChecks, noCelular: false },
+  // saldo, movimentação manual (entrou / saiu) e extrato do caixa
+  { key: "caixa", to: rota("caixa"), label: "Caixa", shortLabel: "Caixa", icon: Banknote, noCelular: false },
   { key: "contas", to: rota("contas"), label: "Contas a pagar", shortLabel: "Contas", icon: Wallet, noCelular: false },
   { key: "saude", to: rota("saude-financeira"), label: "Saúde financeira", shortLabel: "Saúde", icon: HeartPulse, noCelular: false },
   // quanto tirar do caixa e guardar (0108). Só no login do Matheus Luz: o menu esconde dos outros

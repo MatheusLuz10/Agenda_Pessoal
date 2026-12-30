@@ -30,6 +30,7 @@ const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Avis
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
 const RotinasPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RotinasPage"), "RotinasPage");
 const AcessosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AcessosPage"), "AcessosPage");
+const CaixaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/CaixaPage"), "CaixaPage");
 const CaixinhaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/CaixinhaPage"), "CaixinhaPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
 const TvPlayPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/TvPlayPage"), "TvPlayPage");
@@ -70,6 +71,7 @@ export const deuSedeRoutes = (
     <Route path="contas" element={<ContasPagarPage />} />
     <Route path="saude-financeira" element={<SaudeFinanceiraPage />} />
     <Route path="rotinas" element={<RotinasPage />} />
+    <Route path="caixa" element={<CaixaPage />} />
     <Route path="caixinha" element={<CaixinhaPage />} />
     <Route path="acessos" element={<AcessosPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
