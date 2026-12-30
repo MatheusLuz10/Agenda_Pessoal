@@ -88,11 +88,14 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             <p className="text-center text-sm font-semibold text-white/85">
               Que bom ter você aqui na Deu Sede!
             </p>
+            <Link
+              to="/contato/cadastro"
+              className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
+            >
+              Ainda não sou cliente
+            </Link>
           </div>
           <div className="flex flex-col gap-1.5">
-            <p className="text-center text-sm font-semibold text-white/85">
-              Faça parte do nosso time
-            </p>
             {/* /entregador tem a própria página (manifesto das entregas): recarrega */}
             <a
               href="/entregador"
@@ -100,6 +103,15 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             >
               <Bike className="size-6" /> Sou motoboy
             </a>
+            <p className="text-center text-sm font-semibold text-white/85">
+              Faça parte do nosso time
+            </p>
+            <Link
+              to="/contato/motoboy"
+              className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
+            >
+              Ainda não sou motoboy: fazer cadastro
+            </Link>
           </div>
         </div>
       </div>

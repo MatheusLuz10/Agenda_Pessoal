@@ -140,6 +140,7 @@ export type FuncaoRPC =
   | "caixinha_usar"
   | "caixinha_uso_desfazer"
   | "caixinha_relatorio_dia"
+  | "site_clientes_listar"
   | "motoboys_listar"
   | "motoboy_salvar"
   | "motoboy_novo_codigo"
@@ -270,6 +271,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   caixinha_usar: "0110_caixinhas_plano.sql",
   caixinha_uso_desfazer: "0110_caixinhas_plano.sql",
   caixinha_relatorio_dia: "0116_caixinha_relatorio_dia.sql",
+  site_clientes_listar: "0123_site_cadastro_cliente.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
   motoboy_novo_codigo: "0096_motoboy_codigo_senha_foto.sql",
