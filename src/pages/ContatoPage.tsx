@@ -61,7 +61,8 @@ import {
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { guardar, ler, useAgendamento, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
-import { clienteEntrou, sairDoSite } from "@/pages/contato/sessaoCliente";
+import { registrarAcesso } from "@/lib/registrarAcesso";
+import { acessoDoCliente, clienteEntrou, sairDoSite } from "@/pages/contato/sessaoCliente";
 import { PerguntaIdade } from "@/pages/contato/Idade";
 import { lerMaiorDeIdade } from "@/pages/contato/idade18";
 import { OndeEstamos } from "@/pages/contato/OndeEstamos";
@@ -345,6 +346,7 @@ function Site({
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
   const [entrou] = useState(clienteEntrou);
+  useEffect(() => registrarAcesso("site", acessoDoCliente()), []);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
   const grupos = useMemo(

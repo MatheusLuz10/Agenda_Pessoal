@@ -4017,7 +4017,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 {
   console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); await db.exec(readFileSync(new URL("0124_site_cliente_senha.sql", dir), "utf8")); pass("0123 e 0124 rodam de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
+  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); await db.exec(readFileSync(new URL("0124_site_cliente_senha.sql", dir), "utf8")); for (let i = 0; i < 2; i++) await db.exec(readFileSync(new URL("0125_acessos.sql", dir), "utf8")); pass("0123, 0124 e 0125 rodam de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
   await db.exec("set search_path = deusede, public");
   const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_cliente($1::jsonb) r", [JSON.stringify({ nome: "Ana Teste", telefone: "(93) 97777-0123", bairro: "Centro", idade: 30, senha: "teste123", ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
   await as(ADMIN);
@@ -4051,7 +4051,22 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await rpcOk("ADM libera senha nova", "site_cliente_nova_senha", { id: r.clientes[0].id });
   (await entrar("93977770123", "teste123")).ok === false ? pass("a senha antiga para de valer") : bad("senha antiga");
   (await cad({ senha: "nova1234" })).ok && (await entrar("93977770123", "nova1234")).ok ? pass("cria outra senha e entra") : bad("senha nova");
+  // 0125: acessos
+  const reg = async (u, onde, ac) => { await as(u); await db.query("select public.deusede_site_registrar_acesso($1, $2)", [onde, ac]); };
+  const ent = await entrar("93977770123", "nova1234");
+  await asSuper();
+  const mot = await one("select id, acesso, nome from deusede.motoboys where status = 'ativo' limit 1");
+  const n0 = num((await one("select count(*) n from deusede.site_acessos")).n);
+  await reg(null, "site", null); await reg(null, "site", ent.acesso); await reg(null, "site", ent.acesso);
+  await reg(null, "site", "00000000-0000-0000-0000-000000000999"); await reg(null, "entregas", null); await reg(null, "outro", null); await reg(ADMIN, "site", null);
+  if (mot) await reg(null, "entregas", mot.acesso);
+  await as(ADMIN);
+  const ac = await rpcOk("ADM lista os acessos", "acessos_listar", {});
+  n0 === 0 && ac.totais.visitantes === 2 && ac.totais.clientes === 1 && ac.totais.motoboys === (mot ? 1 : 0) && ac.acessos.filter((x) => x.tipo === "cliente").length === 1 ? pass("visitante, cliente (1 a cada 10 min) e motoboy; administração não conta como visita") : bad("acessos", JSON.stringify(ac.totais));
+  (await rpc("acessos_listar", { tipo: "cliente" })).acessos.every((x) => x.tipo === "cliente" && x.nome === "Ana Teste") ? pass("filtra só clientes") : bad("filtro acessos");
   await as(SEM_PERFIL);
+  await rpcErr("vendedor não vê os acessos", "acessos_listar", {}, /administrador/);
+  await expectErr("ninguém lê os acessos direto", "select * from deusede.site_acessos", /permission denied/);
   await rpcErr("vendedor não vê os clientes", "site_clientes_listar", {}, /administrador/);
   await expectErr("ninguém lê a tabela direto", "select * from deusede.site_clientes", /permission denied/);
   await as(null);

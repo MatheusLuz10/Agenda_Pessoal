@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Bike, Check, LoaderCircle, Receipt, LogIn, LogOut, MapPin, Package, Phone, RefreshCw, Undo2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { registrarAcesso } from "@/lib/registrarAcesso";
 import { supabase } from "@/lib/supabaseClient";
 import { textoAgendado } from "@/modules/deu-sede/domain/agendamento";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
@@ -131,6 +132,10 @@ export function EntregadorPage() {
     window.addEventListener("popstate", aoVoltar);
     return () => window.removeEventListener("popstate", aoVoltar);
   }, [logado]);
+
+  useEffect(() => {
+    if (acesso) registrarAcesso("entregas", acesso);
+  }, [acesso]);
 
   const carregar = useCallback(async () => {
     if (!acesso || !supabase) return;
