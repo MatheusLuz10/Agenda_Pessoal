@@ -4105,7 +4105,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-console.log("\n126) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0126)");
+console.log("\n127) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0127)");
 {
   await asSuper();
   const pub0 = (await one("select publicado from deusede.site_info where id = 1"))?.publicado;

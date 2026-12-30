@@ -857,7 +857,7 @@ function Site({
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {!pedidoAberto && <VoltarAoTopo />}
-        {/* 0126: pesquisa de satisfação ao sair (computador), uma vez só */}
+        {/* 0127: pesquisa de satisfação ao sair (computador), uma vez só */}
         <PesquisaAoSair desligada={pedidoAberto} />
         {zap && carrinho.itens.length === 0 && (
           <div

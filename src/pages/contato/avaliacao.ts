@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabaseClient";
 import { acessoDoCliente } from "@/pages/contato/sessaoCliente";
 
-// Pesquisa de satisfação do site (0126).
+// Pesquisa de satisfação do site (0127).
 // Cada aparelho ganha um código aleatório guardado nele mesmo (sem nome,
 // telefone, IP ou modelo): é ele que garante uma nota só por aparelho. Se o
 // cliente entrou com a senha, a nota vai com a chave de acesso dele (0125).

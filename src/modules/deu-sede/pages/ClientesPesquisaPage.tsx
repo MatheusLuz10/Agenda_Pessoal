@@ -10,7 +10,7 @@ import { dataHoraBR, formatarTelefone } from "@/modules/deu-sede/domain/formatos
 import { Destrancar } from "@/modules/deu-sede/pages/ContasPessoaisPage";
 import { useSenha } from "@/modules/deu-sede/senha";
 
-// CLIENTES E PESQUISA (migração 0126): aba só do Matheus Luz.
+// CLIENTES E PESQUISA (migração 0127): aba só do Matheus Luz.
 // Os clientes cadastrados, os horários em que mais abrem o site e a pesquisa
 // de satisfação. Quem abriu o site e quando fica em Configurações > Acessos
 // (0125). O banco só entrega com o login do dono e a senha do Matheus (o mesmo
