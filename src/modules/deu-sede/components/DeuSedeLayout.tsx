@@ -10,6 +10,7 @@ import { StatusOffline } from "@/modules/deu-sede/components/StatusOffline";
 import { AlertaContas } from "@/modules/deu-sede/components/AlertaContas";
 import { AlertaSemLucro } from "@/modules/deu-sede/components/AlertaSemLucro";
 import { AlertaLucroCombo } from "@/modules/deu-sede/components/AlertaLucroCombo";
+import { AlertaMotoboyNovo } from "@/modules/deu-sede/components/AlertaMotoboyNovo";
 import { INICIO_PEDIDOS, useSoPedidos } from "@/modules/deu-sede/soPedidos";
 import { textoAviso, useAvisos } from "@/modules/deu-sede/data/avisos";
 import type { Acesso } from "@/modules/deu-sede/data/tipos";
@@ -51,6 +52,7 @@ function ConteudoProtegido() {
       <AlertaContas />
       <AlertaSemLucro />
       <AlertaLucroCombo />
+      <AlertaMotoboyNovo />
       <Outlet />
     </AreaProtegida>
   );
