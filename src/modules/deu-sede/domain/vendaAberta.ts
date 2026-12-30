@@ -27,7 +27,8 @@ export interface VendaAberta {
   /** comanda (0072) sendo recebida: fecha quando a venda for concluída */
   /** parte: só estes itens da comanda (receber parte); sem parte = a comanda toda */
   /** pago: o que já foi pago por valor na comanda (0103); vai junto no pagamento da venda */
-  comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[]; pago?: { forma: PartePagamento["forma"]; valor: number }[] } | null;
+  /** observacao: a observação da comanda (0118); vai para a venda quando a comanda toda é recebida */
+  comanda?: { id: string; rotulo: string; parte?: { item_id: string; quantidade: number }[]; pago?: { forma: PartePagamento["forma"]; valor: number }[]; observacao?: string | null } | null;
   /** pedido do site (0091) sendo recebido: fica "concluído" quando a venda for concluída */
   pedidoSite?: { id: string; numero: number } | null;
   /** hora em que a venda foi aberta (0112): primeiro item no carrinho, ou a abertura da comanda */

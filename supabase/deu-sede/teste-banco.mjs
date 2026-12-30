@@ -3802,5 +3802,30 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0118: OBSERVAÇÃO NA COMANDA
+{
+  console.log("\n118) COMANDA: OBSERVAÇÃO (0118)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0118_comanda_observacao.sql", dir), "utf8")); pass("0118 roda (de novo) sem erro"); } catch (e) { bad("0118", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const c = await rpcOk("abre comanda para a observação", "comanda_abrir", { nome: "Obs 118" });
+  const acha = async () => (await rpc("comandas_listar", {})).comandas.find((x) => x.id === c.id);
+  (await acha())?.observacao === null ? pass("comanda nova vem sem observação") : bad("observação inicial", JSON.stringify(await acha()));
+  await rpcOk("escreve a observação", "comanda_observacao", { id: c.id, observacao: "  sem gelo, paga no Pix  " });
+  (await acha())?.observacao === "sem gelo, paga no Pix" ? pass("lista traz a observação (sem espaços nas pontas)") : bad("observação salva", JSON.stringify(await acha()));
+  await rpcErr("observação longa demais", "comanda_observacao", { id: c.id, observacao: "x".repeat(301) }, /muito longa/);
+  await rpcOk("apaga a observação", "comanda_observacao", { id: c.id, observacao: "" });
+  (await acha())?.observacao === null ? pass("observação vazia fica apagada") : bad("apagar observação");
+  await as(LEITOR);
+  await rpcErr("leitor não escreve observação", "comanda_observacao", { id: c.id, observacao: "oi" }, /permissão/);
+  await as(ADMIN);
+  await rpcOk("cancela a comanda de teste", "comanda_cancelar", { id: c.id, motivo: "só testando a observação" });
+  await rpcErr("comanda cancelada não muda a observação", "comanda_observacao", { id: c.id, observacao: "oi" }, /fechada/);
+  await asSuper();
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_observacao(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_observacao(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0118", JSON.stringify(seg));
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
