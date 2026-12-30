@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { FelizAnoNovo, FogosAnoNovo } from "@/components/AnoNovo";
 import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecerConectado";
@@ -62,7 +63,8 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
 
   if (!adm)
     return (
-      <div className="relative flex min-h-dvh flex-col items-center justify-center gap-8 bg-verde px-6 pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+      <div className="relative flex min-h-dvh flex-col items-center justify-center gap-6 overflow-hidden bg-verde px-6 pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+        <FogosAnoNovo />
         <button
           type="button"
           onClick={() => setAdm(true)}
@@ -75,8 +77,9 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
         <img
           src="/logo-deu-sede.webp"
           alt="DEU SEDE!"
-          className="h-36 w-auto max-w-[80vw] object-contain"
+          className="relative h-36 w-auto max-w-[80vw] object-contain"
         />
+        <FelizAnoNovo />
         <div className="flex w-full max-w-sm flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <Link
