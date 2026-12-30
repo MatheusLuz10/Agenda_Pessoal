@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, Bike, CalendarClock, Check, Clock, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, ShoppingCart, Store, Trash2, X } from "lucide-react";
+import { Banknote, Bike, CalendarClock, Check, Copy, Clock, CreditCard, LoaderCircle, LocateFixed, MapPin, Minus, Plus, QrCode, ShoppingBag, ShoppingCart, Store, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { moeda } from "@/modules/deu-sede/domain/formatos";
 import { linkWhatsapp, type InfoSite } from "@/modules/deu-sede/domain/site";
@@ -32,6 +32,7 @@ import { IconeWhatsapp } from "@/pages/contato/estilo";
 import { PesquisaNoFim } from "@/pages/contato/Pesquisa";
 
 // PEDIDO E ENTREGA PELO SITE (0091): botões, barra, acompanhar e a tela do pedido.
+import { acessoDoCliente } from "@/pages/contato/sessaoCliente";
 import { CHAVE_CLIENTE, CHAVE_ULTIMO, guardar, ler, type Carrinho, type UltimoPedido } from "@/pages/contato/usePedido";
 
 // ---------- botões do cartão do produto
@@ -230,7 +231,7 @@ export function AcompanharPedido({ info, agendamento }: { info: InfoSite; agenda
           {sit.status === "cancelado" ? <X className="size-5" /> : entregue ? <Check className="size-5" /> : sit.status === "saiu" ? <Bike className="size-5" /> : <ShoppingBag className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido · código {codigoPedido(ultimo.numero)}</p>
+          <p className="text-[11px] font-bold tracking-wider" style={{ color: C.suave }}>Seu pedido nº {codigoPedido(ultimo.numero)}{ultimo.rastreio ? ` · código ${ultimo.rastreio}` : ""}</p>
           <p className="text-[16px] leading-snug font-extrabold" style={{ color: C.tinta }}>{rotuloSituacao(sit)}</p>
           {sit.agendado_para && sit.status !== "aceito" && sit.status !== "cancelado" && (
             <p className="text-[13px] font-semibold" style={{ color: C.dourado }}>Agendado para {textoAgendado(sit.agendado_para)}</p>
@@ -275,6 +276,25 @@ export function AcompanharPedido({ info, agendamento }: { info: InfoSite; agenda
   );
 }
 
+/** Copia o link que abre direto o andamento do pedido (0126). */
+function CopiarLink({ codigo }: { codigo: string }) {
+  const [copiado, setCopiado] = useState(false);
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/contato/pedido/${codigo}`);
+      setCopiado(true);
+      window.setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      /* sem área de transferência: o código está na tela */
+    }
+  }
+  return (
+    <button type="button" onClick={() => void copiar()} className="flex h-11 items-center justify-center gap-2 text-[14px] font-bold underline">
+      {copiado ? <Check className="size-4" /> : <Copy className="size-4" />} {copiado ? "Link copiado!" : "Copiar o link do pedido"}
+    </button>
+  );
+}
+
 // ---------- tela do pedido (carrinho + entrega + pagamento + enviar)
 type Local = { estado: "nada" } | { estado: "buscando" } | { estado: "ok"; lat: number; lng: number; km: number; taxa: number | null } | { estado: "erro"; msg: string };
 
@@ -292,7 +312,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
   const [local, setLocal] = useState<Local>({ estado: "nada" });
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [feito, setFeito] = useState<{ numero?: number; mensagem: string; entrega: boolean } | null>(null);
+  const [feito, setFeito] = useState<{ rastreio?: string; numero?: number; mensagem: string; entrega: boolean } | null>(null);
   /** sem internet para o app: o pedido pode ir pelo WhatsApp */
   const [reserva, setReserva] = useState<string | null>(null);
   // 0114: agendar (Pix pago antes). Com a loja fechada, só dá para agendar.
@@ -432,8 +452,9 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
     }
     setEnviando(true);
     try {
-      const { data, error } = await supabase.rpc("deusede_site_enviar_pedido", {
+      const { data, error } = await supabase.rpc("deusede_site_fazer_pedido", {
         p: {
+          acesso: acessoDoCliente(),
           nome: nome.trim(),
           telefone,
           tipo: dados.tipo,
@@ -448,12 +469,14 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
         },
       });
       if (error) throw new Error(error.message);
-      const r = data as { id: string; numero: number; taxa_entrega: number | null };
-      guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
+      const r = data as { id: string; numero: number; taxa_entrega: number | null; rastreio: string; com_cadastro: boolean };
+      // com cadastro: fica em "Meus pedidos"; sem cadastro: acompanha pelo código
+      const rastreio = r.com_cadastro ? undefined : r.rastreio;
+      guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero, rastreio });
       lembrarCliente();
       window.dispatchEvent(new Event("deusede-site-pedido"));
       const taxaFinal = r.taxa_entrega !== null ? Number(r.taxa_entrega) : taxa;
-      setFeito({ numero: r.numero, mensagem: linkWhatsapp(info.whatsapp, mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: taxaFinal }, r.numero)), entrega: ehEntrega });
+      setFeito({ numero: r.numero, rastreio, mensagem: linkWhatsapp(info.whatsapp, mensagemPedidoWhatsapp(carrinho.itens, { ...dados, taxa: taxaFinal }, r.numero)), entrega: ehEntrega });
       carrinho.limpar();
     } catch (e) {
       const m = (e as Error).message;
@@ -494,9 +517,17 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
               <>
                 <p className="text-2xl leading-tight font-black">Seu pedido já foi enviado para a distribuidora!</p>
                 <p className="rounded-2xl px-6 py-3 text-[15px] font-semibold ring-2" style={{ background: "#fff", ["--tw-ring-color" as string]: C.ouro }}>
-                  Seu código é
-                  <strong className="block text-4xl font-black tabular-nums">{codigoPedido(feito.numero)}</strong>
+                  {feito.rastreio ? "Seu código para acompanhar" : "Pedido nº"}
+                  <strong className={`block font-black ${feito.rastreio ? "font-mono text-3xl tracking-widest select-all" : "text-4xl tabular-nums"}`}>{feito.rastreio ?? codigoPedido(feito.numero)}</strong>
                 </p>
+                {feito.rastreio && (
+                  <>
+                    <CopiarLink codigo={feito.rastreio} />
+                    <p className="text-[13px]" style={{ color: C.suave }}>
+                      Pedido nº {codigoPedido(feito.numero)}. O código vale até o pedido ser entregue.
+                    </p>
+                  </>
+                )}
                 <p className="text-[15px]" style={{ color: C.suave }}>
                   {feito.entrega
                     ? "Acompanhe sua entrega! Você paga só quando receber."

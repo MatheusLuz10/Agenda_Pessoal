@@ -8,7 +8,7 @@ import type { EntradaNota } from "@/modules/deu-sede/data/tipos";
 import { montarPdfNota } from "@/modules/deu-sede/domain/notaPdf";
 import { extractTextFromImage } from "@/lib/ocr";
 import { apagarArquivo, enviarArquivo, LIMITE_BYTES, linkDoArquivo } from "@/modules/deu-sede/data/documentosArquivos";
-import { dataBR } from "@/modules/deu-sede/domain/formatos";
+import { dataBR, hojeISO } from "@/modules/deu-sede/domain/formatos";
 import { useSenha } from "@/modules/deu-sede/senha";
 
 // NOTAS DE COMPRA (0095): cada nota/recibo de compra, guardado em PDF com os
@@ -72,7 +72,7 @@ export function AnexarFotoNota({ notaId, nome, rotulo = "Guardar nota" }: { nota
     if (lista.some((f) => f.size > LIMITE_BYTES)) return setErro("Um arquivo passa de 20 MB. Escolha um menor.");
     const pdfs = lista.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
     const fotos = lista.filter((f) => !pdfs.includes(f));
-    const titulo = nome || `Nota de compra ${dataBR(new Date().toISOString().slice(0, 10))}`;
+    const titulo = nome || `Nota de compra ${dataBR(hojeISO())}`;
     let guardados = 0;
     try {
       for (const f of pdfs) {
@@ -91,7 +91,7 @@ export function AnexarFotoNota({ notaId, nome, rotulo = "Guardar nota" }: { nota
         setEtapa("Montando o PDF…");
         const blob = await montarPdfNota({ titulo, fotos, textosLidos, entrada, enviadoPor: quem });
         if (blob.size > LIMITE_BYTES) throw new Error("O PDF passou de 20 MB. Guarde menos fotos de uma vez.");
-        const arquivo = new File([blob], `nota-${new Date().toISOString().slice(0, 10)}.pdf`, { type: "application/pdf" });
+        const arquivo = new File([blob], `nota-${hojeISO()}.pdf`, { type: "application/pdf" });
         setEtapa("Guardando o PDF…");
         await registrar(arquivo, titulo);
         guardados++;

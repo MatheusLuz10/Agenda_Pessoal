@@ -8,7 +8,7 @@ import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { CampoBusca, Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { Campo, Input, Select, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { contemBusca } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, FUSO_LOJA, hojeISO } from "@/modules/deu-sede/domain/formatos";
 import { useSenha, type Operador } from "@/modules/deu-sede/senha";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { cn } from "@/lib/utils";
@@ -60,9 +60,8 @@ interface Informacao {
   atualizado_em: string;
 }
 
-const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: FUSO_LOJA });
 const dataCurta = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-const hojeISO = () => new Date().toLocaleDateString("en-CA");
 
 type Filtro = "abertos" | "para_mim" | "enviados" | "resolvidos" | "todos";
 

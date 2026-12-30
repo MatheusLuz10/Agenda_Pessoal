@@ -91,8 +91,17 @@ export function paraCampo(v: number | null | undefined, casas?: number): string 
 
 // ------------------------------------------------------------- Datas
 
-/** Data de hoje (fuso do aparelho) no formato do banco: 2026-11-07 */
+/** Horário da loja (Uruará, UTC-3). O app usa sempre este, mesmo com o fuso do aparelho errado. */
+export const FUSO_LOJA = "America/Belem";
+const FORMATO_DIA = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO_LOJA, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Data de hoje na loja, no formato do banco: 2026-11-07 */
 export function hojeISO(base = new Date()): string {
+  return FORMATO_DIA.format(base);
+}
+
+// conta de calendário (sem hora): usa só ano, mês e dia
+function isoDoCalendario(base: Date): string {
   const y = base.getFullYear();
   const m = String(base.getMonth() + 1).padStart(2, "0");
   const d = String(base.getDate()).padStart(2, "0");
@@ -101,17 +110,17 @@ export function hojeISO(base = new Date()): string {
 
 export function somarDias(iso: string, dias: number): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return hojeISO(new Date(y, m - 1, d + dias));
+  return isoDoCalendario(new Date(y, m - 1, d + dias));
 }
 
 export function inicioDoMes(iso: string, deslocamento = 0): string {
   const [y, m] = iso.split("-").map(Number);
-  return hojeISO(new Date(y, m - 1 + deslocamento, 1));
+  return isoDoCalendario(new Date(y, m - 1 + deslocamento, 1));
 }
 
 export function fimDoMes(iso: string): string {
   const [y, m] = iso.split("-").map(Number);
-  return hojeISO(new Date(y, m, 0));
+  return isoDoCalendario(new Date(y, m, 0));
 }
 
 /** "2026-11-07" -> "07/11/2026" (sem conversão de fuso) */
@@ -123,7 +132,7 @@ export function dataBR(iso: string | null | undefined): string {
 
 export function dataHoraBR(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: FUSO_LOJA });
 }
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];

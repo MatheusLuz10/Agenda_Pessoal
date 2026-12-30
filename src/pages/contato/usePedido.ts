@@ -109,6 +109,8 @@ export function useAgendamento(): ConfigAgendamento {
 export interface UltimoPedido {
   id: string;
   numero: number;
+  /** 0126: código para acompanhar sem cadastro */
+  rastreio?: string;
   /** 0114: pedido agendado, pago antes no Pix */
   agendado?: { pix_valor: number; txid: string; agendado_para: string };
 }

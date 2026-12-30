@@ -1,3 +1,4 @@
+import { FUSO_LOJA, hojeISO } from "@/modules/deu-sede/domain/formatos";
 import { useState, useSyncExternalStore } from "react";
 import { CloudOff, RefreshCw, TriangleAlert, Trash2, UploadCloud } from "lucide-react";
 import { filaOffline } from "@/modules/deu-sede/data/cliente";
@@ -15,12 +16,11 @@ function useEstadoOffline(): EstadoOffline {
 
 const hora = (ms: number) => {
   const d = new Date(ms);
-  const hoje = new Date();
-  const mesmoDia = d.toDateString() === hoje.toDateString();
-  const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return mesmoDia ? `de hoje, ${h}` : `de ${d.toLocaleDateString("pt-BR")} ${h}`;
+  const mesmoDia = hojeISO(d) === hojeISO();
+  const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO_LOJA });
+  return mesmoDia ? `de hoje, ${h}` : `de ${d.toLocaleDateString("pt-BR", { timeZone: FUSO_LOJA })} ${h}`;
 };
-const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: FUSO_LOJA });
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**

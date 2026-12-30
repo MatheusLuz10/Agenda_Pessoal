@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { moeda } from "@/modules/deu-sede/domain/formatos";
+import { FUSO_LOJA, moeda } from "@/modules/deu-sede/domain/formatos";
 import {
   ROTULO_PAGAMENTO_SITE,
   type FormaPagamentoSite,
@@ -53,6 +53,7 @@ export function Notinha({
   const quando = new Date(p.entregue_em ?? abertaEm).toLocaleString("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: FUSO_LOJA,
   });
   const tracos = <div className="my-2 border-t border-dashed border-black" />;
 

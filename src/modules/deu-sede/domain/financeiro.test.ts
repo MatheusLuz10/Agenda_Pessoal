@@ -15,7 +15,7 @@ describe("dividirParcelas", () => {
 
 describe("escolha de pagamento", () => {
   it("começa à vista com 1º vencimento em 30 dias", () => {
-    expect(escolhaInicial(new Date(2026, 10, 8))).toEqual({ forma: "a_vista", parcelas: "2", primeiro: "2026-12-08" });
+    expect(escolhaInicial(new Date(Date.UTC(2026, 10, 8, 15)))).toEqual({ forma: "a_vista", parcelas: "2", primeiro: "2026-12-08" });
   });
   it("valida o parcelado", () => {
     const e = { forma: "parcelado" as const, parcelas: "3", primeiro: "2026-12-08" };

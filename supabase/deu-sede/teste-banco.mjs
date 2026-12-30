@@ -4064,6 +4064,35 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   const ac = await rpcOk("ADM lista os acessos", "acessos_listar", {});
   n0 === 0 && ac.totais.visitantes === 2 && ac.totais.clientes === 1 && ac.totais.motoboys === (mot ? 1 : 0) && ac.acessos.filter((x) => x.tipo === "cliente").length === 1 ? pass("visitante, cliente (1 a cada 10 min) e motoboy; administração não conta como visita") : bad("acessos", JSON.stringify(ac.totais));
   (await rpc("acessos_listar", { tipo: "cliente" })).acessos.every((x) => x.tipo === "cliente" && x.nome === "Ana Teste") ? pass("filtra só clientes") : bad("filtro acessos");
+  // 0126: rastreio sem cadastro e histórico de quem entrou
+  await asSuper();
+  for (let i = 0; i < 2; i++) try { await db.exec(readFileSync(new URL("0126_rastreio_e_historico.sql", dir), "utf8")); pass("0126 roda sem erro"); } catch (e) { bad("0126", e.message); }
+  await db.exec("create or replace function deusede.site_aberto(p_tipo text, p_quando timestamptz default now()) returns boolean language sql stable set search_path = deusede as $$ select true $$");
+  const velho = await one("select count(*) filter (where rastreio is null) n, count(*) t from deusede.site_pedidos");
+  num(velho.n) > 0 || num(velho.t) === 0 || pass("(pedidos de teste já nasceram com código)");
+  const pv = await one("select p.id from deusede.produtos p join deusede.vw_estoque e on e.produto_id = p.id where p.ativo and p.preco_venda is not null and e.saldo_unidades >= 5 and p.nome !~* 'cigarro' limit 1");
+  const pede = async (x) => { await as(null); return (await db.query("select public.deusede_site_fazer_pedido($1::jsonb) r", [JSON.stringify({ nome: "Visita 0126", telefone: "93955550126", tipo: "retirada", forma_pagamento: "pix", itens: [{ produto_id: pv.id, quantidade: 1 }], ...x })])).rows[0].r; };
+  const rast = async (c) => { await as(null); return (await db.query("select public.deusede_site_rastrear($1) r", [c])).rows[0].r; };
+  const sit = async (id) => { await as(null); return (await db.query("select public.deusede_site_pedido_situacao($1) r", [id])).rows[0].r; };
+  const meus = async (k) => { await as(null); return (await db.query("select public.deusede_site_meus_pedidos($1) r", [k])).rows[0].r; };
+  const v1 = await pede({}); const c1 = await pede({ telefone: "93977770123", acesso: ent.acesso }); const x1 = await pede({ telefone: "93955550127", acesso: "lixo" });
+  /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(v1.rastreio) && v1.com_cadastro === false && c1.com_cadastro === true && x1.com_cadastro === false ? pass("sem cadastro também pede e recebe o código") : bad("fazer pedido", JSON.stringify([v1, c1, x1]));
+  const t1 = await rast(v1.rastreio.toLowerCase().replace("-", " "));
+  t1?.numero === v1.numero && !("nome" in t1) && !("telefone" in t1) && !("endereco" in t1) ? pass("código mostra o andamento, sem nome, telefone nem endereço") : bad("rastreio", JSON.stringify(t1));
+  (await rast("ZZZZ-ZZZZ")) === null && (await rast("")) === null ? pass("código errado: nada") : bad("código errado");
+  let mp = await meus(ent.acesso);
+  mp.ok && mp.pedidos.length === 1 && mp.pedidos[0].numero === c1.numero ? pass("cliente vê só os pedidos dele") : bad("histórico", JSON.stringify(mp));
+  (await meus("00000000-0000-0000-0000-000000000999")).ok === false ? pass("sem a chave certa: nada") : bad("chave errada");
+  await as(ADMIN);
+  for (const o of [v1, c1]) { await rpcOk("PDV aceita", "site_pedido_status", { id: o.id, status: "aceito" }); await rpcOk("PDV conclui", "site_pedido_status", { id: o.id, status: "concluido" }); }
+  (await rast(v1.rastreio)) === null && (await sit(v1.id)) === null ? pass("PDV concluiu: o código morre") : bad("código vivo");
+  mp = await meus(ent.acesso);
+  mp.pedidos[0]?.status === "concluido" && (await sit(c1.id))?.status === "concluido" ? pass("com cadastro: continua no histórico") : bad("histórico concluído", JSON.stringify(mp));
+  await as(ADMIN);
+  await rpcOk("cancela", "site_pedido_status", { id: x1.id, status: "cancelado", motivo: "teste do rastreio" });
+  (await rast(x1.rastreio))?.motivo === "teste do rastreio" ? pass("cancelado: mostra o motivo") : bad("cancelado");
+  await asSuper(); await db.query("update deusede.site_pedidos set atualizado_em = now() - interval '2 days' where id = $1", [x1.id]);
+  (await rast(x1.rastreio)) === null ? pass("cancelado há mais de 1 dia: morre") : bad("cancelado vivo");
   await as(SEM_PERFIL);
   await rpcErr("vendedor não vê os acessos", "acessos_listar", {}, /administrador/);
   await expectErr("ninguém lê os acessos direto", "select * from deusede.site_acessos", /permission denied/);

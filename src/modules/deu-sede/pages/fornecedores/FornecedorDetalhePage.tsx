@@ -16,7 +16,7 @@ import { rota } from "@/modules/deu-sede/config/modules";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useCadastros } from "@/modules/deu-sede/data/hooks";
 import type { FornecedorProduto, ItemEstoque, PedidoResumo } from "@/modules/deu-sede/data/tipos";
-import { dataBR, descreverEmbalagem, formatarCnpj, formatarTelefone, moeda, moedaUnitaria } from "@/modules/deu-sede/domain/formatos";
+import { dataBR, descreverEmbalagem, formatarCnpj, formatarTelefone, hojeISO, moeda, moedaUnitaria } from "@/modules/deu-sede/domain/formatos";
 import { numeroWhatsapp } from "@/modules/deu-sede/domain/whatsapp";
 import { exportarPdf, type Relatorio } from "@/modules/deu-sede/exportar";
 
@@ -94,7 +94,7 @@ export function FornecedorDetalhePage() {
     }));
 
   function gerarTexto() {
-    const out = [`*${f!.nome}* — produtos que vende`, `Lista de ${new Date().toLocaleDateString("pt-BR")}`, ""];
+    const out = [`*${f!.nome}* — produtos que vende`, `Lista de ${dataBR(hojeISO())}`, ""];
     for (const l of lista)
       out.push(
         l.preco === null || l.preco === undefined
@@ -112,7 +112,7 @@ export function FornecedorDetalhePage() {
       titulo: `Produtos ${f!.nome}`,
       empresa: "Distribuidora DEU SEDE!",
       subtitulo: "Produtos que o fornecedor vende",
-      periodo: `Preços de ${new Date().toLocaleDateString("pt-BR")}`,
+      periodo: `Preços de ${dataBR(hojeISO())}`,
       filtros: [`Fornecedor: ${f!.nome}`, ...(f!.vendedor ? [`Vendedor: ${f!.vendedor}`] : [])],
       resumo: [["Produtos", String(lista.length)]],
       tabelas: [

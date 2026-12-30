@@ -1,3 +1,4 @@
+import { FUSO_LOJA } from "@/modules/deu-sede/domain/formatos";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Delete, Lock, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/modules/deu-sede/components/ui/button";
@@ -714,7 +715,7 @@ export function PessoaAtual({ tom = "claro" }: { tom?: "claro" | "escuro" | "ver
             </p>
             {autorizador && (
               <Aviso tom="atencao">
-                {autorizado ? `Autorizado por ${autorizador.nome}` : "Acesso de administrador"} até {new Date(autorizadoAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} (renova a cada uso).
+                {autorizado ? `Autorizado por ${autorizador.nome}` : "Acesso de administrador"} até {new Date(autorizadoAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO_LOJA })} (renova a cada uso).
               </Aviso>
             )}
             {!operador.pin_trocado && !trocando && <Aviso tom="atencao">Ainda é a senha inicial. Troque por uma só sua.</Aviso>}
