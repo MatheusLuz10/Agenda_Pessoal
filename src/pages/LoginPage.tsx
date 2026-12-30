@@ -24,8 +24,8 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecerConectado";
 
 // Tela "/login" — porta de entrada quando o Supabase está configurado.
-// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou motoboy" (entrar do
-// motoboy, WhatsApp e senha) e "Sou cliente" (site da loja). O login da
+// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou cliente" (site
+// da loja) e "Sou motoboy" (entrar do motoboy, WhatsApp e senha). O login da
 // administração (e-mail ou usuário e senha) fica no ícone "ADM" no topo.
 // "/inicio": a mesma tela, mas aparece mesmo com a administração conectada
 // neste aparelho (é para onde o "Sair" do site do cliente volta).
@@ -79,6 +79,17 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
         />
         <div className="flex w-full max-w-sm flex-col gap-5">
           <div className="flex flex-col gap-1.5">
+            <Link
+              to="/contato"
+              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-[#ffffff] text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
+            >
+              <ShoppingBag className="size-6" /> Sou cliente
+            </Link>
+            <p className="text-center text-sm font-semibold text-white/85">
+              Que bom ter você aqui na Deu Sede!
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
             <p className="text-center text-sm font-semibold text-white/85">
               Faça parte do nosso time
             </p>
@@ -89,17 +100,6 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             >
               <Bike className="size-6" /> Sou motoboy
             </a>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <p className="text-center text-sm font-semibold text-white/85">
-              Que bom ter você aqui na Deu Sede!
-            </p>
-            <Link
-              to="/contato"
-              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-[#ffffff] text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
-            >
-              <ShoppingBag className="size-6" /> Sou cliente
-            </Link>
           </div>
         </div>
       </div>
