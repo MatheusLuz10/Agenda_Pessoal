@@ -103,15 +103,15 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             >
               <Bike className="size-6" /> Sou motoboy
             </a>
-            <p className="text-center text-sm font-semibold text-white/85">
-              Faça parte do nosso time
-            </p>
             <Link
               to="/contato/motoboy"
               className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
             >
               Ainda não sou motoboy: fazer cadastro
             </Link>
+            <p className="text-center text-sm font-semibold text-white/85">
+              Faça parte do nosso time
+            </p>
           </div>
         </div>
       </div>
