@@ -24,8 +24,8 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecerConectado";
 
 // Tela "/login" — porta de entrada quando o Supabase está configurado.
-// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou cliente" (site
-// da loja) e "Sou motoboy" (entrar do motoboy, WhatsApp e senha). O login da
+// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou cliente" (entrar
+// com WhatsApp e senha), "Ainda não sou cliente" (site aberto, com a barra do cadastro) e "Sou motoboy" (entrar do motoboy, WhatsApp e senha). O login da
 // administração (e-mail ou usuário e senha) fica no ícone "ADM" no topo.
 // "/inicio": a mesma tela, mas aparece mesmo com a administração conectada
 // neste aparelho (é para onde o "Sair" do site do cliente volta).
@@ -80,7 +80,7 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
         <div className="flex w-full max-w-sm flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <Link
-              to="/contato"
+              to="/contato/entrar"
               className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-[#ffffff] text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
             >
               <ShoppingBag className="size-6" /> Sou cliente
@@ -89,7 +89,7 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
               Que bom ter você aqui na Deu Sede!
             </p>
             <Link
-              to="/contato/cadastro"
+              to="/contato"
               className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
             >
               Ainda não sou cliente
