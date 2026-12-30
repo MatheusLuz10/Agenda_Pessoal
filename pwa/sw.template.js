@@ -10,7 +10,7 @@ self.addEventListener("install", (evento) => {
   evento.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(["/", ...ARQUIVOS]))
+      .then((c) => c.addAll(["/", "/entregador", ...ARQUIVOS]))
       .then(() => self.skipWaiting()),
   );
 });
@@ -32,14 +32,21 @@ self.addEventListener("fetch", (evento) => {
   if (url.origin !== self.location.origin) return;
 
   // páginas: tenta a internet; sem ela, abre o app guardado
+  // (a tela do motoboy tem a própria página guardada, com o manifesto dela)
   if (req.mode === "navigate") {
+    const chave = url.pathname === "/entregador" ? "/entregador" : "/";
     evento.respondWith(
       fetch(req)
         .then((r) => {
-          if (r.ok) caches.open(CACHE).then((c) => c.put("/", r.clone()));
+          if (r.ok) caches.open(CACHE).then((c) => c.put(chave, r.clone()));
           return r;
         })
-        .catch(() => caches.match("/", { cacheName: CACHE, ignoreVary: true }).then((r) => r || caches.match("/", { ignoreVary: true }))),
+        .catch(() =>
+          caches
+            .match(chave, { cacheName: CACHE, ignoreVary: true })
+            .then((r) => r || caches.match("/", { cacheName: CACHE, ignoreVary: true }))
+            .then((r) => r || caches.match("/", { ignoreVary: true })),
+        ),
     );
     return;
   }
