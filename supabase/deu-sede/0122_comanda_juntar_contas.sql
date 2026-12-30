@@ -111,9 +111,12 @@ begin
   end if;
   if v_destino_id is null then raise exception 'Escolha a conta que vai ficar.'; end if;
   if jsonb_typeof(p -> 'origens') is distinct from 'array' then raise exception 'Escolha as contas para juntar.'; end if;
-  select array_agg(distinct (e #>> '{}')::uuid) into v_origens
-    from jsonb_array_elements(p -> 'origens') e
-   where nullif(e #>> '{}', '') is not null;
+  -- sem repetir e na ordem em que vieram (a primeira dá o nome ao destino sem nome)
+  select array_agg(x.id order by x.pos) into v_origens
+    from (select (t.e #>> '{}')::uuid id, min(t.pos) pos
+            from jsonb_array_elements(p -> 'origens') with ordinality t(e, pos)
+           where nullif(t.e #>> '{}', '') is not null
+           group by 1) x;
   if v_origens is null or cardinality(v_origens) = 0 then raise exception 'Escolha as contas para juntar.'; end if;
   if v_destino_id = any (v_origens) then raise exception 'A conta não pode ser juntada com ela mesma.'; end if;
   if cardinality(v_origens) > 20 then raise exception 'Junte até 20 contas de uma vez.'; end if;

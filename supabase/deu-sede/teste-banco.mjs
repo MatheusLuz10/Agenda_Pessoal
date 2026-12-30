@@ -3999,6 +3999,16 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0122", JSON.stringify(seg));
   await as(ADMIN);
   await rpcOk("cancela o fiado de teste", "comanda_cancelar", { id: f2.id, motivo: "só testando juntar" });
+  // vale a ordem escolhida, não a ordem do código interno: uma vez em cada ordem
+  for (const [n1, n2] of [["Alfa 122", "Beta 122"], ["Beta 122", "Alfa 122"]]) {
+    const dst = await rpcOk(`abre a mesa ${m1} sem nome`, "comanda_abrir", { mesa: m1 });
+    const o1 = await rpcOk(`comanda ${n1}`, "comanda_abrir", { nome: n1 });
+    const o2 = await rpcOk(`comanda ${n2}`, "comanda_abrir", { nome: n2 });
+    await rpcOk(`junta ${n1} e ${n2}`, "comanda_juntar", { destino_id: dst.id, origens: [o1.id, o2.id] });
+    const nome = (await acha(dst.id))?.nome;
+    nome === n1 ? pass(`a primeira escolhida (${n1}) dá o nome`) : bad("ordem das contas", `${nome} em vez de ${n1}`);
+    await rpcOk("cancela a mesa de teste", "comanda_cancelar", { id: dst.id, motivo: "só testando juntar" });
+  }
   await asSuper();
 }
 
