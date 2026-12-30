@@ -49,3 +49,9 @@ export function mensagemErro(e: unknown): string {
   const m = (e as Error)?.message ?? String(e);
   return /fetch|network|load failed/i.test(m) ? "Sem internet agora. Tente de novo." : m;
 }
+
+/** A tela de entregas tem a própria página (entregador.html, com o manifesto
+ *  das entregas). Indo para lá por dentro do app, a página não recarrega e o
+ *  iPhone guardava o manifesto da loja: o ícone da Tela de Início abria no
+ *  login do app (com e-mail). Então quem vai para /entregador recarrega. */
+export const abreEntregas = (para: string) => para.startsWith("/entregador");

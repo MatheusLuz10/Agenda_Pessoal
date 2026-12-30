@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { linkFalarAdm, type MotivoRepetido } from "@/modules/deu-sede/domain/motoboyAcesso";
 import { C } from "@/pages/contato/cores";
-import { enviarFotoMotoboy, guardarCodigo, mensagemErro } from "@/pages/motoboy/sessao";
+import { abreEntregas, enviarFotoMotoboy, guardarCodigo, mensagemErro } from "@/pages/motoboy/sessao";
 import { Aviso, AvisoAppNovo, BotaoPrincipal, CaixaCodigo, Campo, CampoFoto, Erro, LinkEscuro, Moldura, SimNao } from "@/pages/motoboy/ui";
 import { useTelaClara } from "@/pages/motoboy/telaClara";
 
@@ -112,7 +112,7 @@ export function MotoboyCadastroPage() {
             <MessageCircle className="size-5" /> Falar com o administrador
           </a>
           <LinkEscuro para="/contato/motoboy/status">Ver se fui aprovado</LinkEscuro>
-          <Link to="/entregador" className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
+          <Link to="/entregador" reloadDocument className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
             Sou cadastrado: entrar com WhatsApp e senha
           </Link>
           <Link to="/contato" className="text-[14px] font-semibold underline" style={{ color: C.suave }}>
@@ -154,6 +154,7 @@ function BotaoCadastrado({ para, icone, titulo, texto }: { para: string; icone: 
   return (
     <Link
       to={para}
+      reloadDocument={abreEntregas(para)}
       className="flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-center ring-1 active:scale-[0.99]"
       style={{ background: "#fff", ["--tw-ring-color" as string]: C.linha }}
     >
