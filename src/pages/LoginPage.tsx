@@ -94,13 +94,6 @@ export function LoginPage({ inicio = false }: { inicio?: boolean }) {
             >
               Ainda não sou cliente
             </Link>
-            {/* pedido do dono (30/12): comprar sem se cadastrar */}
-            <Link
-              to="/contato"
-              className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
-            >
-              Fazer pedido avulso, sem cadastro
-            </Link>
           </div>
           <div className="flex flex-col gap-1.5">
             {/* /entregador tem a própria página (manifesto das entregas): recarrega */}
