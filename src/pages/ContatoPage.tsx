@@ -21,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { FelizAnoNovo, FogosAnoNovo } from "@/components/AnoNovo";
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
@@ -445,7 +444,6 @@ function Site({
             className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl"
             style={{ background: C.ouro }}
           />
-          <FogosAnoNovo site />
           {/* pedido do dono (30/12): sair volta para a tela inicial única (motoboy, cliente, ADM) */}
           <Link
             to="/inicio"
@@ -473,7 +471,6 @@ function Site({
             )}
           />
           <h1 className="sr-only">{info.nome}</h1>
-          <FelizAnoNovo className="mt-5" />
           {info.slogan && !sloganNaLogo && (
             <p className="relative mx-auto mt-4 max-w-xs text-lg leading-snug font-semibold">
               {info.slogan}

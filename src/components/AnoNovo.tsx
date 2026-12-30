@@ -1,8 +1,8 @@
-// ANO NOVO (30/12): fogos e "Feliz 2027!" na tela inicial e no topo do site.
-// Desenho próprio em SVG. Some sozinho depois de 03/01/2027.
+import { ANO_NOVO_LIGADO } from "@/components/anoNovoLigado";
 
-const FIM = new Date("2027-01-04T00:00:00-03:00").getTime();
-const ligado = Date.now() < FIM;
+// ANO NOVO (30/12): fogos e "Feliz 2027!" na tela inicial e
+// na abertura do cliente. Desenho próprio em SVG.
+
 
 interface Fogo {
   x: number;
@@ -19,25 +19,29 @@ const FOGOS: Fogo[] = [
   { x: 24, y: 236, r: 28, cor: "#ffffff", raios: 12, atraso: 2.3 },
   { x: 372, y: 262, r: 30, cor: "#ffd23f", raios: 14, atraso: 1.3 },
 ];
-// no topo do site: só nas beiradas, longe da logo e dos botões
-const FOGOS_SITE: Fogo[] = [
-  { x: 36, y: 122, r: 30, cor: "#ffd23f", raios: 14, atraso: 0 },
-  { x: 354, y: 128, r: 32, cor: "#ffffff", raios: 16, atraso: 0.9 },
-  { x: 40, y: 236, r: 26, cor: "#ffffff", raios: 12, atraso: 1.7 },
-  { x: 352, y: 238, r: 26, cor: "#e8433a", raios: 12, atraso: 2.4 },
+// abertura: a tela inteira, em volta da logo e da frase
+const FOGOS_TELA: Fogo[] = [
+  { x: 84, y: 120, r: 66, cor: "#ffd23f", raios: 20, atraso: 0 },
+  { x: 306, y: 92, r: 58, cor: "#ffffff", raios: 18, atraso: 0.35 },
+  { x: 200, y: 212, r: 40, cor: "#e8433a", raios: 14, atraso: 0.8 },
+  { x: 346, y: 268, r: 38, cor: "#ffd23f", raios: 14, atraso: 1.2 },
+  { x: 38, y: 300, r: 36, cor: "#ffffff", raios: 14, atraso: 1.5 },
+  { x: 70, y: 648, r: 52, cor: "#e8433a", raios: 16, atraso: 0.55 },
+  { x: 316, y: 640, r: 64, cor: "#ffd23f", raios: 20, atraso: 1 },
+  { x: 196, y: 708, r: 40, cor: "#ffffff", raios: 14, atraso: 1.75 },
 ];
 
 /** Fogos de artifício no fundo (enfeite: não recebe toque nem é lido em voz alta). */
-export function FogosAnoNovo({ site = false }: { site?: boolean }) {
-  if (!ligado) return null;
+export function FogosAnoNovo({ tela = false }: { tela?: boolean }) {
+  if (!ANO_NOVO_LIGADO) return null;
   return (
-    <svg aria-hidden viewBox="0 0 390 320" preserveAspectRatio="xMidYMin slice" className="pointer-events-none absolute inset-x-0 top-0 h-80 w-full">
+    <svg aria-hidden viewBox={tela ? "0 0 390 844" : "0 0 390 320"} preserveAspectRatio={tela ? "xMidYMid slice" : "xMidYMin slice"} className={`pointer-events-none absolute inset-x-0 top-0 w-full ${tela ? "h-full" : "h-80"}`}>
       <style>{`
-        .an-fogo{transform-box:fill-box;transform-origin:center;animation:an-abre 4.2s cubic-bezier(.16,.8,.3,1) infinite both}
+        .an-fogo{transform-box:fill-box;transform-origin:center;animation:an-abre ${tela ? "2.4s" : "4.2s"} cubic-bezier(.16,.8,.3,1) infinite both}
         @keyframes an-abre{0%{transform:scale(.08);opacity:0}12%{opacity:1}45%{transform:scale(1);opacity:1}100%{transform:scale(1.08) translateY(5px);opacity:.12}}
         @media (prefers-reduced-motion:reduce){.an-fogo{animation:none;opacity:.75}}
       `}</style>
-      {(site ? FOGOS_SITE : FOGOS).map((f) => (
+      {(tela ? FOGOS_TELA : FOGOS).map((f) => (
         <g key={`${f.x}-${f.y}`} className="an-fogo" style={{ animationDelay: `${f.atraso}s` }} stroke={f.cor} fill={f.cor} strokeLinecap="round">
           {Array.from({ length: f.raios }, (_, i) => {
             const a = (i / f.raios) * Math.PI * 2;
@@ -58,12 +62,12 @@ export function FogosAnoNovo({ site = false }: { site?: boolean }) {
 }
 
 /** "Feliz 2027!" com a frase da loja. */
-export function FelizAnoNovo({ className = "" }: { className?: string }) {
-  if (!ligado) return null;
+export function FelizAnoNovo({ grande = false }: { grande?: boolean }) {
+  if (!ANO_NOVO_LIGADO) return null;
   return (
-    <p className={`relative text-center leading-none ${className}`}>
-      <strong className="block text-[2.6rem] font-black tracking-tight text-[#ffd23f]">Feliz 2027!</strong>
-      <span className="mt-2 block text-[15px] font-semibold text-white/90">Deu sede na virada? A gente resolve.</span>
-    </p>
+    <span className="relative block text-center leading-none">
+      <strong className={`block font-black tracking-tight text-[#ffd23f] ${grande ? "text-[3.6rem]" : "text-[2.6rem]"}`}>Feliz 2027!</strong>
+      <span className={`mt-3 block font-semibold text-white/90 ${grande ? "text-[17px]" : "text-[15px]"}`}>Deu sede na virada? A gente resolve.</span>
+    </span>
   );
 }

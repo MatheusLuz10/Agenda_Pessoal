@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { AberturaAnoNovo } from "@/components/AberturaAnoNovo";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RequireAuth } from "@/components/layout/RequireAuth";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -52,6 +53,7 @@ function App() {
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
+          <AberturaAnoNovo />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             {/* tela inicial única, sem pular para o painel se já houver login */}
