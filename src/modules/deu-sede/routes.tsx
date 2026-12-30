@@ -29,7 +29,7 @@ const DocumentosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/Doc
 const AvisosAdmPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AvisosAdmPage"), "AvisosAdmPage");
 const SaudeFinanceiraPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/SaudeFinanceiraPage"), "SaudeFinanceiraPage");
 const RotinasPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/RotinasPage"), "RotinasPage");
-const AcessosPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/AcessosPage"), "AcessosPage");
+const ClientesPesquisaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/ClientesPesquisaPage"), "ClientesPesquisaPage");
 const CaixaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/CaixaPage"), "CaixaPage");
 const CaixinhaPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/CaixinhaPage"), "CaixinhaPage");
 const MotoboysPage = telaSobDemanda(() => import("@/modules/deu-sede/pages/MotoboysPage"), "MotoboysPage");
@@ -73,7 +73,7 @@ export const deuSedeRoutes = (
     <Route path="rotinas" element={<RotinasPage />} />
     <Route path="caixa" element={<CaixaPage />} />
     <Route path="caixinha" element={<CaixinhaPage />} />
-    <Route path="acessos" element={<AcessosPage />} />
+    <Route path="clientes" element={<ClientesPesquisaPage />} />
     <Route path="relatorios" element={<RelatoriosPage />} />
     <Route path="vendas" element={<GestaoVendasPage />} />
     <Route path="comparar-precos" element={<CompararPrecosPage />} />

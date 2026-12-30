@@ -39,8 +39,9 @@ export function ClienteCadastroPage() {
     try {
       const { data, error } = await supabase.rpc("deusede_site_cadastrar_cliente", { p: { nome, telefone, bairro, idade, senha: f.senha } });
       if (error) throw new Error(error.message);
-      if (!(data as { ok: boolean }).ok) throw new Error("Esse WhatsApp já tem cadastro. Toque em “Já sou cliente” para entrar.");
-      guardarEntrada({ nome, telefone, bairro });
+      const r = data as { ok: boolean; acesso?: string };
+      if (!r.ok) throw new Error("Esse WhatsApp já tem cadastro. Toque em “Já sou cliente” para entrar.");
+      guardarEntrada({ nome, telefone, bairro }, r.acesso);
       guardarMaiorDeIdade();
       navegar("/contato", { replace: true });
     } catch (e) {

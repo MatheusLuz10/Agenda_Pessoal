@@ -32,9 +32,9 @@ export function ClienteEntrarPage() {
     try {
       const { data, error } = await supabase.rpc("deusede_site_cliente_entrar", { p_telefone: telefone, p_senha: senha });
       if (error) throw new Error(error.message);
-      const r = data as { ok: boolean; erro?: string } & ClienteSite;
+      const r = data as { ok: boolean; erro?: string; acesso?: string } & ClienteSite;
       if (!r.ok) throw new Error(r.erro ?? "Não deu para entrar.");
-      guardarEntrada({ nome: r.nome, telefone: r.telefone, bairro: r.bairro });
+      guardarEntrada({ nome: r.nome, telefone: r.telefone, bairro: r.bairro }, r.acesso);
       guardarMaiorDeIdade();
       navegar("/contato", { replace: true });
     } catch (e) {

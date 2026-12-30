@@ -1,14 +1,13 @@
 import { supabase } from "@/lib/supabaseClient";
+import { acessoDoCliente } from "@/pages/contato/sessaoCliente";
 
-// Acessos do site e pesquisa de satisfação (0125).
-// Cada aparelho ganha um código aleatório guardado nele mesmo: sem nome,
-// telefone, IP ou modelo. O banco guarda só esse código e a hora da visita.
-// O nome só aparece na aba do Matheus quando o aparelho faz um pedido.
+// Pesquisa de satisfação do site (0126).
+// Cada aparelho ganha um código aleatório guardado nele mesmo (sem nome,
+// telefone, IP ou modelo): é ele que garante uma nota só por aparelho. Se o
+// cliente entrou com a senha, a nota vai com a chave de acesso dele (0125).
 
 const CHAVE_VISITANTE = "deusede-site-visitante";
-const CHAVE_VISITA = "deusede-site-visita-em";
 const CHAVE_PESQUISA = "deusede-site-pesquisa";
-const MEIA_HORA = 30 * 60 * 1000;
 
 function novoCodigo(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -34,33 +33,6 @@ export function codigoVisitante(): string | null {
   }
 }
 
-/** Conta a visita (no máximo uma a cada 30 min por aparelho). */
-export function registrarVisita() {
-  const v = codigoVisitante();
-  if (!v || !supabase) return;
-  try {
-    const ultima = Number(localStorage.getItem(CHAVE_VISITA) ?? 0);
-    if (Date.now() - ultima < MEIA_HORA) return;
-    localStorage.setItem(CHAVE_VISITA, String(Date.now()));
-  } catch {
-    return;
-  }
-  void supabase.rpc("deusede_site_registrar_acesso", { p_visitante: v }).then(
-    () => undefined,
-    () => undefined,
-  );
-}
-
-/** Liga este aparelho ao pedido que ele acabou de fazer (para a aba mostrar o nome). */
-export function ligarPedido(pedidoId: string) {
-  const v = codigoVisitante();
-  if (!v || !supabase || !pedidoId) return;
-  void supabase.rpc("deusede_site_ligar_pedido", { p_visitante: v, p_pedido: pedidoId }).then(
-    () => undefined,
-    () => undefined,
-  );
-}
-
 /** A pesquisa aparece uma vez só por aparelho (mostrada, respondida ou dispensada). */
 export function pesquisaJaFeita(): boolean {
   try {
@@ -83,7 +55,7 @@ export function marcarPesquisa(situacao: "mostrada" | "respondida" | "dispensada
 export async function enviarAvaliacao(estrelas: number): Promise<boolean> {
   const v = codigoVisitante();
   if (!v || !supabase) return false;
-  const { data, error } = await supabase.rpc("deusede_site_avaliar", { p_visitante: v, p_estrelas: estrelas });
+  const { data, error } = await supabase.rpc("deusede_site_avaliar", { p_visitante: v, p_estrelas: estrelas, p_acesso: acessoDoCliente() });
   if (error) throw new Error(error.message);
   return !!(data as { ok?: boolean } | null)?.ok;
 }

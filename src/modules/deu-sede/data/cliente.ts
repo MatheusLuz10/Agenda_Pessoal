@@ -141,6 +141,7 @@ export type FuncaoRPC =
   | "caixinha_uso_desfazer"
   | "caixinha_relatorio_dia"
   | "site_clientes_listar"
+  | "acessos_listar"
   | "site_cliente_nova_senha"
   | "motoboys_listar"
   | "motoboy_salvar"
@@ -189,7 +190,7 @@ export type FuncaoRPC =
   | "cpe_excluir_lancamento"
   | "cpe_salvar_categoria"
   | "cpe_excluir_categoria"
-  | "acessos_painel"
+  | "clientes_painel"
   | "copia_seguranca"
   | "rotinas_dados"
   | "rotina_marcar"
@@ -204,7 +205,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_excluir_lancamento: "0044_contas_pessoais.sql",
   cpe_salvar_categoria: "0044_contas_pessoais.sql",
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
-  acessos_painel: "0125_site_acessos_pesquisa.sql",
+  clientes_painel: "0126_pesquisa_clientes.sql",
   excluir_produtos_de_vez: "0049_excluir_produto_de_vez.sql",
   juntar_produtos: "0057_juntar_produtos.sql",
   excluir_entrada_nota: "0058_excluir_entrada_nota.sql",
@@ -274,6 +275,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   caixinha_usar: "0110_caixinhas_plano.sql",
   caixinha_uso_desfazer: "0110_caixinhas_plano.sql",
   caixinha_relatorio_dia: "0116_caixinha_relatorio_dia.sql",
+  acessos_listar: "0125_acessos.sql",
   site_clientes_listar: "0123_site_cadastro_cliente.sql",
   site_cliente_nova_senha: "0124_site_cliente_senha.sql",
   motoboys_listar: "0092_motoboys.sql",
@@ -477,8 +479,8 @@ const ESCRITAS = new Set<string>([
   "cpe_excluir_lancamento",
   "cpe_salvar_categoria",
   "cpe_excluir_categoria",
-  // aba Acessos (0125): telefones de clientes nunca ficam guardados no aparelho
-  "acessos_painel",
+  // aba Clientes e pesquisa (0126): telefones de clientes nunca ficam guardados no aparelho
+  "clientes_painel",
   // editar produtos de pedido (0040): mexe em Contas a pagar, só com internet
   "editar_itens_pedido",
   "renomear_pedido",

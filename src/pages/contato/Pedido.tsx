@@ -29,7 +29,6 @@ import { diasParaAgendar, horariosDoDia, paraIso, textoAgendado, type ConfigAgen
 import { C } from "@/pages/contato/cores";
 import { PagarPixAgendado, type PedidoPix } from "@/pages/contato/PixAgendado";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
-import { ligarPedido } from "@/pages/contato/acessos";
 import { PesquisaNoFim } from "@/pages/contato/Pesquisa";
 
 // PEDIDO E ENTREGA PELO SITE (0091): botões, barra, acompanhar e a tela do pedido.
@@ -400,7 +399,6 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
       const r = data as { id: string; numero: number; pix_valor: number; txid: string; agendado_para: string; comprovante_caminho: string };
       const ultimo: UltimoPedido = { id: r.id, numero: r.numero, agendado: { pix_valor: Number(r.pix_valor), txid: r.txid, agendado_para: r.agendado_para } };
       guardar(CHAVE_ULTIMO, ultimo);
-      ligarPedido(r.id);
       window.dispatchEvent(new Event("deusede-site-pedido"));
       lembrarCliente();
       setPix({ id: r.id, numero: r.numero, valor: Number(r.pix_valor), txid: r.txid, agendado_para: r.agendado_para, caminho: r.comprovante_caminho });
@@ -452,7 +450,6 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
       if (error) throw new Error(error.message);
       const r = data as { id: string; numero: number; taxa_entrega: number | null };
       guardar(CHAVE_ULTIMO, { id: r.id, numero: r.numero });
-      ligarPedido(r.id);
       lembrarCliente();
       window.dispatchEvent(new Event("deusede-site-pedido"));
       const taxaFinal = r.taxa_entrega !== null ? Number(r.taxa_entrega) : taxa;

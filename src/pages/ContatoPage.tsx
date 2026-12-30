@@ -61,15 +61,15 @@ import {
   TelaPedido,
 } from "@/pages/contato/Pedido";
 import { guardar, ler, useAgendamento, useCarrinho, useEntrega, type Carrinho } from "@/pages/contato/usePedido";
-import { clienteEntrou, sairDoSite } from "@/pages/contato/sessaoCliente";
+import { registrarAcesso } from "@/lib/registrarAcesso";
+import { PesquisaAoSair } from "@/pages/contato/Pesquisa";
+import { acessoDoCliente, clienteEntrou, sairDoSite } from "@/pages/contato/sessaoCliente";
 import { PerguntaIdade } from "@/pages/contato/Idade";
 import { lerMaiorDeIdade } from "@/pages/contato/idade18";
 import { OndeEstamos } from "@/pages/contato/OndeEstamos";
 import { montarEstoque } from "@/modules/deu-sede/domain/estoqueSite";
 import { TEXTO_HORARIO_ENTREGA } from "@/modules/deu-sede/domain/horarioPedidos";
 import { soConsumoNoLocal } from "@/modules/deu-sede/domain/consumoNoLocal";
-import { registrarVisita } from "@/pages/contato/acessos";
-import { PesquisaAoSair } from "@/pages/contato/Pesquisa";
 
 // SITE PARA OS CLIENTES (0086): página pública (sem login) em /contato.
 // Os dados vêm de public.deusede_site_cliente(); o ADM edita em
@@ -347,8 +347,7 @@ function Site({
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
   const [entrou] = useState(clienteEntrou);
-  // 0125: conta a visita (só um código aleatório do aparelho e a hora)
-  useEffect(() => registrarVisita(), []);
+  useEffect(() => registrarAcesso("site", acessoDoCliente()), []);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
   const grupos = useMemo(
@@ -851,7 +850,7 @@ function Site({
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {!pedidoAberto && <VoltarAoTopo />}
-        {/* 0125: pesquisa de satisfação ao sair (computador), uma vez só */}
+        {/* 0126: pesquisa de satisfação ao sair (computador), uma vez só */}
         <PesquisaAoSair desligada={pedidoAberto} />
         {zap && carrinho.itens.length === 0 && (
           <div

@@ -68,9 +68,9 @@ export function DeuSedeLayout() {
   // "Documentos" só aparece para administrador (Matheus Luz e J. Heron)
   const { operador } = useSenha();
   const ehAdmin = operador?.papel === "admin" || !!autorizador;
-  // "Caixinhas" e "Acessos e clientes" só aparecem no login do Matheus Luz
+  // "Caixinhas" e "Clientes e pesquisa" só aparecem no login do Matheus Luz
   const ehMatheus = operador?.nome === "Matheus Luz";
-  const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES.filter((m) => !m.oculto && (m.key !== "documentos" || ehAdmin) && ((m.key !== "caixinha" && m.key !== "acessos") || ehMatheus))).map((m) => ({
+  const itens = (soPedidos ? MODULES.filter((m) => m.key === "pedidos") : MODULES.filter((m) => !m.oculto && (m.key !== "documentos" || ehAdmin) && ((m.key !== "caixinha" && m.key !== "clientes") || ehMatheus))).map((m) => ({
     ...m,
     alerta: m.key === "avisos" ? Number(recados?.total ?? 0) : (avisos[m.key as keyof typeof avisos] ?? 0),
     alertaTexto:

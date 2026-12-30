@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { C } from "@/pages/contato/cores";
-import { enviarAvaliacao, marcarPesquisa, pesquisaJaFeita } from "@/pages/contato/acessos";
+import { enviarAvaliacao, marcarPesquisa, pesquisaJaFeita } from "@/pages/contato/avaliacao";
 
-// Pesquisa de satisfação (0125): o cliente toca de 1 a 5 estrelas e envia.
+// Pesquisa de satisfação (0126): o cliente toca de 1 a 5 estrelas e envia.
 // Aparece uma vez só por aparelho: na tela de "Pedido enviado" e, no
 // computador, quando o mouse vai para fechar a aba.
 

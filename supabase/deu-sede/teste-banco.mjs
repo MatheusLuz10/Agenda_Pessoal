@@ -4017,7 +4017,7 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 {
   console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");
   await asSuper();
-  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); await db.exec(readFileSync(new URL("0124_site_cliente_senha.sql", dir), "utf8")); pass("0123 e 0124 rodam de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
+  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); await db.exec(readFileSync(new URL("0124_site_cliente_senha.sql", dir), "utf8")); for (let i = 0; i < 2; i++) await db.exec(readFileSync(new URL("0125_acessos.sql", dir), "utf8")); pass("0123, 0124 e 0125 rodam de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
   await db.exec("set search_path = deusede, public");
   const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_cliente($1::jsonb) r", [JSON.stringify({ nome: "Ana Teste", telefone: "(93) 97777-0123", bairro: "Centro", idade: 30, senha: "teste123", ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
   await as(ADMIN);
@@ -4051,7 +4051,22 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await rpcOk("ADM libera senha nova", "site_cliente_nova_senha", { id: r.clientes[0].id });
   (await entrar("93977770123", "teste123")).ok === false ? pass("a senha antiga para de valer") : bad("senha antiga");
   (await cad({ senha: "nova1234" })).ok && (await entrar("93977770123", "nova1234")).ok ? pass("cria outra senha e entra") : bad("senha nova");
+  // 0125: acessos
+  const reg = async (u, onde, ac) => { await as(u); await db.query("select public.deusede_site_registrar_acesso($1, $2)", [onde, ac]); };
+  const ent = await entrar("93977770123", "nova1234");
+  await asSuper();
+  const mot = await one("select id, acesso, nome from deusede.motoboys where status = 'ativo' limit 1");
+  const n0 = num((await one("select count(*) n from deusede.site_acessos")).n);
+  await reg(null, "site", null); await reg(null, "site", ent.acesso); await reg(null, "site", ent.acesso);
+  await reg(null, "site", "00000000-0000-0000-0000-000000000999"); await reg(null, "entregas", null); await reg(null, "outro", null); await reg(ADMIN, "site", null);
+  if (mot) await reg(null, "entregas", mot.acesso);
+  await as(ADMIN);
+  const ac = await rpcOk("ADM lista os acessos", "acessos_listar", {});
+  n0 === 0 && ac.totais.visitantes === 2 && ac.totais.clientes === 1 && ac.totais.motoboys === (mot ? 1 : 0) && ac.acessos.filter((x) => x.tipo === "cliente").length === 1 ? pass("visitante, cliente (1 a cada 10 min) e motoboy; administração não conta como visita") : bad("acessos", JSON.stringify(ac.totais));
+  (await rpc("acessos_listar", { tipo: "cliente" })).acessos.every((x) => x.tipo === "cliente" && x.nome === "Ana Teste") ? pass("filtra só clientes") : bad("filtro acessos");
   await as(SEM_PERFIL);
+  await rpcErr("vendedor não vê os acessos", "acessos_listar", {}, /administrador/);
+  await expectErr("ninguém lê os acessos direto", "select * from deusede.site_acessos", /permission denied/);
   await rpcErr("vendedor não vê os clientes", "site_clientes_listar", {}, /administrador/);
   await expectErr("ninguém lê a tabela direto", "select * from deusede.site_clientes", /permission denied/);
   await as(null);
@@ -4061,56 +4076,41 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-console.log("\n125) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0125)");
+console.log("\n126) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0126)");
 {
   await asSuper();
   const pub0 = (await one("select publicado from deusede.site_info where id = 1"))?.publicado;
   await db.exec("update deusede.site_info set publicado = true where id = 1");
-  const V1 = "00000000-0000-4000-8000-0000000a0123";
-  const V2 = "00000000-0000-4000-8000-0000000b0123";
-  const acessos = async () => (await one("select count(*)::int n from deusede.site_acessos")).n;
-  const a0 = await acessos();
+  const cli = await one("insert into deusede.site_clientes (nome, telefone, bairro, idade) values ('Cadastro 126', '93900000126', 'Centro', 30) on conflict (telefone) do update set nome = excluded.nome returning id, acesso");
+  await db.query("insert into deusede.site_pedidos (nome, telefone, tipo, forma_pagamento, itens, subtotal) values ('Pedido 126', '5593900000126', 'retirada', 'pix', '[]', 10), ('Só pedido 126', '5593900000127', 'retirada', 'pix', '[]', 10)");
+  const V1 = "00000000-0000-4000-8000-0000000a0126";
+  const V2 = "00000000-0000-4000-8000-0000000b0126";
   await as(null);
-  await expectOk("visitante registra a visita", "select public.deusede_site_registrar_acesso($1)", [V1]);
-  await expectOk("a mesma visita de novo em 30 min", "select public.deusede_site_registrar_acesso($1)", [V1]);
-  await expectOk("outro aparelho visita", "select public.deusede_site_registrar_acesso($1)", [V2]);
-  await expectErr("visitante não lê os acessos", "select * from deusede.site_acessos", /permission denied/);
-  await expectErr("visitante não abre a aba", "select deusede.acessos_painel('{}'::jsonb)", /permission denied/);
-  const av = async (v, e) => (await db.query("select public.deusede_site_avaliar($1, $2) r", [v, e])).rows[0].r;
-  (await av(V1, 5))?.ok && (await av(V2, 9))?.ok === false && (await av(V2, 3))?.ok ? pass("estrelas de 1 a 5; 9 é recusado") : bad("avaliar");
-  await av(V1, 1);
+  await expectOk("visitante abre o site (0125)", "select public.deusede_site_registrar_acesso('site', null)");
+  await expectOk("cliente que entrou abre o site (0125)", "select public.deusede_site_registrar_acesso('site', $1)", [cli.acesso]);
+  await expectErr("visitante não lê as notas", "select * from deusede.site_avaliacoes", /permission denied/);
+  await expectErr("visitante não abre a aba", "select deusede.clientes_painel('{}'::jsonb)", /permission denied/);
+  const av = async (v, e, a = null) => (await db.query("select public.deusede_site_avaliar($1, $2, $3) r", [v, e, a])).rows[0].r;
+  (await av(V1, 5, cli.acesso))?.ok && (await av(V2, 9))?.ok === false && (await av(V2, 3))?.ok ? pass("estrelas de 1 a 5; 9 é recusado") : bad("avaliar");
+  await av(V1, 1, cli.acesso);
   await asSuper();
-  (await acessos()) === a0 + 2 ? pass("2 visitas (a repetida em 30 min não conta)") : bad("visitas", await acessos());
-  const notas = (await db.query("select estrelas from deusede.site_avaliacoes where visitante = any($1::uuid[]) order by estrelas", [[V1, V2]])).rows.map((r) => r.estrelas);
-  JSON.stringify(notas) === "[3,5]" ? pass("pesquisa vale 1x só por aparelho (a 2ª nota é ignorada)") : bad("avaliações", JSON.stringify(notas));
-  const ped = (await one("insert into deusede.site_pedidos (nome, telefone, tipo, forma_pagamento, itens, subtotal) values ('Cliente 123', '93900000123', 'retirada', 'pix', '[]', 10) returning id")).id;
-  const antigo = (await one("insert into deusede.site_pedidos (nome, telefone, tipo, forma_pagamento, itens, subtotal, criado_em) values ('Antigo 123', '93900000124', 'retirada', 'pix', '[]', 10, now() - interval '2 hours') returning id")).id;
-  await as(null);
-  await expectOk("aparelho liga ao pedido que acabou de fazer", "select public.deusede_site_ligar_pedido($1, $2)", [V1, ped]);
-  await expectOk("outro aparelho tenta o mesmo pedido", "select public.deusede_site_ligar_pedido($1, $2)", [V2, ped]);
-  await expectOk("pedido antigo (2 h) não liga", "select public.deusede_site_ligar_pedido($1, $2)", [V2, antigo]);
-  await asSuper();
-  const lig = (await db.query("select visitante from deusede.site_visitante_pedido where pedido_id = any($1::uuid[])", [[ped, antigo]])).rows;
-  lig.length === 1 && lig[0].visitante === V1 ? pass("só o aparelho do pedido novo fica ligado") : bad("ligação", JSON.stringify(lig));
+  const notas = (await db.query("select estrelas, cliente_id from deusede.site_avaliacoes where visitante = any($1::uuid[]) order by estrelas", [[V1, V2]])).rows;
+  notas.length === 2 && notas[0].estrelas === 3 && notas[1].estrelas === 5 && notas[1].cliente_id === cli.id && notas[0].cliente_id === null
+    ? pass("pesquisa vale 1x só por aparelho; a nota de quem entrou leva o cliente")
+    : bad("avaliações", JSON.stringify(notas));
 
   await as(ADMIN);
-  (await rpc("acessos_painel", { pin: "5678" }))?.ok === false ? pass("com a senha do J. Heron, a aba não abre") : bad("J. Heron abriu a aba");
-  const pa = await rpcOk("dono com a senha do Matheus abre a aba", "acessos_painel", { pin: PIN_ML });
-  const quem1 = pa?.quem?.find((q) => q.nome === "Cliente 123");
-  quem1 && quem1.telefone === "93900000123" ? pass("quem acessou mostra o nome de quem já pediu") : bad("quem acessou", JSON.stringify(pa?.quem));
-  pa?.clientes?.some((c) => c.telefone === "93900000124" && c.pedidos >= 1) ? pass("clientes cadastrados vêm dos pedidos do site") : bad("clientes", JSON.stringify(pa?.clientes));
-  await asSuper();
-  await db.query("insert into deusede.site_clientes (nome, telefone, bairro, idade) values ('Cadastro 124', '93900000124', 'Centro', 30) on conflict (telefone) do nothing");
-  await as(ADMIN);
-  const pc = await rpc("acessos_painel", { pin: PIN_ML });
-  const c124 = pc?.clientes?.filter((c) => c.telefone === "93900000124") ?? [];
-  c124.length === 1 && c124[0].bairro === "Centro" && c124[0].pedidos === 1 && c124[0].nome === "Cadastro 124"
-    ? pass("cadastro da tela inicial e pedido do mesmo WhatsApp viram um cliente só")
-    : bad("cliente juntado", JSON.stringify(c124));
-  pa?.por_hora?.reduce((s, h) => s + h.visitas, 0) === pa?.visitas && pa?.visitas >= 2 ? pass("horários somam as visitas") : bad("horários", JSON.stringify(pa?.por_hora));
-  pa?.avaliacoes?.total >= 2 && pa.avaliacoes.ultimas.some((u) => u.nome === "Cliente 123" && u.estrelas === 5) ? pass("pesquisa: total, média e últimas notas") : bad("avaliações", JSON.stringify(pa?.avaliacoes));
+  (await rpc("clientes_painel", { pin: "5678" }))?.ok === false ? pass("com a senha do J. Heron, a aba não abre") : bad("J. Heron abriu a aba");
+  const pa = await rpcOk("dono com a senha do Matheus abre a aba", "clientes_painel", { pin: PIN_ML });
+  const c126 = pa?.clientes?.filter((c) => c.telefone === "93900000126") ?? [];
+  c126.length === 1 && c126[0].bairro === "Centro" && c126[0].pedidos === 1 && c126[0].nome === "Cadastro 126" && c126[0].ultimo_acesso
+    ? pass("cadastro, pedido e acesso do mesmo WhatsApp viram um cliente só")
+    : bad("cliente juntado", JSON.stringify(c126));
+  pa?.clientes?.some((c) => c.telefone === "93900000127" && c.pedidos === 1 && c.bairro === null) ? pass("quem só pediu pelo site também aparece") : bad("cliente só do pedido");
+  pa?.por_hora?.reduce((s, h) => s + h.visitas, 0) === pa?.visitas && pa?.visitas >= 2 ? pass("horários somam as aberturas do site") : bad("horários", JSON.stringify(pa?.por_hora));
+  pa?.avaliacoes?.total >= 2 && pa.avaliacoes.ultimas.some((u) => u.nome === "Cadastro 126" && u.estrelas === 5) ? pass("pesquisa: total, média e últimas notas com o nome") : bad("avaliações", JSON.stringify(pa?.avaliacoes));
   await as(OUTRO_ANTIGO);
-  await rpcErr("outro login não abre a aba, nem com a senha certa", "acessos_painel", { pin: PIN_ML }, /login do dono|acesso/);
+  await rpcErr("outro login não abre a aba, nem com a senha certa", "clientes_painel", { pin: PIN_ML }, /login do dono|acesso/);
   await asSuper();
   await db.query("update deusede.site_info set publicado = $1 where id = 1", [pub0 ?? false]);
 }

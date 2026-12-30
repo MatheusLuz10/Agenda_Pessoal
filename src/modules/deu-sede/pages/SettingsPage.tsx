@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Segmentado } from "@/modules/deu-sede/components/ui/filtros";
 import { CopiaSegurancaPage } from "@/modules/deu-sede/pages/CopiaSegurancaPage";
+import { AcessosPage } from "@/modules/deu-sede/pages/AcessosPage";
 import { RegistrosPage } from "@/modules/deu-sede/pages/RegistrosPage";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { Database, FlaskConical, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
@@ -30,14 +31,15 @@ const PAPEIS: Record<string, string> = {
 
 // Configurações: "Geral" (empresa, categorias, acesso...) e "Registros"
 // (o que cada pessoa fez no app; antes era uma aba própria no menu) e
+// "Acessos" (quem abriu o site, as entregas e a administração, 0125) e
 // "Cópia" (cópia de segurança no aparelho, só administrador).
-type Parte = "geral" | "registros" | "copia";
+type Parte = "geral" | "registros" | "acessos" | "copia";
 export function SettingsPage() {
   const [busca, setBusca] = useSearchParams();
   const { operador, autorizador } = useSenha();
   const ehAdmin = operador?.papel === "admin" || !!autorizador;
   const aba = busca.get("aba");
-  const parte: Parte = aba === "registros" ? "registros" : aba === "copia" && ehAdmin ? "copia" : "geral";
+  const parte: Parte = aba === "registros" ? "registros" : (aba === "copia" || aba === "acessos") && ehAdmin ? aba : "geral";
   return (
     <>
       <div className="mb-4">
@@ -46,13 +48,13 @@ export function SettingsPage() {
           opcoes={[
             { valor: "geral", rotulo: "Geral" },
             { valor: "registros", rotulo: "Registros" },
-            ...(ehAdmin ? [{ valor: "copia" as const, rotulo: "Cópia de segurança" }] : []),
+            ...(ehAdmin ? [{ valor: "acessos" as const, rotulo: "Acessos" }, { valor: "copia" as const, rotulo: "Cópia de segurança" }] : []),
           ]}
           valor={parte}
           aoMudar={(v) => setBusca(v === "geral" ? {} : { aba: v }, { replace: true })}
         />
       </div>
-      {parte === "registros" ? <RegistrosPage /> : parte === "copia" ? <CopiaSegurancaPage /> : <ConfiguracoesGerais />}
+      {parte === "registros" ? <RegistrosPage /> : parte === "acessos" ? <AcessosPage /> : parte === "copia" ? <CopiaSegurancaPage /> : <ConfiguracoesGerais />}
     </>
   );
 }

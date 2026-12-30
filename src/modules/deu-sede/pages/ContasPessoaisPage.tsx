@@ -109,7 +109,7 @@ export function ContasPessoaisPage() {
 }
 
 /** Teclado da senha do Matheus Luz. `funcao`: a consulta que confere a senha no banco. */
-export function Destrancar({ aoAbrir, funcao = "cpe_dados" }: { aoAbrir: (pin: string) => void; funcao?: "cpe_dados" | "acessos_painel" }) {
+export function Destrancar({ aoAbrir, funcao = "cpe_dados" }: { aoAbrir: (pin: string) => void; funcao?: "cpe_dados" | "clientes_painel" }) {
   const [pin, setPin] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [conferindo, setConferindo] = useState(false);
