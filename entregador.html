@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Tela do motoboy (/entregador): mesma app, mas com o manifesto das
+     entregas já no HTML. O iPhone lê o manifesto quando a página abre: com o
+     de index.html, o ícone da Tela de Início abria em "/" (login do app). -->
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#001f07" />
+    <!-- celular: instalar na tela inicial e abrir como aplicativo (tela cheia) -->
+    <link rel="manifest" href="/manifest-entregador.webmanifest" />
+    <link rel="apple-touch-icon" href="/icone-app-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- "black" (e não translúcida): a tela começa abaixo do relógio/entalhe do
+         iPhone, então PDV, Braseiro, login e senha não ficam com o topo coberto -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Entregas" />
+    <title>Entregas · DEU SEDE!</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

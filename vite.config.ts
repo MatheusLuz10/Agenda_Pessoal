@@ -14,7 +14,7 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_opcoes, bundle) {
       const doBuild = Object.keys(bundle)
-        .filter((f) => f !== "index.html" && !/pglite|initdb|\.wasm$|\.data$|\.map$/.test(f))
+        .filter((f) => !/\.html$/.test(f) && !/pglite|initdb|\.wasm$|\.data$|\.map$/.test(f))
         .map((f) => "/" + f);
       // arquivos de public/ (inclusive os de dentro das pastas, como as fotos das promoções)
       const publicos = (fs.readdirSync(path.resolve(__dirname, "public"), { recursive: true }) as string[])
@@ -41,6 +41,16 @@ export default defineConfig({
   },
   // PGlite (Postgres no navegador, usado só no modo de teste local do
   // DEU SEDE!) carrega seus próprios arquivos .wasm/.data: não pré-empacotar.
+  // duas portas de entrada: o app (index.html) e a tela do motoboy
+  // (entregador.html, com o manifesto das entregas para o iPhone)
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        entregador: path.resolve(__dirname, "entregador.html"),
+      },
+    },
+  },
   optimizeDeps: {
     exclude: ["@electric-sql/pglite"],
   },

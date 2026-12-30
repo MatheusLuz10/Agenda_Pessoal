@@ -1,6 +1,7 @@
 {
   "name": "Entregas DEU SEDE!",
   "short_name": "Entregas",
+  "id": "/entregador",
   "start_url": "/entregador",
   "scope": "/",
   "display": "standalone",
