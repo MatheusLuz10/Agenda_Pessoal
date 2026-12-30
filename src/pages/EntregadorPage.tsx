@@ -112,11 +112,16 @@ export function EntregadorPage() {
     };
   }, []);
 
-  // O motoboy não sai para o site do cliente: tira o link pessoal (?c=) do
-  // endereço (para o "Sair" não entrar de novo sozinho) e prende o botão
-  // voltar do celular aqui (logado fica nas entregas; deslogado, no entrar).
+  // Tira o link pessoal (?c=) do endereço, para o "Sair" não entrar de novo sozinho.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("c")) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, []);
+
+  // Logado, o voltar do celular fica nas entregas (não sai sem querer).
+  // Deslogado, volta normalmente para a tela inicial única (30/12).
+  const logado = Boolean(acesso);
+  useEffect(() => {
+    if (!logado) return;
     const prender = () => window.history.pushState(window.history.state, "", window.location.href);
     prender();
     const aoVoltar = () => {
@@ -125,7 +130,7 @@ export function EntregadorPage() {
     };
     window.addEventListener("popstate", aoVoltar);
     return () => window.removeEventListener("popstate", aoVoltar);
-  }, []);
+  }, [logado]);
 
   const carregar = useCallback(async () => {
     if (!acesso || !supabase) return;
@@ -187,11 +192,8 @@ export function EntregadorPage() {
   function sair() {
     if (!window.confirm("Sair das entregas neste celular?")) return;
     guardarAcesso(null);
-    setPainel(null);
-    setSaiu(null);
-    setAcesso(null);
-    setNotinha(null);
-    window.scrollTo(0, 0);
+    // pedido do dono (30/12): sair volta para a tela inicial única
+    window.location.replace("/inicio");
   }
 
   if (!acesso) {
@@ -552,7 +554,7 @@ function EntrarMotoboy({ aviso, aoEntrar }: { aviso: string | null; aoEntrar: (a
     }
   }
   return (
-    <Moldura titulo="Entrar nas entregas" icone={<Bike className="size-7" style={{ color: C.ouro }} />} subtitulo="Para motoboys aprovados da DEU SEDE!." voltar={null}>
+    <Moldura titulo="Entrar nas entregas" icone={<Bike className="size-7" style={{ color: C.ouro }} />} subtitulo="Para motoboys aprovados da DEU SEDE!.">
       <div className="flex flex-col gap-3 p-4 pb-10">
         <AvisoAppNovo />
         {aviso && (

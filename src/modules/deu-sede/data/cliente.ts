@@ -140,6 +140,7 @@ export type FuncaoRPC =
   | "caixinha_usar"
   | "caixinha_uso_desfazer"
   | "caixinha_relatorio_dia"
+  | "site_clientes_listar"
   | "motoboys_listar"
   | "motoboy_salvar"
   | "motoboy_novo_codigo"
@@ -202,7 +203,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   cpe_excluir_lancamento: "0044_contas_pessoais.sql",
   cpe_salvar_categoria: "0044_contas_pessoais.sql",
   cpe_excluir_categoria: "0044_contas_pessoais.sql",
-  acessos_painel: "0123_site_acessos_pesquisa.sql",
+  acessos_painel: "0124_site_acessos_pesquisa.sql",
   excluir_produtos_de_vez: "0049_excluir_produto_de_vez.sql",
   juntar_produtos: "0057_juntar_produtos.sql",
   excluir_entrada_nota: "0058_excluir_entrada_nota.sql",
@@ -272,6 +273,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   caixinha_usar: "0110_caixinhas_plano.sql",
   caixinha_uso_desfazer: "0110_caixinhas_plano.sql",
   caixinha_relatorio_dia: "0116_caixinha_relatorio_dia.sql",
+  site_clientes_listar: "0123_site_cadastro_cliente.sql",
   motoboys_listar: "0092_motoboys.sql",
   motoboy_salvar: "0092_motoboys.sql",
   motoboy_novo_codigo: "0096_motoboy_codigo_senha_foto.sql",
@@ -472,7 +474,7 @@ const ESCRITAS = new Set<string>([
   "cpe_excluir_lancamento",
   "cpe_salvar_categoria",
   "cpe_excluir_categoria",
-  // aba Acessos (0123): telefones de clientes nunca ficam guardados no aparelho
+  // aba Acessos (0124): telefones de clientes nunca ficam guardados no aparelho
   "acessos_painel",
   // editar produtos de pedido (0040): mexe em Contas a pagar, só com internet
   "editar_itens_pedido",

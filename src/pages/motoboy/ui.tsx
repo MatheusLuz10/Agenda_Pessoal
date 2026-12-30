@@ -7,8 +7,9 @@ import { abreEntregas } from "@/pages/motoboy/sessao";
 
 // Peças das telas públicas do motoboy (cadastro, consulta e entrar).
 
-// voltar = null: sem a seta (a tela de entrar do motoboy não leva ao site do cliente)
-export function Moldura({ titulo, subtitulo, icone, voltar = "/contato", children }: { titulo: string; subtitulo?: string; icone?: React.ReactNode; voltar?: string | null; children: React.ReactNode }) {
+// voltar: por padrão, a tela inicial única (30/12). Recarrega a página para o
+// celular ler o manifesto certo ao guardar o ícone.
+export function Moldura({ titulo, subtitulo, icone, voltar = "/inicio", children }: { titulo: string; subtitulo?: string; icone?: React.ReactNode; voltar?: string | null; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh" style={{ background: "#0b120d" }}>
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col" style={{ background: C.papel, color: C.tinta }}>
@@ -16,12 +17,13 @@ export function Moldura({ titulo, subtitulo, icone, voltar = "/contato", childre
           {voltar && (
             <Link
               to={voltar}
-              reloadDocument={abreEntregas(voltar)}
-              aria-label="Voltar"
-              className="absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 flex size-10 items-center justify-center rounded-full"
+              reloadDocument={voltar === "/inicio" || abreEntregas(voltar)}
+              aria-label={voltar === "/inicio" ? "Voltar para o início" : "Voltar"}
+              className={`absolute top-[calc(env(safe-area-inset-top)+1rem)] left-4 flex h-10 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold ${voltar === "/inicio" ? "px-3.5" : "w-10"}`}
               style={{ background: "rgba(255,255,255,0.1)" }}
             >
               <ArrowLeft className="size-5" />
+              {voltar === "/inicio" && "Início"}
             </Link>
           )}
           <img src="/logo-deu-sede.webp" alt="DEU SEDE!" className="mx-auto h-16 w-auto" />

@@ -24,10 +24,12 @@ import { isSupabaseConfigured } from "@/lib/supabaseClient";
 import { aoEntrar, aparelhoDoNavegador, usuarioLembrado } from "@/lib/permanecerConectado";
 
 // Tela "/login" — porta de entrada quando o Supabase está configurado.
-// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou motoboy" (entrar do
-// motoboy, WhatsApp e senha) e "Sou cliente" (site da loja). O login da
+// Tela inicial única (dez/2026): logo da DEU SEDE!, "Sou cliente" (site
+// da loja) e "Sou motoboy" (entrar do motoboy, WhatsApp e senha). O login da
 // administração (e-mail ou usuário e senha) fica no ícone "ADM" no topo.
-export function LoginPage() {
+// "/inicio": a mesma tela, mas aparece mesmo com a administração conectada
+// neste aparelho (é para onde o "Sair" do site do cliente volta).
+export function LoginPage({ inicio = false }: { inicio?: boolean }) {
   const { session, signIn } = useAuth();
   const [adm, setAdm] = useState(() =>
     new URLSearchParams(window.location.search).has("adm"),
@@ -41,7 +43,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  if (session && (adm || !inicio)) return <Navigate to="/" replace />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -77,9 +79,23 @@ export function LoginPage() {
         />
         <div className="flex w-full max-w-sm flex-col gap-5">
           <div className="flex flex-col gap-1.5">
+            <Link
+              to="/contato"
+              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-[#ffffff] text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
+            >
+              <ShoppingBag className="size-6" /> Sou cliente
+            </Link>
             <p className="text-center text-sm font-semibold text-white/85">
-              Faça parte do nosso time
+              Que bom ter você aqui na Deu Sede!
             </p>
+            <Link
+              to="/contato/cadastro"
+              className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
+            >
+              Ainda não sou cliente
+            </Link>
+          </div>
+          <div className="flex flex-col gap-1.5">
             {/* /entregador tem a própria página (manifesto das entregas): recarrega */}
             <a
               href="/entregador"
@@ -87,16 +103,14 @@ export function LoginPage() {
             >
               <Bike className="size-6" /> Sou motoboy
             </a>
-          </div>
-          <div className="flex flex-col gap-1.5">
             <p className="text-center text-sm font-semibold text-white/85">
-              Que bom ter você aqui na Deu Sede!
+              Faça parte do nosso time
             </p>
             <Link
-              to="/contato"
-              className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-white text-lg font-extrabold text-[#001f07] shadow active:scale-[0.99]"
+              to="/contato/motoboy"
+              className="flex min-h-11 items-center justify-center text-[15px] font-bold text-white underline underline-offset-4"
             >
-              <ShoppingBag className="size-6" /> Sou cliente
+              Ainda não sou motoboy: fazer cadastro
             </Link>
           </div>
         </div>

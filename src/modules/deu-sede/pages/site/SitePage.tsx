@@ -16,6 +16,7 @@ import { useSenha } from "@/modules/deu-sede/senha";
 import { dataHoraBR } from "@/modules/deu-sede/domain/formatos";
 import { EntregaSite } from "@/modules/deu-sede/pages/site/EntregaSite";
 import { AgendamentoPixSite } from "@/modules/deu-sede/pages/site/AgendamentoPixSite";
+import { ClientesCadastrados } from "@/modules/deu-sede/pages/site/ClientesCadastrados";
 import { ClienteFielSite } from "@/modules/deu-sede/pages/site/ClienteFielSite";
 
 // SITE PARA OS CLIENTES (0086): o ADM preenche os dados da página de
@@ -152,6 +153,7 @@ function Editor({ inicial }: { inicial: Config }) {
             )}
           </div>
         </div>
+        <ClientesCadastrados />
         <EntregaSite />
         <AgendamentoPixSite />
         <ClienteFielSite loja={c.nome} />

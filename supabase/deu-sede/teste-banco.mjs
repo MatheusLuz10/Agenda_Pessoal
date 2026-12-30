@@ -4012,7 +4012,41 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-console.log("\n123) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0123)");
+// =====================================================================
+// 0123: CADASTRO SIMPLES DO CLIENTE NO SITE
+{
+  console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0123_site_cadastro_cliente.sql", dir), "utf8")); pass("0123 roda de novo sem erro"); } catch (e) { bad("0123 de novo", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const cad = async (x) => { await as(null); try { return (await db.query("select public.deusede_site_cadastrar_cliente($1::jsonb) r", [JSON.stringify({ nome: "Ana Teste", telefone: "(93) 97777-0123", bairro: "Centro", idade: 30, ...x })])).rows[0].r; } catch (e) { return { erro: e.message }; } };
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  /fechado/.test((await cad({})).erro ?? "") ? pass("site desligado: não cadastra") : bad("site desligado");
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(93) 98413-3489", mostrar_precos: true, categorias_ocultas: [] });
+  for (const [x, re, t] of [[{ nome: "A" }, /nome/, "sem nome"], [{ telefone: "123" }, /WhatsApp/, "WhatsApp curto"], [{ bairro: "" }, /bairro/, "sem bairro"], [{ idade: "" }, /idade/, "sem idade"], [{ idade: "abc" }, /idade/, "idade com letra"], [{ idade: 17 }, /maiores de 18/, "menor de 18"], [{ idade: 200 }, /idade/, "idade impossível"]])
+    re.test((await cad(x)).erro ?? "") ? pass(`${t}: barrado`) : bad(t);
+  const a = await cad({});
+  const b = await cad({ nome: "Outra Pessoa", telefone: "+55 93 97777-0123", bairro: "Outro", idade: 40 });
+  JSON.stringify(a) === '{"ok":true}' && JSON.stringify(b) === '{"ok":true}' ? pass("não conta se o WhatsApp já existia") : bad("resposta", JSON.stringify([a, b]));
+  await asSuper();
+  const l = (await db.query("select nome, telefone, bairro, idade from deusede.site_clientes")).rows;
+  l.length === 1 && l[0].nome === "Ana Teste" && l[0].telefone === "93977770123" && l[0].idade === 30 ? pass("um por WhatsApp; repetir não troca os dados; menor não fica guardado") : bad("guardado", JSON.stringify(l));
+  await as(ADMIN);
+  const r = await rpcOk("ADM lista os clientes", "site_clientes_listar", {});
+  r?.total === 1 && r.clientes[0].bairro === "Centro" ? pass("lista certa") : bad("lista", JSON.stringify(r));
+  await as(SEM_PERFIL);
+  await rpcErr("vendedor não vê os clientes", "site_clientes_listar", {}, /administrador/);
+  await expectErr("ninguém lê a tabela direto", "select * from deusede.site_clientes", /permission denied/);
+  await as(null);
+  await expectErr("visitante não lê a lista", "select deusede.site_clientes_listar('{}')", /permission denied/);
+  await as(ADMIN);
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+}
+
+console.log("\n124) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0124)");
 {
   await asSuper();
   const pub0 = (await one("select publicado from deusede.site_info where id = 1"))?.publicado;
@@ -4050,6 +4084,14 @@ console.log("\n123) ACESSOS DO SITE E PESQUISA DE SATISFAÇÃO (0123)");
   const quem1 = pa?.quem?.find((q) => q.nome === "Cliente 123");
   quem1 && quem1.telefone === "93900000123" ? pass("quem acessou mostra o nome de quem já pediu") : bad("quem acessou", JSON.stringify(pa?.quem));
   pa?.clientes?.some((c) => c.telefone === "93900000124" && c.pedidos >= 1) ? pass("clientes cadastrados vêm dos pedidos do site") : bad("clientes", JSON.stringify(pa?.clientes));
+  await asSuper();
+  await db.query("insert into deusede.site_clientes (nome, telefone, bairro, idade) values ('Cadastro 124', '93900000124', 'Centro', 30) on conflict (telefone) do nothing");
+  await as(ADMIN);
+  const pc = await rpc("acessos_painel", { pin: PIN_ML });
+  const c124 = pc?.clientes?.filter((c) => c.telefone === "93900000124") ?? [];
+  c124.length === 1 && c124[0].bairro === "Centro" && c124[0].pedidos === 1 && c124[0].nome === "Cadastro 124"
+    ? pass("cadastro da tela inicial e pedido do mesmo WhatsApp viram um cliente só")
+    : bad("cliente juntado", JSON.stringify(c124));
   pa?.por_hora?.reduce((s, h) => s + h.visitas, 0) === pa?.visitas && pa?.visitas >= 2 ? pass("horários somam as visitas") : bad("horários", JSON.stringify(pa?.por_hora));
   pa?.avaliacoes?.total >= 2 && pa.avaliacoes.ultimas.some((u) => u.nome === "Cliente 123" && u.estrelas === 5) ? pass("pesquisa: total, média e últimas notas") : bad("avaliações", JSON.stringify(pa?.avaliacoes));
   await as(OUTRO_ANTIGO);

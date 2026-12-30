@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0123: ACESSOS DO SITE + PESQUISA DE SATISFAÇÃO (aba "Acessos", só do Matheus Luz).
+-- 0124: ACESSOS DO SITE + PESQUISA DE SATISFAÇÃO (aba "Acessos", só do Matheus Luz).
 --
 -- O que o site (/contato) passa a guardar, com o mínimo de dado:
 --   * cada visita: um código aleatório do aparelho (gerado no navegador,
@@ -16,7 +16,7 @@
 --   deusede.acessos_painel                 (a aba: só no login do dono e com a senha do Matheus Luz)
 -- NÃO MUDA: produtos, preços, estoque, vendas, caixa, pedidos do site
 --   nem nenhuma função que já existe. Não apaga nada.
--- Rodar depois da 0122. Pode rodar de novo (idempotente).
+-- Rodar depois da 0123 (cadastro do cliente). Pode rodar de novo (idempotente).
 -- =====================================================================
 
 create table if not exists deusede.site_acessos (
@@ -130,18 +130,25 @@ begin
         from (select extract(dow from criado_em at time zone 'America/Belem')::int as dia, count(*) as visitas
                 from deusede.site_acessos where criado_em > v_de group by 1) d), '[]'::jsonb),
 
-    -- clientes cadastrados: quem deixou nome e telefone num pedido do site (todos, sem limite de dias)
+    -- clientes cadastrados: quem se cadastrou na tela inicial (0123) e quem deixou
+    -- nome e telefone num pedido do site, juntos pelo WhatsApp (todos, sem limite de dias)
     'clientes', coalesce((
-      select jsonb_agg(jsonb_build_object('nome', c.nome, 'telefone', c.telefone, 'pedidos', c.pedidos,
-                                          'primeiro', c.primeiro, 'ultimo', c.ultimo) order by c.ultimo desc)
+      select jsonb_agg(jsonb_build_object('nome', c.nome, 'telefone', c.telefone, 'bairro', c.bairro, 'idade', c.idade,
+                                          'cadastrado_em', c.cadastrado_em, 'pedidos', c.pedidos, 'ultimo_pedido', c.ultimo_pedido)
+                       order by greatest(c.cadastrado_em, c.ultimo_pedido) desc nulls last)
         from (
-          select sp.telefone,
-                 (array_agg(sp.nome order by sp.criado_em desc))[1] as nome,
-                 count(*) as pedidos, min(sp.criado_em) as primeiro, max(sp.criado_em) as ultimo
-            from deusede.site_pedidos sp
-           where nullif(btrim(coalesce(sp.telefone, '')), '') is not null
-           group by sp.telefone
-           limit 500) c), '[]'::jsonb),
+          select coalesce(sc.telefone, pd.telefone) as telefone,
+                 coalesce(sc.nome, pd.nome) as nome, sc.bairro, sc.idade, sc.criado_em as cadastrado_em,
+                 coalesce(pd.pedidos, 0) as pedidos, pd.ultimo as ultimo_pedido
+            from deusede.site_clientes sc
+            full join (
+              select deusede.fone_fidelidade(sp.telefone) as telefone,
+                     (array_agg(sp.nome order by sp.criado_em desc))[1] as nome,
+                     count(*) as pedidos, max(sp.criado_em) as ultimo
+                from deusede.site_pedidos sp
+               where deusede.fone_fidelidade(sp.telefone) is not null
+               group by 1) pd on pd.telefone = sc.telefone
+           limit 1000) c), '[]'::jsonb),
 
     -- pesquisa de satisfação
     'avaliacoes', jsonb_build_object(

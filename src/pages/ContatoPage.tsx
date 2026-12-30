@@ -10,6 +10,7 @@ import {
   GlassWater,
   LayoutGrid,
   List,
+  LogOut,
   MoreVertical,
   Phone,
   RefreshCw,
@@ -18,6 +19,7 @@ import {
   Tag,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import {
   agruparCombosSite,
@@ -343,7 +345,7 @@ function Site({
   const entrega = useEntrega();
   const agendamento = useAgendamento();
   const [pedidoAberto, setPedidoAberto] = useState(false);
-  // 0123: conta a visita (só um código aleatório do aparelho e a hora)
+  // 0124: conta a visita (só um código aleatório do aparelho e a hora)
   useEffect(() => registrarVisita(), []);
   const buscaSaiuDaBarra = useRegistrarBusca(busca);
   const sloganNaLogo = sloganDaLogo(info.slogan);
@@ -432,6 +434,14 @@ function Site({
             className="pointer-events-none absolute -top-10 -left-10 size-40 rounded-full opacity-20 blur-2xl"
             style={{ background: C.ouro }}
           />
+          {/* pedido do dono (30/12): sair volta para a tela inicial única (motoboy, cliente, ADM) */}
+          <Link
+            to="/inicio"
+            className="absolute top-[calc(env(safe-area-inset-top)+0.9rem)] left-4 z-10 flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold active:scale-95"
+            style={{ background: "rgba(255,255,255,0.1)", color: C.creme }}
+          >
+            <LogOut className="size-4" aria-hidden /> Sair
+          </Link>
           {/* carrinho sempre à vista no canto do topo */}
           <div className="absolute top-[calc(env(safe-area-inset-top)+0.9rem)] right-4 z-10">
             <BotaoCarrinho
@@ -829,7 +839,7 @@ function Site({
         )}
         <AvisoForaDoHorario info={info} carrinho={carrinho} agendamento={agendamento} />
         {!pedidoAberto && <VoltarAoTopo />}
-        {/* 0123: pesquisa de satisfação ao sair (computador), uma vez só */}
+        {/* 0124: pesquisa de satisfação ao sair (computador), uma vez só */}
         <PesquisaAoSair desligada={pedidoAberto} />
         {zap && carrinho.itens.length === 0 && (
           <div

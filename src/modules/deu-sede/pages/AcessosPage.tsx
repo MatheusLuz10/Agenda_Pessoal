@@ -10,7 +10,7 @@ import { dataHoraBR, formatarTelefone } from "@/modules/deu-sede/domain/formatos
 import { Destrancar } from "@/modules/deu-sede/pages/ContasPessoaisPage";
 import { useSenha } from "@/modules/deu-sede/senha";
 
-// ACESSOS E CLIENTES (migração 0123): aba só do Matheus Luz.
+// ACESSOS E CLIENTES (migração 0124): aba só do Matheus Luz.
 // Quem acessou o site, os clientes que já pediram pelo site, os horários com
 // mais visitas e a pesquisa de satisfação. O banco só entrega com o login do
 // dono e a senha do Matheus (o mesmo cadeado das Contas pessoais); nada daqui
@@ -25,7 +25,15 @@ interface Dados {
   quem: { visitante: string; vezes: number; ultima: string; nome: string | null; telefone: string | null }[];
   por_hora: { hora: number; visitas: number }[];
   por_dia_semana: { dia: number; visitas: number }[];
-  clientes: { nome: string; telefone: string; pedidos: number; primeiro: string; ultimo: string }[];
+  clientes: {
+    nome: string;
+    telefone: string;
+    bairro: string | null;
+    idade: number | null;
+    cadastrado_em: string | null;
+    pedidos: number;
+    ultimo_pedido: string | null;
+  }[];
   avaliacoes: {
     total: number;
     media: number | null;
@@ -221,7 +229,7 @@ function Painel({ pin, aoNegado }: { pin: string; aoNegado: () => void }) {
         )}
       </Secao>
 
-      <Secao titulo="Clientes cadastrados" descricao="Quem deixou nome e telefone num pedido do site (todos, desde o começo).">
+      <Secao titulo="Clientes cadastrados" descricao={`${dados.clientes.length} no total: quem se cadastrou na tela inicial e quem já pediu pelo site, juntos pelo WhatsApp.`}>
         {dados.clientes.length === 0 ? (
           <p className="text-sm text-texto-suave">Nenhum cliente ainda.</p>
         ) : (
@@ -229,10 +237,16 @@ function Painel({ pin, aoNegado }: { pin: string; aoNegado: () => void }) {
             {dados.clientes.map((c) => (
               <li key={c.telefone} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-linha px-3 py-2 text-sm">
                 <span className="min-w-0 truncate font-medium">
-                  {c.nome} <span className="font-normal text-texto-suave">· {formatarTelefone(c.telefone)}</span>
+                  {c.nome}
+                  <span className="font-normal text-texto-suave">
+                    {" "}
+                    · {formatarTelefone(c.telefone)}
+                    {c.bairro && ` · ${c.bairro}`}
+                    {c.idade !== null && ` · ${c.idade} anos`}
+                  </span>
                 </span>
                 <span className="shrink-0 text-texto-suave">
-                  {c.pedidos} {c.pedidos === 1 ? "pedido" : "pedidos"} · último {dataHoraBR(c.ultimo)}
+                  {c.pedidos > 0 ? `${c.pedidos} ${c.pedidos === 1 ? "pedido" : "pedidos"} · último ${dataHoraBR(c.ultimo_pedido)}` : `Cadastro em ${dataHoraBR(c.cadastrado_em)} · sem pedido`}
                 </span>
               </li>
             ))}
