@@ -108,6 +108,65 @@ export function rotuloConta(c: Pick<Comanda, "mesa" | "nome" | "status">): strin
   return c.status === "fiado" ? `Fiado · ${c.nome ?? "sem nome"}` : rotuloComanda(c);
 }
 
+/** MESA POR MESA (0130): uma conta que veio para esta, com os ids dos itens que trouxe */
+export interface MesaOrigem {
+  origem_id: string;
+  destino_id: string;
+  numero: number;
+  mesa: number | null;
+  nome: string | null;
+  status: "aberta" | "fiado";
+  feita_por: string | null;
+  feita_em: string;
+  total: number;
+  itens_ids: string[];
+}
+
+/** os itens de uma mesa dentro da conta juntada */
+export interface GrupoMesa {
+  chave: string;
+  rotulo: string;
+  /** true = a própria conta (o que já era dela e o que foi lançado depois de juntar) */
+  propria: boolean;
+  itens: ItemComanda[];
+  subtotal: number;
+}
+
+function rotuloOrigem(o: Pick<MesaOrigem, "mesa" | "nome" | "status" | "numero">): string {
+  if (o.status === "fiado") return `Fiado · ${o.nome ?? "sem nome"}`;
+  return o.mesa || o.nome ? rotuloComanda(o) : `Comanda nº ${o.numero}`;
+}
+
+/**
+ * MESA POR MESA (0130): separa os itens da conta pela mesa de onde vieram.
+ * Primeiro a própria conta, depois as que foram juntadas, na ordem da junção.
+ * Se A foi para B e depois B veio para esta, o item de A fica com A (a junção
+ * mais antiga que tem o item). Mesa sem item nenhum agora não aparece.
+ * null = nada foi juntado (a tela mostra a lista normal).
+ */
+export function separarPorMesa(c: Pick<Comanda, "id" | "mesa" | "nome" | "status" | "numero" | "itens">, origens: MesaOrigem[] | null | undefined): GrupoMesa[] | null {
+  if (!origens || origens.length === 0) return null;
+  const ordenadas = [...origens].sort((a, b) => a.feita_em.localeCompare(b.feita_em) || a.numero - b.numero);
+  const dono = new Map<string, string>();
+  for (const o of ordenadas) for (const id of o.itens_ids ?? []) if (!dono.has(id)) dono.set(id, o.origem_id);
+  const propria: GrupoMesa = {
+    chave: c.id,
+    rotulo: c.status === "fiado" ? `Fiado · ${c.nome ?? "sem nome"}` : c.mesa ? `Mesa ${c.mesa}` : (c.nome ?? `Comanda nº ${c.numero}`),
+    propria: true,
+    itens: [],
+    subtotal: 0,
+  };
+  const grupos = new Map<string, GrupoMesa>([[c.id, propria]]);
+  for (const o of ordenadas) if (!grupos.has(o.origem_id)) grupos.set(o.origem_id, { chave: o.origem_id, rotulo: rotuloOrigem(o), propria: false, itens: [], subtotal: 0 });
+  for (const i of c.itens) {
+    const g = grupos.get(dono.get(i.id) ?? c.id) ?? propria;
+    g.itens.push(i);
+    g.subtotal += Number(i.quantidade) * Number(i.preco_unitario);
+  }
+  const r = [...grupos.values()].filter((g) => g.itens.length > 0).map((g) => ({ ...g, subtotal: Math.round(g.subtotal * 100) / 100 }));
+  return r.length > 0 ? r : null;
+}
+
 export function rotuloComanda(c: Pick<Comanda, "mesa" | "nome">): string {
   if (c.mesa && c.nome) return `Mesa ${c.mesa} · ${c.nome}`;
   return c.mesa ? `Mesa ${c.mesa}` : (c.nome ?? "Comanda");

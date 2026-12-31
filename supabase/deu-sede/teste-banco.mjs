@@ -4105,5 +4105,56 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+// 0130: CONTA JUNTADA MOSTRA CADA MESA SEPARADA
+{
+  console.log("\n130) COMANDA: CADA MESA SEPARADA NA CONTA JUNTADA (0130)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0130_comanda_juntar_por_mesa.sql", dir), "utf8")); pass("0130 roda (de novo) sem erro"); } catch (e) { bad("0130", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const livres = (await db.query("select m::int from generate_series(1, (select qtd_mesas from deusede.comanda_config where id = 1)) m where not exists (select 1 from deusede.comandas c where c.mesa = m and c.status = 'aberta') order by m limit 3")).rows.map((r) => r.m);
+  await as(ADMIN);
+  const [m1, m2, m3] = livres;
+  const it = (descricao, n, preco) => ({ descricao, quantidade: n, preco_unitario: preco });
+  const x = await rpcOk(`abre a mesa ${m1}`, "comanda_abrir", { mesa: m1 });
+  await rpcOk("lança Brahma na mesa X", "comanda_adicionar_itens", { comanda_id: x.id, itens: [it("Brahma 130", 2, 5)] });
+  const y = await rpcOk(`abre a mesa ${m2} com nome`, "comanda_abrir", { mesa: m2, nome: "Carlos 130" });
+  await rpcOk("lança Skol e gelo na mesa Y", "comanda_adicionar_itens", { comanda_id: y.id, itens: [it("Skol 130", 1, 6), it("Gelo 130", 1, 3)] });
+  await asSuper();
+  const idsY = (await db.query("select id::text from deusede.comanda_itens where comanda_id = $1 order by id", [y.id])).rows.map((r) => r.id);
+  const idsX = (await db.query("select id::text from deusede.comanda_itens where comanda_id = $1 order by id", [x.id])).rows.map((r) => r.id);
+  await as(ADMIN);
+  let o = await rpcOk("sem junção: lista vazia", "comanda_mesas_origem", { comanda_id: x.id });
+  Array.isArray(o) && o.length === 0 ? pass("conta sem junção não tem mesa de origem") : bad("sem junção", JSON.stringify(o));
+  await rpcOk("junta a mesa Y na X", "comanda_juntar", { destino_id: x.id, origens: [y.id] });
+  await asSuper();
+  const antes = await one("select (select count(*) from deusede.comanda_itens)::int i, (select count(*) from deusede.comandas)::int c, (select count(*) from deusede.comanda_juntadas)::int j, (select count(*) from deusede.vendas)::int v");
+  await as(ADMIN);
+  o = await rpcOk("mesas de origem da X", "comanda_mesas_origem", { comanda_id: x.id });
+  o?.length === 1 && o[0].mesa === m2 && o[0].nome === "Carlos 130" && o[0].origem_id === y.id && JSON.stringify([...o[0].itens_ids].sort()) === JSON.stringify(idsY)
+    ? pass("diz que a mesa Y (com o nome) trouxe a Skol e o gelo")
+    : bad("origem", JSON.stringify(o));
+  // cadeia: X (com Y dentro) vai para a mesa Z
+  const z = await rpcOk(`abre a mesa ${m3}`, "comanda_abrir", { mesa: m3 });
+  await rpcOk("lança 1 na mesa Z", "comanda_adicionar_itens", { comanda_id: z.id, itens: [it("Coca 130", 1, 8)] });
+  await rpcOk("junta a X na Z", "comanda_juntar", { destino_id: z.id, origens: [x.id] });
+  o = await rpcOk("mesas de origem da Z", "comanda_mesas_origem", { comanda_id: z.id });
+  const oy = o?.find((g) => g.origem_id === y.id);
+  const ox = o?.find((g) => g.origem_id === x.id);
+  o?.length === 2 && oy && ox && oy.destino_id === x.id && ox.destino_id === z.id && idsY.every((id) => oy.itens_ids.includes(id)) && idsX.every((id) => ox.itens_ids.includes(id)) && o[0].origem_id === y.id
+    ? pass("cadeia: Z mostra a Y (mais antiga) e a X, cada uma com os seus itens")
+    : bad("cadeia", JSON.stringify(o));
+  await asSuper();
+  const depois = await one("select (select count(*) from deusede.comanda_itens)::int i, (select count(*) from deusede.comandas)::int c, (select count(*) from deusede.comanda_juntadas)::int j, (select count(*) from deusede.vendas)::int v");
+  depois.i === antes.i + 1 && depois.c === antes.c + 1 && depois.j === antes.j + 1 && depois.v === antes.v ? pass("consultar não mexe em nada (só a junção de teste conta)") : bad("contagem", JSON.stringify([antes, depois]));
+  await as(LEITOR);
+  await rpcErr("perfil consulta não vê", "comanda_mesas_origem", { comanda_id: z.id }, /acesso/);
+  await asSuper();
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_mesas_origem(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_mesas_origem(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0130", JSON.stringify(seg));
+  await as(ADMIN);
+  await rpcOk("cancela a mesa de teste", "comanda_cancelar", { id: z.id, motivo: "só testando 0130" });
+  await asSuper();
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
