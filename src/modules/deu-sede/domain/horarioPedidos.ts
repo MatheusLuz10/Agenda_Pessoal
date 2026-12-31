@@ -1,12 +1,13 @@
-// HORÁRIO DO SITE (pedido do dono em 29/12), sempre no horário de Uruará/Belém:
-//   retirada na loja: terça a quinta e domingo 14h à 1h; sexta e sábado 14h às 4h
+// HORÁRIO DO SITE, sempre no horário de Uruará/Belém:
+//   retirada na loja: o dia todo, de terça a domingo (pedido do dono em 31/12;
+//                     antes, 29/12: 14h à 1h, e sexta e sábado 14h às 4h)
 //   entrega:          18h à meia-noite, nos dias em que a loja abre
 // Segunda a loja não abre. O cliente vê os produtos a qualquer hora.
-// O banco confere igual (deusede.site_aberto, 0117): mudou aqui, muda lá.
+// O banco confere igual (deusede.site_aberto, 0117 e 0129): mudou aqui, muda lá.
 
 export const HORARIO_ENTREGA = { inicio: 18, fim: 24 } as const;
 export const TEXTO_HORARIO_ENTREGA = "das 18h à meia-noite";
-export const TEXTO_HORARIO_LOJA = ["Terça a quinta e domingo: 14h à 1h", "Sexta e sábado: 14h às 4h"] as const;
+export const TEXTO_HORARIO_LOJA = ["Terça a domingo: pedidos o dia todo"] as const;
 
 const FUSO_MIN = -3 * 60;
 const HORA_MS = 60 * 60000;
@@ -24,9 +25,7 @@ export function expediente(agora: Date = new Date()): { dia: number; hora: numbe
 
 /** A loja está aberta (dá para pedir e retirar)? */
 export function lojaAberta(agora: Date = new Date()): boolean {
-  const { dia, hora } = expediente(agora);
-  if (dia === 1) return false;
-  return hora >= 14 && hora < (dia === 5 || dia === 6 ? 28 : 25);
+  return expediente(agora).dia !== 1;
 }
 
 /** Está no horário de entrega? */
