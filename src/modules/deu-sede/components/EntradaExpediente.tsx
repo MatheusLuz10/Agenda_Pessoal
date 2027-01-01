@@ -1,172 +1,97 @@
-import { useState } from "react";
-import { Clock, LogIn } from "lucide-react";
+import { useEffect, useState } from "react";
+import { LogIn, LogOut } from "lucide-react";
 import { Aviso } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
 import { useEnvio } from "@/modules/deu-sede/data/hooks";
 import { PendenteOffline } from "@/modules/deu-sede/data/offline";
-import { devePerguntar, entradasDeHoje, formasComValor, horaDaEntrada, type DadosExpediente, type VendasDoDia } from "@/modules/deu-sede/domain/expediente";
-import { dataBR, moeda } from "@/modules/deu-sede/domain/formatos";
+import { dataCompleta, dataCurta, entradasDeHoje, horaComSegundos, horaDaEntrada, type DadosExpediente } from "@/modules/deu-sede/domain/expediente";
 import { useSenha } from "@/modules/deu-sede/senha";
-import { cn } from "@/lib/utils";
 
-// ABRIR O DIA (0130): ao abrir o PDV, abrir o dia (marcar a entrada) ou só entrar.
-// O relógio no topo mostra a hora de hoje, abre depois, lista os dias e
-// (fora da atendente) o fluxo de vendas desde a abertura.
-// Sem a 0130 no banco, nada aparece e o PDV funciona como antes.
+// No topo do PDV: a data e a hora de Brasília passando ao vivo e os botões
+// "Iniciar dia" / "Finalizar dia" (0130). Só registra as horas: não lança nada
+// no caixa nem mexe nas vendas. Início, fim e horas trabalhadas aparecem só no
+// relatório (aba Vendas). Sem a 0130 no banco, os botões não aparecem.
 
-const CHAVE_DISPENSADO = "deusede:expediente-dispensado";
-
-function lerDispensado(): string | null {
-  try {
-    return sessionStorage.getItem(CHAVE_DISPENSADO);
-  } catch {
-    return null;
-  }
-}
-
-function FluxoVendas({ v }: { v: VendasDoDia }) {
-  const formas = formasComValor(v);
-  const maior = Math.max(1, ...v.por_hora.map((h) => Number(h.total)));
+export function RelogioPdv() {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
   return (
-    <section className="grid gap-3 rounded-xl border border-linha p-3">
-      <p className="text-sm text-texto-suave">Vendas desde as {horaDaEntrada(v.inicio)}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <p className="text-xs text-texto-suave">Vendas</p>
-          <p className="text-2xl font-bold tabular-nums text-verde">{v.qtd}</p>
-        </div>
-        <div>
-          <p className="text-xs text-texto-suave">Total</p>
-          <p className="text-2xl font-bold tabular-nums text-verde">{moeda(v.total)}</p>
-        </div>
-      </div>
-      {formas.length > 0 && (
-        <ul className="grid gap-1 text-sm">
-          {formas.map((f) => (
-            <li key={f.nome} className="flex justify-between">
-              <span>{f.nome}</span>
-              <strong className="tabular-nums">{moeda(f.valor)}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
-      {v.por_hora.length > 0 && (
-        <ul className="grid gap-1 text-sm" aria-label="Vendas por hora">
-          {v.por_hora.map((h) => (
-            <li key={h.hora} className="grid grid-cols-[3rem_1fr_auto] items-center gap-2">
-              <span className="tabular-nums text-texto-suave">{String(h.hora).padStart(2, "0")}h</span>
-              <span className="h-2 rounded bg-amarelo" style={{ width: `${Math.max(4, (Number(h.total) / maior) * 100)}%` }} />
-              <span className="tabular-nums">
-                {h.qtd} · {moeda(h.total)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {v.ultima_venda_em && <p className="text-xs text-texto-suave">Última venda às {horaDaEntrada(v.ultima_venda_em)}</p>}
-    </section>
+    <div className="hidden text-right leading-tight sm:block" title="Horário de Brasília">
+      <p className="text-lg font-bold tabular-nums text-verde">{horaComSegundos(agora)}</p>
+      <p className="text-xs text-texto-suave">
+        <span className="xl:hidden">{dataCurta(agora)}</span>
+        <span className="hidden first-letter:uppercase xl:inline">{dataCompleta(agora)}</span>
+      </p>
+    </div>
   );
 }
 
-export function EntradaExpediente({ verVendas = false }: { verVendas?: boolean }) {
+type NaFila = { dia: string; hora: string; acao: "iniciar" | "finalizar" };
+
+export function BotoesDia() {
   const { dados } = useConsulta<DadosExpediente>("expediente_dados", {});
   const { operador } = useSenha();
   const { enviando, erro, enviar } = useEnvio();
-  const [dispensado, setDispensado] = useState(lerDispensado);
-  const [aberto, setAberto] = useState(false);
-  const [guardada, setGuardada] = useState<{ dia: string; hora: string; quem: string } | null>(null);
+  const [confirmarFim, setConfirmarFim] = useState(false);
+  const [guardada, setGuardada] = useState<NaFila | null>(null);
   if (!dados) return null;
 
   const quem = operador?.nome ?? "";
-  const hoje = entradasDeHoje(dados);
-  // marcada sem internet: ainda não voltou do banco
   const naFila = guardada?.dia === dados.dia ? guardada : null;
-  const primeira = hoje[0] ? horaDaEntrada(hoje[0].entrada_em) : naFila?.hora;
-  const jaMarquei = hoje.some((e) => e.quem === quem) || naFila?.quem === quem;
-  const perguntar = !naFila && devePerguntar(dados, dispensado);
+  const inicioIso = entradasDeHoje(dados)[0]?.entrada_em;
+  const iniciado = !!inicioIso || naFila?.acao === "iniciar";
+  const finalizado = !!dados.fechado_em || naFila?.acao === "finalizar";
 
-  function dispensar() {
-    setDispensado(dados!.dia);
-    try {
-      sessionStorage.setItem(CHAVE_DISPENSADO, dados!.dia);
-    } catch {
-      /* sem armazenamento: vale enquanto a tela estiver aberta */
-    }
-  }
-
-  const marcar = () =>
+  const acao = (fn: "expediente_marcar" | "expediente_fechar") =>
     enviar(async () => {
       try {
-        await executar("expediente_marcar", { quem });
+        await executar(fn, { quem });
       } catch (e) {
         if (!(e instanceof PendenteOffline)) throw e;
-        setGuardada({ dia: dados.dia, hora: horaDaEntrada(new Date().toISOString()), quem });
+        // sem internet: fica no aparelho e vai com a hora real
+        setGuardada({ dia: dados.dia, hora: horaDaEntrada(new Date().toISOString()), acao: fn === "expediente_marcar" ? "iniciar" : "finalizar" });
       }
+      setConfirmarFim(false);
     });
+
+  if (finalizado) return null;
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAberto(true)}
-        title="Abrir o dia e ver as vendas"
-        aria-label={primeira ? `Dia aberto às ${primeira}` : "Abrir o dia"}
-        className={cn("flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-linha bg-superficie px-2 text-sm font-semibold hover:bg-offwhite", primeira ? "text-verde" : "text-texto-suave")}
-      >
-        <Clock className="size-5" />
-        {primeira && <span className="hidden tabular-nums sm:inline">{primeira}</span>}
-      </button>
+      {!iniciado ? (
+        <Button className="h-10" data-principal disabled={enviando} onClick={() => void acao("expediente_marcar")} title="Guardar a hora em que o dia começou">
+          <LogIn className="size-5" /> <span className="hidden sm:inline">{enviando ? "Iniciando..." : "Iniciar dia"}</span>
+        </Button>
+      ) : (
+        <Button variant="contorno" className="h-10" disabled={enviando} onClick={() => setConfirmarFim(true)} title={inicioIso ? `Dia iniciado às ${horaDaEntrada(inicioIso)}` : "Dia iniciado"}>
+          <LogOut className="size-5" /> <span className="hidden sm:inline">Finalizar dia</span>
+        </Button>
+      )}
 
-      {perguntar && !aberto && (
-        <Dialogo aberto titulo="Vai abrir o dia?" aoFechar={dispensar}>
+      {confirmarFim && (
+        <Dialogo aberto titulo="Finalizar o dia agora?" aoFechar={() => setConfirmarFim(false)}>
           <div className="grid gap-3">
             {erro && <Aviso tom="erro">{erro}</Aviso>}
-            <Button className="min-h-14 text-base" data-principal disabled={enviando} onClick={() => void marcar()}>
-              <LogIn className="size-5" /> {enviando ? "Abrindo..." : "Abrir o dia agora"}
-            </Button>
-            <Button variant="contorno" className="min-h-14 text-base" disabled={enviando} onClick={dispensar}>
-              Só entrar no PDV
-            </Button>
-            <p className="text-center text-sm text-texto-suave">Dá para abrir depois, no relógio do topo.</p>
-          </div>
-        </Dialogo>
-      )}
-
-      {aberto && (
-        <Dialogo aberto titulo={primeira ? `Dia aberto às ${primeira}` : "Abrir o dia"} aoFechar={() => setAberto(false)}>
-          <div className="grid gap-4">
-            {erro && <Aviso tom="erro">{erro}</Aviso>}
-            {naFila && <Aviso tom="atencao">Abertura das {naFila.hora} guardada neste aparelho. Vai sozinha quando a internet voltar.</Aviso>}
-            {!jaMarquei && (
-              <Button className="min-h-12" data-principal disabled={enviando} onClick={() => void marcar()}>
-                <LogIn className="size-5" /> {enviando ? "Abrindo..." : quem ? `Marcar entrada de ${quem}` : "Abrir o dia agora"}
+            <p className="text-sm text-texto-suave">
+              {inicioIso ? `Dia iniciado às ${horaDaEntrada(inicioIso)}. ` : ""}Depois de finalizar não dá para trocar a hora. Não mexe no caixa.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="contorno" className="min-h-12" disabled={enviando} onClick={() => setConfirmarFim(false)}>
+                Voltar
               </Button>
-            )}
-            {verVendas && dados.vendas && <FluxoVendas v={dados.vendas} />}
-            {dados.dias.length === 0 ? (
-              <p className="text-sm text-texto-suave">Nenhum dia aberto ainda.</p>
-            ) : (
-              <ul className="divide-y divide-linha">
-                {dados.dias.map((d) => (
-                  <li key={d.dia} className="flex items-start justify-between gap-4 py-2.5">
-                    <span className="font-medium text-verde">{d.dia === dados.dia ? "Hoje" : dataBR(d.dia)}</span>
-                    <span className="grid gap-0.5 text-right text-sm">
-                      {d.entradas.map((e) => (
-                        <span key={e.quem}>
-                          <strong className="text-verde tabular-nums">{horaDaEntrada(e.entrada_em)}</strong>
-                          {e.quem && <span className="text-texto-suave"> · {e.quem}</span>}
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+              <Button className="min-h-12" data-principal disabled={enviando} onClick={() => void acao("expediente_fechar")}>
+                {enviando ? "Finalizando..." : "Finalizar dia"}
+              </Button>
+            </div>
           </div>
         </Dialogo>
       )}
+      {erro && !confirmarFim && <span className="sr-only">{erro}</span>}
     </>
   );
 }

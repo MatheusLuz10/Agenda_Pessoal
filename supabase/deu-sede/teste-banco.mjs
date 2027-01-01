@@ -4105,35 +4105,50 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
-// 0130: ABRIR O DIA NO PDV E FLUXO DE VENDAS
+// 0130: INICIAR E FINALIZAR O DIA NO PDV E O RELATÓRIO "FECHAMENTO DO DIA"
 {
-  console.log("\n130) ABRIR O DIA (0130)");
+  console.log("\n130) INICIAR E FINALIZAR O DIA (0130)");
   await asSuper();
   try { await db.exec(readFileSync(new URL("0130_expediente_abrir_dia.sql", dir), "utf8")); pass("0130 roda (de novo) sem erro"); } catch (e) { bad("0130", e.message); }
   await db.exec("set search_path = deusede, public");
-  await db.exec("delete from deusede.expediente_entradas");
+  await db.exec("delete from deusede.expediente_fechamentos; delete from deusede.expediente_entradas");
   const conta = "select (select count(*) from deusede.vendas) + (select count(*) from deusede.caixa_movimentos) + (select count(*) from deusede.estoque_movimentos) n, deusede.saldo_caixa() s";
   const antes = await one(conta);
   await as(ADMIN);
-  let r = await rpcOk("consulta sem entrada", "expediente_dados", {});
-  r?.dias.length === 0 ? pass("começa vazio") : bad("0130 vazio", JSON.stringify(r));
-  r?.vendas && typeof r.vendas.qtd === "number" && Array.isArray(r.vendas.por_hora) ? pass("admin vê o fluxo de vendas") : bad("0130 vendas", JSON.stringify(r?.vendas));
-  r = await rpcOk("abre o dia", "expediente_marcar", { quem: "Matheus Luz" });
+  let r = await rpcOk("consulta sem início", "expediente_dados", {});
+  r?.dias.length === 0 && !r.fechado_em ? pass("começa vazio") : bad("0130 vazio", JSON.stringify(r));
+  await rpcErr("não finaliza sem iniciar", "expediente_fechar", { quem: "Matheus Luz" }, /não foi iniciado/);
+  r = await rpcOk("inicia o dia", "expediente_marcar", { quem: "Matheus Luz" });
+  const dia = r?.dia;
   const hora = r?.dias[0]?.entradas[0]?.entrada_em;
-  Date.parse(r?.vendas?.inicio) === Date.parse(hora) ? pass("fluxo conta a partir da abertura") : bad("0130 inicio", JSON.stringify(r?.vendas));
-  r = await rpcOk("abre de novo", "expediente_marcar", { quem: "Matheus Luz" });
-  r?.dias[0]?.dia === r?.dia && r.dias[0].entradas.length === 1 && r.dias[0].entradas[0].entrada_em === hora ? pass("abrir de novo não troca a primeira hora") : bad("0130 repetida", JSON.stringify(r));
+  r = await rpcOk("inicia de novo", "expediente_marcar", { quem: "Matheus Luz" });
+  r?.dias[0]?.dia === dia && r.dias[0].entradas.length === 1 && r.dias[0].entradas[0].entrada_em === hora ? pass("iniciar de novo não troca a hora") : bad("0130 repetida", JSON.stringify(r));
   r = await rpcOk("outra pessoa marca", "expediente_marcar", { quem: "Atendente" });
-  r?.dias[0]?.entradas.length === 2 ? pass("cada pessoa tem a sua entrada") : bad("0130 duas pessoas", JSON.stringify(r));
-  const feito = new Date(Date.now() - 2 * 86400000).toISOString();
-  r = await rpcOk("sem internet: enviada depois", "executar_offline", { chave: "00000000-0000-4000-8000-000000000130", funcao: "expediente_marcar", payload: { quem: "Atendente" }, feito_em: feito });
-  r?.dias.some((d) => d.dia !== r.dia && Date.parse(d.entradas[0].entrada_em) === Date.parse(feito)) ? pass("guarda a hora real da marcação") : bad("0130 offline", JSON.stringify(r));
+  r?.dias[0]?.entradas.length === 2 ? pass("outra pessoa entra no mesmo dia") : bad("0130 duas pessoas", JSON.stringify(r));
+  const rel = await rpcOk("relatório do dia aberto", "expediente_relatorio", { dia });
+  rel && rel.finalizado === false && typeof rel.qtd_vendas === "number" && Array.isArray(rel.por_hora) && rel.madrugada ? pass("relatório mostra o dia sem finalizar") : bad("0130 relatório", JSON.stringify(rel));
+  r = await rpcOk("finaliza o dia", "expediente_fechar", { quem: "Matheus Luz" });
+  const fim = r?.fechado_em;
+  r?.dia === dia && fim && r.dias[0].fechado_em === fim ? pass("finalizar guarda a hora") : bad("0130 fechar", JSON.stringify(r));
+  r = await rpcOk("finaliza de novo", "expediente_fechar", { quem: "Atendente" });
+  r?.fechado_em === fim ? pass("finalizar de novo não troca a hora") : bad("0130 fechar de novo", JSON.stringify(r));
+  const rel2 = await rpcOk("relatório do dia finalizado", "expediente_relatorio", { dia });
+  rel2?.finalizado === true && rel2.quem_finalizou === "Matheus Luz" && Date.parse(rel2.fim) === Date.parse(fim) ? pass("relatório vai do início até o finalizar") : bad("0130 relatório fim", JSON.stringify(rel2));
+  // madrugada: iniciado 14h de um dia, a venda 2h de depois ainda é do mesmo expediente
+  const ini = new Date(Date.now() - 2 * 86400000).toISOString();
+  const t = await rpcOk("sem internet: inicia com a hora real", "executar_offline", { chave: "00000000-0000-4000-8000-000000000130", funcao: "expediente_marcar", payload: { quem: "Atendente" }, feito_em: ini });
+  t?.dias.some((d) => d.dia !== t.dia && Date.parse(d.entradas[0].entrada_em) === Date.parse(ini)) ? pass("guarda a hora real da marcação") : bad("0130 offline", JSON.stringify(t));
+  await asSuper();
+  await db.exec("insert into deusede.expediente_entradas (dia, quem, entrada_em) values ('2026-11-03', 'Teste', '2026-11-03T14:00:00-03:00')");
+  const dm = await one("select deusede.expediente_dia_atual('2026-11-04T05:30:00-03:00')::text d, deusede.expediente_dia_atual('2026-11-04T15:00:00-03:00')::text e");
+  await db.exec("delete from deusede.expediente_entradas where quem = 'Teste'");
+  dm.d === "2026-11-03" && dm.e === "2026-11-04" ? pass("5h30 da manhã ainda é o dia iniciado; no outro dia, começa outro") : bad("0130 madrugada", JSON.stringify(dm));
   await as(LEITOR);
-  await rpcErr("perfil consulta não abre o dia", "expediente_marcar", { quem: "x" }, /permissão/);
+  await rpcErr("perfil consulta não inicia o dia", "expediente_marcar", { quem: "x" }, /permissão/);
   await asSuper();
   JSON.stringify(await one(conta)) === JSON.stringify(antes) ? pass("não mexe em vendas, caixa nem estoque") : bad("0130 mexeu no banco");
-  const seg = await one("select has_function_privilege('anon', 'deusede.expediente_marcar(jsonb)', 'execute') a, has_table_privilege('authenticated', 'deusede.expediente_entradas', 'select') t, has_function_privilege('authenticated', 'deusede.expediente_vendas(date, timestamptz)', 'execute') v");
-  !seg.a && !seg.t && !seg.v ? pass("sem login não abre; tabela e vendas fechadas") : bad("0130 permissão", JSON.stringify(seg));
+  const seg = await one("select has_function_privilege('anon', 'deusede.expediente_marcar(jsonb)', 'execute') a, has_function_privilege('anon', 'deusede.expediente_relatorio(jsonb)', 'execute') r, has_table_privilege('authenticated', 'deusede.expediente_entradas', 'select') t, has_table_privilege('authenticated', 'deusede.expediente_fechamentos', 'select') f");
+  !seg.a && !seg.r && !seg.t && !seg.f ? pass("sem login não usa; tabelas fechadas") : bad("0130 permissão", JSON.stringify(seg));
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

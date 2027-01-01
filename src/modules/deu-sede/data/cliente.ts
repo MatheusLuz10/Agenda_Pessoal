@@ -196,7 +196,9 @@ export type FuncaoRPC =
   | "rotina_item_salvar"
   | "rotina_item_tirar"
   | "expediente_dados"
-  | "expediente_marcar";
+  | "expediente_marcar"
+  | "expediente_fechar"
+  | "expediente_relatorio";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -269,6 +271,8 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   rotina_item_tirar: "0111_rotinas.sql",
   expediente_dados: "0130_expediente_abrir_dia.sql",
   expediente_marcar: "0130_expediente_abrir_dia.sql",
+  expediente_fechar: "0130_expediente_abrir_dia.sql",
+  expediente_relatorio: "0130_expediente_abrir_dia.sql",
   caixinha_dados: "0108_caixinhas.sql",
   caixinha_retirar: "0108_caixinhas.sql",
   caixinha_percentuais_salvar: "0108_caixinhas.sql",
