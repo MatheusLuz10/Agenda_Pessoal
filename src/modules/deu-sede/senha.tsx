@@ -167,6 +167,8 @@ const GRAVA_SEM_SENHA = new Set<string>([
   "fidelidade_venda_balcao",
   // marcar a rotina do dia (0111); mudar a lista pede senha
   "rotina_marcar",
+  // abrir o dia no PDV (0130)
+  "expediente_marcar",
   "registrar_atividade",
   "salvar_rascunho",
   "apagar_rascunho",

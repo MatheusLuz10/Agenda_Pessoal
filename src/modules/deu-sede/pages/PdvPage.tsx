@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { EntradaExpediente } from "@/modules/deu-sede/components/EntradaExpediente";
 import { CalculadoraPdv } from "@/modules/deu-sede/components/CalculadoraPdv";
 import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
@@ -135,6 +136,8 @@ export function PdvPage() {
         </div>
         <div className="flex items-center gap-2">
           <PessoaAtual />
+          {/* abrir o dia (0130): pergunta ao abrir o PDV; o relógio mostra a hora e as vendas do dia (não para a atendente) */}
+          <EntradaExpediente verVendas={!atendente} />
           {/* calculadora: contas rápidas sem sair da venda */}
           <CalculadoraPdv />
           {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}

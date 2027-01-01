@@ -37,6 +37,8 @@ export const FUNCOES_OFFLINE = new Set([
   "motoboy_salvar",
   // cliente fiel (0102): o WhatsApp do cliente na venda do balcão vai junto com a venda
   "fidelidade_venda_balcao",
+  // abrir o dia (0130): marca também sem internet, com a hora real
+  "expediente_marcar",
 ]);
 
 /** Leituras guardadas logo depois do login, para o app já abrir offline. */
@@ -64,6 +66,8 @@ export const LEITURAS_INICIAIS: [string, object][] = [
   ["site_pedidos_listar", { abertos: true }],
   ["site_entrega_config", {}],
   ["motoboys_listar", { dias: 30 }],
+  // abrir o dia no PDV (0130)
+  ["expediente_dados", {}],
 ];
 
 export interface ItemFila {
@@ -169,6 +173,7 @@ function armazenamentoIndexedDB(): Armazenamento {
 // ---------------------------------------------------------------------
 const NOMES: Record<string, string> = {
   registrar_venda: "Venda",
+  expediente_marcar: "Abrir o dia",
   registrar_saida_caixa: "Saída de dinheiro do caixa",
   comanda_fechar: "Comanda fechada",
   comanda_baixar_itens: "Parte da comanda recebida",
