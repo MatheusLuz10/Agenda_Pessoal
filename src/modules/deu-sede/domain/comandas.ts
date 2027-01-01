@@ -78,6 +78,32 @@ export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
   return Math.round((c.pagamentos ? soma : Number(c.pago ?? 0)) * 100) / 100;
 }
 
+/**
+ * COMANDA VAZIA: aberta, sem nenhum produto e sem nada pago por valor.
+ * Não conta como aberta (tenha nome ou não): a mesa aparece livre, não entra
+ * no número de comandas nem na lista de juntar. Nada é apagado no banco; ao
+ * tocar de novo na mesa (ou no mesmo nome), o app usa essa mesma comanda.
+ */
+export function comandaVazia(c: Comanda): boolean {
+  return c.status === "aberta" && (c.itens ?? []).length === 0 && pagoComanda(c) <= 0;
+}
+
+/** comandas abertas que contam (têm produto ou valor pago) */
+export function comandasComAlgo(comandas: Comanda[]): Comanda[] {
+  return comandas.filter((c) => c.status === "aberta" && !comandaVazia(c));
+}
+
+/** comanda vazia que já está na mesa (para usar de novo em vez de abrir outra) */
+export function vaziaDaMesa(comandas: Comanda[], mesa: number): Comanda | undefined {
+  return comandas.find((c) => c.mesa === mesa && comandaVazia(c));
+}
+
+/** comanda vazia sem mesa com o mesmo nome (para usar de novo em vez de abrir outra) */
+export function vaziaComNome(comandas: Comanda[], nome: string): Comanda | undefined {
+  const n = nome.trim().toLocaleLowerCase("pt-BR");
+  return comandas.find((c) => !c.mesa && comandaVazia(c) && (c.nome ?? "").trim().toLocaleLowerCase("pt-BR") === n);
+}
+
 export interface ListaComandas {
   qtd_mesas: number;
   /** ordem das mesas na tela (0115); null = 1, 2, 3... */
@@ -99,7 +125,7 @@ export function listaFiados(comandas: Comanda[]): Comanda[] {
 export function contasParaJuntar(comandas: Comanda[], destinoId: string): Comanda[] {
   const grupo = (c: Comanda) => (c.status === "fiado" ? 2 : c.mesa ? 0 : 1);
   return comandas
-    .filter((c) => c.id !== destinoId && (c.status === "aberta" || c.status === "fiado"))
+    .filter((c) => c.id !== destinoId && (c.status === "aberta" || c.status === "fiado") && !comandaVazia(c))
     .sort((a, b) => grupo(a) - grupo(b) || (a.mesa ?? 0) - (b.mesa ?? 0) || (a.nome ?? "").localeCompare(b.nome ?? "", "pt-BR"));
 }
 

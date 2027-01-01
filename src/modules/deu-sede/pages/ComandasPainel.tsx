@@ -6,7 +6,7 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, comandasComAlgo, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda, vaziaComNome, vaziaDaMesa } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
@@ -57,11 +57,14 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   const [mesas, setMesas] = useState(false);
   // Fiado (0104): a comanda que virou fiado sai da mesa e fica nesta aba
   const [aba, setAba] = useState<"comandas" | "fiado">("comandas");
-  const comandas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
+  // todas as abertas (inclusive vazias): para achar a que está na tela
+  const todasAbertas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
+  // COMANDA VAZIA: sem produto e sem valor pago não conta como aberta (a mesa fica livre)
+  const comandas = useMemo(() => comandasComAlgo(todasAbertas), [todasAbertas]);
   const fiados = useMemo(() => listaFiados(lista.dados?.comandas ?? []), [lista.dados]);
   const porMesa = useMemo(() => new Map(comandas.filter((c) => c.mesa).map((c) => [c.mesa as number, c])), [comandas]);
   const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
-  const aberta = comandas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
+  const aberta = todasAbertas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
   const totalFiado = Math.round(fiados.reduce((s, c) => s + promo.calcular(c).falta, 0) * 100) / 100;
   // ORGANIZAR MESAS (0115): arrastar e soltar; a ordem fica no banco para todos os aparelhos
   const [organizando, setOrganizando] = useState(false);
@@ -87,6 +90,13 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
 
   async function abrir(dados: { mesa?: number; nome?: string }) {
     setErro(null);
+    // já tem uma comanda vazia nessa mesa (ou com esse nome): usa a mesma, não abre outra
+    const vazia = dados.mesa ? vaziaDaMesa(todasAbertas, dados.mesa) : dados.nome ? vaziaComNome(todasAbertas, dados.nome) : undefined;
+    if (vazia) {
+      setNomeNovo("");
+      setAbertaId(vazia.id);
+      return;
+    }
     try {
       const c = await executar<Comanda>("comanda_abrir", { ...dados, quem: operador?.nome, chave_idempotencia: crypto.randomUUID() });
       setNomeNovo("");
