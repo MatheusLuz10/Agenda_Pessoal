@@ -3,6 +3,8 @@ import { Ban, Bike, Check, Copy, KeyRound, Pencil, Plus, RefreshCw, UserRound, X
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader } from "@/modules/deu-sede/components/PageHeader";
 import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
+import { AvisoDaAba } from "@/modules/deu-sede/components/AvisoDaAba";
+import { marcarMotoboysVistos } from "@/modules/deu-sede/data/motoboysVistos";
 import { Badge } from "@/modules/deu-sede/components/ui/badge";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
@@ -65,6 +67,11 @@ export function MotoboysPage() {
   const { dados, erro } = useConsulta<{ dias: number; motoboys: Motoboy[] }>("motoboys_listar", { dias: 30 });
   const [novo, setNovo] = useState(false);
   const lista = dados?.motoboys ?? [];
+  // 0128: abrir esta tela conta como "já vi" os candidatos (o aviso do topo some)
+  const candidatos = lista.filter((m) => m.status === "candidato").map((m) => m.id).join(",");
+  useEffect(() => {
+    if (candidatos) marcarMotoboysVistos(candidatos.split(","));
+  }, [candidatos]);
   const site = `${window.location.origin}/contato/motoboy`;
   return (
     <>
@@ -77,6 +84,7 @@ export function MotoboysPage() {
           </Button>
         }
       />
+      <AvisoDaAba chave="motoboys" />
       <div className="grid gap-4">
         <Card className="grid gap-2 p-4 text-sm text-verde">
           <p>
