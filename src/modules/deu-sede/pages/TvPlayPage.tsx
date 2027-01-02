@@ -29,6 +29,7 @@ const ATUALIZAR_MS = 5 * 60_000;
 
 type Passo = { tipo: "produto"; i: number } | { tipo: "combo"; c: ComboTv };
 const INTERVALO_SLIDE_MS = 6000;
+const COMBO_A_MAIS_MS = 2000;
 
 type Estado = { tipo: "carregando" } | { tipo: "erro"; msg: string } | { tipo: "pronto"; dados: RespostaSite };
 
@@ -133,12 +134,14 @@ function TelaCheia({
     [slides, combos],
   );
   const [passo, setPasso] = useState(0);
+  const agora = ordem[passo % Math.max(1, ordem.length)];
+  // o combo fica 2 segundos a mais que os produtos (pedido de 02/01/2027)
+  const duracao = agora?.tipo === "combo" ? INTERVALO_SLIDE_MS + COMBO_A_MAIS_MS : INTERVALO_SLIDE_MS;
   useEffect(() => {
     if (ordem.length < 2) return;
-    const t = setInterval(() => setPasso((p) => (p + 1) % ordem.length), INTERVALO_SLIDE_MS);
-    return () => clearInterval(t);
-  }, [ordem.length]);
-  const agora = ordem[passo % Math.max(1, ordem.length)];
+    const t = setTimeout(() => setPasso((p) => (p + 1) % ordem.length), duracao);
+    return () => clearTimeout(t);
+  }, [passo, duracao, ordem.length]);
   // no combo, a vitrine fica parada no produto que passou antes, por baixo da tela do combo
   const anterior = ordem.slice(0, passo + 1).reverse().find((x) => x.tipo === "produto");
   const indiceVitrine = anterior?.tipo === "produto" ? anterior.i : 0;
