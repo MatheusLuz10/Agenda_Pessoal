@@ -30,6 +30,10 @@ export interface Comanda {
   fiado_obs?: string | null;
   /** observação da comanda (0118): fica embaixo da comanda e vai junto para a venda */
   observacao?: string | null;
+  /** DESCONTO NA COMANDA (0131): R$ ou %, sobre o total dos itens; vai para a venda que fechar a comanda toda */
+  desconto?: number | null;
+  desconto_tipo?: "valor" | "porcentagem" | null;
+  desconto_por?: string | null;
   total: number;
   itens: ItemComanda[];
   /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
@@ -263,4 +267,31 @@ export function moverMesa(lista: number[], mesa: number, para: number): number[]
 /** a ordem é a de sempre (1, 2, 3...)? */
 export function ordemPadrao(lista: number[]): boolean {
   return lista.every((m, i) => m === i + 1);
+}
+
+/**
+ * DESCONTO NA COMANDA (0131): quanto sai em R$. A porcentagem é sobre o total
+ * dos itens, como o "Desconto" da venda no PDV (assim o valor é o mesmo quando
+ * a comanda vira venda). Nunca passa do que sobra depois das promoções.
+ */
+export function valorDescontoComanda(c: Pick<Comanda, "desconto" | "desconto_tipo" | "total">, jaDescontado = 0): number {
+  const d = Number(c.desconto ?? 0);
+  if (!(d > 0)) return 0;
+  const total = Number(c.total) || 0;
+  const valor = c.desconto_tipo === "porcentagem" ? (total * Math.min(100, d)) / 100 : d;
+  return Math.round(Math.max(0, Math.min(valor, total - jaDescontado)) * 100) / 100;
+}
+
+/** "10%" ou "R$ 5,00" */
+export function rotuloDescontoComanda(c: Pick<Comanda, "desconto" | "desconto_tipo">): string {
+  const d = Number(c.desconto ?? 0);
+  return c.desconto_tipo === "porcentagem" ? `${d.toString().replace(".", ",")}%` : `R$ ${d.toFixed(2).replace(".", ",")}`;
+}
+
+/** o desconto da comanda no formato da venda aberta do PDV ("5,00" e o tipo); null = sem desconto */
+export function descontoComandaParaVenda(c: Pick<Comanda, "desconto" | "desconto_tipo">): { desconto: string; descontoTipo: "valor" | "porcentagem" } | null {
+  const d = Number(c.desconto ?? 0);
+  if (!(d > 0)) return null;
+  const tipo = c.desconto_tipo === "porcentagem" ? "porcentagem" : "valor";
+  return { desconto: (tipo === "porcentagem" ? d.toString() : d.toFixed(2)).replace(".", ","), descontoTipo: tipo };
 }

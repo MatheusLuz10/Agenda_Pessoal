@@ -4013,6 +4013,41 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 }
 
 // =====================================================================
+// 0131: DESCONTO NA COMANDA
+{
+  console.log("\n131) COMANDA: DESCONTO (0131)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0131_comanda_desconto.sql", dir), "utf8")); pass("0131 roda (de novo) sem erro"); } catch (e) { bad("0131", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const c = await rpcOk("abre comanda para o desconto", "comanda_abrir", { nome: "Desc 131" });
+  const acha = async () => (await rpc("comandas_listar", {})).comandas.find((x) => x.id === c.id);
+  let l = await acha();
+  l?.desconto === null && l?.desconto_tipo === null && Array.isArray(l?.juntadas) ? pass("comanda nova vem sem desconto (e a lista continua com as juntadas)") : bad("desconto inicial", JSON.stringify(l));
+  await rpcOk("dá R$ 5 de desconto", "comanda_desconto", { id: c.id, desconto: 5, desconto_tipo: "valor", quem: "Kátia" });
+  l = await acha();
+  Number(l?.desconto) === 5 && l?.desconto_tipo === "valor" && l?.desconto_por === "Kátia" ? pass("lista traz o desconto e quem deu") : bad("desconto salvo", JSON.stringify(l));
+  await rpcOk("troca para 10%", "comanda_desconto", { id: c.id, desconto: 10, desconto_tipo: "porcentagem" });
+  l = await acha();
+  Number(l?.desconto) === 10 && l?.desconto_tipo === "porcentagem" ? pass("desconto em %") : bad("desconto %", JSON.stringify(l));
+  await rpcErr("mais de 100%", "comanda_desconto", { id: c.id, desconto: 101, desconto_tipo: "porcentagem" }, /100%/);
+  await rpcErr("negativo", "comanda_desconto", { id: c.id, desconto: -1, desconto_tipo: "valor" }, /negativo/);
+  await rpcErr("tipo errado", "comanda_desconto", { id: c.id, desconto: 1, desconto_tipo: "brinde" }, /inválido/);
+  await rpcOk("tira o desconto (zero)", "comanda_desconto", { id: c.id, desconto: 0 });
+  l = await acha();
+  l?.desconto === null && l?.desconto_tipo === null && l?.desconto_por === null ? pass("desconto zero fica apagado") : bad("tirar desconto", JSON.stringify(l));
+  await as(LEITOR);
+  await rpcErr("leitor não dá desconto", "comanda_desconto", { id: c.id, desconto: 5 }, /permissão/);
+  await as(ADMIN);
+  await rpcOk("cancela a comanda de teste", "comanda_cancelar", { id: c.id, motivo: "só testando o desconto" });
+  await rpcErr("comanda cancelada não muda o desconto", "comanda_desconto", { id: c.id, desconto: 5 }, /fechada/);
+  await asSuper();
+  const sem = await one("select count(*)::int n from deusede.comandas where desconto is not null");
+  sem.n === 0 ? pass("nenhuma outra comanda ganhou desconto") : bad("comandas com desconto", JSON.stringify(sem));
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_desconto(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_desconto(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0131", JSON.stringify(seg));
+}
+
 // 0123: CADASTRO SIMPLES DO CLIENTE NO SITE
 {
   console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");

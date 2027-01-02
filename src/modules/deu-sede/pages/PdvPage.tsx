@@ -40,6 +40,7 @@ import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
 import { PontosClientePdv } from "@/modules/deu-sede/components/PontosClientePdv";
 import { VirarComandaDialogo } from "@/modules/deu-sede/pages/VirarComanda";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
+import { descontoComandaParaVenda } from "@/modules/deu-sede/domain/comandas";
 import { foneBonito, foneFidelidade } from "@/modules/deu-sede/domain/fidelidade";
 
 
@@ -59,11 +60,14 @@ export function PdvPage() {
   function receberComanda(c: Comanda, parte?: { parte: { item_id: string; quantidade: number }[]; itens: Comanda["itens"] }) {
     const atual = lerVendaAberta();
     if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens da comanda?")) return;
+    // desconto dado na comanda (0131): vai para o "Desconto" da venda quando a comanda toda é recebida
+    const descontoDaComanda = parte ? null : descontoComandaParaVenda(c);
     guardarVendaAberta({
       carrinho: comandaParaCarrinho(parte ? { ...c, itens: parte.itens } : c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
-      desconto: "",
-      descontoTipo: "valor",
-      descontoLiberado: false,
+      desconto: descontoDaComanda?.desconto ?? "",
+      descontoTipo: descontoDaComanda?.descontoTipo ?? "valor",
+      // a senha do desconto já foi pedida na comanda
+      descontoLiberado: descontoDaComanda !== null,
       forma: "dinheiro",
       recebido: "",
       cliente: c.nome ?? "",
