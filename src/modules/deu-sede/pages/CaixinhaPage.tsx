@@ -20,6 +20,9 @@ import { cn } from "@/lib/utils";
 // Vai somando dia por dia; na segunda mostra o total da semana que fechou.
 // "Retirei" lança uma saída no caixa para cada caixinha.
 
+// soma em centavos para não sobrar ,0000001
+const somar = (v: number[]) => Math.round(v.reduce((t, x) => t + Math.round(x * 100), 0)) / 100;
+
 // o dinheiro destas é da pessoa: não tem "Usei"
 const DE_PESSOA = ["matheus", "eron"];
 
@@ -176,6 +179,7 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
             Quando entrar venda, o dia aparece aqui.
           </Vazio>
         ) : (
+          <>
           <ul className="grid gap-2">
             {d.dias.map((x) => (
               <li key={x.dia} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-linha px-3 py-2.5">
@@ -215,6 +219,11 @@ function Painel({ d, erroConsulta }: { d: DadosCaixinha; erroConsulta?: string }
               </li>
             ))}
           </ul>
+          <div className="mt-3 grid gap-0.5 border-t border-linha px-3 pt-3 text-sm tabular-nums">
+            <p className="font-semibold text-verde">Total: {moeda(somar(d.dias.map((x) => x.vendas)))}</p>
+            <p className="font-semibold text-verde">Total retirado: {moeda(somar(d.dias.map((x) => x.retirado)))}</p>
+          </div>
+          </>
         )}
       </Card>
 
