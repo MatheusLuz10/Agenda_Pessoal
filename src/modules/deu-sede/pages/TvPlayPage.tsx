@@ -29,7 +29,7 @@ const ATUALIZAR_MS = 5 * 60_000;
 
 type Passo = { tipo: "produto"; i: number } | { tipo: "combo"; c: ComboTv };
 const INTERVALO_SLIDE_MS = 6000;
-const COMBO_A_MAIS_MS = 2000;
+const DURACAO_COMBO_MS = 10_000;
 
 type Estado = { tipo: "carregando" } | { tipo: "erro"; msg: string } | { tipo: "pronto"; dados: RespostaSite };
 
@@ -135,8 +135,8 @@ function TelaCheia({
   );
   const [passo, setPasso] = useState(0);
   const agora = ordem[passo % Math.max(1, ordem.length)];
-  // o combo fica 2 segundos a mais que os produtos (pedido de 02/01/2027)
-  const duracao = agora?.tipo === "combo" ? INTERVALO_SLIDE_MS + COMBO_A_MAIS_MS : INTERVALO_SLIDE_MS;
+  // o combo fica 10 segundos e o produto 6 (pedido de 02/01/2027)
+  const duracao = agora?.tipo === "combo" ? DURACAO_COMBO_MS : INTERVALO_SLIDE_MS;
   useEffect(() => {
     if (ordem.length < 2) return;
     const t = setTimeout(() => setPasso((p) => (p + 1) % ordem.length), duracao);
