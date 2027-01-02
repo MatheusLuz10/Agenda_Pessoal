@@ -14,8 +14,8 @@
 -- - Finalizar: só pelo botão "Finalizar dia". Finalizar de novo não troca a
 --   hora. Não fecha sozinho.
 -- - Esqueceu de finalizar: o dia fica "sem finalizar" na lista, e no dia
---   seguinte (depois das 6h e 20 horas depois do início) o PDV pergunta de
---   novo se vai iniciar o dia.
+--   seguinte (depois das 6h e 20 horas depois do início) o botão volta a
+--   ser "Iniciar dia".
 -- - Na aba Vendas do PDV: início, fim e horas trabalhadas de cada dia do
 --   período, e o botão "Fechamento do dia" com o relatório do expediente
 --   (expediente_relatorio, só leitura, só para quem vê o financeiro).
