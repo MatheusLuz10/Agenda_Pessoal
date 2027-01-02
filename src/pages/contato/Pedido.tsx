@@ -29,6 +29,7 @@ import { diasParaAgendar, horariosDoDia, paraIso, textoAgendado, type ConfigAgen
 import { C } from "@/pages/contato/cores";
 import { PagarPixAgendado, type PedidoPix } from "@/pages/contato/PixAgendado";
 import { IconeWhatsapp } from "@/pages/contato/estilo";
+import { PesquisaNoFim } from "@/pages/contato/Pesquisa";
 
 // PEDIDO E ENTREGA PELO SITE (0091): botões, barra, acompanhar e a tela do pedido.
 import { acessoDoCliente } from "@/pages/contato/sessaoCliente";
@@ -508,7 +509,7 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
             <PagarPixAgendado pedido={pix} agendamento={agendamento} info={info} aoFechar={aoFechar} />
           </div>
         ) : feito ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center">
             <span className="flex size-20 items-center justify-center rounded-full" style={{ background: "#e8f6ec", color: "#0f6b34" }}>
               <Check className="size-10" strokeWidth={3} />
             </span>
@@ -557,6 +558,8 @@ export function TelaPedido({ info, entrega, carrinho, agendamento, aoFechar }: {
                 </button>
               </>
             )}
+            {/* pesquisa de satisfação (0123): uma vez só por aparelho */}
+            <PesquisaNoFim />
           </div>
         ) : (
           <>

@@ -4191,6 +4191,45 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
   await asSuper();
 }
 
+console.log("\n127) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0127)");
+{
+  await asSuper();
+  const pub0 = (await one("select publicado from deusede.site_info where id = 1"))?.publicado;
+  await db.exec("update deusede.site_info set publicado = true where id = 1");
+  const cli = await one("insert into deusede.site_clientes (nome, telefone, bairro, idade) values ('Cadastro 126', '93900000126', 'Centro', 30) on conflict (telefone) do update set nome = excluded.nome returning id, acesso");
+  await db.query("insert into deusede.site_pedidos (nome, telefone, tipo, forma_pagamento, itens, subtotal) values ('Pedido 126', '5593900000126', 'retirada', 'pix', '[]', 10), ('Só pedido 126', '5593900000127', 'retirada', 'pix', '[]', 10)");
+  const V1 = "00000000-0000-4000-8000-0000000a0126";
+  const V2 = "00000000-0000-4000-8000-0000000b0126";
+  await as(null);
+  await expectOk("visitante abre o site (0125)", "select public.deusede_site_registrar_acesso('site', null)");
+  await expectOk("cliente que entrou abre o site (0125)", "select public.deusede_site_registrar_acesso('site', $1)", [cli.acesso]);
+  await expectErr("visitante não lê as notas", "select * from deusede.site_avaliacoes", /permission denied/);
+  await expectErr("visitante não abre a aba", "select deusede.clientes_painel('{}'::jsonb)", /permission denied/);
+  const av = async (v, e, a = null) => (await db.query("select public.deusede_site_avaliar($1, $2, $3) r", [v, e, a])).rows[0].r;
+  (await av(V1, 5, cli.acesso))?.ok && (await av(V2, 9))?.ok === false && (await av(V2, 3))?.ok ? pass("estrelas de 1 a 5; 9 é recusado") : bad("avaliar");
+  await av(V1, 1, cli.acesso);
+  await asSuper();
+  const notas = (await db.query("select estrelas, cliente_id from deusede.site_avaliacoes where visitante = any($1::uuid[]) order by estrelas", [[V1, V2]])).rows;
+  notas.length === 2 && notas[0].estrelas === 3 && notas[1].estrelas === 5 && notas[1].cliente_id === cli.id && notas[0].cliente_id === null
+    ? pass("pesquisa vale 1x só por aparelho; a nota de quem entrou leva o cliente")
+    : bad("avaliações", JSON.stringify(notas));
+
+  await as(ADMIN);
+  (await rpc("clientes_painel", { pin: "5678" }))?.ok === false ? pass("com a senha do J. Heron, a aba não abre") : bad("J. Heron abriu a aba");
+  const pa = await rpcOk("dono com a senha do Matheus abre a aba", "clientes_painel", { pin: PIN_ML });
+  const c126 = pa?.clientes?.filter((c) => c.telefone === "93900000126") ?? [];
+  c126.length === 1 && c126[0].bairro === "Centro" && c126[0].pedidos === 1 && c126[0].nome === "Cadastro 126" && c126[0].ultimo_acesso
+    ? pass("cadastro, pedido e acesso do mesmo WhatsApp viram um cliente só")
+    : bad("cliente juntado", JSON.stringify(c126));
+  pa?.clientes?.some((c) => c.telefone === "93900000127" && c.pedidos === 1 && c.bairro === null) ? pass("quem só pediu pelo site também aparece") : bad("cliente só do pedido");
+  pa?.por_hora?.reduce((s, h) => s + h.visitas, 0) === pa?.visitas && pa?.visitas >= 2 ? pass("horários somam as aberturas do site") : bad("horários", JSON.stringify(pa?.por_hora));
+  pa?.avaliacoes?.total >= 2 && pa.avaliacoes.ultimas.some((u) => u.nome === "Cadastro 126" && u.estrelas === 5) ? pass("pesquisa: total, média e últimas notas com o nome") : bad("avaliações", JSON.stringify(pa?.avaliacoes));
+  await as(OUTRO_ANTIGO);
+  await rpcErr("outro login não abre a aba, nem com a senha certa", "clientes_painel", { pin: PIN_ML }, /login do dono|acesso/);
+  await asSuper();
+  await db.query("update deusede.site_info set publicado = $1 where id = 1", [pub0 ?? false]);
+}
+
 // 0130: INICIAR E FINALIZAR O DIA NO PDV E O RELATÓRIO "FECHAMENTO DO DIA"
 {
   console.log("\n130) INICIAR E FINALIZAR O DIA (0130)");
