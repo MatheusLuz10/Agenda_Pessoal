@@ -70,3 +70,5 @@ begin
       order by case m.status when 'candidato' then 0 when 'ativo' then 1 when 'inativo' then 2 else 3 end, lower(m.nome))
       from deusede.motoboys m), '[]'::jsonb));
 end $$;
+-- recriar a função apaga o horário que a 0096 tinha posto: põe de novo
+alter function deusede.motoboys_listar(jsonb) set timezone to 'America/Sao_Paulo';

@@ -4013,6 +4013,41 @@ console.log("\n90) FOTO E INFORMAÇÕES DOS PRODUTOS NO SITE (0087)");
 }
 
 // =====================================================================
+// 0131: DESCONTO NA COMANDA
+{
+  console.log("\n131) COMANDA: DESCONTO (0131)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0131_comanda_desconto.sql", dir), "utf8")); pass("0131 roda (de novo) sem erro"); } catch (e) { bad("0131", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await as(ADMIN);
+  const c = await rpcOk("abre comanda para o desconto", "comanda_abrir", { nome: "Desc 131" });
+  const acha = async () => (await rpc("comandas_listar", {})).comandas.find((x) => x.id === c.id);
+  let l = await acha();
+  l?.desconto === null && l?.desconto_tipo === null && Array.isArray(l?.juntadas) ? pass("comanda nova vem sem desconto (e a lista continua com as juntadas)") : bad("desconto inicial", JSON.stringify(l));
+  await rpcOk("dá R$ 5 de desconto", "comanda_desconto", { id: c.id, desconto: 5, desconto_tipo: "valor", quem: "Kátia" });
+  l = await acha();
+  Number(l?.desconto) === 5 && l?.desconto_tipo === "valor" && l?.desconto_por === "Kátia" ? pass("lista traz o desconto e quem deu") : bad("desconto salvo", JSON.stringify(l));
+  await rpcOk("troca para 10%", "comanda_desconto", { id: c.id, desconto: 10, desconto_tipo: "porcentagem" });
+  l = await acha();
+  Number(l?.desconto) === 10 && l?.desconto_tipo === "porcentagem" ? pass("desconto em %") : bad("desconto %", JSON.stringify(l));
+  await rpcErr("mais de 100%", "comanda_desconto", { id: c.id, desconto: 101, desconto_tipo: "porcentagem" }, /100%/);
+  await rpcErr("negativo", "comanda_desconto", { id: c.id, desconto: -1, desconto_tipo: "valor" }, /negativo/);
+  await rpcErr("tipo errado", "comanda_desconto", { id: c.id, desconto: 1, desconto_tipo: "brinde" }, /inválido/);
+  await rpcOk("tira o desconto (zero)", "comanda_desconto", { id: c.id, desconto: 0 });
+  l = await acha();
+  l?.desconto === null && l?.desconto_tipo === null && l?.desconto_por === null ? pass("desconto zero fica apagado") : bad("tirar desconto", JSON.stringify(l));
+  await as(LEITOR);
+  await rpcErr("leitor não dá desconto", "comanda_desconto", { id: c.id, desconto: 5 }, /permissão/);
+  await as(ADMIN);
+  await rpcOk("cancela a comanda de teste", "comanda_cancelar", { id: c.id, motivo: "só testando o desconto" });
+  await rpcErr("comanda cancelada não muda o desconto", "comanda_desconto", { id: c.id, desconto: 5 }, /fechada/);
+  await asSuper();
+  const sem = await one("select count(*)::int n from deusede.comandas where desconto is not null");
+  sem.n === 0 ? pass("nenhuma outra comanda ganhou desconto") : bad("comandas com desconto", JSON.stringify(sem));
+  const seg = await one("select has_function_privilege('anon', 'deusede.comanda_desconto(jsonb)', 'execute') a, exists (select 1 from pg_proc p, unnest(p.proconfig) c where p.oid = 'deusede.comanda_desconto(jsonb)'::regprocedure and c ilike 'timezone=%') tz");
+  seg.a === false && seg.tz ? pass("sem login não chama; horário de Brasília") : bad("permissão/horário 0131", JSON.stringify(seg));
+}
+
 // 0123: CADASTRO SIMPLES DO CLIENTE NO SITE
 {
   console.log("\n123) CADASTRO DO CLIENTE NO SITE (0123)");
@@ -4142,6 +4177,52 @@ console.log("\n127) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0127)");
   await rpcErr("outro login não abre a aba, nem com a senha certa", "clientes_painel", { pin: PIN_ML }, /login do dono|acesso/);
   await asSuper();
   await db.query("update deusede.site_info set publicado = $1 where id = 1", [pub0 ?? false]);
+}
+
+// 0130: INICIAR E FINALIZAR O DIA NO PDV E O RELATÓRIO "FECHAMENTO DO DIA"
+{
+  console.log("\n130) INICIAR E FINALIZAR O DIA (0130)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0130_expediente_abrir_dia.sql", dir), "utf8")); pass("0130 roda (de novo) sem erro"); } catch (e) { bad("0130", e.message); }
+  await db.exec("set search_path = deusede, public");
+  await db.exec("delete from deusede.expediente_fechamentos; delete from deusede.expediente_entradas");
+  const conta = "select (select count(*) from deusede.vendas) + (select count(*) from deusede.caixa_movimentos) + (select count(*) from deusede.estoque_movimentos) n, deusede.saldo_caixa() s";
+  const antes = await one(conta);
+  await as(ADMIN);
+  let r = await rpcOk("consulta sem início", "expediente_dados", {});
+  r?.dias.length === 0 && !r.fechado_em ? pass("começa vazio") : bad("0130 vazio", JSON.stringify(r));
+  await rpcErr("não finaliza sem iniciar", "expediente_fechar", { quem: "Matheus Luz" }, /não foi iniciado/);
+  r = await rpcOk("inicia o dia", "expediente_marcar", { quem: "Matheus Luz" });
+  const dia = r?.dia;
+  const hora = r?.dias[0]?.entradas[0]?.entrada_em;
+  r = await rpcOk("inicia de novo", "expediente_marcar", { quem: "Matheus Luz" });
+  r?.dias[0]?.dia === dia && r.dias[0].entradas.length === 1 && r.dias[0].entradas[0].entrada_em === hora ? pass("iniciar de novo não troca a hora") : bad("0130 repetida", JSON.stringify(r));
+  r = await rpcOk("outra pessoa marca", "expediente_marcar", { quem: "Atendente" });
+  r?.dias[0]?.entradas.length === 2 ? pass("outra pessoa entra no mesmo dia") : bad("0130 duas pessoas", JSON.stringify(r));
+  const rel = await rpcOk("relatório do dia aberto", "expediente_relatorio", { dia });
+  rel && rel.finalizado === false && typeof rel.qtd_vendas === "number" && Array.isArray(rel.por_hora) && rel.madrugada ? pass("relatório mostra o dia sem finalizar") : bad("0130 relatório", JSON.stringify(rel));
+  r = await rpcOk("finaliza o dia", "expediente_fechar", { quem: "Matheus Luz" });
+  const fim = r?.fechado_em;
+  r?.dia === dia && fim && r.dias[0].fechado_em === fim ? pass("finalizar guarda a hora") : bad("0130 fechar", JSON.stringify(r));
+  r = await rpcOk("finaliza de novo", "expediente_fechar", { quem: "Atendente" });
+  r?.fechado_em === fim ? pass("finalizar de novo não troca a hora") : bad("0130 fechar de novo", JSON.stringify(r));
+  const rel2 = await rpcOk("relatório do dia finalizado", "expediente_relatorio", { dia });
+  rel2?.finalizado === true && rel2.quem_finalizou === "Matheus Luz" && Date.parse(rel2.fim) === Date.parse(fim) ? pass("relatório vai do início até o finalizar") : bad("0130 relatório fim", JSON.stringify(rel2));
+  // madrugada: iniciado 14h de um dia, a venda 2h de depois ainda é do mesmo expediente
+  const ini = new Date(Date.now() - 2 * 86400000).toISOString();
+  const t = await rpcOk("sem internet: inicia com a hora real", "executar_offline", { chave: "00000000-0000-4000-8000-000000000130", funcao: "expediente_marcar", payload: { quem: "Atendente" }, feito_em: ini });
+  t?.dias.some((d) => d.dia !== t.dia && Date.parse(d.entradas[0].entrada_em) === Date.parse(ini)) ? pass("guarda a hora real da marcação") : bad("0130 offline", JSON.stringify(t));
+  await asSuper();
+  await db.exec("insert into deusede.expediente_entradas (dia, quem, entrada_em) values ('2026-11-03', 'Teste', '2026-11-03T14:00:00-03:00')");
+  const dm = await one("select deusede.expediente_dia_atual('2026-11-04T05:30:00-03:00')::text d, deusede.expediente_dia_atual('2026-11-04T15:00:00-03:00')::text e");
+  await db.exec("delete from deusede.expediente_entradas where quem = 'Teste'");
+  dm.d === "2026-11-03" && dm.e === "2026-11-04" ? pass("5h30 da manhã ainda é o dia iniciado; no outro dia, começa outro") : bad("0130 madrugada", JSON.stringify(dm));
+  await as(LEITOR);
+  await rpcErr("perfil consulta não inicia o dia", "expediente_marcar", { quem: "x" }, /permissão/);
+  await asSuper();
+  JSON.stringify(await one(conta)) === JSON.stringify(antes) ? pass("não mexe em vendas, caixa nem estoque") : bad("0130 mexeu no banco");
+  const seg = await one("select has_function_privilege('anon', 'deusede.expediente_marcar(jsonb)', 'execute') a, has_function_privilege('anon', 'deusede.expediente_relatorio(jsonb)', 'execute') r, has_table_privilege('authenticated', 'deusede.expediente_entradas', 'select') t, has_table_privilege('authenticated', 'deusede.expediente_fechamentos', 'select') f");
+  !seg.a && !seg.r && !seg.t && !seg.f ? pass("sem login não usa; tabelas fechadas") : bad("0130 permissão", JSON.stringify(seg));
 }
 
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);

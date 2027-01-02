@@ -25,6 +25,7 @@ export function Vitrine({
   celular = false,
   tela = false,
   semControles = false,
+  indice,
 }: {
   artes: ArteVitrine[];
   intervalo?: number;
@@ -34,8 +35,12 @@ export function Vitrine({
   tela?: boolean;
   /** sem setas, bolinhas e pausa */
   semControles?: boolean;
+  /** quem usa escolhe o slide do meio (aba Play na TV); aí a vitrine não passa sozinha */
+  indice?: number;
 }) {
-  const [atual, setAtual] = useState(0);
+  const [interno, setAtual] = useState(0);
+  const controlada = indice !== undefined;
+  const atual = controlada ? indice : interno;
   const [pausado, setPausado] = useState(false);
   const [sobre, setSobre] = useState(false);
   const toque = useRef<number | null>(null);
@@ -44,10 +49,10 @@ export function Vitrine({
 
   useEffect(() => {
     // sem controles (promoções no PDV parado): passa sempre, mesmo com o mouse em cima
-    if (n < 2 || (!semControles && (pausado || sobre))) return;
+    if (controlada || n < 2 || (!semControles && (pausado || sobre))) return;
     const t = setInterval(() => setAtual((a) => (a + 1) % n), intervalo);
     return () => clearInterval(t);
-  }, [pausado, sobre, n, intervalo, semControles]);
+  }, [pausado, sobre, n, intervalo, semControles, controlada]);
 
   if (!n) return null;
   return (
