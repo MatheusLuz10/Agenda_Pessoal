@@ -1243,6 +1243,29 @@ function TaxasMaquininha({ atual, aoFechar, aoSalvar }: { atual: ConfigTaxas; ao
   );
 }
 
+// "Desativar todas": desliga de uma vez as regras (ou promoções) que estão
+// ligadas. Nada é apagado: cada uma fica guardada e liga de novo na própria
+// chave/caixinha. Só aparece quando há alguma ligada.
+function DesativarTodas({ oque, ativas, ocupado, aoConfirmar }: { oque: string; ativas: number; ocupado: boolean; aoConfirmar: () => Promise<void> }) {
+  const [perguntar, setPerguntar] = useState(false);
+  if (ativas === 0) return null;
+  return (
+    <>
+      <Button variant="contorno" size="sm" className="justify-self-start" disabled={ocupado} onClick={() => setPerguntar(true)}>
+        Desativar todas ({ativas})
+      </Button>
+      <Confirmar
+        aberto={perguntar}
+        titulo={`Desativar todas ${oque}?`}
+        mensagem={`${ativas === 1 ? "A que está ligada deixa" : `As ${ativas} que estão ligadas deixam`} de valer no PDV, nas comandas e no site. Nada é apagado: para voltar, ligue cada uma de novo.`}
+        textoConfirmar="Desativar todas"
+        aoFechar={() => setPerguntar(false)}
+        aoConfirmar={aoConfirmar}
+      />
+    </>
+  );
+}
+
 // Regras do desconto automático (0064): "acima de X, dar Y de desconto".
 function RegrasDesconto({ aoFechar }: { aoFechar: () => void }) {
   const { dados, erro } = useConsulta<RegraDesconto[]>("listar_descontos_automaticos");
@@ -1284,6 +1307,14 @@ function RegrasDesconto({ aoFechar }: { aoFechar: () => void }) {
         <p className="text-sm text-texto-suave">Quando a venda passa do valor (ou da quantidade de itens), o desconto entra sozinho. Se mais de uma regra valer, fica a que dá mais desconto.</p>
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         {regras.length === 0 && dados && <p className="text-sm text-texto-suave">Nenhuma regra ainda.</p>}
+        <DesativarTodas
+          oque="as regras de desconto automático"
+          ativas={regras.filter((r) => r.ativo).length}
+          ocupado={salvando}
+          aoConfirmar={async () => {
+            for (const r of regras.filter((x) => x.ativo)) await executar("salvar_desconto_automatico", { ...r, ativo: false });
+          }}
+        />
         <ul className="grid gap-2">
           {regras.map((r) => (
             <li key={r.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", !r.ativo && "opacity-60")}>
@@ -1385,6 +1416,14 @@ function PromocoesProduto() {
       </p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {promocoes.length === 0 && dados && <p className="text-sm text-texto-suave">Nenhuma promoção ainda.</p>}
+      <DesativarTodas
+        oque="as promoções"
+        ativas={promocoes.filter((x) => x.ativo).length}
+        ocupado={salvando}
+        aoConfirmar={async () => {
+          for (const x of promocoes.filter((y) => y.ativo)) await executar("salvar_promocao_produto", { ...x, ativo: false });
+        }}
+      />
       <ul className="grid gap-2">
         {promocoes.map((x) => (
           <li key={x.id} className={cn("flex items-center gap-2 rounded-xl border border-linha px-3 py-2 text-sm", !x.ativo && "opacity-60")}>
