@@ -4276,5 +4276,37 @@ console.log("\n127) PESQUISA DE SATISFAÇÃO E ABA CLIENTES E PESQUISA (0127)");
   !seg.a && !seg.r && !seg.t && !seg.f ? pass("sem login não usa; tabelas fechadas") : bad("0130 permissão", JSON.stringify(seg));
 }
 
+// 0128: ALERTA DE MOTOBOY NOVO (só lê)
+{
+  console.log("\n128) ALERTA DE MOTOBOY NOVO (0128)");
+  await asSuper();
+  try { await db.exec(readFileSync(new URL("0128_alerta_motoboy_novo.sql", dir), "utf8")); pass("0128 roda (de novo) sem erro"); } catch (e) { bad("0128", e.message); }
+  await db.exec("set search_path = deusede, public");
+  const antes = JSON.stringify((await db.query("select id, nome, telefone, status from deusede.motoboys order by id")).rows);
+  await as(ADMIN);
+  await rpcOk("publica o site", "site_salvar", { publicado: true, nome: "DEU SEDE!", whatsapp: "(93) 98413-3489", mostrar_precos: true, categorias_ocultas: [] });
+  const n0 = (await rpcOk("ADM vê os candidatos", "motoboys_novos", {}))?.total ?? -1;
+  await as(null);
+  await db.query("select public.deusede_site_cadastrar_motoboy($1::jsonb)", [JSON.stringify({ nome: "Alerta Novo", telefone: "93977771280", bairro: "Aeroporto", tem_moto: true, tem_cnh: false })]);
+  await as(ADMIN);
+  const r = await rpcOk("ADM vê o candidato novo", "motoboys_novos", {});
+  const novo = r?.motoboys?.find((m) => m.nome === "Alerta Novo");
+  r?.total === n0 + 1 && novo?.bairro === "Aeroporto" && novo.criado_em ? pass("cadastro novo aparece no alerta, com bairro e hora") : bad("0128 novo", JSON.stringify(r));
+  novo && !("telefone" in novo) && !("cnh_numero" in novo) && !("foto" in novo) ? pass("alerta não mostra telefone, CNH nem foto") : bad("0128 dados demais", JSON.stringify(novo));
+  await as(SEM_PERFIL);
+  const v = await rpcOk("vendedor chama o alerta", "motoboys_novos", {});
+  v?.total === 0 && v.motoboys?.length === 0 ? pass("quem não é administrador recebe zero") : bad("0128 vendedor", JSON.stringify(v));
+  await asSuper();
+  await db.exec("update deusede.motoboys set status = 'ativo' where telefone = '93977771280'");
+  await as(ADMIN);
+  (await rpcOk("depois de aprovar", "motoboys_novos", {}))?.total === n0 ? pass("aprovado sai do alerta") : bad("0128 aprovado continua");
+  await rpcOk("desliga o site", "site_salvar", { publicado: false, nome: "DEU SEDE!" });
+  await asSuper();
+  const seg = await one("select has_function_privilege('anon', 'deusede.motoboys_novos(jsonb)', 'execute') a");
+  seg.a === false ? pass("sem login não chama") : bad("0128 permissão", JSON.stringify(seg));
+  const depois = JSON.stringify((await db.query("select id, nome, telefone, status from deusede.motoboys where telefone <> '93977771280' order by id")).rows);
+  depois === antes ? pass("não mexe nos cadastros que já existiam") : bad("0128 mexeu em cadastro");
+}
+
 console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
