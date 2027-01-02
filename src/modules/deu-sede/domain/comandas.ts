@@ -30,6 +30,10 @@ export interface Comanda {
   fiado_obs?: string | null;
   /** observação da comanda (0118): fica embaixo da comanda e vai junto para a venda */
   observacao?: string | null;
+  /** DESCONTO NA COMANDA (0131): R$ ou %, sobre o total dos itens; vai para a venda que fechar a comanda toda */
+  desconto?: number | null;
+  desconto_tipo?: "valor" | "porcentagem" | null;
+  desconto_por?: string | null;
   total: number;
   itens: ItemComanda[];
   /** pago por valor (0103) e que ainda está na comanda; vai junto na venda que fechar a comanda */
@@ -78,6 +82,32 @@ export function pagoComanda(c: Pick<Comanda, "pago" | "pagamentos">): number {
   return Math.round((c.pagamentos ? soma : Number(c.pago ?? 0)) * 100) / 100;
 }
 
+/**
+ * COMANDA VAZIA: aberta, sem nenhum produto e sem nada pago por valor.
+ * Não conta como aberta (tenha nome ou não): a mesa aparece livre, não entra
+ * no número de comandas nem na lista de juntar. Nada é apagado no banco; ao
+ * tocar de novo na mesa (ou no mesmo nome), o app usa essa mesma comanda.
+ */
+export function comandaVazia(c: Comanda): boolean {
+  return c.status === "aberta" && (c.itens ?? []).length === 0 && pagoComanda(c) <= 0;
+}
+
+/** comandas abertas que contam (têm produto ou valor pago) */
+export function comandasComAlgo(comandas: Comanda[]): Comanda[] {
+  return comandas.filter((c) => c.status === "aberta" && !comandaVazia(c));
+}
+
+/** comanda vazia que já está na mesa (para usar de novo em vez de abrir outra) */
+export function vaziaDaMesa(comandas: Comanda[], mesa: number): Comanda | undefined {
+  return comandas.find((c) => c.mesa === mesa && comandaVazia(c));
+}
+
+/** comanda vazia sem mesa com o mesmo nome (para usar de novo em vez de abrir outra) */
+export function vaziaComNome(comandas: Comanda[], nome: string): Comanda | undefined {
+  const n = nome.trim().toLocaleLowerCase("pt-BR");
+  return comandas.find((c) => !c.mesa && comandaVazia(c) && (c.nome ?? "").trim().toLocaleLowerCase("pt-BR") === n);
+}
+
 export interface ListaComandas {
   qtd_mesas: number;
   /** ordem das mesas na tela (0115); null = 1, 2, 3... */
@@ -99,7 +129,7 @@ export function listaFiados(comandas: Comanda[]): Comanda[] {
 export function contasParaJuntar(comandas: Comanda[], destinoId: string): Comanda[] {
   const grupo = (c: Comanda) => (c.status === "fiado" ? 2 : c.mesa ? 0 : 1);
   return comandas
-    .filter((c) => c.id !== destinoId && (c.status === "aberta" || c.status === "fiado"))
+    .filter((c) => c.id !== destinoId && (c.status === "aberta" || c.status === "fiado") && !comandaVazia(c))
     .sort((a, b) => grupo(a) - grupo(b) || (a.mesa ?? 0) - (b.mesa ?? 0) || (a.nome ?? "").localeCompare(b.nome ?? "", "pt-BR"));
 }
 
@@ -108,7 +138,7 @@ export function rotuloConta(c: Pick<Comanda, "mesa" | "nome" | "status">): strin
   return c.status === "fiado" ? `Fiado · ${c.nome ?? "sem nome"}` : rotuloComanda(c);
 }
 
-/** MESA POR MESA (0130): uma conta que veio para esta, com os ids dos itens que trouxe */
+/** MESA POR MESA (0132): uma conta que veio para esta, com os ids dos itens que trouxe */
 export interface MesaOrigem {
   origem_id: string;
   destino_id: string;
@@ -138,7 +168,7 @@ function rotuloOrigem(o: Pick<MesaOrigem, "mesa" | "nome" | "status" | "numero">
 }
 
 /**
- * MESA POR MESA (0130): separa os itens da conta pela mesa de onde vieram.
+ * MESA POR MESA (0132): separa os itens da conta pela mesa de onde vieram.
  * Primeiro a própria conta, depois as que foram juntadas, na ordem da junção.
  * Se A foi para B e depois B veio para esta, o item de A fica com A (a junção
  * mais antiga que tem o item). Mesa sem item nenhum agora não aparece.
@@ -322,4 +352,31 @@ export function moverMesa(lista: number[], mesa: number, para: number): number[]
 /** a ordem é a de sempre (1, 2, 3...)? */
 export function ordemPadrao(lista: number[]): boolean {
   return lista.every((m, i) => m === i + 1);
+}
+
+/**
+ * DESCONTO NA COMANDA (0131): quanto sai em R$. A porcentagem é sobre o total
+ * dos itens, como o "Desconto" da venda no PDV (assim o valor é o mesmo quando
+ * a comanda vira venda). Nunca passa do que sobra depois das promoções.
+ */
+export function valorDescontoComanda(c: Pick<Comanda, "desconto" | "desconto_tipo" | "total">, jaDescontado = 0): number {
+  const d = Number(c.desconto ?? 0);
+  if (!(d > 0)) return 0;
+  const total = Number(c.total) || 0;
+  const valor = c.desconto_tipo === "porcentagem" ? (total * Math.min(100, d)) / 100 : d;
+  return Math.round(Math.max(0, Math.min(valor, total - jaDescontado)) * 100) / 100;
+}
+
+/** "10%" ou "R$ 5,00" */
+export function rotuloDescontoComanda(c: Pick<Comanda, "desconto" | "desconto_tipo">): string {
+  const d = Number(c.desconto ?? 0);
+  return c.desconto_tipo === "porcentagem" ? `${d.toString().replace(".", ",")}%` : `R$ ${d.toFixed(2).replace(".", ",")}`;
+}
+
+/** o desconto da comanda no formato da venda aberta do PDV ("5,00" e o tipo); null = sem desconto */
+export function descontoComandaParaVenda(c: Pick<Comanda, "desconto" | "desconto_tipo">): { desconto: string; descontoTipo: "valor" | "porcentagem" } | null {
+  const d = Number(c.desconto ?? 0);
+  if (!(d > 0)) return null;
+  const tipo = c.desconto_tipo === "porcentagem" ? "porcentagem" : "valor";
+  return { desconto: (tipo === "porcentagem" ? d.toString() : d.toFixed(2)).replace(".", ","), descontoTipo: tipo };
 }

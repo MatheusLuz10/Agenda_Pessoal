@@ -6,8 +6,9 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, separarPorMesa, type Comanda, type GrupoComanda, type MesaOrigem, type ItemComanda, type ListaComandas, type PagamentoComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, comandasComAlgo, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, separarPorMesa, type Comanda, type GrupoComanda, type MesaOrigem, type ItemComanda, type ListaComandas, type PagamentoComanda, vaziaComNome, vaziaDaMesa } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { rotuloDescontoComanda, valorDescontoComanda } from "@/modules/deu-sede/domain/comandas";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -31,10 +32,12 @@ function usePromocoes() {
     calcular(c: Comanda) {
       const aplicadas = lista.length && prods.length ? aplicarPromocoes(linhasPromocaoComanda(c, prods), lista) : [];
       const desconto = Math.min(Number(c.total), Math.round(aplicadas.reduce((s, x) => s + x.valor, 0) * 100) / 100);
-      const total = Math.round((Number(c.total) - desconto) * 100) / 100;
+      // desconto dado na comanda (0131): depois das promoções, nunca passa do total
+      const descontoComanda = valorDescontoComanda(c, desconto);
+      const total = Math.round((Number(c.total) - desconto - descontoComanda) * 100) / 100;
       // pago por valor (0103): o que falta receber
       const pago = pagoComanda(c);
-      return { aplicadas, desconto, total, pago, falta: Math.max(0, Math.round((total - pago) * 100) / 100) };
+      return { aplicadas, desconto, descontoComanda, total, pago, falta: Math.max(0, Math.round((total - pago) * 100) / 100) };
     },
   };
 }
@@ -57,11 +60,14 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
   const [mesas, setMesas] = useState(false);
   // Fiado (0104): a comanda que virou fiado sai da mesa e fica nesta aba
   const [aba, setAba] = useState<"comandas" | "fiado">("comandas");
-  const comandas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
+  // todas as abertas (inclusive vazias): para achar a que está na tela
+  const todasAbertas = useMemo(() => (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta"), [lista.dados]);
+  // COMANDA VAZIA: sem produto e sem valor pago não conta como aberta (a mesa fica livre)
+  const comandas = useMemo(() => comandasComAlgo(todasAbertas), [todasAbertas]);
   const fiados = useMemo(() => listaFiados(lista.dados?.comandas ?? []), [lista.dados]);
   const porMesa = useMemo(() => new Map(comandas.filter((c) => c.mesa).map((c) => [c.mesa as number, c])), [comandas]);
   const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
-  const aberta = comandas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
+  const aberta = todasAbertas.find((c) => c.id === abertaId) ?? fiados.find((c) => c.id === abertaId) ?? null;
   const totalFiado = Math.round(fiados.reduce((s, c) => s + promo.calcular(c).falta, 0) * 100) / 100;
   // ORGANIZAR MESAS (0115): arrastar e soltar; a ordem fica no banco para todos os aparelhos
   const [organizando, setOrganizando] = useState(false);
@@ -87,6 +93,13 @@ export function ComandasPainel({ aoReceber }: { aoReceber: (c: Comanda, parte?: 
 
   async function abrir(dados: { mesa?: number; nome?: string }) {
     setErro(null);
+    // já tem uma comanda vazia nessa mesa (ou com esse nome): usa a mesma, não abre outra
+    const vazia = dados.mesa ? vaziaDaMesa(todasAbertas, dados.mesa) : dados.nome ? vaziaComNome(todasAbertas, dados.nome) : undefined;
+    if (vazia) {
+      setNomeNovo("");
+      setAbertaId(vazia.id);
+      return;
+    }
     try {
       const c = await executar<Comanda>("comanda_abrir", { ...dados, quem: operador?.nome, chave_idempotencia: crypto.randomUUID() });
       setNomeNovo("");
@@ -392,7 +405,7 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
   const [parte, setParte] = useState(false);
   // JUNTAR CONTAS (0122): trazer outra mesa, comanda ou fiado para esta
   const [juntando, setJuntando] = useState(false);
-  // MESA POR MESA (0130): conta juntada mostra os produtos separados pela mesa de onde vieram
+  // MESA POR MESA (0132): conta juntada mostra os produtos separados pela mesa de onde vieram
   const origens = useConsulta<MesaOrigem[]>("comanda_mesas_origem", (c.juntadas?.length ?? 0) > 0 ? { comanda_id: c.id } : null);
   const mesasDaConta = separarPorMesa(c, Array.isArray(origens.dados) ? origens.dados : null);
 
@@ -572,7 +585,7 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
             </ul>
             )
           )}
-          {contas.desconto > 0 && (
+          {(contas.desconto > 0 || contas.descontoComanda > 0) && (
             <div className="grid gap-1 border-t border-linha px-4 py-2 text-sm">
               <div className="flex justify-between text-texto-suave">
                 <span>Subtotal</span>
@@ -587,6 +600,15 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
                   <span className="shrink-0 tabular-nums">− {moeda(x.valor)}</span>
                 </div>
               ))}
+              {contas.descontoComanda > 0 && (
+                <div className="flex justify-between gap-2 text-sucesso">
+                  <span className="min-w-0">
+                    Desconto na comanda{c.desconto_tipo === "porcentagem" ? ` (${rotuloDescontoComanda(c)})` : ""}
+                    {c.desconto_por ? <span className="text-xs text-texto-suave"> · {c.desconto_por}</span> : null}
+                  </span>
+                  <span className="shrink-0 tabular-nums">− {moeda(contas.descontoComanda)}</span>
+                </div>
+              )}
             </div>
           )}
           <div className="flex items-baseline justify-between border-t border-linha bg-offwhite/60 px-4 py-3">
@@ -618,6 +640,8 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
             </div>
           )}
         </section>
+        {/* desconto na comanda (0131): fica guardado e vai junto para a venda */}
+        <DescontoComanda comanda={c} descontoAtual={contas.descontoComanda} quem={operador?.nome} />
         {/* observação da comanda (0118): fica guardada e vai junto para a venda */}
         <ObservacaoComanda key={c.id} comanda={c} />
         </div>
@@ -732,6 +756,114 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
       )}
       {outro && <ItemOutroDialogo comCusto={false} textoBotao={fiado ? "Lançar no fiado" : "Lançar na comanda"} aoFechar={() => setOutro(false)} aoAdicionar={(i) => void lancarAvulso(i).then((ok) => ok && setOutro(false))} />}
     </div>
+  );
+}
+
+// DESCONTO NA COMANDA (0131): R$ ou %, com a senha do desconto do PDV. Fica
+// guardado (todos os aparelhos veem), já sai no total da mesa e, quando a
+// comanda toda é recebida no PDV, vai para o "Desconto" da venda.
+function DescontoComanda({ comanda: c, descontoAtual, quem }: { comanda: Comanda; descontoAtual: number; quem?: string }) {
+  const { pedirSenha } = useSenha();
+  const tem = Number(c.desconto ?? 0) > 0;
+  const [aberto, setAberto] = useState(false);
+  const [valor, setValor] = useState("");
+  const [tipo, setTipo] = useState<"valor" | "porcentagem">("valor");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  async function abrir() {
+    if (!(await pedirSenha("pdv_desconto"))) return;
+    setValor(tem ? paraCampo(Number(c.desconto), 2) : "");
+    setTipo(c.desconto_tipo === "porcentagem" ? "porcentagem" : "valor");
+    setErro(null);
+    setAberto(true);
+  }
+  async function salvar(desconto: number) {
+    setErro(null);
+    if (desconto < 0) return setErro("O desconto não pode ser negativo.");
+    if (tipo === "porcentagem" && desconto > 100) return setErro("A porcentagem vai até 100%.");
+    if (tipo === "valor" && desconto > Number(c.total) + 0.005) return setErro(`O desconto passa do total dos itens (${moeda(c.total)}).`);
+    setSalvando(true);
+    try {
+      await executar("comanda_desconto", { id: c.id, desconto, desconto_tipo: tipo, quem });
+      setAberto(false);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+  const num = lerDecimal(valor);
+  const previa = num && num > 0 ? valorDescontoComanda({ desconto: num, desconto_tipo: tipo, total: c.total }) : 0;
+  return (
+    <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-linha bg-superficie p-3" aria-label="Desconto na comanda">
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="font-semibold text-verde">Desconto</span>{" "}
+        {tem ? (
+          <span className="text-sucesso">
+            {rotuloDescontoComanda(c)}
+            {c.desconto_tipo === "porcentagem" ? ` · − ${moeda(descontoAtual)}` : ""}
+          </span>
+        ) : (
+          <span className="text-texto-suave">nenhum</span>
+        )}
+      </span>
+      <Button size="sm" variant="contorno" onClick={() => void abrir()}>
+        {tem ? "Mudar desconto" : "Dar desconto"}
+      </Button>
+      {aberto && (
+        <Dialogo
+          aberto
+          titulo="Desconto na comanda"
+          aoFechar={() => setAberto(false)}
+          rodape={
+            <>
+              {tem ? (
+                <Button variant="contorno" disabled={salvando} onClick={() => void salvar(0)}>
+                  Tirar desconto
+                </Button>
+              ) : (
+                <Button variant="fantasma" onClick={() => setAberto(false)}>
+                  Cancelar
+                </Button>
+              )}
+              <Button data-principal disabled={salvando || num === null} onClick={() => void salvar(num ?? 0)}>
+                <Check className="size-4" /> {salvando ? "Salvando…" : "Salvar desconto"}
+              </Button>
+            </>
+          }
+        >
+          <div role="radiogroup" aria-label="Tipo do desconto" className="mb-3 grid grid-cols-2 gap-2">
+            {(
+              [
+                ["valor", "Valor (R$)"],
+                ["porcentagem", "Porcentagem (%)"],
+              ] as const
+            ).map(([t, rotulo]) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={tipo === t}
+                onClick={() => setTipo(t)}
+                className={cn("min-h-11 rounded-xl border px-3 text-sm font-semibold", tipo === t ? "border-verde bg-verde text-creme" : "border-linha bg-superficie text-verde")}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          <Campo rotulo={tipo === "valor" ? "Desconto (R$)" : "Desconto (%)"}>
+            {(id) => <Input id={id} autoFocus inputMode="decimal" placeholder={tipo === "valor" ? "Ex.: 5,00" : "Ex.: 10"} value={valor} onChange={(e) => setValor(e.target.value)} />}
+          </Campo>
+          {previa > 0 && (
+            <p className="mt-3 text-sm text-verde">
+              Sai <strong>{moeda(previa)}</strong> dos {moeda(c.total)} dos itens.
+            </p>
+          )}
+          <p className="mt-3 text-xs text-texto-suave">O desconto fica na comanda e já sai no total da mesa. Quando a comanda toda for recebida no PDV, ele vai junto para a venda.</p>
+          {erro && <Aviso tom="erro" className="mt-3">{erro}</Aviso>}
+        </Dialogo>
+      )}
+    </section>
   );
 }
 
@@ -873,6 +1005,8 @@ function ReceberParte({ comanda: c, soValor, calcular, quem, aoFechar, aoReceber
   // por produto com valor já pago: escolher tudo é fechar a comanda (o pago vai junto);
   // e o que sobra na mesa não pode ficar menor que o já pago
   const todos = grupos.every((g) => (qtd.get(g.chave) ?? 0) >= g.quantidade);
+  // com valor pago ou desconto na comanda (0131), escolher tudo é fechar a comanda toda
+  const fechaTudo = todos && (contas.pago > 0 || Number(c.desconto ?? 0) > 0);
   const separada = algum ? separarParte(c, qtd) : null;
   const sobra = separada && !todos ? restoDaComanda(c, separada, calcular) : null;
   const sobraPequena = contas.pago > 0 && sobra !== null && sobra < contas.pago - 0.005;
@@ -914,8 +1048,8 @@ function ReceberParte({ comanda: c, soValor, calcular, quem, aoFechar, aoReceber
             Voltar
           </Button>
           {modo === "produto" ? (
-            <Button disabled={!algum || sobraPequena} onClick={() => (contas.pago > 0 && todos ? aoReceber() : aoReceber(separarParte(c, qtd)))}>
-              <Receipt className="size-4" /> Receber · {moeda(contas.pago > 0 && todos ? contas.falta : total)}
+            <Button disabled={!algum || sobraPequena} onClick={() => (fechaTudo ? aoReceber() : aoReceber(separarParte(c, qtd)))}>
+              <Receipt className="size-4" /> Receber · {moeda(fechaTudo ? contas.falta : total)}
             </Button>
           ) : (
             <Button data-principal disabled={salvando || !valorNum} onClick={() => void pagarValor()}>
@@ -979,7 +1113,15 @@ function ReceberParte({ comanda: c, soValor, calcular, quem, aoFechar, aoReceber
               );
             })}
           </ul>
-          {contas.pago > 0 && todos && <Aviso className="mt-3">Escolheu tudo: a comanda fecha no PDV e o que já foi pago por valor vai junto.</Aviso>}
+          {fechaTudo && (
+            <Aviso className="mt-3">
+              Escolheu tudo: a comanda fecha no PDV{contas.pago > 0 ? " e o que já foi pago por valor vai junto" : ""}
+              {Number(c.desconto ?? 0) > 0 ? `${contas.pago > 0 ? "; o" : ". O"} desconto da comanda também vai` : ""}.
+            </Aviso>
+          )}
+          {Number(c.desconto ?? 0) > 0 && algum && !todos && (
+            <p className="mt-3 text-xs text-texto-suave">O desconto da comanda ({rotuloDescontoComanda(c)}) continua na mesa e entra quando o resto for recebido.</p>
+          )}
           {sobraPequena && sobra !== null && (
             <Aviso tom="erro" className="mt-3">
               Já pagaram {moeda(contas.pago)} por valor. Com esses produtos, o que sobra na mesa ({moeda(sobra)}) fica menor que isso. Escolha menos produtos ou escolha todos.
@@ -1106,7 +1248,9 @@ function JuntarContas({ destino: d, outras, calcular, quem, aoFechar }: { destin
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const escolhidas = outras.filter((o) => marcadas.has(o.id));
-  const somaTotal = Math.round(escolhidas.reduce((s, o) => s + calcular(o).falta, 0) * 100) / 100;
+  // o desconto da outra conta (0131) não vem junto: só os produtos e o que foi pago
+  const semDesconto = (o: Comanda) => calcular({ ...o, desconto: null, desconto_tipo: null });
+  const somaTotal = Math.round(escolhidas.reduce((s, o) => s + semDesconto(o).falta, 0) * 100) / 100;
   const temFiado = d.status === "fiado" || escolhidas.some((o) => o.status === "fiado");
   const alternar = (id: string) =>
     setMarcadas((m) => {
@@ -1152,7 +1296,7 @@ function JuntarContas({ destino: d, outras, calcular, quem, aoFechar }: { destin
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <ul className="grid gap-2">
         {outras.map((o) => {
-          const contas = calcular(o);
+          const contas = semDesconto(o);
           const sim = marcadas.has(o.id);
           return (
             <li key={o.id}>
@@ -1176,6 +1320,7 @@ function JuntarContas({ destino: d, outras, calcular, quem, aoFechar }: { destin
                 <span className="shrink-0 text-right">
                   <span className="block font-bold text-verde tabular-nums">{moeda(contas.falta)}</span>
                   {contas.pago > 0 && <span className="block text-xs text-sucesso">já pagou {moeda(contas.pago)}</span>}
+                  {Number(o.desconto ?? 0) > 0 && <span className="block text-xs text-texto-suave">sem o desconto de {rotuloDescontoComanda(o)}</span>}
                 </span>
               </button>
             </li>

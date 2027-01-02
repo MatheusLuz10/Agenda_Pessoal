@@ -8,6 +8,8 @@ import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Card } from "@/modules/deu-sede/components/ui/card";
 import { Vitrine, type ArteVitrine } from "@/modules/promocoes/Vitrine";
 import { CartaoGrupoTv } from "@/modules/deu-sede/components/CartaoGrupoTv";
+import { CartaoComboTv } from "@/modules/deu-sede/components/CartaoComboTv";
+import { comCombos, combosDaTv, type ComboTv } from "@/modules/deu-sede/domain/combosTv";
 import { gruposDaTv, intercalar, type GrupoTv } from "@/modules/deu-sede/domain/gruposTv";
 import { cervejasDoSlide, type ProdutoSite, type RespostaSite } from "@/modules/deu-sede/domain/site";
 import { slidesCervejas } from "@/pages/contato/slidesCervejas";
@@ -19,9 +21,13 @@ import { useTelaAcesa } from "@/modules/deu-sede/useTelaAcesa";
 // cheia e bem grandes. Os preços são lidos de novo a cada 5 minutos.
 // Entre as cervejas passam os salgadinhos, bolachas, doces e balinhas, vários
 // por slide (domain/gruposTv.ts).
+// A cada 3 slides de produto passa 1 combo do app, na tela inteira da TV
+// (pedidos de 01/01/2027, domain/combosTv.ts).
 // Para sair: tecla Esc (ou voltar do controle) ou um toque/clique na tela.
 
 const ATUALIZAR_MS = 5 * 60_000;
+
+type Passo = { tipo: "produto"; i: number } | { tipo: "combo"; c: ComboTv };
 const INTERVALO_SLIDE_MS = 6000;
 
 type Estado = { tipo: "carregando" } | { tipo: "erro"; msg: string } | { tipo: "pronto"; dados: RespostaSite };
@@ -52,12 +58,13 @@ export function TvPlayPage() {
   const produtos = estado.tipo === "pronto" && estado.dados.publicado ? estado.dados.produtos : [];
   const mostrarPrecos = estado.tipo === "pronto" && estado.dados.publicado ? estado.dados.info.mostrar_precos : false;
   const grupos = estado.tipo === "pronto" && estado.dados.publicado && mostrarPrecos ? gruposDaTv(produtos, estado.dados.promocoes ?? []) : [];
+  const combos = estado.tipo === "pronto" && estado.dados.publicado && mostrarPrecos ? combosDaTv(estado.dados.combos ?? [], produtos) : [];
   const cervejas = mostrarPrecos ? cervejasDoSlide(produtos).length : 0;
   const outros = grupos.reduce((t, g) => t + g.itens.length, 0);
 
   return (
     <div>
-      <PageHeader title="Play na TV" description="Cervejas, salgadinhos e doces com o preço do app, em tela cheia, para passar na TV da loja." />
+      <PageHeader title="Play na TV" description="Cervejas, salgadinhos, doces e combos com o preço do app, em tela cheia, para passar na TV da loja." />
       <Card className="flex flex-col items-center gap-5 p-6 text-center sm:p-10">
         {estado.tipo === "carregando" && <Carregando texto="Buscando os produtos e os preços…" />}
         {estado.tipo === "erro" && <Aviso tom="erro">Não foi possível buscar os produtos: {estado.msg}</Aviso>}
@@ -69,12 +76,12 @@ export function TvPlayPage() {
         )}
         {estado.tipo === "pronto" && (
           <p className="text-base text-texto-suave">
-            {cervejas} {cervejas === 1 ? "cerveja" : "cervejas"} e {outros} salgadinhos, bolachas e doces (com estoque e preço, os mesmos do site).
+            {cervejas} {cervejas === 1 ? "cerveja" : "cervejas"}, {outros} salgadinhos, bolachas e doces e {combos.length} {combos.length === 1 ? "combo" : "combos"} (com estoque e preço, os mesmos do site). A cada 3 produtos passa 1 combo.
           </p>
         )}
         <button
           type="button"
-          disabled={cervejas + outros === 0}
+          disabled={cervejas + outros + combos.length === 0}
           onClick={() => setTocando(true)}
           className="flex items-center gap-3 rounded-full bg-amarelo px-10 py-5 text-3xl font-black tracking-wider text-verde shadow-lg transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -87,7 +94,7 @@ export function TvPlayPage() {
           <RefreshCw className="size-4" /> Atualizar preços
         </Button>
       </Card>
-      {tocando && <TelaCheia produtos={produtos} grupos={grupos} mostrarPrecos={mostrarPrecos} aoAtualizar={carregar} aoSair={() => setTocando(false)} />}
+      {tocando && <TelaCheia produtos={produtos} grupos={grupos} combos={combos} mostrarPrecos={mostrarPrecos} aoAtualizar={carregar} aoSair={() => setTocando(false)} />}
     </div>
   );
 }
@@ -95,12 +102,14 @@ export function TvPlayPage() {
 function TelaCheia({
   produtos,
   grupos,
+  combos,
   mostrarPrecos,
   aoAtualizar,
   aoSair,
 }: {
   produtos: ProdutoSite[];
   grupos: GrupoTv[];
+  combos: ComboTv[];
   mostrarPrecos: boolean;
   aoAtualizar: () => Promise<void>;
   aoSair: () => void;
@@ -114,6 +123,25 @@ function TelaCheia({
       ),
     [produtos, grupos, mostrarPrecos],
   );
+  // 3 produtos, 1 combo na tela inteira, mais 3 produtos, outro combo...
+  const ordem = useMemo(
+    () =>
+      comCombos<Passo>(
+        slides.map((_, i) => ({ tipo: "produto", i })),
+        combos.map((c) => ({ tipo: "combo", c })),
+      ),
+    [slides, combos],
+  );
+  const [passo, setPasso] = useState(0);
+  useEffect(() => {
+    if (ordem.length < 2) return;
+    const t = setInterval(() => setPasso((p) => (p + 1) % ordem.length), INTERVALO_SLIDE_MS);
+    return () => clearInterval(t);
+  }, [ordem.length]);
+  const agora = ordem[passo % Math.max(1, ordem.length)];
+  // no combo, a vitrine fica parada no produto que passou antes, por baixo da tela do combo
+  const anterior = ordem.slice(0, passo + 1).reverse().find((x) => x.tipo === "produto");
+  const indiceVitrine = anterior?.tipo === "produto" ? anterior.i : 0;
   useTelaAcesa();
 
   // entra em tela cheia; se o navegador da TV não deixar, fica a tela por cima do app
@@ -157,8 +185,18 @@ function TelaCheia({
     >
       <img src="/logo-deu-sede-horizontal.webp" alt="Distribuidora DEU SEDE!" className="h-[10dvh] w-auto" />
       <div className="pointer-events-none w-full">
-        <Vitrine artes={slides} intervalo={INTERVALO_SLIDE_MS} tela semControles />
+        <Vitrine artes={slides} intervalo={INTERVALO_SLIDE_MS} tela semControles indice={Math.min(indiceVitrine, Math.max(0, slides.length - 1))} />
       </div>
+      {combos.map((c) => (
+        <div
+          key={c.id}
+          aria-hidden={!(agora?.tipo === "combo" && agora.c.id === c.id)}
+          className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-500 motion-reduce:transition-none"
+          style={{ opacity: agora?.tipo === "combo" && agora.c.id === c.id ? 1 : 0 }}
+        >
+          <CartaoComboTv c={c} />
+        </div>
+      ))}
     </div>,
     document.body,
   );

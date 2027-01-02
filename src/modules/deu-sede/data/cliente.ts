@@ -104,6 +104,7 @@ export type FuncaoRPC =
   | "comanda_desfazer_pagamento"
   | "comanda_virar_fiado"
   | "comanda_mesas_ordem_salvar"
+  | "comanda_desconto"
   | "comanda_voltar_do_fiado"
   | "comanda_observacao"
   | "comanda_juntar"
@@ -195,7 +196,11 @@ export type FuncaoRPC =
   | "rotinas_dados"
   | "rotina_marcar"
   | "rotina_item_salvar"
-  | "rotina_item_tirar";
+  | "rotina_item_tirar"
+  | "expediente_dados"
+  | "expediente_marcar"
+  | "expediente_fechar"
+  | "expediente_relatorio";
 
 // Funções que vieram em migrações recentes: o erro diz qual arquivo falta rodar.
 const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
@@ -233,10 +238,11 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_desfazer_pagamento: "0103_comanda_pagar_valor.sql",
   comanda_virar_fiado: "0104_comanda_fiado.sql",
   comanda_mesas_ordem_salvar: "0115_mesas_arrastar.sql",
+  comanda_desconto: "0131_comanda_desconto.sql",
   comanda_voltar_do_fiado: "0113_fiado_adicionar_e_voltar.sql",
   comanda_observacao: "0118_comanda_observacao.sql",
   comanda_juntar: "0122_comanda_juntar_contas.sql",
-  comanda_mesas_origem: "0130_comanda_juntar_por_mesa.sql",
+  comanda_mesas_origem: "0132_comanda_juntar_por_mesa.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -267,6 +273,10 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   rotina_marcar: "0111_rotinas.sql",
   rotina_item_salvar: "0111_rotinas.sql",
   rotina_item_tirar: "0111_rotinas.sql",
+  expediente_dados: "0130_expediente_abrir_dia.sql",
+  expediente_marcar: "0130_expediente_abrir_dia.sql",
+  expediente_fechar: "0130_expediente_abrir_dia.sql",
+  expediente_relatorio: "0130_expediente_abrir_dia.sql",
   caixinha_dados: "0108_caixinhas.sql",
   caixinha_retirar: "0108_caixinhas.sql",
   caixinha_percentuais_salvar: "0108_caixinhas.sql",
@@ -517,6 +527,8 @@ const ESCRITAS = new Set<string>([
   "comanda_observacao",
   // juntar contas (0122): só com internet
   "comanda_juntar",
+  // desconto na comanda (0131): só com internet
+  "comanda_desconto",
   "caixa_fechar",
   "churrasquinho_salvar",
   // notas de gastos do BRASEIRO (0081): só com internet

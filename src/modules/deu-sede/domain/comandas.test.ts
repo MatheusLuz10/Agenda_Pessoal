@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, juntarPagamentos, contasParaJuntar, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarPorMesa, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, comandaVazia, comandasComAlgo, vaziaComNome, vaziaDaMesa, juntarPagamentos, contasParaJuntar, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarPorMesa, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -107,7 +107,7 @@ describe("organizar mesas (0115)", () => {
 });
 
 describe("juntar contas (0122)", () => {
-  const base: Comanda = { id: "", numero: 1, mesa: null, nome: null, status: "aberta", aberta_por: null, aberta_em: "", total: 0, itens: [] };
+  const base: Comanda = { id: "", numero: 1, mesa: null, nome: null, status: "aberta", aberta_por: null, aberta_em: "", total: 8, itens: [item({})] };
   const lista: Comanda[] = [
     { ...base, id: "f", nome: "Zé", status: "fiado" },
     { ...base, id: "n", nome: "Bia" },
@@ -119,13 +119,16 @@ describe("juntar contas (0122)", () => {
   it("lista as outras contas abertas: mesas, comandas com nome, fiados", () => {
     expect(contasParaJuntar(lista, "m1").map((c) => c.id)).toEqual(["m3", "n", "f"]);
   });
+  it("comanda vazia não entra na lista de juntar", () => {
+    expect(contasParaJuntar([...lista, { ...base, id: "v", mesa: 5, itens: [] }], "m1").map((c) => c.id)).toEqual(["m3", "n", "f"]);
+  });
   it("rótulo mostra quando é fiado", () => {
     expect(rotuloConta({ mesa: null, nome: "Zé", status: "fiado" })).toBe("Fiado · Zé");
     expect(rotuloConta({ mesa: 3, nome: "Bia", status: "aberta" })).toBe("Mesa 3 · Bia");
   });
 });
 
-describe("separarPorMesa (0130)", () => {
+describe("separarPorMesa (0132)", () => {
   const item = (id: string, descricao: string, quantidade: number, preco: number): ItemComanda => ({
     id, produto_id: null, combo_id: null, descricao, unidade_venda: "unidade", quantidade, preco_unitario: preco, lancado_por: null, lancado_em: "2026-12-31T20:00:00Z",
   });
@@ -157,5 +160,38 @@ describe("separarPorMesa (0130)", () => {
       ["Mesa 1", ["3"]],
       ["Mesa 2", ["2"]],
     ]);
+  });
+});
+
+describe("comanda vazia não fica aberta", () => {
+  const base: Comanda = { id: "", numero: 1, mesa: null, nome: null, status: "aberta", aberta_por: null, aberta_em: "", total: 0, itens: [] };
+  it("sem produto e sem valor pago = vazia, com ou sem nome", () => {
+    expect(comandaVazia({ ...base, mesa: 3 })).toBe(true);
+    expect(comandaVazia({ ...base, nome: "João" })).toBe(true);
+  });
+  it("com produto, com valor pago ou fiado não é vazia", () => {
+    expect(comandaVazia({ ...base, mesa: 3, itens: [item({})] })).toBe(false);
+    expect(comandaVazia({ ...base, mesa: 3, pagamentos: [{ id: "g", forma: "pix", valor: 10, feito_por: null, feito_em: "" }] })).toBe(false);
+    expect(comandaVazia({ ...base, mesa: 3, pago: 5 })).toBe(false);
+    expect(comandaVazia({ ...base, nome: "Zé", status: "fiado" })).toBe(false);
+  });
+  it("só as que têm algo contam como abertas", () => {
+    const l: Comanda[] = [
+      { ...base, id: "v", mesa: 3 },
+      { ...base, id: "c", mesa: 1, itens: [item({})] },
+      { ...base, id: "n", nome: "Bia" },
+    ];
+    expect(comandasComAlgo(l).map((c) => c.id)).toEqual(["c"]);
+  });
+  it("acha a vazia da mesa ou do nome para usar de novo", () => {
+    const l: Comanda[] = [
+      { ...base, id: "v", mesa: 3 },
+      { ...base, id: "c", mesa: 1, itens: [item({})] },
+      { ...base, id: "n", nome: "Bia " },
+    ];
+    expect(vaziaDaMesa(l, 3)?.id).toBe("v");
+    expect(vaziaDaMesa(l, 1)).toBeUndefined();
+    expect(vaziaComNome(l, "bia")?.id).toBe("n");
+    expect(vaziaComNome(l, "Carlos")).toBeUndefined();
   });
 });

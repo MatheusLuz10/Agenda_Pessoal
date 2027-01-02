@@ -3,7 +3,7 @@ import { Aviso, Carregando } from "@/modules/deu-sede/components/ui/aviso";
 import { Button } from "@/modules/deu-sede/components/ui/button";
 import { Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { executar, useConsulta } from "@/modules/deu-sede/data/cliente";
-import { carrinhoParaComanda, ordenarMesas, rotuloComanda, type Comanda, type ListaComandas } from "@/modules/deu-sede/domain/comandas";
+import { carrinhoParaComanda, comandasComAlgo, ordenarMesas, rotuloComanda, type Comanda, type ListaComandas, vaziaDaMesa } from "@/modules/deu-sede/domain/comandas";
 import type { ItemCarrinho } from "@/modules/deu-sede/domain/pdv";
 import { useSenha } from "@/modules/deu-sede/senha";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,9 @@ export function VirarComandaDialogo({
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const { itens, semPreco } = carrinhoParaComanda(carrinho);
-  const abertas = (lista.dados?.comandas ?? []).filter((c) => c.status === "aberta");
+  // comanda vazia (sem produto e sem valor pago) não ocupa a mesa
+  const todas = lista.dados?.comandas ?? [];
+  const abertas = comandasComAlgo(todas);
   const porMesa = new Map(abertas.filter((c) => c.mesa).map((c) => [c.mesa as number, c]));
   const qtdMesas = Number(lista.dados?.qtd_mesas ?? 0);
 
@@ -39,8 +41,9 @@ export function VirarComandaDialogo({
     setErro(null);
     setEnviando(true);
     try {
-      // abre a comanda NOVA na mesa livre (se outro aparelho ocupou a mesa agora, o banco avisa)
-      const c = await executar<Comanda>("comanda_abrir", { mesa, quem: operador?.nome, chave_idempotencia: crypto.randomUUID() });
+      // mesa com comanda vazia: usa a mesma; senão abre a comanda NOVA na mesa livre
+      // (se outro aparelho ocupou a mesa agora, o banco avisa)
+      const c = vaziaDaMesa(todas, mesa) ?? (await executar<Comanda>("comanda_abrir", { mesa, quem: operador?.nome, chave_idempotencia: crypto.randomUUID() }));
       await executar("comanda_adicionar_itens", { comanda_id: c.id, quem: operador?.nome, itens: itens.map((i) => ({ chave: crypto.randomUUID(), ...i })) });
       aoVirar(rotuloComanda(c));
     } catch (e) {

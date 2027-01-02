@@ -23,13 +23,15 @@ import type { PedidoSite } from "@/modules/deu-sede/domain/entrega";
 import { pedidoSiteParaCarrinho } from "@/modules/deu-sede/domain/pedidoSite";
 import { PedidosSitePainel } from "@/modules/deu-sede/pages/PedidosSitePainel";
 import { DESCRICAO_TAXA, guardarTaxas, lerTaxas, padraoDaForma, pctDaForma, valorTaxa, type ConfigTaxas, type QuemPaga } from "@/modules/deu-sede/domain/taxaCartao";
-import { contemBusca, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
+import { contemBusca, dataBR, dataHoraBR, descreverEmbalagem, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { PessoaAtual, useSenha } from "@/modules/deu-sede/senha";
 import { semAdmin, soVenda } from "@/modules/deu-sede/soVenda";
 import { cn } from "@/lib/utils";
 import { veBraseiro } from "@/modules/deu-sede/acessoBraseiro";
 import { DEU_SEDE_BASE } from "@/modules/deu-sede/config/modules";
 import { BuscaProdutoPdv } from "@/modules/deu-sede/components/BuscaProdutoPdv";
+import { BotoesDia, RelogioPdv } from "@/modules/deu-sede/components/EntradaExpediente";
+import { diasNoPeriodo, duracao, horaDaEntrada, horaDePico, horasEMinutos, minutosTrabalhados, type DadosExpediente, type DiaExpediente, type RelatorioFechamento } from "@/modules/deu-sede/domain/expediente";
 import { CalculadoraPdv } from "@/modules/deu-sede/components/CalculadoraPdv";
 import { semEnterNosBotoes } from "@/modules/deu-sede/domain/semEnterNosBotoes";
 import { ItemOutroDialogo } from "@/modules/deu-sede/components/ItemOutroDialogo";
@@ -40,6 +42,7 @@ import { ComandasPainel } from "@/modules/deu-sede/pages/ComandasPainel";
 import { PontosClientePdv } from "@/modules/deu-sede/components/PontosClientePdv";
 import { VirarComandaDialogo } from "@/modules/deu-sede/pages/VirarComanda";
 import { comandaParaCarrinho, rotuloComanda, type Comanda } from "@/modules/deu-sede/domain/comandas";
+import { descontoComandaParaVenda } from "@/modules/deu-sede/domain/comandas";
 import { foneBonito, foneFidelidade } from "@/modules/deu-sede/domain/fidelidade";
 
 
@@ -59,11 +62,14 @@ export function PdvPage() {
   function receberComanda(c: Comanda, parte?: { parte: { item_id: string; quantidade: number }[]; itens: Comanda["itens"] }) {
     const atual = lerVendaAberta();
     if (atual?.carrinho?.length && !window.confirm("Já tem uma venda em andamento no PDV. Trocar pelos itens da comanda?")) return;
+    // desconto dado na comanda (0131): vai para o "Desconto" da venda quando a comanda toda é recebida
+    const descontoDaComanda = parte ? null : descontoComandaParaVenda(c);
     guardarVendaAberta({
       carrinho: comandaParaCarrinho(parte ? { ...c, itens: parte.itens } : c, Array.isArray(produtosPdv.dados) ? produtosPdv.dados : []),
-      desconto: "",
-      descontoTipo: "valor",
-      descontoLiberado: false,
+      desconto: descontoDaComanda?.desconto ?? "",
+      descontoTipo: descontoDaComanda?.descontoTipo ?? "valor",
+      // a senha do desconto já foi pedida na comanda
+      descontoLiberado: descontoDaComanda !== null,
       forma: "dinheiro",
       recebido: "",
       cliente: c.nome ?? "",
@@ -134,7 +140,11 @@ export function PdvPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {/* data e hora de Brasília passando ao vivo */}
+          <RelogioPdv />
           <PessoaAtual />
+          {/* iniciar e finalizar o dia (0130): só os botões; as horas aparecem no relatório (aba Vendas) */}
+          <BotoesDia />
           {/* calculadora: contas rápidas sem sair da venda */}
           <CalculadoraPdv />
           {/* PDV parado: passa as promoções (o ajuste do tempo fica escondido da atendente) */}
@@ -1674,6 +1684,139 @@ interface RelatorioEntregas {
   itens: { id: string; numero_formatado: string; created_at: string; cliente: string | null; taxa_entrega: number; total: number; status: "concluida" | "cancelada" }[];
 }
 
+// INICIAR E FINALIZAR O DIA (0130): início, fim e horas trabalhadas de cada dia,
+// com o botão "Fechamento do dia" (relatório do expediente, só leitura)
+function HorasTrabalhadas({ dias }: { dias: DiaExpediente[] }) {
+  const total = minutosTrabalhados(dias);
+  const [ver, setVer] = useState<string | null>(null);
+  return (
+    <Secao titulo="Dias de trabalho">
+      <ul className="flex flex-col gap-2 text-sm">
+        {dias.map((d) => (
+          <li key={d.dia} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong className="text-verde">{dataBR(d.dia)}</strong>{" "}
+              <span className="tabular-nums">
+                {horaDaEntrada(d.entradas[0].entrada_em)} às {d.fechado_em ? horaDaEntrada(d.fechado_em) : <span className="text-texto-suave">sem finalizar</span>}
+                {d.fechado_em && <span className="text-texto-suave"> · {duracao(d.entradas[0].entrada_em, d.fechado_em)} trabalhadas</span>}
+              </span>
+            </span>
+            <Button size="sm" variant="contorno" onClick={() => setVer(d.dia)}>
+              Fechamento do dia
+            </Button>
+          </li>
+        ))}
+        {dias.length > 1 && total > 0 && (
+          <li className="flex justify-between border-t border-linha pt-1.5 font-semibold">
+            <span>Total de horas trabalhadas</span>
+            <span className="tabular-nums">{horasEMinutos(total)}</span>
+          </li>
+        )}
+      </ul>
+      {ver && (
+        <Dialogo aberto titulo={`Fechamento do dia ${dataBR(ver)}`} aoFechar={() => setVer(null)}>
+          <FechamentoDoDia dia={ver} />
+        </Dialogo>
+      )}
+    </Secao>
+  );
+}
+
+function FechamentoDoDia({ dia }: { dia: string }) {
+  const { dados: r, erro } = useConsulta<RelatorioFechamento>("expediente_relatorio", { dia });
+  if (erro) return <Aviso tom="erro">{erro}</Aviso>;
+  if (!r) return <Carregando />;
+  const pico = horaDePico(r);
+  const formas = FORMAS_PAGAMENTO.filter((f) => Number(r.por_forma[f.valor]) > 0);
+  const maior = Math.max(1, ...r.por_hora.map((h) => Number(h.total)));
+  return (
+    <div className="grid gap-4 text-sm">
+      <div className="grid grid-cols-3 gap-2 rounded-xl bg-offwhite p-3 text-center">
+        <div>
+          <p className="text-xs text-texto-suave">Início</p>
+          <p className="text-lg font-bold tabular-nums text-verde">{horaDaEntrada(r.inicio)}</p>
+          {r.quem_iniciou && <p className="truncate text-xs text-texto-suave">{r.quem_iniciou}</p>}
+        </div>
+        <div>
+          <p className="text-xs text-texto-suave">Fim</p>
+          <p className="text-lg font-bold tabular-nums text-verde">{r.finalizado ? horaDaEntrada(r.fim) : "—"}</p>
+          <p className="truncate text-xs text-texto-suave">{r.finalizado ? r.quem_finalizou || "" : "sem finalizar"}</p>
+        </div>
+        <div>
+          <p className="text-xs text-texto-suave">Horas</p>
+          <p className="text-lg font-bold tabular-nums text-verde">{duracao(r.inicio, r.fim)}</p>
+          {!r.finalizado && <p className="text-xs text-texto-suave">até agora</p>}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile rotulo="Total vendido" valor={moeda(r.total)} destaque />
+        <Tile rotulo="Vendas" valor={String(r.qtd_vendas)} />
+        <Tile rotulo="Ticket médio" valor={moeda(r.ticket_medio)} />
+        <Tile rotulo="Margem estimada" valor={moeda(r.margem)} />
+      </div>
+      <Secao titulo="Por forma de pagamento">
+        <ul className="flex flex-col gap-1.5">
+          {formas.map((f) => (
+            <li key={f.valor} className="flex justify-between">
+              <span>{f.rotulo}</span>
+              <strong className="tabular-nums">{moeda(r.por_forma[f.valor])}</strong>
+            </li>
+          ))}
+          {formas.length === 0 && <li className="text-texto-suave">Nenhuma venda nesse dia de trabalho.</li>}
+          {Number(r.descontos) > 0 && <li className="text-texto-suave">Descontos concedidos: {moeda(r.descontos)}</li>}
+          {r.canceladas > 0 && <li className="text-texto-suave">{r.canceladas} venda(s) cancelada(s), fora do total.</li>}
+        </ul>
+      </Secao>
+      {r.por_hora.length > 0 && (
+        <Secao titulo="Vendas por hora">
+          <ul className="grid gap-1" aria-label="Vendas por hora">
+            {r.por_hora.map((h) => (
+              <li key={h.hora} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-2">
+                <span className="tabular-nums text-texto-suave">{String(h.hora).padStart(2, "0")}h</span>
+                <span className={cn("h-2 rounded", h === pico ? "bg-verde" : "bg-amarelo")} style={{ width: `${Math.max(4, (Number(h.total) / maior) * 100)}%` }} />
+                <span className="tabular-nums">
+                  {h.qtd} · {moeda(h.total)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {pico && (
+            <p className="mt-2 text-texto-suave">
+              Horário de pico: <strong className="text-verde">{String(pico.hora).padStart(2, "0")}h</strong>, com {moeda(pico.total)}.
+            </p>
+          )}
+          {r.madrugada.qtd > 0 && (
+            <p className="mt-1 text-texto-suave">
+              Depois da meia-noite: {r.madrugada.qtd} venda(s), {moeda(r.madrugada.total)}. Elas continuam no relatório do dia em que aconteceram.
+            </p>
+          )}
+        </Secao>
+      )}
+      {r.mais_vendidos.length > 0 && (
+        <Secao titulo="Mais vendidos">
+          <ol className="flex flex-col gap-1.5">
+            {r.mais_vendidos.map((p, i) => (
+              <li key={p.produto_id} className="flex justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  {i + 1}. {p.produto_nome}
+                </span>
+                <span className="shrink-0 text-texto-suave tabular-nums">
+                  {numero(p.unidades)} un · {moeda(p.total)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Secao>
+      )}
+      {r.primeira_venda_em && r.ultima_venda_em && (
+        <p className="text-texto-suave">
+          Primeira venda às {horaDaEntrada(r.primeira_venda_em)} e última às {horaDaEntrada(r.ultima_venda_em)}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Entregas({ dados }: { dados: RelatorioEntregas }) {
   const itens = Array.isArray(dados.itens) ? dados.itens : [];
   return (
@@ -1714,6 +1857,9 @@ function Vendas() {
   const resumo = useConsulta<ResumoVendas>("resumo_vendas", filtro);
   const lista = useConsulta<VendaResumo[]>("listar_vendas", filtro);
   const entregas = useConsulta<RelatorioEntregas>("relatorio_entregas", filtro);
+  // dias de trabalho (0130): só leitura; sem a 0130 no banco, nada aparece
+  const expediente = useConsulta<DadosExpediente>("expediente_dados", {});
+  const diasTrabalho = diasNoPeriodo(expediente.dados?.dias, periodo.de, periodo.ate);
   const { pedirSenha, confirmarComSenha } = useSenha();
   const [cancelar, setCancelar] = useState<VendaResumo | null>(null);
   // excluir a venda de vez (0059): pede a senha de um administrador
@@ -1781,6 +1927,7 @@ function Vendas() {
         </>
       )}
       {entregas.dados && <Entregas dados={entregas.dados} />}
+      {diasTrabalho.length > 0 && <HorasTrabalhadas dias={diasTrabalho} />}
       {avisoVenda && <Aviso tom="sucesso">{avisoVenda}</Aviso>}
       <Secao titulo="Vendas do período" semPadding>
         {!lista.dados && !lista.erro && <Carregando />}

@@ -10,3 +10,17 @@ export const deveAbrirEntregas = () => abriuPeloIcone && Boolean(lerAcessoGuarda
 export function administracaoEntrou() {
   abriuPeloIcone = false;
 }
+
+// Pedido do dono (30/12): o cliente que entrou com WhatsApp e senha também
+// reabre direto no site; o "Sair" do site apaga a marca e volta para a tela
+// inicial. Lê a mesma chave de contato/sessaoCliente.ts sem importar o site
+// inteiro para o pacote principal.
+const CLIENTE_ENTROU = "deusede.site.entrou";
+export function deveAbrirSite() {
+  if (!abriuPeloIcone) return false;
+  try {
+    return localStorage.getItem(CLIENTE_ENTROU) !== null;
+  } catch {
+    return false;
+  }
+}

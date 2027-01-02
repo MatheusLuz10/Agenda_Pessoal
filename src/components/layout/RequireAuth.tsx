@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabaseClient";
-import { administracaoEntrou, deveAbrirEntregas } from "@/pages/motoboy/iconeFixado";
+import { administracaoEntrou, deveAbrirEntregas, deveAbrirSite } from "@/pages/motoboy/iconeFixado";
 
 // Guarda de rota: usada como elemento de uma rota "pai" no App.tsx, então
 // tudo que está dentro dela só renderiza se passar pela condição abaixo
@@ -17,6 +17,8 @@ export function RequireAuth() {
   const { session, loading } = useAuth();
   // motoboy que já entrou e abriu pelo ícone fixado: direto nas entregas
   const motoboy = isSupabaseConfigured && !loading && !session && deveAbrirEntregas();
+  // cliente que já entrou (WhatsApp e senha) e abriu pelo ícone: direto no site
+  const cliente = isSupabaseConfigured && !loading && !session && !motoboy && deveAbrirSite();
 
   useEffect(() => {
     if (session) administracaoEntrou();
@@ -35,7 +37,7 @@ export function RequireAuth() {
     );
   }
 
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) return <Navigate to={cliente ? "/contato" : "/login"} replace />;
 
   return <Outlet />;
 }
