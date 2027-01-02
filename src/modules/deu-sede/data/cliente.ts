@@ -108,6 +108,7 @@ export type FuncaoRPC =
   | "comanda_voltar_do_fiado"
   | "comanda_observacao"
   | "comanda_juntar"
+  | "comanda_mesas_origem"
   | "caixa_fechamento_previa"
   | "caixa_fechar"
   | "caixa_fechamentos"
@@ -241,6 +242,7 @@ const MIGRACAO_DA_FUNCAO: Partial<Record<FuncaoRPC, string>> = {
   comanda_voltar_do_fiado: "0113_fiado_adicionar_e_voltar.sql",
   comanda_observacao: "0118_comanda_observacao.sql",
   comanda_juntar: "0122_comanda_juntar_contas.sql",
+  comanda_mesas_origem: "0132_comanda_juntar_por_mesa.sql",
   caixa_fechamento_previa: "0076_fechar_caixa.sql",
   caixa_fechar: "0076_fechar_caixa.sql",
   caixa_fechamentos: "0076_fechar_caixa.sql",
@@ -733,7 +735,7 @@ export function recarregarConsulta(fn: FuncaoRPC) {
 // comandas. Outras abas do mesmo aparelho também ficam sabendo.
 // ---------------------------------------------------------------------
 export type AssuntoAoVivo = "comandas" | "pedidos_site";
-const FUNCOES_DO_ASSUNTO: Record<AssuntoAoVivo, FuncaoRPC[]> = { comandas: ["comandas_listar"], pedidos_site: ["site_pedidos_listar"] };
+const FUNCOES_DO_ASSUNTO: Record<AssuntoAoVivo, FuncaoRPC[]> = { comandas: ["comandas_listar", "comanda_mesas_origem"], pedidos_site: ["site_pedidos_listar"] };
 type Canal = ReturnType<NonNullable<typeof supabase>["channel"]>;
 let canalAoVivo: Canal | null = null;
 let abasAoVivo: BroadcastChannel | null = null;

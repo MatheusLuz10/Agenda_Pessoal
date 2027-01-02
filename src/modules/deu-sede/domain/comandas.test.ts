@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
 import { itemOutro } from "@/modules/deu-sede/domain/pdv";
-import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, comandaVazia, comandasComAlgo, vaziaComNome, vaziaDaMesa, juntarPagamentos, contasParaJuntar, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, carrinhoParaComanda, comandaParaCarrinho, comandaVazia, comandasComAlgo, vaziaComNome, vaziaDaMesa, juntarPagamentos, contasParaJuntar, listaFiados, moverMesa, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarPorMesa, type Comanda, type ItemComanda } from "@/modules/deu-sede/domain/comandas";
 
 const prod = (id: string, preco: number): ProdutoPdv => ({ produto_id: id, nome: id, codigo: null, marca: null, categoria_id: "c", categoria_nome: "C", tipo_embalagem: "unidade", unidades_por_embalagem: 1, preco_venda: preco, preco_venda_embalagem: null, saldo_unidades: 50 });
 const item = (o: Partial<Comanda["itens"][number]>) => ({ id: Math.random().toString(), produto_id: null, combo_id: null, descricao: "x", unidade_venda: "unidade" as const, quantidade: 1, preco_unitario: 8, lancado_por: null, lancado_em: "", ...o });
@@ -125,6 +125,41 @@ describe("juntar contas (0122)", () => {
   it("rótulo mostra quando é fiado", () => {
     expect(rotuloConta({ mesa: null, nome: "Zé", status: "fiado" })).toBe("Fiado · Zé");
     expect(rotuloConta({ mesa: 3, nome: "Bia", status: "aberta" })).toBe("Mesa 3 · Bia");
+  });
+});
+
+describe("separarPorMesa (0132)", () => {
+  const item = (id: string, descricao: string, quantidade: number, preco: number): ItemComanda => ({
+    id, produto_id: null, combo_id: null, descricao, unidade_venda: "unidade", quantidade, preco_unitario: preco, lancado_por: null, lancado_em: "2026-12-31T20:00:00Z",
+  });
+  const conta = { id: "c", numero: 9, mesa: 5, nome: null, status: "aberta" as const, itens: [item("1", "Brahma", 2, 5), item("2", "Skol", 1, 6), item("3", "Gelo", 1, 3), item("4", "Coca", 1, 8)] };
+  const origem = (id: string, mesa: number, nome: string | null, ids: string[], em: string, destino = "c") => ({
+    origem_id: id, destino_id: destino, numero: mesa * 10, mesa, nome, status: "aberta" as const, feita_por: null, feita_em: em, total: 0, itens_ids: ids,
+  });
+
+  it("sem junção: null (lista normal)", () => {
+    expect(separarPorMesa(conta, [])).toBeNull();
+    expect(separarPorMesa(conta, undefined)).toBeNull();
+  });
+
+  it("cada mesa com o nome, os itens e o subtotal; a própria conta primeiro", () => {
+    const r = separarPorMesa(conta, [origem("m3", 3, "Carlos", ["2", "3"], "2026-12-31T21:00:00Z")])!;
+    expect(r.map((g) => [g.rotulo, g.itens.map((i) => i.descricao), g.subtotal, g.propria])).toEqual([
+      ["Mesa 5", ["Brahma", "Coca"], 18, true],
+      ["Mesa 3 · Carlos", ["Skol", "Gelo"], 9, false],
+    ]);
+  });
+
+  it("cadeia (A foi para B, B veio para esta): o item fica com a mesa de onde saiu primeiro", () => {
+    const r = separarPorMesa(conta, [
+      origem("b", 2, null, ["2", "3"], "2026-12-31T22:00:00Z"),
+      origem("a", 1, null, ["3"], "2026-12-31T21:00:00Z", "b"),
+    ])!;
+    expect(r.map((g) => [g.rotulo, g.itens.map((i) => i.id)])).toEqual([
+      ["Mesa 5", ["1", "4"]],
+      ["Mesa 1", ["3"]],
+      ["Mesa 2", ["2"]],
+    ]);
   });
 });
 

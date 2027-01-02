@@ -6,7 +6,7 @@ import { Confirmar, Dialogo } from "@/modules/deu-sede/components/ui/dialogo";
 import { Campo, Input, Textarea } from "@/modules/deu-sede/components/ui/input";
 import { executar, useAoVivo, useConsulta } from "@/modules/deu-sede/data/cliente";
 import type { ProdutoPdv } from "@/modules/deu-sede/data/tipos";
-import { agruparItensComanda, comandasComAlgo, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, type Comanda, type ItemComanda, type ListaComandas, type PagamentoComanda, vaziaComNome, vaziaDaMesa } from "@/modules/deu-sede/domain/comandas";
+import { agruparItensComanda, comandasComAlgo, contasParaJuntar, linhasPromocaoComanda, listaFiados, ordemPadrao, ordenarMesas, pagoComanda, rotuloComanda, rotuloConta, separarParte, separarPorMesa, type Comanda, type GrupoComanda, type MesaOrigem, type ItemComanda, type ListaComandas, type PagamentoComanda, vaziaComNome, vaziaDaMesa } from "@/modules/deu-sede/domain/comandas";
 import { dataHoraBR, lerDecimal, moeda, numero, paraCampo } from "@/modules/deu-sede/domain/formatos";
 import { rotuloDescontoComanda, valorDescontoComanda } from "@/modules/deu-sede/domain/comandas";
 import { precoTabela } from "@/modules/deu-sede/domain/pdv";
@@ -405,6 +405,9 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
   const [parte, setParte] = useState(false);
   // JUNTAR CONTAS (0122): trazer outra mesa, comanda ou fiado para esta
   const [juntando, setJuntando] = useState(false);
+  // MESA POR MESA (0132): conta juntada mostra os produtos separados pela mesa de onde vieram
+  const origens = useConsulta<MesaOrigem[]>("comanda_mesas_origem", (c.juntadas?.length ?? 0) > 0 ? { comanda_id: c.id } : null);
+  const mesasDaConta = separarPorMesa(c, Array.isArray(origens.dados) ? origens.dados : null);
 
   async function lancar(itens: object[]) {
     setErro(null);
@@ -484,6 +487,37 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
     }
   }
 
+  // uma linha da comanda (produtos iguais juntos)
+  const linhaItem = (g: GrupoComanda) => {
+                const i = g.item;
+                const ultima = g.linhas[0];
+                return (
+                  <li key={g.chave} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-verde">
+                        {numero(g.quantidade)} × {i.descricao}
+                      </span>
+                      <span className="block text-xs text-texto-suave">
+                        {moeda(i.preco_unitario)} cada · último {dataHoraBR(ultima.lancado_em).slice(-5)}
+                        {ultima.lancado_por ? ` · ${ultima.lancado_por}` : ""}
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums">{moeda(g.quantidade * Number(i.preco_unitario))}</span>
+                    {!fiado && (
+                    <>
+                    {/* tira a linha lançada por último inteira (um churrasquinho ou "Outro" pode ter vindo com quantidade > 1) */}
+                    <button type="button" aria-label={Number(ultima.quantidade) === 1 ? `Tirar um ${i.descricao}` : `Tirar ${numero(ultima.quantidade)} × ${i.descricao}`} title={g.linhas.length > 1 ? "Tirar o último lançado" : "Tirar"} onClick={() => void remover(ultima.id, Number(ultima.quantidade) === 1 ? i.descricao : `${numero(ultima.quantidade)} × ${i.descricao}`)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-texto-suave hover:bg-offwhite">
+                      {g.linhas.length > 1 ? <Minus className="size-4" /> : <Trash2 className="size-4" />}
+                    </button>
+                    </>
+                    )}
+                    <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
+                      <Plus className="size-4" />
+                    </button>
+                  </li>
+                );
+  };
+
   // a mesma pesquisa do PDV: setas e Enter escolhem, Esc limpa, Outro
   const busca = (
     <div className="relative z-30 rounded-2xl border border-linha bg-superficie p-3">
@@ -530,37 +564,26 @@ function ComandaAberta({ comanda: c, outras, aoVoltar, aoReceber, aoVirarFiado, 
           {c.itens.length === 0 ? (
             <p className="p-6 text-center text-texto-suave">Nenhum item ainda. Pesquise o produto para lançar (como no PDV).</p>
           ) : (
+            mesasDaConta ? (
+              <div className="divide-y divide-linha">
+                {mesasDaConta.map((m) => (
+                  <div key={m.chave}>
+                    <div className="flex items-baseline justify-between gap-2 bg-offwhite/60 px-4 py-2">
+                      <span className="font-bold text-verde">
+                        {m.rotulo}
+                        {m.propria ? <span className="ml-1 text-xs font-normal text-texto-suave">(esta conta)</span> : null}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums text-verde">{moeda(m.subtotal)}</span>
+                    </div>
+                    <ul className="divide-y divide-linha">{agruparItensComanda(m.itens).map(linhaItem)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <ul className="divide-y divide-linha">
-              {agruparItensComanda(c.itens).map((g) => {
-                const i = g.item;
-                const ultima = g.linhas[0];
-                return (
-                  <li key={g.chave} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="font-semibold text-verde">
-                        {numero(g.quantidade)} × {i.descricao}
-                      </span>
-                      <span className="block text-xs text-texto-suave">
-                        {moeda(i.preco_unitario)} cada · último {dataHoraBR(ultima.lancado_em).slice(-5)}
-                        {ultima.lancado_por ? ` · ${ultima.lancado_por}` : ""}
-                      </span>
-                    </span>
-                    <span className="font-semibold tabular-nums">{moeda(g.quantidade * Number(i.preco_unitario))}</span>
-                    {!fiado && (
-                    <>
-                    {/* tira a linha lançada por último inteira (um churrasquinho ou "Outro" pode ter vindo com quantidade > 1) */}
-                    <button type="button" aria-label={Number(ultima.quantidade) === 1 ? `Tirar um ${i.descricao}` : `Tirar ${numero(ultima.quantidade)} × ${i.descricao}`} title={g.linhas.length > 1 ? "Tirar o último lançado" : "Tirar"} onClick={() => void remover(ultima.id, Number(ultima.quantidade) === 1 ? i.descricao : `${numero(ultima.quantidade)} × ${i.descricao}`)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-texto-suave hover:bg-offwhite">
-                      {g.linhas.length > 1 ? <Minus className="size-4" /> : <Trash2 className="size-4" />}
-                    </button>
-                    </>
-                    )}
-                    <button type="button" aria-label={`Mais um ${i.descricao}`} title="Mais um igual" onClick={() => maisUm(i)} className="flex size-9 items-center justify-center rounded-lg border border-linha text-verde hover:bg-offwhite">
-                      <Plus className="size-4" />
-                    </button>
-                  </li>
-                );
-              })}
+              {agruparItensComanda(c.itens).map(linhaItem)}
             </ul>
+            )
           )}
           {(contas.desconto > 0 || contas.descontoComanda > 0) && (
             <div className="grid gap-1 border-t border-linha px-4 py-2 text-sm">
